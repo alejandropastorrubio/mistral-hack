@@ -51,5 +51,16 @@ def estimate_t_audio(turn: dict, offset: int) -> float:
     return round(t0 + (offset / text_len) * (t1 - t0), 1)
 
 
+# Verbos que ponen en duda lo dicho. El prompt ya los prohíbe; si aun así salen al
+# principio del argument, se cambian por "Asserted", que vale tanto con frase ("…the plan
+# failed") como con sustantivo ("…widespread support"); "Admitted to…" se deja, quedaría mal.
+_DOUBT_VERB = re.compile(r"^(claimed|alleged|admitted)\b(?!\s+to\b)\s*", re.IGNORECASE)
+
+
+def neutral_argument(argument: str) -> str:
+    """'Claimed the plan failed.' -> 'Asserted the plan failed.'"""
+    return _DOUBT_VERB.sub("Asserted ", argument.strip(), count=1)
+
+
 def slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "other"
