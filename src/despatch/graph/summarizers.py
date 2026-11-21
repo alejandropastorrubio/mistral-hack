@@ -48,6 +48,11 @@ class PlaceResult:
     subtopic_id: str | None       # an existing subtopic key, or None
     new_subtopic_label: str | None
     bullets: list[Bullet]
+    # Salience verdict on new_statement (salience.py). None: no verdict (the engine keeps
+    # its deterministic decision). It rides on this call: no extra model call per claim.
+    importance: int | None = None
+    reason: str | None = None
+    duplicate_of: str | None = None
 
 
 @dataclass
@@ -124,6 +129,21 @@ Subtopics
 - Only for a genuinely different issue, leave subtopic_id empty and propose a
   neutral new_subtopic_label.
 
+Importance of new_statement (a filter on content TYPE, never on who is speaking,
+their party, or whether you agree)
+- importance: 0 = procedural or ceremonial (thanks, tributes, condolences,
+  congratulations, greetings, calling members, scheduling); 1 = generic rhetoric, a
+  slogan or insult with no specific content, or no information; 2 = substantive (a
+  policy claim or clarification, a specific question or answer, a proposal or
+  commitment, a figure or attributed evidence, a concrete case or consequence, a
+  criticism with specific substance); 3 = central to the exchange. Length does not
+  matter: a short specific question is 2.
+- reason: one of procedural, ceremonial, courtesy, rhetoric, no-information,
+  repetition, policy-claim, question, proposal, figure, evidence, constituency-case,
+  consequence, central.
+- duplicate_of: the claim_id of one of this MP's earlier statements that makes the
+  SAME point (same subject, same content, same figures), else empty.
+
 Bullets (this MP, this subtopic only)
 - 1 to 4 bullets, ordered, that together cover the MP's statements in the subtopic.
   Keep important earlier points; merge repetitions; add substantive new points.
@@ -152,6 +172,9 @@ class _PlaceOut(BaseModel):
     subtopic_id: str | None = None
     new_subtopic_label: str | None = None
     bullets: list[_BulletOut]
+    importance: int | None = None
+    reason: str | None = None
+    duplicate_of: str | None = None
 
 
 class _SummaryOut(BaseModel):
@@ -192,11 +215,13 @@ class MistralSummarizer:
 
     async def place(self, req: PlaceRequest) -> PlaceResult:
         payload = {
-            "task": "Place new_statement in a subtopic and write this MP's bullets for that "
-                    "subtopic, covering their earlier statements there plus new_statement.",
+            "task": "Rate new_statement's importance, place it in a subtopic and write this MP's "
+                    "bullets for that subtopic, covering their earlier statements there plus "
+                    "new_statement.",
             "topic": req.topic,
             "existing_subtopics": req.existing_subtopics,
-            "mp": {"name": req.speaker, "party": req.party},
+            # No speaker name or party here: this call also returns the salience verdict,
+            # which must not depend on who is speaking (bullets carry no subject anyway).
             "mp_earlier_statements_by_subtopic_id": {
                 k: [s.as_dict() for s in v] for k, v in req.statements_by_subtopic.items()
             },
@@ -204,7 +229,8 @@ class MistralSummarizer:
         }
         out = await self._run(payload, _PlaceOut)
         return PlaceResult(out.subtopic_id or None, out.new_subtopic_label or None,
-                           [Bullet(b.text, b.source_claim_ids) for b in out.bullets])
+                           [Bullet(b.text, b.source_claim_ids) for b in out.bullets],
+                           out.importance, out.reason, out.duplicate_of or None)
 
     async def summarize(self, req: SummaryRequest) -> list[Bullet]:
         payload = {

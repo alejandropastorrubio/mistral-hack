@@ -7,7 +7,7 @@
     "topics": 1,
     "subtopics": 1,
     "cards": 23,
-    "contributions": 65,
+    "contributions": 61,
     "ledger_states": {
       "non_substantive": 13,
       "processed": 70
@@ -258,18 +258,7 @@
           "words": 4
         }
       ],
-      "contributions": [
-        {
-          "point": "Said: \"Powers of Attorney Bill.\"",
-          "evidence": "Powers of Attorney Bill.",
-          "topic_id": "unsorted-speech",
-          "subtopic_id": "general-discussion",
-          "basis": "claim",
-          "assignment": "uncertain",
-          "referent": null,
-          "mp_node_id": "mp:unsorted-speech/general-discussion/1427"
-        }
-      ],
+      "contributions": [],
       "diagnostics": {
         "version": "208d74d5f8e1",
         "pass": 2,
@@ -312,18 +301,7 @@
           "words": 4
         }
       ],
-      "contributions": [
-        {
-          "point": "Said: \"Friday 19th March 2027.\"",
-          "evidence": "Friday 19th March 2027.",
-          "topic_id": "unsorted-speech",
-          "subtopic_id": "general-discussion",
-          "basis": "claim",
-          "assignment": "uncertain",
-          "referent": null,
-          "mp_node_id": "mp:unsorted-speech/general-discussion/4597"
-        }
-      ],
+      "contributions": [],
       "diagnostics": {
         "version": "c29b56abcd64",
         "pass": 2,
@@ -366,18 +344,7 @@
           "words": 5
         }
       ],
-      "contributions": [
-        {
-          "point": "Said: \"Future Generations Policy Impact Bill.\"",
-          "evidence": "Future Generations Policy Impact Bill.",
-          "topic_id": "unsorted-speech",
-          "subtopic_id": "general-discussion",
-          "basis": "claim",
-          "assignment": "uncertain",
-          "referent": null,
-          "mp_node_id": "mp:unsorted-speech/general-discussion/1427"
-        }
-      ],
+      "contributions": [],
       "diagnostics": {
         "version": "fc1550dca082",
         "pass": 2,
@@ -422,8 +389,8 @@
       ],
       "contributions": [
         {
-          "point": "Said: \"I'm going to cut through all this waffle.\"",
-          "evidence": "I'm going to cut through all this waffle.",
+          "point": "Said: \"He keeps talking about all of the government schemes that they've got.\"",
+          "evidence": "He keeps talking about all of the government schemes that they've got.",
           "topic_id": "unsorted-speech",
           "subtopic_id": "general-discussion",
           "basis": "claim",
@@ -441,11 +408,11 @@
         ],
         "dropped": [],
         "unassigned": [
+          "Mr Speaker, I'm going to cut through all this waffle.",
           "He says that he wants to give...",
           "And he says that he wants to give...",
           "He says that he wants to give young people a better life.",
           "All he is offering them is false hope, because none of the things he is saying are going to work.",
-          "He keeps talking about all of the government schemes that they've got.",
           "The Youth Guarantee Scheme is a complete and total failure.",
           "Everyone out there knows it.",
           "They destroy jobs, they kill businesses, and then they offer the businesses a little money to give young people work placements.",
@@ -466,7 +433,7 @@
         ],
         "uncertain": [
           {
-            "point": "Said: \"I'm going to cut through all this waffle.\"",
+            "point": "Said: \"He keeps talking about all of the government schemes that they've got.\"",
             "proposed_topic": null,
             "proposed_subtopic": null
           }
@@ -499,8 +466,8 @@
       ],
       "contributions": [
         {
-          "point": "Said: \"I think he said the quiet part out loud when he said he'll consider it in the round.\"",
-          "evidence": "I think he said the quiet part out loud when he said he'll consider it in the round.",
+          "point": "Said: \"We need to get jobs now.\"",
+          "evidence": "We need to get jobs now.",
           "topic_id": "unsorted-speech",
           "subtopic_id": "general-discussion",
           "basis": "claim",
@@ -518,11 +485,11 @@
         ],
         "dropped": [],
         "unassigned": [
+          "Mr Speaker, I think he said the quiet part out loud when he said he'll consider it in the round.",
           "It'll probably take another ten years as well.",
           "They want to have reviews to consult, to create reports, and then they come here and say, oh, it's a landmark report.",
           "No, what it is is yet more kicking things into the long grass.",
           "We don't have ten years.",
-          "We need to get jobs now.",
           "And the cheek of him to say that unemployment has gone down.",
           "He doesn't know why.",
           "It's because people have stopped looking for work.",
@@ -536,7 +503,7 @@
         ],
         "uncertain": [
           {
-            "point": "Said: \"I think he said the quiet part out loud when he said he'll consider it in the round.\"",
+            "point": "Said: \"We need to get jobs now.\"",
             "proposed_topic": null,
             "proposed_subtopic": null
           }
@@ -569,8 +536,8 @@
       ],
       "contributions": [
         {
-          "point": "Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\"",
-          "evidence": "again, I'm just going to clear up some confusion for the Prime Minister.",
+          "point": "Said: \"He said we do need jobs that requires growth.\"",
+          "evidence": "He said we do need jobs that requires growth.",
           "topic_id": "unsorted-speech",
           "subtopic_id": "general-discussion",
           "basis": "claim",
@@ -588,8 +555,8 @@
         ],
         "dropped": [],
         "unassigned": [
+          "Mr Speaker, again, I'm just going to clear up some confusion for the Prime Minister.",
           "So he said, yes, I have to, I have to.",
-          "He said we do need jobs that requires growth.",
           "No, the growth is created by the businesses who create the jobs.",
           "It is business that creates growth, not government.",
           "The growth comes after the jobs.",
@@ -607,7 +574,7 @@
         ],
         "uncertain": [
           {
-            "point": "Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\"",
+            "point": "Said: \"He said we do need jobs that requires growth.\"",
             "proposed_topic": null,
             "proposed_subtopic": null
           }
@@ -673,8 +640,8 @@
       ],
       "contributions": [
         {
-          "point": "Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\"",
-          "evidence": "David Evanut was on the Education Select Committee with me when I first was elected.",
+          "point": "Said: \"every year, more than 600 people with cancer in South Cumbria have to make debilitating round trips every day for weeks on end, maybe four hours a day, to the\"",
+          "evidence": "every year, more than 600 people with cancer in South Cumbria have to make debilitating round trips every day for weeks on end, maybe four hours a day, to the",
           "topic_id": "unsorted-speech",
           "subtopic_id": "general-discussion",
           "basis": "claim",
@@ -692,17 +659,17 @@
         ],
         "dropped": [],
         "unassigned": [
+          "David Evanut was on the Education Select Committee with me when I first was elected.",
           "A really kind man.",
           "I'm very fond of him and I send my heartfelt condolences to his family.",
           "And also, might I add, we should pay our condolences to the family of John Pardo, who passed away this week, who served North Cornwall and the Liberal movement so proudly for many years.",
-          "Mr Speaker, every year, more than 600 people with cancer in South Cumbria have to make debilitating round trips every day for weeks on end, maybe four hours a day, to the nearest radiotherapy centre i",
           "We have the worst access to radiotherapy in the whole of England, and therefore many of my constituents die before their time tragically.",
           "But the answer is obvious, and it's to open a satellite radiotherapy unit at the Westmoreland General Hospital in Kendal.",
           "Will the Prime Minister agree to meet with me and local cancer patients and clinicians to help us achieve this long overdue investment so that people who suffer from cancer in South Cumbria can have s"
         ],
         "uncertain": [
           {
-            "point": "Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\"",
+            "point": "Said: \"every year, more than 600 people with cancer in South Cumbria have to make debilitating round trips every day for weeks on end, maybe four hours a day, t",
             "proposed_topic": null,
             "proposed_subtopic": null
           }

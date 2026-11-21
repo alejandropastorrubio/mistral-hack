@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING
 from .extraction import (REVIEW_ZERO_WORDS, Chunk, ExtractRequest, Extractor,
                          FallbackExtractor, Proposal, is_chair, validate)
 from .models import Claim
-from .taxonomy import Taxonomy, name_tokens
+from .taxonomy import GENERAL, Taxonomy, name_tokens
 
 if TYPE_CHECKING:
     from .engine import LiveGraph
@@ -337,6 +337,10 @@ class ChunkPipeline:
                                          evidence_spans=[list(s) for s in c.spans],
                                          evidence_ambiguous=c.ambiguous,
                                          basis=c.basis, assignment="uncertain" if c.uncertain else "clear",
+                                         extracted_by=source,
+                                         # Where the taxonomy filed it: used if the salience gate
+                                         # holds it now and it becomes visible later.
+                                         reconciled_subtopic=sub_key, reconciled_subtopic_label=sub_label,
                                          referent=c.referent,
                                          proposed_topic=p.new_topic_label or p.topic_id,
                                          proposed_subtopic=p.new_subtopic_label or p.subtopic_id,
@@ -363,8 +367,13 @@ class ChunkPipeline:
                 continue
             claim = old.model_copy(update={"speaker": chunk.speaker, "member_id": chunk.member_id,
                                            "party": chunk.party, "t_audio": chunk.t_audio})
-            sub_key = state.placement[cid].sub_key
-            adds.append((claim, sub_key, state.sub_label(old.topic_id, sub_key), cs.from_model.get(cid, False)))
+            if cid in state.placement:
+                sub_key = state.placement[cid].sub_key
+                label = state.sub_label(old.topic_id, sub_key)
+            else:   # held, filtered or merged by the salience gate: not on the map right now
+                sub_key = getattr(old, "reconciled_subtopic", None) or GENERAL
+                label = getattr(old, "reconciled_subtopic_label", None) or state.sub_label(old.topic_id, sub_key)
+            adds.append((claim, sub_key, label, cs.from_model.get(cid, False)))
         self.stats["reattributed_chunks"] += 1
         if adds:
             self.graph.apply_contributions(chunk.session, [], adds)

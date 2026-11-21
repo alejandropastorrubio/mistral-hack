@@ -160,7 +160,7 @@ class Live:
             return {"n": len(xs), "min": xs[0], "p50": pick(.5), "p90": pick(.9), "max": xs[-1]}
         g = self.graph
         sid = (g.sessions() or [None])[-1]
-        snap = g.snapshot(sid) if sid else {"nodes": [], "pipeline": {"ledger": [], "stats": {}}}
+        snap = g.snapshot(sid) if sid else {"nodes": [], "pipeline": {"ledger": [], "stats": {}, "salience": {}}}
         nodes = snap["nodes"]
         return {"turns_received": len(self.received), "turns_on_map": len(self.first_shown),
                 "seconds_to_first_card": summary(list(self.first_shown.values())),
@@ -170,6 +170,9 @@ class Live:
                 "ledger_states": {s: sum(e["state"] == s for e in snap["pipeline"]["ledger"])
                                   for s in {e["state"] for e in snap["pipeline"]["ledger"]}},
                 "pipeline_stats": snap["pipeline"]["stats"], "pending": g.pending_jobs(),
+                # Salience gate: visible / held / filtered / merged / pending source records.
+                "salience": {k: v for k, v in snap["pipeline"].get("salience", {}).items()
+                             if k in ("counts", "sources", "stage_b", "gate")},
                 "status": self.stats}
 
     async def handle_turn(self, turn: dict) -> None:

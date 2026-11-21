@@ -105,7 +105,8 @@ The sample output in [demo/](demo/) was generated from the fixtures with no mode
 | `review.py` | Full-transcript replay and manual review sheet |
 | `feed.py` | Live-test sender: writes turns into a file one by one, with optional duplicates, corrections, half-written and malformed lines |
 | `live.py` + `viewer/index.html` | Live runner (follow a turns file or replay one, then Block 2, then the graph) and the animated local map (standard library only) |
-| `selftest.py` | 49 offline checks, including the correctness pack, context, membership, ledger and fidelity |
+| `salience.py` | Salience gate: visible / held / filtered / merged before anything reaches the map (rules, conservative heuristic, model verdict on the placement call) |
+| `selftest.py` | 63 offline checks, including the correctness pack, context, membership, ledger, fidelity and the salience gate |
 | `e2e.py` | End-to-end trace over `demo/e2e_synthetic_turns.jsonl`, with plumbing and semantic results |
 | `INTEGRATION.md` | Contracts, renderer and design handoff, proposed README diff |
 | `PROMPT.md` | The implementation prompt this module follows |

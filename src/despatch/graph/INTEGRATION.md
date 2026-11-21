@@ -121,6 +121,38 @@ Block 2 already splits each turn into claims with `topic_id`. Block 3 keeps them
 
 On a flag, an extracted point is replaced by the verbatim evidence, and a model summary is rejected in favour of the bullets taken from the source. These are heuristics: spelled-out numbers aren't parsed, and a flagged paraphrase only makes the output more conservative.
 
+### Salience gate: only substantive points reach the map (`salience.py`, tests 51–63)
+Every claim (and every turns-path contribution) gets a decision **before** it can create a topic, subtopic, card or bullet. The decision is internal: the wire contract is unchanged.
+
+| Decision | Importance | When | On the map |
+|---|---|---|---|
+| `visible` | 2–3 | policy claim or clarification; specific question or answer; proposal or commitment; figure or attributed evidence; concrete case or consequence; criticism with specific substance | yes |
+| `held` | 1 | generic rhetoric, slogans, insults with no specific content; no information | no (promoted if the same MP later makes a substantive point on the same subject) |
+| `filtered` | 0 | complete procedural/ceremonial units: the chair, calls, "Order", thanks, tributes, condolences, congratulations, the engagements ritual, bill presentations and titles, reading dates | no |
+| `merged` | – | the same MP repeating a visible point: similar words **and** the same figures, negation, place/population, period (per year vs total), direction (up/down) and status (proposed vs done), per `meaning_differs()` (`test_63`). The model's `duplicate_of` passes the same check. When in doubt it fails closed, keeping two bullets. | as an extra source on the existing bullet, never a new bullet |
+| `pending` | – | model mode, held by the rules, waiting for the model's verdict | no |
+
+**How it decides**
+- **Stage A (rules, no model):** chair; ceremony and procedure patterns on the reported argument (Block 2's "Paid tribute…" and the verbatim `Said: "…"` form); procedural category labels.
+  - A rule removes only a **complete** routine unit. Any substance cue (a figure, a real question, a policy noun, a second reporting clause) sends the claim on, so a keyword never drops a point ("asked the PM to join her in congratulating Wales *and to back funding for grassroots rugby*" stays).
+  - A substantive claim filed under a procedural label ("Points of order", "Parliamentary business") moves to "Unsorted speech" rather than creating that branch. Procedural labels are rejected by the taxonomy and by subtopic placement too.
+- **Stage B:**
+  - without a model: a deterministic heuristic, **conservative** (substance is the default; only generic rhetoric or no information is held), labelled `source: "heuristic"`;
+  - with a model: the verdict (`importance`, `reason`, `duplicate_of`) **rides on the existing placement call**, so there's no extra model call. The placement payload no longer carries the speaker's name or party.
+  - On the turns path, the extraction model's `basis` is the verdict. A new basis, `routine`, is dropped in `validate()`, like `mention`.
+  - A failed or timed-out model call is **never** read as procedural: the deterministic decision stays, and its `detail` says so.
+- **No minimum** length, number of speakers or number of claims is ever required. A new issue raised once gets its subtopic at once (`test_56`).
+- **Neutrality:** the inputs are the argument, quote, figures and topic labels. Stance, party, speaker name and `member_id` are never read; an AST/source check enforces this (`test_57`). The only speaker fact used is the chair *role*. A chair-attributed point that looks substantive is held (a probable diarization merge, e.g. `t_0068`), never shown as the chair's.
+- **Nothing is deleted:** `snapshot()["pipeline"]["salience"]` has `counts`, `sources`, and a `ledger` (every claim, with its state, importance, reason, source, detail, history and `on_map`). It also has `retired` (the last decision of each retracted or superseded record). `/metrics` on `live.py` shows the counts, and `trace()` rows carry `salience`.
+- **Reconciling an existing projection:**
+  - `LiveGraph.regate(session)` re-runs the gate over all active records and emits real `remove_nodes`/`update_nodes` through the normal diff. Unaffected nodes keep their IDs (`test_60`).
+  - The hub adapter already does this on start: it seeds the hub's nodes, then re-ingests its claims, so stale fluff nodes on the hub are removed.
+
+**Recommended for Block 2 (Alejandro; Block 3 does not depend on these)**
+1. Widen `RITUAL_TOPICS` (`analysis/analyzer.py`) beyond prefix matching: `engagements`, `parliamentary-business`, `points-of-order`, `business-of-the-house`, `presentation-of-bills`, `congratulations`, `courtesy`, `speaker`/`chair`. Also drop ideas whose topic **contains** `tribute`/`condolence`.
+2. Optionally add `salience: {importance: 0-3, reason}` to `claim`. Block 3 would use it as a stage-B verdict for claims (with the same validation) and skip nothing else.
+3. The clerk's readings ("Powers of Attorney Bill.", "Friday 19th March 2027.") come from Block 1 attribution. Block 3 now filters bare bill titles and dates, but the speaker is still wrong upstream.
+
 ## 2. Block 3 → Block 4: live `graph.patch`
 
 ### Nodes (implemented)

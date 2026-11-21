@@ -16,6 +16,7 @@ from . import chunks as chunks_mod
 from . import engine as engine_mod
 from . import extraction as extraction_mod
 from . import summarizers as summarizers_mod
+from . import salience as sal_mod
 from . import taxonomy as taxonomy_mod
 from .extraction import ExtractRequest, Proposal
 from .engine import LiveGraph
@@ -148,7 +149,11 @@ class Run:
                     for cid in n["source_claim_ids"]:   # every source is this speaker, this scope
                         c = state.claims[cid]
                         assert _sp(c).speaker_id == n["speaker_id"], (cid, n["id"])
-                        assert c.topic_id == n["topic_id"] and state.placement[cid].sub_key == n["subtopic_id"]
+                        # A merged repetition sits on the placement of the point it repeats.
+                        pc = state.placement.get(cid) or state.placement[state.merged[cid]]
+                        assert c.topic_id == n["topic_id"] and pc.sub_key == n["subtopic_id"]
+                    for cid in n["source_claim_ids"]:   # only admitted material is on the map
+                        assert state.salience[cid].state in ("visible", "merged"), (cid, state.salience[cid])
                     assert n["source_chunk_count"] <= n["statement_count"]
             g = empty()
             for p in self.patches:
@@ -390,11 +395,15 @@ async def test_14_ids_cannot_collide():
     await r.feed(synthetic("x1", topic_id="a/b", topic="A slash B"),
                  synthetic("x2", topic_id="a", topic="A"),
                  synthetic("x3", member_id=None, speaker="Unknown (speaker_1)", turn_id="t/1"),
-                 synthetic("x4", member_id=None, speaker="Mr Speaker", party="Speaker"))
+                 synthetic("x4", member_id=None, speaker="Lord Example", party=None),
+                 synthetic("x5", member_id=None, speaker="Mr Speaker", party="Speaker"))
     ids = {n["id"] for n in r.snap("demo")["nodes"]}
     assert "topic:a%2Fb" in ids and "topic:a" in ids
     assert "mp:housing/general-discussion/unknown-turn-t%2F1" in ids
-    assert "mp:housing/general-discussion/name-mr-speaker" in ids
+    assert "mp:housing/general-discussion/name-lord-example" in ids
+    # The chair's own speech is procedural (salience gate): no card, but kept in the ledger.
+    assert "mp:housing/general-discussion/name-mr-speaker" not in ids
+    assert r.g._sessions["demo"].salience["x5"].reason == "chair"
     r.check()
 
 
@@ -742,14 +751,18 @@ async def test_30_p03_context_and_attribution():
 
 
 async def test_31_p03_chair_with_substantive_content():
+    # Changed with the salience gate: a chair's housekeeping announcement (recess dates)
+    # is routine scheduling, so it creates no "Parliamentary business" branch and no card.
+    # It is not lost: it stays in the ledger (held for review: attributed to the chair).
     ex = ScriptedExtractor({"statement on the recess": [P("Parliamentary business", "Recess dates",
                                                           "Announced the dates of the recess.", "make a statement on the recess dates for this House")]})
     r = Run(LiveGraph(Fake(), extractor=ex, log=quiet))
     await r.feed(raw("t_s", "Before we begin, I wish to make a statement on the recess dates for this House which members will want to hear.",
                      speaker="Madam Deputy Speaker", member_id=None, party=None))
-    card = next(iter(r.mps("pack").values()))
-    assert card["label"] == "Madam Deputy Speaker" and card["member_id"] is None and card["photo"] is None
-    assert card["speaker_id"] == "speaker:name-madam-deputy-speaker"
+    assert not r.snap("pack")["nodes"], "no procedural branch, no chair card"
+    led = {e["claim_id"]: e for e in r.snap("pack")["pipeline"]["salience"]["ledger"]}
+    (entry,) = led.values()
+    assert entry["reason"] == "chair" and entry["state"] in ("held", "filtered") and not entry["on_map"]
     r.check()
 
 
@@ -1242,6 +1255,342 @@ async def test_16_contracts_unchanged():
     assert nodes["mp:welfare/general-discussion/4597"]["photo"] == \
         "https://members-api.parliament.uk/api/Members/4597/Thumbnail"
     r.check()
+
+# --------------------------------------------------------------------------- salience gate
+# Block 2-style claims for real 18/11 PMQs turns (fixtures/turns_pmqs_2026-11-18.jsonl).
+# The arguments are hand-written in Block 2's "Said…/Asked…" style; they are test inputs.
+
+def b2(cid, turn, speaker, member_id, party, topic, argument, numbers=(), t=100.0, quote=""):
+    return {"type": "claim", "id": cid, "turn_id": turn, "session": SESSION, "speaker": speaker,
+            "member_id": member_id, "party": party, "topic": topic, "topic_id": topic.lower().replace(" ", "-"),
+            "argument": argument, "quote": quote, "stance": "statement", "numbers": list(numbers),
+            "t_audio": t}
+
+
+BURNHAM, BADENOCH = ("Andy Burnham", 4597, "Labour (Co-op)"), ("Kemi Badenoch", 4427, "Conservative")
+CHAIR = ("Mr Speaker", None, "Speaker")
+UNKNOWN = ("Unknown (speaker_4)", None, None)
+
+FLUFF = [  # (claim, expected reason)
+    (b2("f1", "t_0000", *CHAIR, "Procedure", "Called Tim Farron.", t=10), "chair"),
+    (b2("f2", "t_0001", *UNKNOWN, "Engagements", "Asked question number one.", t=20), "procedural"),
+    (b2("f3", "t_0002", *BURNHAM, "Tributes", "Added condolences to the family, friends and colleagues of Sir David Evennett.", t=30), "ceremonial"),
+    (b2("f4", "t_0002", *BURNHAM, "Engagements", "Said he had meetings with ministerial colleagues and others and would have further such meetings later today.", t=31), "procedural"),
+    (b2("f5", "t_0008", *BADENOCH, "Sir David Evennett", "Paid tribute to Sir David Evennett, describing him as a kind and generous friend.", t=40), "ceremonial"),
+    (b2("f6", "t_0023", *BURNHAM, "Men's health", "Paid tribute to the organisations supporting men's mental health.", t=50), "ceremonial"),
+    (b2("f7", "t_0065", *BURNHAM, "Sport", "Congratulated the England wheelchair rugby league team on back-to-back world cup wins.", t=60), "ceremonial"),
+    (b2("f8", "t_0050", *BADENOCH, "Welfare", "Thanked Mr Speaker.", t=70), "courtesy"),
+    (b2("f9", "t_0075", *BURNHAM, "Parliamentary business", "Presented the Powers of Attorney Bill.", t=80), "procedural"),
+    (b2("f10", "t_0076", *CHAIR, "Parliamentary business", "Said the second reading would be on Friday 27 November.", ["27 November"], t=81), "chair"),
+    (b2("f11", "t_0079", *BADENOCH, "Bills", "Said the second reading would be on Friday 19 March 2027.", ["19 March 2027"], t=82), "procedural"),
+    (b2("f12", "t_0052", *BURNHAM, "Homelessness", "Credited the honourable member for her work on homelessness.", t=90), "courtesy"),
+]
+
+
+def _ledger(r, session=SESSION):
+    return {e["claim_id"]: e for e in r.snap(session)["pipeline"]["salience"]["ledger"]}
+
+
+async def test_51_fluff_creates_no_card_topic_or_subtopic():
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(*[c for c, _ in FLUFF])
+    snap = r.snap()
+    assert snap["nodes"] == [], [n["id"] for n in snap["nodes"]]
+    led = _ledger(r)
+    for c, reason in FLUFF:
+        e = led[c["id"]]
+        assert e["state"] == "filtered" and e["reason"] == reason and not e["on_map"], (c["argument"], e)
+    assert snap["active_claims"] == len(FLUFF) and snap["visible_claims"] == 0, "nothing deleted"
+    r.check()
+
+
+SUBSTANCE = [
+    b2("s1", "t_0004", *BURNHAM, "Cancer care", "Said he wants to see the end of the postcode lottery in cancer care.", t=100),
+    b2("s2", "t_0011", *BADENOCH, "Welfare", "Asked whether the Prime Minister will cut the welfare bill this Parliament.", t=110),
+    b2("s3", "t_0016", *BADENOCH, "Welfare", "Stated working-age welfare costs £180bn a year.", ["£180bn/year"], t=120),
+    b2("s4", "t_0029", *UNKNOWN, "Health", "Asked the Prime Minister to fund more glioblastoma drug trials.", t=130),
+    b2("s5", "t_0039", *UNKNOWN, "Fishing", "Said local fishers in Brixham cannot get the licences they need.", t=140),
+    # ceremony wording plus a real point: kept (a keyword never drops substance)
+    b2("s6", "t_0041", *UNKNOWN, "Sport", "Asked the Prime Minister to join her in congratulating Wales and to back funding for grassroots rugby.", t=150),
+]
+
+
+async def test_52_substantive_claims_stay_visible():
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(*load(CLAIMS), *SUBSTANCE)
+    led = _ledger(r)
+    for c in load(CLAIMS) + SUBSTANCE:
+        assert led[c["id"]]["state"] == "visible" and led[c["id"]]["on_map"], (c["argument"], led[c["id"]])
+    shown = {i for n in r.mps().values() for i in n["source_claim_ids"]}
+    assert {c["id"] for c in load(CLAIMS)} <= shown, "the 4 example claims are all on the map"
+    r.check()
+
+
+async def test_53_turns_path_courtesy_and_substance():
+    r = Run(LiveGraph(log=quiet))                     # no model: fallback extractor
+    await r.feed(raw("t_1", "Thank you, Mr Speaker. Order. I call the next member."),
+                 raw("t_2", "Thank you, Mr Speaker. Rural patients cannot get GP appointments.", t=200))
+    cards = r.mps("pack")
+    assert len(cards) == 1, cards
+    (card,) = cards.values()
+    assert card["turn_ids"] == ["t_2"] and "Rural patients cannot get GP appointments" in card["bullets"][0]["text"]
+    assert not any("thank" in n["label"].lower() or "procedur" in n["label"].lower()
+                   for n in r.snap("pack")["nodes"]), "no courtesy/procedure branch"
+    led = {e["chunk_id"]: e for e in r.snap("pack")["pipeline"]["ledger"]}
+    assert led["t_1"]["state"] == "non_substantive", led["t_1"]
+    # A courtesy opening does not hide a point in the same sentence.
+    assert not extraction_mod.is_procedural_sentence("I thank the Minister, but will the grant continue next April?")
+    assert extraction_mod.is_procedural_sentence("I call the next member.")
+    r.check()
+
+
+async def test_54_short_question_and_procedural_vocabulary_with_substance():
+    ex = ScriptedExtractor({
+        "next April": [Proposal("education", None, None, "Youth grant", "Asked whether the youth grant will continue next April.",
+                                "Will the grant continue next April?", "question")],
+        "committee": [Proposal(None, "Parliamentary procedure", None, "Committee decisions",
+                               "Said the committee's decision to close the scheme to new applicants left 300 families without access to the programme.",
+                               "the committee's decision to close the scheme to new applicants left 300 families without access", "claim")],
+        "generic": [Proposal(None, "Education", None, "Schools", "Said the Government is clueless and a shambles.",
+                             "this generic government is clueless and a shambles", "position")],
+    })
+    r = Run(LiveGraph(Fake(), extractor=ex, log=quiet))
+    await r.feed(raw("t_0", "The youth grant in my area funds evening clubs for teenagers.", t=50),
+                 raw("t_1", "Will the grant continue next April?", t=100),
+                 raw("t_2", "Order paper aside, the committee's decision to close the scheme to new applicants left 300 families without access to the programme.", t=200, member_id=1002, speaker="Example MP B"),
+                 raw("t_3", "Frankly this generic government is clueless and a shambles.", t=300, member_id=1003, speaker="Example MP C"))
+    led = _ledger(r, "pack")
+    by_turn = {e["turn_id"]: e for e in led.values()}
+    assert by_turn["t_1"]["state"] == "visible", "a short specific question qualifies at once"
+    assert by_turn["t_2"]["state"] == "visible", "procedural vocabulary with a real consequence survives"
+    assert by_turn["t_3"]["state"] == "held" and by_turn["t_3"]["reason"] == "rhetoric", by_turn["t_3"]
+    labels = {n["label"].lower() for n in r.snap("pack")["nodes"]}
+    assert not any("procedur" in l for l in labels), labels
+    assert all(n["speaker_id"] != "speaker:1003" for n in r.mps("pack").values()), "generic insult: no card"
+    r.check()
+
+
+async def test_55_same_mp_repetition_is_another_source_not_a_bullet():
+    r = Run(LiveGraph(log=quiet))
+    a = b2("r1", "t_0016", *BADENOCH, "Welfare", "Stated working-age welfare costs £180bn a year.", ["£180bn/year"], t=100)
+    b = b2("r2", "t_0018", *BADENOCH, "Welfare", "Stated again that working-age welfare costs £180bn a year.", ["£180bn/year"], t=200)
+    other = b2("r3", "t_0019", *BURNHAM, "Welfare", "Stated working-age welfare costs £180bn a year.", ["£180bn/year"], t=300)
+    new_figure = b2("r4", "t_0020", *BADENOCH, "Welfare", "Stated working-age welfare costs will rise to £220bn a year.", ["£220bn/year"], t=400)
+    await r.feed(a)
+    before = r.snap()
+    await r.feed(b, other, new_figure)
+    card = r.mps()["mp:welfare/general-discussion/4427"]
+    assert [b_["source_claim_ids"] for b_ in card["bullets"]] == [["r1", "r2"], ["r4"]], card["bullets"]
+    assert card["statement_count"] == 3 and set(card["turn_ids"]) == {"t_0016", "t_0018", "t_0020"}
+    assert "mp:welfare/general-discussion/4597" in r.mps(), "another MP saying the same is not merged"
+    assert {n["id"] for n in before["nodes"]} <= {n["id"] for n in r.snap()["nodes"]}
+    assert len([n for n in r.snap()["nodes"] if n["kind"] == "subtopic"]) == 1, "no redundant branch"
+    assert _ledger(r)["r2"]["state"] == "merged" and _ledger(r)["r2"]["duplicate_of"] == "r1"
+    # Retracting the original: the repetition stands on its own again.
+    await r.feed({"type": "claim.retract", "session": SESSION, "id": "r1", "turn_id": "t_0016"})
+    card = r.mps()["mp:welfare/general-discussion/4427"]
+    assert ["r2"] in [b_["source_claim_ids"] for b_ in card["bullets"]], card["bullets"]
+    assert "r1" in r.snap()["pipeline"]["salience"]["ledger"][0]["claim_id"] or \
+        any(x["claim_id"] == "r1" for x in r.snap()["pipeline"]["salience"]["retired"]), "kept in the record"
+    r.check()
+
+
+class Verdicts(Fake):
+    """Fake placement that also returns a salience verdict per claim id (synthetic)."""
+
+    def __init__(self, verdicts: dict[str, tuple[int, str, str | None]], fail: set[str] = frozenset(), **kw):
+        super().__init__(**kw)
+        self.verdicts, self.fail = verdicts, set(fail)
+
+    async def place(self, req: PlaceRequest) -> PlaceResult:
+        cid = req.new_statement.claim_id
+        if cid in self.fail:
+            self.place_calls += 1
+            raise RuntimeError("synthetic failure")
+        res = await super().place(req)
+        if cid in self.verdicts:
+            res.importance, res.reason, res.duplicate_of = self.verdicts[cid]
+        return res
+
+
+async def test_56_model_verdict_rides_on_placement_and_failure_is_not_procedural():
+    claims = [synthetic("m1", argument="Synthetic: said rural bus routes were cut", t=100),
+              synthetic("m2", argument="Synthetic: said the other side never listens", t=200),
+              synthetic("m3", argument="Synthetic: said rural bus routes are being cut, again", t=300),
+              synthetic("m4", argument="Synthetic: asked when the bus grant is paid", t=400),
+              synthetic("m5", argument="Synthetic: said the hospital car park is full", t=500)]
+    fake = Verdicts({"m1": (2, "policy-claim", None), "m2": (1, "rhetoric", None),
+                     "m3": (2, "policy-claim", "m1"), "m4": (3, "central", None)},
+                    fail={"m5"}, places={"m1": "Rural buses", "m3": "Rural buses", "m4": "Bus grant"})
+    r = Run(LiveGraph(fake, log=quiet))
+    await r.feed(*claims)
+    led = _ledger(r, "demo")
+    # m3 repeats m1 closely enough for the deterministic rule: merged with no model call.
+    # Every other claim gets exactly one call: the verdict comes with the placement.
+    assert fake.place_calls == 4, fake.place_calls
+    assert led["m2"]["state"] == "held" and led["m2"]["source"] == "model" and not led["m2"]["on_map"]
+    assert led["m3"]["state"] == "merged" and led["m3"]["duplicate_of"] == "m1" and led["m3"]["source"] == "rules"
+    assert led["m4"]["state"] == "visible" and led["m4"]["importance"] == 3
+    assert led["m5"]["state"] == "visible" and "model call failed" in led["m5"]["detail"], led["m5"]
+    # The placement payload that carries the verdict names no speaker and no party.
+    place_src = inspect.getsource(summarizers_mod.MistralSummarizer.place)
+    assert '"mp"' not in place_src and "req.party" not in place_src and "req.speaker" not in place_src
+    subs = {n["label"] for n in r.snap("demo")["nodes"] if n["kind"] == "subtopic"}
+    assert {"Rural buses", "Bus grant"} <= subs, "a new issue raised once gets its own subtopic"
+    r.check()
+
+
+async def test_57_neutrality_same_text_same_decision_for_every_party():
+    texts = ["Paid tribute to the late member for the constituency.",
+             "Thanked the honourable member for her question.",
+             "Said the Prime Minister is clueless and a shambles.",
+             "Asked whether the Government will cut the welfare bill this Parliament.",
+             "Said rural patients cannot get GP appointments."]
+    speakers = [BURNHAM, BADENOCH, ("Ed Davey", 188, "Liberal Democrat"), ("Example SNP MP", 999, "Scottish National Party"),
+                UNKNOWN]
+    decisions = {}
+    r = Run(LiveGraph(log=quiet))
+    events = []
+    for i, text in enumerate(texts):
+        for j, spk in enumerate(speakers):
+            events.append(b2(f"n{i}_{j}", f"t_n{i}_{j}", *spk, "Mixed", text, t=100 + i * 10 + j)
+                          | {"stance": ["attack", "defence", "proposal", "statement", "attack"][j]})
+    await r.feed(*events)
+    led = _ledger(r)
+    for i in range(len(texts)):
+        decisions = {(led[f"n{i}_{j}"]["state"], led[f"n{i}_{j}"]["reason"]) for j in range(len(speakers))}
+        assert len(decisions) == 1, (texts[i], decisions)
+    code = inspect.getsource(sal_mod).split('"""', 2)[2]          # without the module docstring
+    code = code.replace("is_chair(claim.speaker, claim.party)", "")    # the chair role (README §3)
+    import re as _re
+    assert not _re.search(r"\bstance\b|\.party\b|\.speaker\b|member_id", code), "no stance/party/identity input"
+    assert "party" not in inspect.getsource(sal_mod.heuristic) and "speaker" not in inspect.getsource(sal_mod.heuristic)
+    r.check()
+
+
+async def test_58_held_point_promoted_by_later_substance_on_same_subject():
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(synthetic("h1", argument="Synthetic: said the bus timetable chaos is a joke", t=100))
+    assert _ledger(r, "demo")["h1"]["state"] == "held" and not r.mps("demo")
+    await r.feed(synthetic("h2", argument="Synthetic: said the town lost 12 bus timetable services", t=200),
+                 synthetic("h3", argument="Synthetic: said the opposition is a joke", t=300))
+    led = _ledger(r, "demo")
+    assert led["h1"]["state"] == "visible" and led["h1"]["source"] == "promoted"
+    assert led["h3"]["state"] == "held", "an unrelated jibe stays held"
+    (card,) = r.mps("demo").values()
+    assert card["source_claim_ids"] == ["h1", "h2"]
+    r.check()
+
+
+async def test_59_corrections_move_content_out_and_back():
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(raw("t_c", "Rural patients cannot get GP appointments."))
+    assert len(r.mps("pack")) == 1
+    await r.feed(raw("t_c", "Thank you, Mr Speaker. I give way.", **{"pass": 2}))
+    assert r.mps("pack") == {} and r.snap("pack")["nodes"] == [], "branch removed with its only evidence"
+    await r.feed(raw("t_c", "Thank you. Rural patients still cannot get GP appointments.", **{"pass": 2}))
+    assert len(r.mps("pack")) == 1
+    r.check()
+
+
+async def test_60_regate_reconciles_an_existing_projection():
+    r = Run(LiveGraph(log=quiet, gate=False))
+    await r.feed(*[c for c, _ in FLUFF], *load(CLAIMS))
+    assert len(r.mps()) > 2
+    keep = {n["id"]: n for n in r.snap()["nodes"] if n["kind"] == "mp" and n["topic_id"] == "welfare"
+            and not set(n["source_claim_ids"]) & {c["id"] for c, _ in FLUFF}}
+    r.g.gate = True
+    r.g.regate(SESSION)
+    await r.settle()
+    after = r.snap()
+    assert {i for n in after["nodes"] if n["kind"] == "mp" for i in n["source_claim_ids"]} == \
+        {c["id"] for c in load(CLAIMS)}, "only substantive material is left"
+    assert set(keep) <= {n["id"] for n in after["nodes"]}, "unaffected cards keep their IDs"
+    assert any(p["remove_nodes"] for p in r.patches), "actual removals were emitted"
+    r.check()   # replaying every patch reproduces the reconciled snapshot
+
+
+async def test_61_procedural_labels_never_become_branches():
+    tx = taxonomy_mod.Taxonomy()
+    for label in ("Procedure", "Parliamentary business", "Engagements", "Points of order",
+                  "Tributes", "Thanks", "Questions", "Government response", "Criticism"):
+        assert tx.topic(None, label) == (taxonomy_mod.UNSORTED, taxonomy_mod.UNSORTED_LABEL), label
+    assert tx.topic(None, "Health")[1] == "Health"
+    r = Run(LiveGraph(log=quiet))
+    sub = b2("p1", "t_0072", *UNKNOWN, "Points of order", "Said the Mauritius treaty payments of £101m a year were not reported to the House.", ["£101m/year"], t=10)
+    await r.feed(sub)
+    topics = {n["label"] for n in r.snap()["nodes"] if n["kind"] == "topic"}
+    assert topics == {"Unsorted speech"}, topics
+    assert _ledger(r)["p1"]["original_topic_id"] == "points-of-order"
+    r.check()
+
+
+async def test_62_held_material_never_creates_a_topic():
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(b2("q1", "t_0013", *BADENOCH, "Leadership", "Said the Prime Minister does not understand and only offers waffle.", t=10),
+                 b2("q2", "t_0012", *BURNHAM, "Welfare", "Said the Opposition proposals would remove funding from hundreds of thousands of disabled children.", ["hundreds of thousands of disabled children"], t=20))
+    topics = {n["topic_id"] for n in r.snap()["nodes"] if n["kind"] == "topic"}
+    assert topics == {"welfare"}, topics
+    r.check()
+
+
+MEANING_PAIRS = [
+    ("Said the Government will cut the welfare bill this Parliament.",
+     "Said the Government will not cut the welfare bill this Parliament.", "negation"),
+    ("Said the youth grant will continue next April.", "Said the youth grant will never continue next April.", "negation"),
+    ("Said rents rose by a third in London.", "Said rents rose by a third outside London.", "qualifier"),
+    ("Said working-age welfare costs £180bn a year.", "Said working-age welfare costs £180bn in total.", "period"),
+    ("Said hospital waiting lists rose last year.", "Said hospital waiting lists fell last year.", "qualifier"),
+]
+
+
+async def test_63_repetitions_never_merge_points_with_different_meaning():
+    # Deterministic path: similar words, different meaning -> two bullets, not one.
+    for i, (a, b, why) in enumerate(MEANING_PAIRS):
+        r = Run(LiveGraph(log=quiet))
+        await r.feed(synthetic(f"a{i}", argument=a, t=100), synthetic(f"b{i}", argument=b, t=200))
+        led = _ledger(r, "demo")
+        assert led[f"b{i}"]["state"] == "visible", (b, led[f"b{i}"])
+        (card,) = r.mps("demo").values()
+        assert [x["source_claim_ids"] for x in card["bullets"]] == [[f"a{i}"], [f"b{i}"]], card["bullets"]
+        assert why in sal_mod.meaning_differs(sal_mod.Claim(**{**synthetic("x", argument=b), "type": "claim"}),
+                                              sal_mod.Claim(**{**synthetic("y", argument=a), "type": "claim"}))
+        r.check()
+    # A genuine repetition still merges.
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(synthetic("k1", argument="Stated working-age welfare costs £180bn a year.", t=100),
+                 synthetic("k2", argument="Stated again that working-age welfare costs £180bn a year.", t=200))
+    assert _ledger(r, "demo")["k2"]["state"] == "merged"
+    # Model path: a proposed duplicate_of that flips the meaning is rejected by the code.
+    fake = Verdicts({"n1": (2, "policy-claim", None), "n2": (1, "repetition", "n1")}, places={})
+    r = Run(LiveGraph(fake, log=quiet))
+    await r.feed(synthetic("n1", argument="Synthetic: said the plan will cut the bus subsidy", t=100),
+                 synthetic("n2", argument="Synthetic: said the plan will not cut the bus subsidy at all", t=200))
+    led = _ledger(r, "demo")
+    assert led["n2"]["state"] == "visible" and "kept apart: different negation" in led["n2"]["detail"], led["n2"]
+    assert {i for n in r.mps("demo").values() for b in n["bullets"] for i in b["source_claim_ids"]} >= {"n1", "n2"}
+    r.check()
+
+
+async def test_64_reattribution_of_gated_contributions_and_repeat_targets():
+    # Regression (found by a randomised stress run): re-attributing a chunk whose contribution
+    # the gate had held crashed, and a repeat stayed on the card of its target's OLD speaker.
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(raw("t_h", "The minister is clueless and a shambles.", member_id=None, speaker="Unknown (speaker_1)", party=None))
+    assert _ledger(r, "pack")[next(iter(_ledger(r, "pack")))]["state"] == "held"
+    await r.feed(raw("t_h", "The minister is clueless and a shambles.", member_id=1002, speaker="Example MP B"))
+    assert not r.mps("pack"), "still held, now under the resolved speaker"
+    r2 = Run(LiveGraph(log=quiet))
+    await r2.feed(synthetic("p1", argument="Stated working-age welfare costs £180bn a year.", t=100),
+                  synthetic("p2", argument="Stated again that working-age welfare costs £180bn a year.", t=200))
+    assert _ledger(r2, "demo")["p2"]["state"] == "merged"
+    await r2.feed(synthetic("p1", argument="Stated working-age welfare costs £180bn a year.", t=100, member_id=2002, speaker="Other MP"))
+    led = _ledger(r2, "demo")
+    assert led["p2"]["state"] == "visible", led["p2"]
+    owners = {i: n["speaker_id"] for n in r2.mps("demo").values() for i in n["source_claim_ids"]}
+    assert owners == {"p1": "speaker:2002", "p2": "speaker:1001"}, owners
+    r.check()
+    r2.check()
 
 
 async def main() -> int:
