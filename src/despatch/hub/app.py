@@ -56,8 +56,7 @@ def create_app(hub: Hub | None = None) -> Starlette:
             return JSONResponse({"error": "since tiene que ser un número"}, status_code=400)
         sub = hub.subscribe(types, q.get("session") or None)
         # Primero lo pendiente desde `since`, luego en directo; `last` evita duplicados.
-        backlog = hub.since(since, sub) if since is not None else []
-        last = backlog[-1][0] if backlog else (since if since is not None else hub.seq)
+        backlog, last = hub.resume(since, sub)
 
         async def events():
             try:
