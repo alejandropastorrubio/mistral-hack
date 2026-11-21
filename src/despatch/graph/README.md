@@ -1,0 +1,55 @@
+# Block 3 · Live graph
+
+A neutral live map of the debate:
+
+```
+Topic ─► Subtopic ─► MP card (name, party, photo, 1–4 summary bullets)
+```
+
+- **Input:** per-person speech chunks (README `turn` shape). Block 3 derives the topics, subtopics and neutral, evidence-backed points itself. The legacy `claim` input still works with `--inputs claims`.
+- Contributions are internal source material. They are never shown as their own level.
+- Visible connections only express membership.
+- Live mode never shows stance, for/against labels, verdicts, comparisons, votes or relations between arguments, and never computes them.
+
+The output envelope (`graph.patch`) follows README §3. What changed in the output content, and everything Blocks 2 and 4 need, is in **[INTEGRATION.md](INTEGRATION.md)**.
+
+## Run (all commands verified)
+```bash
+uv sync --no-install-package pyaudio
+```
+(`pyaudio` needs PortAudio, which only the voice rehearsal uses. After `brew install portaudio`, a plain `uv sync` works.)
+
+```bash
+uv run python -m despatch.graph.selftest
+```
+
+```bash
+uv run python -m despatch.graph --in fixtures/turns_pmqs_2026-11-18.jsonl --snapshot /tmp/graph_snapshot.json
+```
+
+```bash
+cat fixtures/claims_example.jsonl fixtures/checks_example.jsonl | uv run python -m despatch.graph --inputs claims --in -
+```
+
+- Patches go to stdout and diagnostics to stderr.
+- `--provider auto` uses Mistral (extraction and summaries) when `MISTRAL_API_KEY` is set. Otherwise it uses the no-model fallback: chunks go to "Unsorted speech" as verbatim excerpts, and claims go to "General discussion". Set the model with `DESPATCH_GRAPH_MODEL` (default `mistral-large-4`).
+- Hub mode is `--hub [URL]`. It is written but has **not been run against a real hub**.
+
+The sample output in [demo/](demo/) was generated from the fixtures with no model (`turns_*` from the 83 real turns, `claims_*` from the claim fixture).
+
+## Files
+| File | Role |
+|---|---|
+| `models.py` | `claim` input model, collision-safe IDs, speaker identity |
+| `extraction.py` | Chunk input model, structured extraction (`MistralExtractor`, `FallbackExtractor`), evidence validation |
+| `taxonomy.py` | Topic and subtopic IDs owned by the application: reconciliation and caps |
+| `chunks.py` | Chunk pipeline: queue, stale checks, replacing contributions, re-attribution |
+| `summarizers.py` | Subtopic placement and summaries: `FallbackSummarizer`, `MistralSummarizer` |
+| `engine.py` | `LiveGraph`: state per session, background refinement, diff patches, snapshot, narration |
+| `reducer.py` | Reference reducer for consumers |
+| `render.py` | Cytoscape element mapping example for Block 4 |
+| `hub.py` | SSE parser and hub adapter |
+| `__main__.py` | Command-line interface |
+| `selftest.py` | 24 offline checks |
+| `INTEGRATION.md` | Contracts, renderer and design handoff, proposed README diff |
+| `PROMPT.md` | The implementation prompt this module follows |
