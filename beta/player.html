@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Despatch | Theresa May · Brexit withdrawal agreement</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2eb;color:#182920;font:16px/1.45 "Source Sans 3",system-ui,sans-serif}main{max-width:1240px;margin:auto;padding:20px clamp(16px,4vw,58px)}header{border-bottom:2px solid #224c34;padding-bottom:12px;display:flex;align-items:baseline;justify-content:space-between;color:#254d37}header b{font:700 26px Georgia}header span,small{font-size:13px}h1{font:normal clamp(32px,4vw,54px)/1.05 Georgia;margin:8px 0 25px}.layout{display:grid;grid-template-columns:1.25fr 1fr;gap:26px;align-items:start}video{width:100%;display:block;background:#101a14}aside{background:white;padding:0 20px 15px;border-top:4px solid #315d43;max-height:620px;overflow:auto}h2{font:normal 26px Georgia}article{border-top:1px solid #d4d9d2;padding:14px 0}h3{margin:3px 0 10px;font:normal 22px Georgia}details{margin:7px 0}summary,button,select{cursor:pointer}blockquote{margin:6px 0;padding-left:12px;border-left:2px solid #acc0af;color:#34483c}.caption{min-height:95px;background:#172b20;color:white;padding:14px 18px}.meta{color:#506858}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}button,select{color:#193b27;background:white;border:1px solid #839888;border-radius:4px;padding:7px;font:inherit}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #398453}@media(max-width:760px){.layout{grid-template-columns:1fr}aside{max-height:none}}
+</style>
+<main><header><b>Despatch</b><span>Commons playback beta</span></header>
+<p class="meta">House of Commons · 15 January 2019</p><h1>Theresa May · Brexit withdrawal agreement</h1>
+<div class="layout"><section aria-label="Debate recording"><video id="video" controls playsinline preload="auto" src="brexit_vote.mp4"></video>
+<div class="caption"><b id="speaker">House of Commons</b><div id="caption"></div></div>
+<div class="controls"><label>Analysis <select id="mode"><option value="saved">Recorded results</option><option value="live" disabled>Live Mistral</option></select></label><button id="exchange">Play analysed exchange</button><button id="jump">Jump to next turn ending</button></div>
+<small id="note"></small></section><aside><h2>Completed turns</h2><p id="empty">Five turns are annotated from 07:52 to 11:17. The first result appears at 08:15.9.</p><div id="feed"></div></aside></div></main>
+<script>
+const turns=__TURNS__;
+const $=id=>document.getElementById(id);
+const video=$('video'), mode=$('mode');
+const live=new Map();
+const served=location.hostname==='127.0.0.1' && location.protocol==='http:';
+mode.options[1].disabled=!served;
+if(served) mode.value='live';
+const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function node(tag,text,parent){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function request(i){
+  live.set(i,{state:'pending'});
+  fetch('/analyse/'+i,{method:'POST'}).then(r=>{if(!r.ok)throw Error();return r.json()})
+    .then(claims=>live.set(i,{claims})).catch(()=>live.set(i,{state:'error'})).finally(()=>{lastFeed='';sync()});
+}
+let lastFeed='';
+function sync(){
+  const t=video.currentTime, active=turns.find(x=>x.t_start<=t && t<x.t_end);
+  $('speaker').textContent=active?.speaker || 'House of Commons';
+  $('caption').textContent=active?.captions.find(([a,b])=>a<=t && t<b)?.[2] || '';
+  const n=turns.filter(x=>x.t_end<=t).length;
+  $('jump').disabled=n===turns.length;
+  const key=mode.value+n;
+  if(key===lastFeed)return;
+  lastFeed=key;
+  const feed=$('feed'); feed.replaceChildren(); $('empty').hidden=n>0;
+  for(let i=n-1;i>=0;i--){
+    const turn=turns[i], card=node('article','',feed);
+    node('small',stamp(turn.t_end)+' · Turn complete',card);
+    node('h3',turn.speaker,card);
+    if(mode.value==='live' && !live.has(i)) request(i);
+    const result=mode.value==='live'?live.get(i):turn;
+    if(result.state==='pending'){node('p','Analysing this turn…',card);continue}
+    if(result.state==='error'){node('p','Mistral could not complete this turn.',card);
+      node('button','Retry analysis',card).onclick=()=>{live.delete(i);lastFeed='';sync()};continue}
+    if(!result.claims.length)node('p','No substantive argument extracted.',card);
+    for(const c of result.claims){
+      node('small',c.topic+' · '+c.stance,card);node('p',c.argument,card);
+      if(c.quote || c.context.length){const detail=node('details','',card);node('summary','Evidence and context',detail);
+        if(c.quote)node('blockquote',c.quote,detail);
+        for(const item of c.context)node('p',item.term+' — '+item.explanation,detail)}
+    }
+  }
+}
+function updateMode(){
+  $('note').textContent=mode.value==='live'?'Mistral receives each completed turn during playback. Seeking forward also analyses skipped turns.':'Saved Mistral analysis appears at each turn ending. Captions follow the recorded Voxtral transcript.';
+  sync();
+}
+$('exchange').onclick=()=>{video.currentTime=turns[0].t_start;video.play()};
+$('jump').onclick=()=>{const next=turns.find(x=>x.t_end>video.currentTime);if(next)video.currentTime=next.t_end+.02};
+mode.onchange=updateMode;
+for(const event of ['loadedmetadata','timeupdate','seeked','ended'])video.addEventListener(event,sync);
+updateMode();
+</script></html>
