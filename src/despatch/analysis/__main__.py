@@ -2,7 +2,8 @@
 
     uv run python -m despatch.analysis fixtures/turns_pmqs_2026-11-18.jsonl --from 380 --to 560
 
-Salida: .jsonl (un claim por línea, como los fixtures) o .json (un array).
+Salida: .jsonl (un evento por línea, como los fixtures) o .json (un array). Son claims y,
+si el fichero trae dos pasadas de un turno y la segunda tiene menos ideas, claim.retract.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from dotenv import find_dotenv, load_dotenv
 
 from .analyzer import analyse_turns, should_analyse
 from .llm import DEFAULT_MODEL, DEFAULT_REASONING
+from .models import Claim, ClaimRetract
 
 
 def main() -> None:
@@ -49,28 +51,34 @@ def main() -> None:
     todo = sum(should_analyse(t) for t in in_range)
     print(f"{len(in_range)} turnos en rango, {todo} con contenido · {args.model} · backend {args.backend}")
 
-    def on_claims(turn, claims, secs):
-        if should_analyse(turn):
-            print(f"  {turn['id']} {turn['speaker'][:20]:20} {secs:5.1f}s → {len(claims)} claims", flush=True)
+    def on_claims(turn, events, secs):
+        n_retract = sum(isinstance(e, ClaimRetract) for e in events)
+        if should_analyse(turn) or n_retract:
+            extra = f" · {n_retract} retract" if n_retract else ""
+            print(f"  {turn['id']} {turn['speaker'][:20]:20} {secs:5.1f}s → "
+                  f"{len(events) - n_retract} claims{extra}", flush=True)
 
     kwargs = dict(model=args.model, backend=args.backend, lang=args.lang, reasoning=args.reasoning)
     if args.briefing:
         kwargs["briefing"] = args.briefing.read_text()
 
     t0 = time.perf_counter()
-    claims = asyncio.run(analyse_turns(in_range, session=session, concurrency=args.concurrency,
+    events = asyncio.run(analyse_turns(in_range, session=session, concurrency=args.concurrency,
                                        on_claims=on_claims, history=history, **kwargs))
     elapsed = time.perf_counter() - t0
 
     out = args.out or Path("_local/analysis") / f"claims_{session}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
-    rows = [c.model_dump() for c in claims]
+    rows = [e.model_dump() for e in events]  # claims y, si un turno se repite, claim.retract
     if out.suffix == ".json":
         out.write_text(json.dumps(rows, ensure_ascii=False, indent=2))
     else:
         out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    claims = [e for e in events if isinstance(e, Claim)]
     n_ctx = sum(len(c.context) for c in claims)
-    print(f"{len(claims)} claims · {n_ctx} notas de contexto · {elapsed:.1f}s → {out}")
+    n_retract = len(events) - len(claims)
+    extra = f" · {n_retract} retract" if n_retract else ""
+    print(f"{len(claims)} claims{extra} · {n_ctx} notas de contexto · {elapsed:.1f}s → {out}")
 
 
 if __name__ == "__main__":

@@ -72,7 +72,11 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 - **Un `turn` es la intervención completa de un orador**: se cierra al cambiar de orador y se publica en orden. El bloque 2 trocea cada turno en ideas; si llegan frases sueltas, las ideas salen rotas.
 - Para el bloque 2 son imprescindibles `id`, `speaker`, `t_start`, `t_end` y `text`. `party` y `member_id` pueden ser `null` si el orador no está identificado (`"speaker":"Unknown (speaker_N)"`).
 - La presidencia va como `"speaker":"Mr Speaker"`, `"Madam Deputy Speaker"`, etc., o con `"party":"Speaker"`. El bloque 2 no la analiza.
-- El bloque 2 analiza la primera versión que le llega de cada turno. Si después llega un `pass:2` casi idéntico, no genera claims nuevos. Si el texto cambia de verdad, lo vuelve a analizar.
+- El bloque 2 analiza la primera versión que le llega de cada turno. Si después llega un `pass:2`:
+  - **Texto casi idéntico y mismo orador:** no publica nada.
+  - **Texto casi idéntico y otro orador** (p. ej. un `Unknown (speaker_N)` ya identificado): republica los mismos claims con el orador corregido, sin volver a llamar al LLM.
+  - **Texto distinto:** lo vuelve a analizar.
+  - En los tres casos, si un claim anterior ya no sale, publica un `claim.retract`.
 
 ### `claim`: sale de [2], lo consumen [3] y [4]
 ```json
@@ -87,7 +91,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
              "explanation":"A large rebellion of Labour MPs against the Starmer government's welfare cuts in June-July 2025..."}]}
 ```
 - **Cada turno produce una lista de 0 a n claims, uno por idea.** Los turnos de puro ritual (pésames, "Prime Minister.") no producen ninguno.
-- `id` tiene el formato `c_<nº de turno>_<n>`: `c_0011_5` es la 5.ª idea del turno `t_0011`. Es determinista: si se re-analiza un turno, los claims salen con los mismos `id` y **reemplazan** a los anteriores. Tratadlo como un string opaco (los fixtures de ejemplo usan `c_0001`). Limitación: si al re-analizar salen menos ideas, los `id` sobrantes no se borran.
+- `id` tiene el formato `c_<nº de turno>_<n>`: `c_0011_5` es la 5.ª idea del turno `t_0011`. Es determinista: si se re-analiza un turno, los claims salen con los mismos `id` y **reemplazan** a los anteriores. Tratadlo como un string opaco (los fixtures de ejemplo usan `c_0001`). Si al re-analizar salen menos ideas, los `id` sobrantes se retiran con un `claim.retract` (abajo).
 - `argument` es una frase neutral que **informa de lo que dijo** el orador. No lleva sujeto, porque el nombre va al lado, y empieza por un verbo de atribución en pasado ("Said…", "Asked…", "Stated…", "Announced…"). Nunca lo presenta como un hecho ni usa verbos que juzguen ("Claimed", "Accused"…); la postura va en `stance`. El bloque 3 la puede usar tal cual como viñeta bajo el nombre del orador.
 - `topic_id` es un *slug* estable (`welfare`, `housing`, `nhs`…). El bloque [2] lo normaliza contra la lista de temas de la sesión.
 - `checkable` indica si hay algo verificable (cifra, hecho, votación). Si es `false`, el bloque 4 no lo contrasta.
@@ -101,6 +105,15 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
   - `confidence`: `high|medium|low`. Sugerencia para el dashboard: destacar `high` y mostrar `medium`/`low` como "contexto sin verificar".
   - **No es un fact-check:** explica *qué es* algo, no si el claim es verdad. Eso es el `check` del bloque 4.
   - Los cargos y hechos recientes salen del briefing de sesión (`src/despatch/analysis/briefings/<session>.md`), que hay que actualizar antes de cada sesión.
+
+### `claim.retract`: sale de [2], lo consumen [3] y [4]
+```json
+{"type":"claim.retract","id":"c_0041_2","session":"2026-11-18-pmqs","turn_id":"t_0041"}
+```
+- Retira un claim publicado antes. Sale cuando un turno re-analizado ya no produce ese `id`, porque ahora tiene menos ideas o ya no tiene contenido (p. ej. el `pass:2` revela que hablaba el Speaker).
+- Va **después** de los claims nuevos del mismo turno, así que basta con aplicarlos en orden.
+- **Bloque 3:** quita el claim de su tarjeta y borra lo que quede vacío (ya implementado). **Bloque 4:** olvidad su `check` y no lo mostréis.
+- `turn_id` es informativo; para retirar basta con `session` + `id`.
 
 ### `check`: sale de [4] (fact-check), lo consumen [3] y [4] (dashboard)
 ```json
@@ -164,6 +177,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
   5. Marcar `checkable` (hay cifra, hecho o votación verificable) para que el bloque 4 no gaste tiempo en opiniones.
   6. Latencia: publicar cada claim en cuanto sale, sin esperar al resto del turno.
 - **Hecho cuando:** con `fixtures/turns_*.jsonl` de entrada, saca del tramo de welfare claims equivalentes a `fixtures/claims_example.jsonl`.
+- **Correcciones:** cuando llega otra pasada de un turno, el bloque 2 republica sus claims con el orador corregido o los retira con `claim.retract`. `uv run python -m despatch.analysis.selftest` lo comprueba sin gastar API.
 - **Mistral:** Le Chonk (`mistral-large-4`) / Small 4, **Agents SDK** (agente extractor con structured output), *(opcional)* Moderation para filtrar.
 
 ### Bloque 3 · Grafo de ideas → `graph.patch`
