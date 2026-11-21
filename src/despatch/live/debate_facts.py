@@ -54,6 +54,11 @@ FACTS = [
       "conclusion": "Correct: the September 2022 unfunded tax cuts pushed mortgage rates up sharply.",
       "summary": "The Bank of England reported that the market turmoil after the September 2022 fiscal statement "
                  "drove up mortgage rates and led lenders to withdraw products."}),
+    ([r"corporation", r"(\bten\b|\b10 ?(%|per))"],
+     {"status": "contradicted", "sources": [CT],
+      "conclusion": "False: the main rate of Corporation Tax is 25%, not 10%.",
+      "summary": "Since April 2023 the main rate of Corporation Tax is 25% for companies with profits over £250,000; "
+                 "the small profits rate is 19%. No rate is 10%."}),
     ([r"(twenty-?five|25)", r"(profit|corporation)"],
      {"status": "supported", "sources": [CT],
       "conclusion": "Correct: the main rate of Corporation Tax is 25%.",
