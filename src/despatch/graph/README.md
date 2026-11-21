@@ -46,6 +46,16 @@ uv run --no-sync python -m despatch.graph.e2e
 ```
 (End-to-end trace over a synthetic 13-scenario fixture. Add `--provider mistral` to run the semantic checks on the real model.)
 
+```bash
+uv run --no-sync python -m despatch.graph.live_demo
+```
+(Watch the graph being built live: turns arrive at their audio timing, sped up 20×, and each new topic, subtopic and card, or each update, is printed as it happens. Without a model it uses the scripted test extractor on the synthetic turns. Add `--provider mistral --in fixtures/turns_pmqs_2026-11-18.jsonl` for the real session.)
+
+```bash
+uv run --no-sync python -m despatch.graph.review
+```
+(Replay all 83 real turns and write `demo/review_sheet.md`, a manual review sample with deterministic checks. Semantic results stay PENDING without `--provider mistral`.)
+
 - Patches go to stdout and diagnostics to stderr.
 - `--provider auto` uses Mistral (extraction and summaries) when `MISTRAL_API_KEY` is set. Otherwise it uses the no-model fallback: chunks go to "Unsorted speech" as verbatim excerpts, and claims go to "General discussion". Set the model with `DESPATCH_GRAPH_MODEL` (default `mistral-medium-latest`, which Block 2 measured at about 3–6 s per intervention; `mistral-large-4` took about 100 s, far over the 30 s timeout).
 - Hub mode is `--hub [URL]`. It is written but has **not been run against a real hub**.
@@ -65,7 +75,10 @@ The sample output in [demo/](demo/) was generated from the fixtures with no mode
 | `render.py` | Cytoscape element mapping example for Block 4 |
 | `hub.py` | SSE parser and hub adapter |
 | `__main__.py` | Command-line interface |
-| `selftest.py` | 39 offline checks, including the correctness pack |
+| `fidelity.py` | Source-fidelity heuristics for figures (units, period, forecast, %/pp, scope, self-corrections) |
+| `live_demo.py` | Terminal replay showing the graph being built turn by turn |
+| `review.py` | Full-transcript replay and manual review sheet |
+| `selftest.py` | 49 offline checks, including the correctness pack, context, membership, ledger and fidelity |
 | `e2e.py` | End-to-end trace over `demo/e2e_synthetic_turns.jsonl`, with plumbing and semantic results |
 | `INTEGRATION.md` | Contracts, renderer and design handoff, proposed README diff |
 | `PROMPT.md` | The implementation prompt this module follows |

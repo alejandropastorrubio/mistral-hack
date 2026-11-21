@@ -7,8 +7,14 @@ Policy
   name a party/person/position, or fail the neutrality heuristic. A missing or
   rejected topic goes to the honest holding group "Unsorted speech" (unclassified),
   never to a substantive category.
-- A new label matching an existing label or alias (slug or word overlap within the
-  same parent) reuses that entry and is recorded as an alias.
+- A new label matching an existing label or alias within the same parent reuses that
+  entry and is recorded as an alias. Matching compares the DISTINCTIVE words (the
+  referent: "Warm Homes", "affordable homes") and the GENERIC words (the aspect:
+  "funding", "delivery") separately, so "Affordable homes programme funding" and
+  "Social homes programme funding" never merge on their shared generic words.
+- A subtopic label made only of generic words ("Funding") is prefixed with the
+  referent the speaker named ("Warm Homes Plan funding"), so two programmes cannot
+  share one generic subtopic. Without a named referent it stays generic.
 - Caps: beyond `max_topics` new subjects go to "Other topics"; beyond `max_subtopics`
   per topic to "Other discussion". Caps never drop source content.
 - Canonical key = slug of the first accepted label. Keys never change and are
@@ -29,6 +35,12 @@ OTHER_TOPICS_LABEL = "Other topics"
 UNSORTED, OTHER_TOPICS = slug(UNSORTED_LABEL), slug(OTHER_TOPICS_LABEL)
 GENERAL, OTHER_SUB = slug(GENERAL_LABEL), slug(OTHER_LABEL)
 _STOP = {"and", "or", "of", "the", "a", "an", "on", "for", "in", "to", "with", "about"}
+GENERIC = {"funding", "fund", "funds", "cost", "costs", "spending", "spend", "budget", "budgets",
+           "plan", "plans", "policy", "policies", "programme", "programmes", "program", "scheme",
+           "schemes", "project", "projects", "delivery", "timeline", "timetable", "timing",
+           "question", "questions", "issue", "issues", "proposal", "proposals", "reform", "reforms",
+           "review", "update", "progress", "investment", "money", "finance", "financing", "target",
+           "targets", "impact", "implementation", "rollout", "strategy", "measures", "plan"}
 _BROAD = {"government policy", "government", "policy", "politics", "general", "general discussion",
           "other", "misc", "miscellaneous", "various", "debate", "questions", "pmqs",
           "prime minister's questions", "prime ministers questions", "parliament", "house of commons"}
@@ -42,9 +54,26 @@ def _tokens(label: str) -> set[str]:
     return {w for w in slug(label).split("-") if w and w not in _STOP}
 
 
+def _jaccard(x: set[str], y: set[str]) -> float:
+    return len(x & y) / len(x | y) if x | y else 1.0
+
+
 def _similar(a: str, b: str) -> bool:
+    """Same subject: distinctive words overlap >= 0.6 AND generic (aspect) words >= 0.5."""
     ta, tb = _tokens(a), _tokens(b)
-    return bool(ta and tb) and (ta == tb or len(ta & tb) / len(ta | tb) >= 0.6)
+    if not ta or not tb:
+        return False
+    da, db = ta - GENERIC, tb - GENERIC
+    if not da and not db:
+        return ta == tb                       # both purely generic: only an exact match
+    if not da or not db:
+        return False
+    return _jaccard(da, db) >= 0.6 and _jaccard(ta & GENERIC, tb & GENERIC) >= 0.5
+
+
+def is_generic(label: str) -> bool:
+    toks = _tokens(label)
+    return bool(toks) and toks <= GENERIC
 
 
 def name_tokens(*names: str | None) -> set[str]:
@@ -117,11 +146,14 @@ class Taxonomy:
         return key, label
 
     def subtopic(self, topic_key: str, sub_id: str | None, new_label: str | None,
-                 forbidden: set[str] = frozenset()) -> tuple[str, str]:
+                 forbidden: set[str] = frozenset(), referent: str | None = None) -> tuple[str, str]:
         subs = self.subtopics.setdefault(topic_key, {})
         if sub_id and sub_id in subs:   # only IDs under this parent are valid
             return sub_id, subs[sub_id]
         label = self._clean(new_label, 8, forbidden)
+        ref = self._clean(referent, 6, forbidden) if referent else None
+        if label and ref and is_generic(label):
+            label = self._clean(f"{ref} {label.lower()}", 10, forbidden) or label
         if label is None or topic_key == UNSORTED:
             subs.setdefault(GENERAL, GENERAL_LABEL)
             return GENERAL, subs[GENERAL]

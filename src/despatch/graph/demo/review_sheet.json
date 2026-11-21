@@ -1,0 +1,772 @@
+{
+  "provider": "fallback",
+  "inputs": "chunks",
+  "semantic_evaluation": "PENDING: no live model run (MISTRAL_API_KEY not set). Nothing semantic is passed.",
+  "counts": {
+    "turns": 83,
+    "topics": 1,
+    "subtopics": 1,
+    "cards": 23,
+    "contributions": 65,
+    "ledger_states": {
+      "non_substantive": 13,
+      "processed": 70
+    }
+  },
+  "pending_or_failed": [],
+  "no_contributions": [
+    {
+      "chunk_id": "t_0000",
+      "version": "ece400723fb2",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "We now come to Prime Minister's questions.",
+        "Tim Farron."
+      ]
+    },
+    {
+      "chunk_id": "t_0001",
+      "version": "bf9410066e74",
+      "state": "non_substantive",
+      "reason": "procedural: ritual or courtesy only",
+      "review": false,
+      "dropped": [],
+      "unassigned": []
+    },
+    {
+      "chunk_id": "t_0007",
+      "version": "1b9cd907a24c",
+      "state": "processed",
+      "reason": "no model configured: the chair's speech is not excerpted",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Can we be not the leader of the opposition?"
+      ]
+    },
+    {
+      "chunk_id": "t_0009",
+      "version": "4bfbc8e83733",
+      "state": "non_substantive",
+      "reason": "procedural: ritual or courtesy only",
+      "review": false,
+      "dropped": [],
+      "unassigned": []
+    },
+    {
+      "chunk_id": "t_0024",
+      "version": "9c6df76b3d7c",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Sir Ed Davey, leader of the Liberal Democrats."
+      ]
+    },
+    {
+      "chunk_id": "t_0036",
+      "version": "ab64d79160f7",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Sarah Smith."
+      ]
+    },
+    {
+      "chunk_id": "t_0045",
+      "version": "2512884706f5",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "So, we will have a time."
+      ]
+    },
+    {
+      "chunk_id": "t_0050",
+      "version": "bbdc46ad3a5c",
+      "state": "non_substantive",
+      "reason": "procedural: ritual or courtesy only",
+      "review": false,
+      "dropped": [],
+      "unassigned": []
+    },
+    {
+      "chunk_id": "t_0053",
+      "version": "e3f3c13320da",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "George."
+      ]
+    },
+    {
+      "chunk_id": "t_0068",
+      "version": "4c752c221417",
+      "state": "processed",
+      "reason": "no model configured: the chair's speech is not excerpted",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Alistair McDonald, final question.",
+        "Olympian Beth Dobbin recently wrote to the Prime Minister about the devastating impact that ME has had on her.",
+        "Hundreds of thousands of people across the UK live with the heartbreaking effects of ME.",
+        "Many left bed-bound, many more left unable to live any semblance of a normal life.",
+        "But it is an illness that has been overlooked and under-invested in for far too long.",
+        "So will the Government back Beth's call for more research funding and take further action to ensure those suffering with ME get the treatment and support that they need?"
+      ]
+    },
+    {
+      "chunk_id": "t_0070",
+      "version": "39868ac17a2d",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "That completes Prime Minister's questions."
+      ]
+    },
+    {
+      "chunk_id": "t_0071",
+      "version": "0a1c21eef4f4",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Point of order, Sir Julian Lewis."
+      ]
+    },
+    {
+      "chunk_id": "t_0073",
+      "version": "a4c1781f9a2a",
+      "state": "processed",
+      "reason": "no model configured: the chair's speech is not excerpted",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Can I first of all say I have received no notification of a statement from ministers.",
+        "I'm sure the Treasury bench has picked up on what has been mentioned.",
+        "What I would say is the member has been here a very long time.",
+        "I don't think this is the last we'll hear from him, and I know those avenues will be pursued.",
+        "The carpet will be worn out with him knocking on the door to make sure that this will come forward.",
+        "But I'm sure that the government will have heard it.",
+        "Right, let us move on."
+      ]
+    },
+    {
+      "chunk_id": "t_0074",
+      "version": "2be7514bfd80",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "We start with presentation of bills.",
+        "Adam Thompson."
+      ]
+    },
+    {
+      "chunk_id": "t_0076",
+      "version": "db57c9525fc6",
+      "state": "processed",
+      "reason": "no model configured: the chair's speech is not excerpted",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Second reading what day?",
+        "Friday 27th November 2020.",
+        "Friday 27th November.",
+        "Presentation of Bill.",
+        "Leila Brown.",
+        "That was quick."
+      ]
+    },
+    {
+      "chunk_id": "t_0078",
+      "version": "349639abd2ea",
+      "state": "processed",
+      "reason": "no model configured: the chair's speech is not excerpted",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Second reading what day?"
+      ]
+    },
+    {
+      "chunk_id": "t_0080",
+      "version": "c29b56abcd64",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "Friday 19th March 2027."
+      ]
+    },
+    {
+      "chunk_id": "t_0081",
+      "version": "6b2ffeee927a",
+      "state": "non_substantive",
+      "reason": "procedural: chair calling a member or keeping order",
+      "review": false,
+      "dropped": [],
+      "unassigned": [
+        "We now come to the ten-minute rule motion, Park Homes.",
+        "Tom Hayes."
+      ]
+    }
+  ],
+  "invariant_errors": [],
+  "fidelity_flags": [],
+  "near_duplicate_categories": {
+    "topics": [],
+    "subtopics": []
+  },
+  "samples": [
+    {
+      "why": "short follow-up",
+      "turn_id": "t_0075",
+      "speaker": "Andy Burnham",
+      "t_start": 2995.1,
+      "outside_tuning_window": true,
+      "words": 4,
+      "text": "Powers of Attorney Bill.",
+      "ledger": [
+        {
+          "chunk_id": "t_0075",
+          "version": "208d74d5f8e1",
+          "pass": 2,
+          "state": "processed",
+          "reason": "no model configured: 1 verbatim excerpt(s)",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [
+            "t_0075@208d74d5f8e1#0"
+          ],
+          "review": false,
+          "words": 4
+        }
+      ],
+      "contributions": [
+        {
+          "point": "Said: \"Powers of Attorney Bill.\"",
+          "evidence": "Powers of Attorney Bill.",
+          "topic_id": "unsorted-speech",
+          "subtopic_id": "general-discussion",
+          "basis": "claim",
+          "assignment": "uncertain",
+          "referent": null,
+          "mp_node_id": "mp:unsorted-speech/general-discussion/1427"
+        }
+      ],
+      "diagnostics": {
+        "version": "208d74d5f8e1",
+        "pass": 2,
+        "source": "fallback",
+        "contributions": [
+          "t_0075@208d74d5f8e1#0"
+        ],
+        "dropped": [],
+        "unassigned": [],
+        "uncertain": [
+          {
+            "point": "Said: \"Powers of Attorney Bill.\"",
+            "proposed_topic": null,
+            "proposed_subtopic": null
+          }
+        ]
+      }
+    },
+    {
+      "why": "short follow-up",
+      "turn_id": "t_0079",
+      "speaker": "Kemi Badenoch",
+      "t_start": 3015.7,
+      "outside_tuning_window": true,
+      "words": 4,
+      "text": "Friday 19th March 2027.",
+      "ledger": [
+        {
+          "chunk_id": "t_0079",
+          "version": "c29b56abcd64",
+          "pass": 2,
+          "state": "processed",
+          "reason": "no model configured: 1 verbatim excerpt(s)",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [
+            "t_0079@c29b56abcd64#0"
+          ],
+          "review": false,
+          "words": 4
+        }
+      ],
+      "contributions": [
+        {
+          "point": "Said: \"Friday 19th March 2027.\"",
+          "evidence": "Friday 19th March 2027.",
+          "topic_id": "unsorted-speech",
+          "subtopic_id": "general-discussion",
+          "basis": "claim",
+          "assignment": "uncertain",
+          "referent": null,
+          "mp_node_id": "mp:unsorted-speech/general-discussion/4597"
+        }
+      ],
+      "diagnostics": {
+        "version": "c29b56abcd64",
+        "pass": 2,
+        "source": "fallback",
+        "contributions": [
+          "t_0079@c29b56abcd64#0"
+        ],
+        "dropped": [],
+        "unassigned": [],
+        "uncertain": [
+          {
+            "point": "Said: \"Friday 19th March 2027.\"",
+            "proposed_topic": null,
+            "proposed_subtopic": null
+          }
+        ]
+      }
+    },
+    {
+      "why": "short follow-up",
+      "turn_id": "t_0077",
+      "speaker": "Andy Burnham",
+      "t_start": 3011.4,
+      "outside_tuning_window": true,
+      "words": 5,
+      "text": "Future Generations Policy Impact Bill.",
+      "ledger": [
+        {
+          "chunk_id": "t_0077",
+          "version": "fc1550dca082",
+          "pass": 2,
+          "state": "processed",
+          "reason": "no model configured: 1 verbatim excerpt(s)",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [
+            "t_0077@fc1550dca082#0"
+          ],
+          "review": false,
+          "words": 5
+        }
+      ],
+      "contributions": [
+        {
+          "point": "Said: \"Future Generations Policy Impact Bill.\"",
+          "evidence": "Future Generations Policy Impact Bill.",
+          "topic_id": "unsorted-speech",
+          "subtopic_id": "general-discussion",
+          "basis": "claim",
+          "assignment": "uncertain",
+          "referent": null,
+          "mp_node_id": "mp:unsorted-speech/general-discussion/1427"
+        }
+      ],
+      "diagnostics": {
+        "version": "fc1550dca082",
+        "pass": 2,
+        "source": "fallback",
+        "contributions": [
+          "t_0077@fc1550dca082#0"
+        ],
+        "dropped": [],
+        "unassigned": [],
+        "uncertain": [
+          {
+            "point": "Said: \"Future Generations Policy Impact Bill.\"",
+            "proposed_topic": null,
+            "proposed_subtopic": null
+          }
+        ]
+      }
+    },
+    {
+      "why": "long intervention",
+      "turn_id": "t_0016",
+      "speaker": "Kemi Badenoch",
+      "t_start": 777.1,
+      "outside_tuning_window": true,
+      "words": 278,
+      "text": "Mr Speaker, I'm going to cut through all this waffle. He says that he wants to give... And he says that he wants to give... He says that he wants to give young people a better life. All he is offering them is false hope, because none of the things he is saying are going to work. He keeps talking about all of the government schemes that they've got. The Youth Guarantee Scheme is a complete and total failure. Everyone out there knows it. They destroy jobs, they kill businesses, and then they offer the businesses a little money to give young people work placements. It makes no sense at all. We are not offering them false hope. We are the ones who are offering them a better plan. Yesterday, Mr Speaker, I spoke to a cafe owner in Waterloo. He said to me, I can't believe the government thinks I'm not a working person because I employ people. I asked the Prime Minister earlier to clear up the confusion about who would lose out. He couldn't do so. Let me tell him who is really losing out. It is people like that man, every single hard-working taxpayer out there struggling with the cost of living, who is going to have to pay higher taxes because of Labour's welfare bill. He didn't blame the last government, Mr Speaker. He blamed this government. Since Labour came into office, the cost of hiring a young person has gone up by almost £5,000 under them. The best thing the Prime Minister could do to solve this crisis is to cut the jobs tax for young people. Why wouldn't he do it?",
+      "ledger": [
+        {
+          "chunk_id": "t_0016",
+          "version": "d858fa0c105a",
+          "pass": 2,
+          "state": "processed",
+          "reason": "no model configured: 1 verbatim excerpt(s)",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [
+            "t_0016@d858fa0c105a#0"
+          ],
+          "review": false,
+          "words": 278
+        }
+      ],
+      "contributions": [
+        {
+          "point": "Said: \"I'm going to cut through all this waffle.\"",
+          "evidence": "I'm going to cut through all this waffle.",
+          "topic_id": "unsorted-speech",
+          "subtopic_id": "general-discussion",
+          "basis": "claim",
+          "assignment": "uncertain",
+          "referent": null,
+          "mp_node_id": "mp:unsorted-speech/general-discussion/4597"
+        }
+      ],
+      "diagnostics": {
+        "version": "d858fa0c105a",
+        "pass": 2,
+        "source": "fallback",
+        "contributions": [
+          "t_0016@d858fa0c105a#0"
+        ],
+        "dropped": [],
+        "unassigned": [
+          "He says that he wants to give...",
+          "And he says that he wants to give...",
+          "He says that he wants to give young people a better life.",
+          "All he is offering them is false hope, because none of the things he is saying are going to work.",
+          "He keeps talking about all of the government schemes that they've got.",
+          "The Youth Guarantee Scheme is a complete and total failure.",
+          "Everyone out there knows it.",
+          "They destroy jobs, they kill businesses, and then they offer the businesses a little money to give young people work placements.",
+          "It makes no sense at all.",
+          "We are not offering them false hope.",
+          "We are the ones who are offering them a better plan.",
+          "Yesterday, Mr Speaker, I spoke to a cafe owner in Waterloo.",
+          "He said to me, I can't believe the government thinks I'm not a working person because I employ people.",
+          "I asked the Prime Minister earlier to clear up the confusion about who would lose out.",
+          "He couldn't do so.",
+          "Let me tell him who is really losing out.",
+          "It is people like that man, every single hard-working taxpayer out there struggling with the cost of living, who is going to have to pay higher taxes because of Labour's welfare bill.",
+          "He didn't blame the last government, Mr Speaker.",
+          "He blamed this government.",
+          "Since Labour came into office, the cost of hiring a young person has gone up by almost £5,000 under them.",
+          "The best thing the Prime Minister could do to solve this crisis is to cut the jobs tax for young people.",
+          "Why wouldn't he do it?"
+        ],
+        "uncertain": [
+          {
+            "point": "Said: \"I'm going to cut through all this waffle.\"",
+            "proposed_topic": null,
+            "proposed_subtopic": null
+          }
+        ]
+      }
+    },
+    {
+      "why": "long intervention",
+      "turn_id": "t_0018",
+      "speaker": "Kemi Badenoch",
+      "t_start": 944.0,
+      "outside_tuning_window": true,
+      "words": 203,
+      "text": "Mr Speaker, I think he said the quiet part out loud when he said he'll consider it in the round. It'll probably take another ten years as well. They want to have reviews to consult, to create reports, and then they come here and say, oh, it's a landmark report. No, what it is is yet more kicking things into the long grass. We don't have ten years. We need to get jobs now. And the cheek of him to say that unemployment has gone down. He doesn't know why. It's because people have stopped looking for work. They can't get jobs, so they've moved into claiming benefits. They are no longer classified as unemployed. And that is because of this Labour government. Across Britain, Mr Speaker, we are watching a lost generation of young people going straight on to welfare because jobs are disappearing. There are nearly 200,000 fewer vacancies under this Labour government, and he's congratulating himself that unemployment has gone down. And then on Friday, the Prime Minister, as he said, will go to Brussels and sign up to 100,000 more young people coming to our country to compete for those jobs. Where are those jobs supposed to come from?",
+      "ledger": [
+        {
+          "chunk_id": "t_0018",
+          "version": "0da00d8b27a3",
+          "pass": 2,
+          "state": "processed",
+          "reason": "no model configured: 1 verbatim excerpt(s)",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [
+            "t_0018@0da00d8b27a3#0"
+          ],
+          "review": false,
+          "words": 203
+        }
+      ],
+      "contributions": [
+        {
+          "point": "Said: \"I think he said the quiet part out loud when he said he'll consider it in the round.\"",
+          "evidence": "I think he said the quiet part out loud when he said he'll consider it in the round.",
+          "topic_id": "unsorted-speech",
+          "subtopic_id": "general-discussion",
+          "basis": "claim",
+          "assignment": "uncertain",
+          "referent": null,
+          "mp_node_id": "mp:unsorted-speech/general-discussion/4597"
+        }
+      ],
+      "diagnostics": {
+        "version": "0da00d8b27a3",
+        "pass": 2,
+        "source": "fallback",
+        "contributions": [
+          "t_0018@0da00d8b27a3#0"
+        ],
+        "dropped": [],
+        "unassigned": [
+          "It'll probably take another ten years as well.",
+          "They want to have reviews to consult, to create reports, and then they come here and say, oh, it's a landmark report.",
+          "No, what it is is yet more kicking things into the long grass.",
+          "We don't have ten years.",
+          "We need to get jobs now.",
+          "And the cheek of him to say that unemployment has gone down.",
+          "He doesn't know why.",
+          "It's because people have stopped looking for work.",
+          "They can't get jobs, so they've moved into claiming benefits.",
+          "They are no longer classified as unemployed.",
+          "And that is because of this Labour government.",
+          "Across Britain, Mr Speaker, we are watching a lost generation of young people going straight on to welfare because jobs are disappearing.",
+          "There are nearly 200,000 fewer vacancies under this Labour government, and he's congratulating himself that unemployment has gone down.",
+          "And then on Friday, the Prime Minister, as he said, will go to Brussels and sign up to 100,000 more young people coming to our country to compete for those jobs.",
+          "Where are those jobs supposed to come from?"
+        ],
+        "uncertain": [
+          {
+            "point": "Said: \"I think he said the quiet part out loud when he said he'll consider it in the round.\"",
+            "proposed_topic": null,
+            "proposed_subtopic": null
+          }
+        ]
+      }
+    },
+    {
+      "why": "long intervention",
+      "turn_id": "t_0020",
+      "speaker": "Kemi Badenoch",
+      "t_start": 1095.7,
+      "outside_tuning_window": true,
+      "words": 195,
+      "text": "Mr Speaker, again, I'm just going to clear up some confusion for the Prime Minister. So he said, yes, I have to, I have to. He said we do need jobs that requires growth. No, the growth is created by the businesses who create the jobs. It is business that creates growth, not government. The growth comes after the jobs. It doesn't just happen. Mr Speaker, after all these years, Labour still don't understand that there is only one way to reduce youth unemployment, and that is to make it easier for firms to hire people. And all they have done is make it harder and harder for firms to hire people. The government is in a mess on welfare, because the same people who led the welfare rebellion against Keir Starmer are now in charge. The same people who think social security is more important than national security. So let's see how they're doing. Today we learn that energy bills are going up by 26%. Inflation is up. Interest rates are up. Young people aren't working. Isn't the truth, Mr Speaker, that it is the Labour Party and this Labour government that isn't working?",
+      "ledger": [
+        {
+          "chunk_id": "t_0020",
+          "version": "22322caf3d88",
+          "pass": 2,
+          "state": "processed",
+          "reason": "no model configured: 1 verbatim excerpt(s)",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [
+            "t_0020@22322caf3d88#0"
+          ],
+          "review": false,
+          "words": 195
+        }
+      ],
+      "contributions": [
+        {
+          "point": "Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\"",
+          "evidence": "again, I'm just going to clear up some confusion for the Prime Minister.",
+          "topic_id": "unsorted-speech",
+          "subtopic_id": "general-discussion",
+          "basis": "claim",
+          "assignment": "uncertain",
+          "referent": null,
+          "mp_node_id": "mp:unsorted-speech/general-discussion/4597"
+        }
+      ],
+      "diagnostics": {
+        "version": "22322caf3d88",
+        "pass": 2,
+        "source": "fallback",
+        "contributions": [
+          "t_0020@22322caf3d88#0"
+        ],
+        "dropped": [],
+        "unassigned": [
+          "So he said, yes, I have to, I have to.",
+          "He said we do need jobs that requires growth.",
+          "No, the growth is created by the businesses who create the jobs.",
+          "It is business that creates growth, not government.",
+          "The growth comes after the jobs.",
+          "It doesn't just happen.",
+          "Mr Speaker, after all these years, Labour still don't understand that there is only one way to reduce youth unemployment, and that is to make it easier for firms to hire people.",
+          "And all they have done is make it harder and harder for firms to hire people.",
+          "The government is in a mess on welfare, because the same people who led the welfare rebellion against Keir Starmer are now in charge.",
+          "The same people who think social security is more important than national security.",
+          "So let's see how they're doing.",
+          "Today we learn that energy bills are going up by 26%.",
+          "Inflation is up.",
+          "Interest rates are up.",
+          "Young people aren't working.",
+          "Isn't the truth, Mr Speaker, that it is the Labour Party and this Labour government that isn't working?"
+        ],
+        "uncertain": [
+          {
+            "point": "Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\"",
+            "proposed_topic": null,
+            "proposed_subtopic": null
+          }
+        ]
+      }
+    },
+    {
+      "why": "sparse speech / unknown speaker",
+      "turn_id": "t_0001",
+      "speaker": "Unknown (speaker_4)",
+      "t_start": 145.8,
+      "outside_tuning_window": true,
+      "words": 6,
+      "text": "Question number one, sir. Prime Minister.",
+      "ledger": [
+        {
+          "chunk_id": "t_0001",
+          "version": "bf9410066e74",
+          "pass": 2,
+          "state": "non_substantive",
+          "reason": "procedural: ritual or courtesy only",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [],
+          "review": false,
+          "words": 6
+        }
+      ],
+      "contributions": [],
+      "diagnostics": {
+        "version": "bf9410066e74",
+        "pass": 2,
+        "source": "skipped: procedural: ritual or courtesy only",
+        "contributions": [],
+        "dropped": [],
+        "unassigned": [],
+        "uncertain": []
+      }
+    },
+    {
+      "why": "sparse speech / unknown speaker",
+      "turn_id": "t_0003",
+      "speaker": "Unknown (speaker_4)",
+      "t_start": 177.8,
+      "outside_tuning_window": true,
+      "words": 191,
+      "text": "Thank you, Mr Speaker. David Evanut was on the Education Select Committee with me when I first was elected. A really kind man. I'm very fond of him and I send my heartfelt condolences to his family. And also, might I add, we should pay our condolences to the family of John Pardo, who passed away this week, who served North Cornwall and the Liberal movement so proudly for many years. Mr Speaker, every year, more than 600 people with cancer in South Cumbria have to make debilitating round trips every day for weeks on end, maybe four hours a day, to the nearest radiotherapy centre in Preston. We have the worst access to radiotherapy in the whole of England, and therefore many of my constituents die before their time tragically. But the answer is obvious, and it's to open a satellite radiotherapy unit at the Westmoreland General Hospital in Kendal. Will the Prime Minister agree to meet with me and local cancer patients and clinicians to help us achieve this long overdue investment so that people who suffer from cancer in South Cumbria can have shorter journeys but longer lives?",
+      "ledger": [
+        {
+          "chunk_id": "t_0003",
+          "version": "4b6afbfc867a",
+          "pass": 2,
+          "state": "processed",
+          "reason": "no model configured: 1 verbatim excerpt(s)",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [
+            "t_0003@4b6afbfc867a#0"
+          ],
+          "review": false,
+          "words": 191
+        }
+      ],
+      "contributions": [
+        {
+          "point": "Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\"",
+          "evidence": "David Evanut was on the Education Select Committee with me when I first was elected.",
+          "topic_id": "unsorted-speech",
+          "subtopic_id": "general-discussion",
+          "basis": "claim",
+          "assignment": "uncertain",
+          "referent": null,
+          "mp_node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0003"
+        }
+      ],
+      "diagnostics": {
+        "version": "4b6afbfc867a",
+        "pass": 2,
+        "source": "fallback",
+        "contributions": [
+          "t_0003@4b6afbfc867a#0"
+        ],
+        "dropped": [],
+        "unassigned": [
+          "A really kind man.",
+          "I'm very fond of him and I send my heartfelt condolences to his family.",
+          "And also, might I add, we should pay our condolences to the family of John Pardo, who passed away this week, who served North Cornwall and the Liberal movement so proudly for many years.",
+          "Mr Speaker, every year, more than 600 people with cancer in South Cumbria have to make debilitating round trips every day for weeks on end, maybe four hours a day, to the nearest radiotherapy centre i",
+          "We have the worst access to radiotherapy in the whole of England, and therefore many of my constituents die before their time tragically.",
+          "But the answer is obvious, and it's to open a satellite radiotherapy unit at the Westmoreland General Hospital in Kendal.",
+          "Will the Prime Minister agree to meet with me and local cancer patients and clinicians to help us achieve this long overdue investment so that people who suffer from cancer in South Cumbria can have s"
+        ],
+        "uncertain": [
+          {
+            "point": "Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\"",
+            "proposed_topic": null,
+            "proposed_subtopic": null
+          }
+        ]
+      }
+    },
+    {
+      "why": "sparse speech / unknown speaker",
+      "turn_id": "t_0005",
+      "speaker": "Unknown (speaker_6)",
+      "t_start": 279.3,
+      "outside_tuning_window": true,
+      "words": 113,
+      "text": "Thank you, Mr Speaker. I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market. And it's been a difficult year for farmers, with rising input costs, wildfires and water scarcity. That has led to food productivity being increasingly unprofitable and alternative uses for land being proposed, such as AI data centres and ground-mounted solar, tragically on some of the most productive farmland. So with the EU reset and the 10-year plan on the horizon, will my honourable friend the Prime Minister commit to tackling those fundamental challenges around farm profitability and commit to domestic UK food production?",
+      "ledger": [
+        {
+          "chunk_id": "t_0005",
+          "version": "e8542a922894",
+          "pass": 2,
+          "state": "processed",
+          "reason": "no model configured: 1 verbatim excerpt(s)",
+          "attempts": 0,
+          "errors": [],
+          "contributions": [
+            "t_0005@e8542a922894#0"
+          ],
+          "review": false,
+          "words": 113
+        }
+      ],
+      "contributions": [
+        {
+          "point": "Said: \"I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market.\"",
+          "evidence": "I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market.",
+          "topic_id": "unsorted-speech",
+          "subtopic_id": "general-discussion",
+          "basis": "claim",
+          "assignment": "uncertain",
+          "referent": null,
+          "mp_node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0005"
+        }
+      ],
+      "diagnostics": {
+        "version": "e8542a922894",
+        "pass": 2,
+        "source": "fallback",
+        "contributions": [
+          "t_0005@e8542a922894#0"
+        ],
+        "dropped": [],
+        "unassigned": [
+          "And it's been a difficult year for farmers, with rising input costs, wildfires and water scarcity.",
+          "That has led to food productivity being increasingly unprofitable and alternative uses for land being proposed, such as AI data centres and ground-mounted solar, tragically on some of the most product",
+          "So with the EU reset and the 10-year plan on the horizon, will my honourable friend the Prime Minister commit to tackling those fundamental challenges around farm profitability and commit to domestic "
+        ],
+        "uncertain": [
+          {
+            "point": "Said: \"I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downha",
+            "proposed_topic": null,
+            "proposed_subtopic": null
+          }
+        ]
+      }
+    }
+  ],
+  "log_tail": []
+}

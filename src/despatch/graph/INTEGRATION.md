@@ -82,6 +82,45 @@ Block 2 already splits each turn into claims with `topic_id`. Block 3 keeps them
 - **Withdrawing:** `{"type":"claim.retract","session":…,"id":…}` (proposed, already implemented) removes the claim, refreshes its card, and removes any emptied card, subtopic or topic. It fixes Block 2's documented gap, where a re-analysed turn with fewer ideas leaves its old IDs behind. Until Block 2 emits it, those stale claims stay visible.
 - **Wording:** bullets come from Block 2's `argument` until our summary model rewrites them. Block 2 starting every `argument` with an attribution verb ("Said…", "Asked…") keeps even the no-model cards from reading like facts.
 
+### Rules that apply to both inputs
+**Context is never speech.**
+- Block 2's `context` notes (definitions, legal explanations, research notes) are stored with the claim for Block 4 and never read by the live graph. They don't group, summarize, narrate or trigger anything.
+- A change to `context` alone produces no patch and no model call (`test_42`).
+- In the turns fallback, extra fields on a turn (glossaries, notes) are never sent to the model. A proposal whose evidence comes from them is dropped, because evidence must occur in the speaker's own text (`test_43`).
+- An AST check confirms the live code never reads `context` (`test_44`).
+
+**What creates a membership (turns fallback, `test_45`).** A topic/subtopic membership needs a meaningful contribution *about* the subject: a claim, question, proposal, figure or position.
+- **Length is never the test.** "And rents?" is a valid contribution. Short evidence is accepted only when it is a whole sentence of the speech, so a bare keyword can't anchor a membership.
+- **The pre-filter skips by pattern only:** ritual or courtesy-only turns ("Prime Minister.", "Order.", "Thank you, Mr Speaker.", "Question number one, sir."), and the chair's calls when they contain no question and are at most 15 words.
+- **Mentions are not memberships:** the model marks each item with a `basis` (`claim | question | proposal | figure | position | mention`). Incidental mentions, analogies and items in a list of examples (`mention`) are dropped, and each is listed in the diagnostics with its reason.
+- **Uncertain stays uncertain:** an item with `assignment: "uncertain"` goes to "Unsorted speech", and the proposed labels are kept in the trace.
+- **Every membership shows its evidence:** `snapshot()["memberships"]` lists, for each card, its source records with evidence, character spans, basis, assignment and referent.
+
+**Generic labels don't merge different programmes (`test_46`).**
+- Each contribution keeps a `referent`: the programme, scheme or project as the speaker named it.
+- A subtopic label made only of generic words ("Funding") becomes "<Referent> funding".
+- Labels are reused only when their distinctive words (the referent) **and** their generic words (the aspect) both match. So "Affordable homes programme funding" and "Social homes programme funding" stay apart, and so do a programme's funding and its delivery.
+- A later statement about the same programme reuses its subtopic ID.
+
+**Processing ledger (`test_47`).** Every turn version gets one ledger entry, in `snapshot()["pipeline"]["ledger"]`. Its states:
+- `received`, `pending`, `processing`: the version is waiting for or in extraction;
+- `processed`: N contributions. **Zero is a valid answer**, recorded as "model returned no substantive contributions", and flagged for review when the turn has 25 words or more;
+- `non_substantive`: the pre-filter's reason;
+- `failed`: the actual error (`timeout after …`, `exception: …`, `invalid model output: …`). The deterministic fallback is applied, and the entry says so;
+- `superseded`: a newer version arrived.
+
+`pipeline.no_contributions` lists every current turn with no accepted contributions and why, including what was dropped and which sentences were left unassigned. A version is committed **at most once**: the ledger is checked before the model call and again before applying the result, so retries, duplicate deliveries and forced duplicate jobs can't process it twice.
+
+**Figure fidelity (`fidelity.py`, `test_48`).** These are source-fidelity checks, not fact-checking. They compare each generated point with its own evidence, and each summary bullet with the claims it cites:
+- a figure (value, scale and kind) not in the cited source, which also catches a figure moved from one programme to another;
+- a self-corrected figure used instead of the correction ("£100 million—sorry, £10 million");
+- percent vs percentage points;
+- "per year" added or dropped;
+- a forecast or proposal presented as current or completed (questions don't count as forecasts);
+- an added geographic or population scope.
+
+On a flag, an extracted point is replaced by the verbatim evidence, and a model summary is rejected in favour of the bullets taken from the source. These are heuristics: spelled-out numbers aren't parsed, and a flagged paraphrase only makes the output more conservative.
+
 ## 2. Block 3 → Block 4: live `graph.patch`
 
 ### Nodes (implemented)
@@ -217,6 +256,7 @@ function applyLivePatch(cy, p) {
 - **The chunk schema is the README `turn`,** now confirmed by Alejandro's README update (one whole intervention, published in order). The fields still need checking against Block 1's real output once it exists.
 - **The e2e semantic checks are pending:** run `uv run --no-sync python -m despatch.graph.e2e --provider mistral` once a key is in `.env`. `DESPATCH_GRAPH_MODEL=mistral-small-latest` is faster, but Block 2 found it drops ideas.
 - **The hub adapter hasn't been tested against a real hub** (none on `main` yet).
+- **Full-transcript semantic review is pending.** `uv run --no-sync python -m despatch.graph.review` replays all 83 real turns and writes `demo/review_sheet.md` (and `.json`). The deterministic checks pass with no model: every turn has a ledger state, 0 are pending or failed, there are 0 attribution errors, and every turn without contributions has a reason. The semantic results (missed contributions, wrong topics, duplicate categories, unsupported summary content) need `--provider mistral` and a human pass over the sample, so they are marked **PENDING**. The no-model sample already shows an upstream issue for Block 1: the clerk's readings ("Powers of Attorney Bill.", "Friday 19th March 2027.") are attributed by diarization to Burnham and Badenoch, and `t_0068` merges a member's question into the Speaker's turn.
 - **No post-debate analysis mode** (support/opposition, comparisons, argument relations). It's deliberately out of scope here.
 - **No TTS** and no Workflows, persistence or embeddings.
 - **The neutrality text check is a heuristic, not a guarantee.** The real guarantee is structural: no stance or relation data ever reaches the summarizer or the output (`test_10`).
@@ -240,6 +280,21 @@ Each prompt was turned into no-network tests in `selftest.py`. Failures reproduc
 | 06 Summary scope | `test_37`, `test_22` | pass (selection policy and prompt bound); faithfulness of the model's paraphrases is pending |
 | 07 Boundaries and load | `test_38`, `test_39` | pass; no real-model latency was measured |
 | 08 End to end | `python -m despatch.graph.e2e`, report in `demo/e2e_report.json` | 12/12 plumbing pass; 7 semantic checks **pending (needs a real model)** |
+| Context separation | `test_42`–`test_44` | pass |
+| Membership criterion | `test_45` | plumbing pass; whether the model separates mentions from contributions is pending |
+| Generic labels and programmes | `test_46` | pass |
+| Processing ledger | `test_47` | pass |
+| Figure fidelity | `test_48` (8 distortion cases flagged, 5 faithful cases not flagged) | pass (heuristic) |
+| Block 2 `claim.retract` (PR #4) | `test_49`, with the exact shape and order | pass |
+| Full-transcript review | `python -m despatch.graph.review` | deterministic checks pass; semantic review **pending** |
+
+Reproduced before fixing in this batch:
+- turns under 4 words were skipped ("What about rents?");
+- short-sentence turns counted as courtesy;
+- the chair's questions were skipped;
+- short evidence ("And rents?") was rejected;
+- "2 percentage points" was parsed as a percent;
+- the forecast check treated questions ("will the Prime Minister…?") as forecasts.
 
 ## 6. Proposed README diff (for the team to agree; not applied)
 1. **§4 Bloque 3, "Qué hace":** replace with: *"Mantiene en directo un mapa neutral **tema → subtema → diputado** con 3–4 viñetas de resumen por diputado y subtema. No clasifica posturas ni dibuja relaciones entre argumentos durante el debate; eso va a un modo de análisis posterior, elegido explícitamente."*
