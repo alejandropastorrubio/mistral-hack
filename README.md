@@ -6,6 +6,28 @@ Escuchamos el pleno (PMQs de la Cámara de los Comunes), transcribimos quién di
 > Hackathon **Le Chonk London** (Mistral).
 > Este README es la **fuente de verdad** del equipo y de sus agentes. [PLAN.md](PLAN.md) y [TECH.md](TECH.md) son documentos de trabajo anteriores (TECH.md tiene las mediciones de hoy).
 
+## How Marx works
+
+```mermaid
+flowchart TD
+    V["🎥 Debate video<br/>(parliamentlive.tv)"] -->|"live audio"| ASR["🎙️ Voxtral Realtime<br/>live transcription, ~0.5 s behind"]
+    ASR --> WHO["🪪 Who is speaking<br/>official speaker log + voice library"]
+    WHO -->|"one turn per speech"| ARG["🧠 Mistral Medium<br/>split into arguments + add context<br/>(ritual such as thanks or 'Order' dropped)"]
+    ARG --> FC["✅ Fact-checker<br/>official sources + Mistral web search<br/>Mistral Large reviews every verdict"]
+    ARG --> RD["📰 Reader<br/>did they answer? headline, 'Right now'"]
+    ARG --> TM["🗺️ Topic map<br/>arguments grouped by subject"]
+    FC --> HUB[("📡 Live event hub<br/>one shared, ordered log")]
+    RD --> HUB
+    TM --> HUB
+    HUB --> UI["🖥️ Live dashboard<br/>updates the moment anything is known"]
+    UI --> BR["📝 Briefing<br/>written when the session ends"]
+```
+
+1. **Listen.** Voxtral Realtime transcribes the debate live. Parliament's official speaker log, plus a small library of known voices, says who is speaking.
+2. **Understand.** Mistral Medium splits each speech into its separate arguments, with the context a non-specialist needs.
+3. **Analyse.** Three analysts run at once: a fact-checker (official sources, Mistral web search, Mistral Large review), a reader (was the question answered?) and a topic map.
+4. **Deliver.** Every step publishes to one live event hub; the dashboard updates in real time, and a briefing is written when the session ends.
+
 ---
 
 ## 1. La idea
