@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate speaker reference clips + 16 kHz WAVs from the downloaded PMQs audio (see README §6).
+# Regenerate speaker reference clips + 16 kHz WAVs from the downloaded PMQs audio (see README §5).
 set -euo pipefail
 FF=$(dirname "$(uv run python -c "import static_ffmpeg, shutil; static_ffmpeg.add_paths(); print(shutil.which('ffmpeg'))" | tail -1)")
 A=_local/audio; mkdir -p "$A/refs"

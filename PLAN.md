@@ -1,6 +1,6 @@
 # Despatch — inteligencia en directo sobre los plenos para equipos políticos y consultoras
 
-> Le Chonk London · sábado 21 nov 2026 · entrega con vídeo a las **18:00**
+> Le Chonk London (Mistral).
 > Nombre provisional: **Despatch**, por la *Despatch Box* desde la que hablan en los Comunes.
 
 ## 1. El problema real (Reino Unido)
@@ -94,31 +94,24 @@ Consultor ─────► Vibe CLI + skill `pmqs-debrief` + `despatch-mcp`
 - **Audio:** vídeo de parliamentlive.tv para uso personal o demo (un producto real necesitaría licencia PRU). Recorte de 3-4 minutos: el intercambio Burnham-Badenoch.
 - **Hoy es sábado y no hay sesión.** El "directo" de la demo es reproducir la grabación por el pipeline en tiempo real, igual que hizo Veristral.
 
-## 6. Guion de la demo (5 min)
+## 6. Guion de la demo
 
-1. **0:00 Problema (40 s):** "Miércoles a las 12:00, PMQs. A las 12:35 tu jefe está delante de la BBC. Las consultoras pagan hasta £41k al año por texto que llega horas tarde."
-2. **0:40 En directo (2 min):** suena el clip.
+1. **Problema:** "Miércoles, PMQs. Media hora después tu jefe está delante de la BBC. Las consultoras pagan hasta £41k al año por texto que llega horas tarde."
+2. **En directo:** suena el clip.
    - Aparecen los nombres, las tarjetas de afirmación y un **contraste con su voto**.
    - Llega una **nota del PPS digital**.
    - El marcador se mueve.
-3. **2:40 Debrief (50 s):** clic en "End session".
+3. **Debrief:** clic en "End session".
    - Se enseña la **línea de tiempo del Workflow en Mistral Studio**.
    - Sale el informe: puntos fuertes, débiles y recorrido histórico.
-4. **3:30 Simulacro de voz (1 min):** "Prep me for the Today programme".
+4. **Simulacro de voz:** "Prep me for the Today programme".
    - El periodista virtual ataca el punto débil de hoy y un compañero responde en directo.
    - Feedback final.
-5. **4:30 Arquitectura (30 s):** diapositiva con todas las piezas de Mistral y dónde va cada una. Esto sirve para el bonus.
+5. **Arquitectura:** diapositiva con todas las piezas de Mistral y dónde va cada una. Esto sirve para el bonus.
 
-## 7. Plan de trabajo (11:00 → 18:00)
+## 7. Plan de trabajo
 
-| Hora | Hito |
-|---|---|
-| 11:00–11:45 | Setup: API key, entorno `uv`, descarga y recorte del audio, clips de referencia por orador, comprobar que Realtime 3 transcribe con nombres |
-| 11:45–14:00 | En paralelo: pipeline de audio a eventos · agentes y subagentes con structured output · dashboard · MCP del Parlamento conectado |
-| 14:00–15:30 | Workflows (por intervención y debrief) · simulacro de voz · skill de Vibe y `despatch-mcp` |
-| 15:30–16:30 | Integración de punta a punta con el clip real. **Congelar funcionalidades a las 16:30** |
-| 16:30–17:30 | Grabar el vídeo demo, con plan B grabado por si falla el directo |
-| 17:30–18:00 | Entrega, README y diapositiva de arquitectura |
+El reparto y el orden de trabajo actualizados están en el [README](README.md).
 
 ### Reparto (equipo de 3 a 5)
 
@@ -137,7 +130,7 @@ Consultor ─────► Vibe CLI + skill `pmqs-debrief` + `despatch-mcp`
 | La diarización en directo falla | Precalcular la diarización offline del clip y "reproducirla" sincronizada |
 | Workflows o Agents SDK en *public preview* dan problemas | Mantener la misma lógica en `asyncio` local y enseñar Workflows solo en el debrief |
 | Latencia de Le Chonk | Usar `mistral-small` en el extractor y dejar Le Chonk para el historial y el editor |
-| Wi-Fi del recinto | Tener el vídeo de la demo grabado antes de las 17:30 |
+| Wi-Fi del recinto | Tener grabado el vídeo de la demo por si falla el directo |
 
 ## 9. Siguientes pasos inmediatos
 
