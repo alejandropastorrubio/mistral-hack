@@ -35,16 +35,24 @@ Tema: WELFARE ──┴─ ...
 ## 2. Cómo funciona: 4 bloques conectados por eventos
 
 ```
- audio ─► [1] TRANSCRIPCIÓN ──turn──► [2] ANÁLISIS + CONTRASTE ──claim──► [3] GRAFO ──graph.patch──► [4] DASHBOARD
-                │                              │                                │                         ▲
-                └──────────── turn ────────────┴──────────── claim ─────────────┴─────────────────────────┘
-                                            (todo pasa por el HUB de eventos)
+ audio ─► [1] TRANSCRIPCIÓN ──turn──► [2] ANÁLISIS ──claim──┬──► [3] GRAFO ──graph.patch──────────────┐
+          (Alonso)                    (Alejandro P.)        │    (Bernardo)  ▲                         ▼
+                                                            └──► [4] FACT-CHECK ──check──┘     [4] DASHBOARD
+                                                                 (Alex T.)                     (Alex T.)
+                           todo pasa por el HUB de eventos; el dashboard escucha turn, claim, check y graph.patch
 ```
+
+| # | Bloque | Responsable | Rama |
+|---|---|---|---|
+| 1 | Transcripción en tiempo real | **Alonso** | `ws1-transcription` |
+| 2 | Análisis del texto (argumentos y temas) | **Alejandro P.** | `ws2-analysis` |
+| 3 | Grafo de ideas | **Bernardo** | `ws3-graph` |
+| 4 | Fact-check + hub + dashboard | **Alex T.** | `ws4-dashboard` |
 
 Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3, así que se puede desarrollar **en paralelo y sin esperar a nadie**: cada uno empieza con los fixtures de `fixtures/`.
 
 ### Hub de eventos (pieza compartida, pequeña; la monta el bloque 4 en los primeros 30 min)
-- `POST /events`: cualquier bloque publica un evento (`turn`, `claim`, `graph.patch`).
+- `POST /events`: cualquier bloque publica un evento (`turn`, `claim`, `check`, `graph.patch`).
 - `GET /stream?types=turn,claim`: flujo SSE de eventos, filtrado por tipo.
 - `GET /state`: foto completa de la sesión (turns, claims y grafo), por si el dashboard se recarga.
 - Mientras no exista, cada bloque **lee los JSONL de `fixtures/` y escribe su salida en JSONL**. Conectarse al hub luego es cambiar 2 líneas.
@@ -68,12 +76,23 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
  "party":"Conservative","topic":"Welfare","topic_id":"welfare",
  "argument":"Working-age welfare costs £180bn a year and will rise above £220bn",
  "quote":"working age welfare alone is costing £180 billion a year...","stance":"attack|defence|proposal|statement",
- "numbers":["£180bn/year","£220bn/year"],
- "check":{"status":"supported|contradicted|misleading|context|unverified","summary":"...","sources":[{"label":"OBR, Welfare trends 2026","url":"https://..."}]},
+ "numbers":["£180bn/year","£220bn/year"],"checkable":true,"responds_to_turn":"t_0010",
  "t_audio":502.4}
 ```
-- **Regla de seguridad:** si `status` es `supported`, `contradicted` o `misleading`, tiene que llevar al menos una `source` con URL. Si no la tiene, se marca `unverified`.
 - `topic_id` es un *slug* estable (`welfare`, `housing`, `nhs`…). El bloque [2] lo normaliza contra la lista de temas de la sesión.
+- `checkable` indica si hay algo verificable (cifra, hecho, votación). Si es `false`, el bloque 4 no lo contrasta.
+- `quote` es literal del turno, para que el dashboard pueda resaltarlo.
+
+### `check`: sale de [4] (fact-check), lo consumen [3] y [4] (dashboard)
+```json
+{"type":"check","id":"k_0003","claim_id":"c_0003","session":"2026-11-18-pmqs",
+ "status":"supported|contradicted|misleading|context|unverified",
+ "summary":"OBR forecasts working-age welfare at £X bn in 2026-27, rising to £Y bn by 2030-31.",
+ "sources":[{"label":"OBR, Welfare trends report 2026","url":"https://..."}],
+ "t_audio":502.4}
+```
+- **Regla de seguridad:** si `status` es `supported`, `contradicted` o `misleading`, tiene que llevar al menos una `source` con URL. Si no la tiene, se publica como `unverified`.
+- Un `check` posterior con el mismo `claim_id` reemplaza al anterior. Así se puede publicar primero `unverified` y luego el veredicto.
 
 ### `graph.patch`: sale de [3], lo consume [4]
 ```json
@@ -87,12 +106,14 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
  "update_nodes":[], "remove_nodes":[]}
 ```
 - Los IDs son deterministas (`topic:<slug>`, `speaker:<member_id>`, `arg:<claim_id>`), así que aplicar el mismo patch dos veces no rompe nada.
+- Cuando llega un `check`, el bloque 3 publica un `update_nodes` con el `check_status` nuevo del argumento.
 
 ### Fixtures disponibles (datos reales del 18/11)
 | Fichero | Contenido |
 |---|---|
 | `fixtures/turns_pmqs_2026-11-18.jsonl` | **83 turnos reales** de las PMQs completas, transcritos con Voxtral Small 3 y diarizados. Burnham, Badenoch y el Speaker ya tienen nombre; el resto sale como `Unknown (speaker_N)`, y ponerles nombre es trabajo del bloque 1 |
-| `fixtures/claims_example.jsonl` | 4 claims de ejemplo del intercambio sobre welfare (t=400–560 s), **sin contrastar** |
+| `fixtures/claims_example.jsonl` | 4 claims de ejemplo del intercambio sobre welfare (t=400–560 s) |
+| `fixtures/checks_example.jsonl` | Sus 4 `check`, todos `unverified` (marcadores de posición para que el bloque 4 los sustituya por veredictos reales) |
 | `fixtures/graph_example.json` | El patch del grafo que corresponde a esos 4 claims |
 
 ---
@@ -102,7 +123,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 > Cada bloque tiene su carpeta, su rama y su responsable. **No se tocan carpetas ajenas**: si hace falta cambiar un contrato, se cambia aquí en el README y se avisa al resto.
 
 ### Bloque 1 · Transcripción en tiempo real → `turn`
-- **Responsable:** _por asignar_ · **Rama:** `ws1-transcription` · **Carpeta:** `src/despatch/transcription/`
+- **Responsable:** **Alonso** · **Rama:** `ws1-transcription` · **Carpeta:** `src/despatch/transcription/`
 - **Qué hace:** audio (fichero reproducido a velocidad real o directo de parliamentlive) → Voxtral Realtime 3 → turnos con el nombre del orador.
 - **Tareas:**
   1. Reproductor del fichero a 1x, en bloques PCM de 100 ms. Ver `scripts/smoke_realtime.py`, que ya funciona.
@@ -113,45 +134,51 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 - **Hecho cuando:** emite `turn` en vivo del tramo 380–560 s con nombres correctos.
 - **Mistral:** Voxtral Mini Transcribe Realtime 3, Voxtral Small Transcribe 3 (diarización + *speaker references* + *context bias*).
 
-### Bloque 2 · Análisis del texto + contraste de datos → `claim`
-- **Responsable:** _por asignar_ · **Rama:** `ws2-analysis` · **Carpeta:** `src/despatch/analysis/`
-- **Qué hace:** cada `turn` → argumentos (`claim`) con tema, postura y cifras → contraste con fuentes y contexto.
+### Bloque 2 · Análisis del texto → `claim`
+- **Responsable:** **Alejandro P.** · **Rama:** `ws2-analysis` · **Carpeta:** `src/despatch/analysis/`
+- **Qué hace:** cada `turn` → argumentos (`claim`) con tema, postura, cifras y la cita literal. **No contrasta**: eso lo hace el bloque 4.
 - **Tareas:**
-  1. **Extractor** (Le Chonk o `mistral-small-latest` para ir más rápido) con *structured output* (Pydantic) del turno a una lista de claims. Ver `scripts/smoke_agent.py`, que ya funciona.
-  2. **Normalizar el tema** contra una lista viva de temas de la sesión, para no tener "Welfare" y "Benefits" como temas distintos.
-  3. **Contraste** con subagentes:
-     - historial: `uk-parliament-mcp` con votaciones y Hansard anterior;
-     - datos: `web_search` contra ONS, OBR, IFS o gov.uk;
-     - contexto: qué se votó o se dijo antes.
-  4. **Editor y guardrail:** sin fuente con URL no hay veredicto, se queda en `unverified`.
-  5. Paralelizar: el contraste es lento, así que se emite primero el claim `unverified` y después se actualiza con el veredicto, usando el mismo `id`.
-- **Hecho cuando:** con `fixtures/turns_*.jsonl` de entrada, saca claims válidos del tramo de welfare, con al menos un contraste con fuente real.
-- **Mistral:** Le Chonk (`mistral-large-4`), **Agents SDK** (orquestador + subagentes, structured output, guardrails), **MCP**, web search, *(opcional)* Libraries/RAG y Moderation.
+  1. **Extractor** (Le Chonk, o `mistral-small-latest` para ir más rápido) con *structured output* (Pydantic) del turno a una lista de claims. Ver `scripts/smoke_agent.py`, que ya funciona.
+  2. **Filtrar el ruido**: condolencias, "Prime Minister.", cuestiones de orden… Turno sin argumentos, ningún claim.
+  3. **Normalizar el tema** contra una lista viva de temas de la sesión, para no tener "Welfare" y "Benefits" como temas distintos.
+  4. **Enlazar pregunta y respuesta** (`responds_to_turn`): a qué turno contesta cada intervención.
+  5. Marcar `checkable` (hay cifra, hecho o votación verificable) para que el bloque 4 no gaste tiempo en opiniones.
+  6. Latencia: publicar cada claim en cuanto sale, sin esperar al resto del turno.
+- **Hecho cuando:** con `fixtures/turns_*.jsonl` de entrada, saca del tramo de welfare claims equivalentes a `fixtures/claims_example.jsonl`.
+- **Mistral:** Le Chonk (`mistral-large-4`) / Small 4, **Agents SDK** (agente extractor con structured output), *(opcional)* Moderation para filtrar.
 
 ### Bloque 3 · Grafo de ideas → `graph.patch`
-- **Responsable:** _por asignar_ · **Rama:** `ws3-graph` · **Carpeta:** `src/despatch/graph/`
+- **Responsable:** **Bernardo** · **Rama:** `ws3-graph` · **Carpeta:** `src/despatch/graph/`
 - **Qué hace:** acumula los claims en un grafo de **tema → orador → argumento** y detecta las relaciones entre argumentos.
 - **Tareas:**
   1. Estado del grafo en memoria (`networkx` o dicts) y emisión de `graph.patch` incrementales.
-  2. Nodos de tema, orador (foto y partido) y argumento (con `check_status`).
+  2. Nodos de tema, orador (foto y partido) y argumento. El `check_status` se actualiza al llegar cada evento `check` del bloque 4.
   3. **Relaciones entre argumentos** (`responds_to`, `rebuts`, `supports`, `contradicts`) con un agente de Le Chonk que compara el claim nuevo con los del mismo tema.
   4. **Resumen por orador y tema** ("Badenoch sobre welfare: 3 argumentos, 1 engañoso") que se puede pedir al hub.
   5. *(Extra)* Agrupar argumentos casi idénticos con `mistral-embed` para que no se dupliquen nodos.
 - **Hecho cuando:** con `fixtures/claims_example.jsonl` de entrada, genera un patch equivalente a `fixtures/graph_example.json`.
 - **Mistral:** Le Chonk para las relaciones, `mistral-embed` para la deduplicación y **Workflows** para el estado de sesión duradero (es candidato a Workflow largo).
 
-### Bloque 4 · Dashboard + hub de eventos
-- **Responsable:** _por asignar_ · **Rama:** `ws4-dashboard` · **Carpeta:** `src/despatch/hub/` y `web/`
-- **Qué hace:** el hub de eventos (sección 2) y la web que ve el cliente.
-- **Tareas:**
-  1. **Primero (30 min): el hub.** FastAPI con `POST /events`, `GET /stream` (SSE) y `GET /state`, más `scripts/replay_fixture.py`, que publica un JSONL en el hub respetando `t_start`, para simular el directo con los fixtures.
-  2. Panel izquierdo: **transcripción en vivo** con foto, nombre y color de partido.
-  3. Centro: el **grafo en vivo** (Cytoscape.js o vis-network por CDN, sin paso de build) que aplica los `graph.patch`.
-  4. Panel derecho: **tarjetas de argumentos** con su veredicto y sus fuentes, filtrables por tema u orador.
-  5. Un **slider de delay** (Live / 30 s / 60 s): muestra cada evento cuando `now ≥ t_audio + delay`.
-  6. Reproductor del audio o vídeo sincronizado con `t_audio`.
-- **Hecho cuando:** con `replay_fixture.py` y los tres fixtures se ve el intercambio de welfare construyéndose en directo.
+### Bloque 4 · Fact-check + hub + dashboard → `check` y pantalla
+- **Responsable:** **Alex T.** · **Rama:** `ws4-dashboard` · **Carpetas:** `src/despatch/hub/`, `src/despatch/factcheck/` y `web/`
+- **Qué hace:** recibe los `claim`, los **contrasta con fuentes** y lo **plasma todo en pantalla**. También monta el hub de eventos que usa todo el equipo.
+- **Tareas, en este orden:**
+  1. **Primero (30 min): el hub**, porque desbloquea a todos. FastAPI con `POST /events`, `GET /stream` (SSE) y `GET /state`, más `scripts/replay_fixture.py`, que publica un JSONL en el hub respetando `t_start` para simular el directo con los fixtures.
+  2. **Fact-checker** (`src/despatch/factcheck/`): por cada claim con `checkable:true`, un agente con subagentes:
+     - historial: `uk-parliament-mcp` con votaciones y Hansard anterior ("dijo X, votó Y");
+     - datos: `web_search` contra ONS, OBR, IFS o gov.uk;
+     - un editor con *guardrail*: sin fuente con URL no hay veredicto, se publica `unverified`.
+     - Publicar primero `unverified` y después el veredicto con el mismo `claim_id`, porque el contraste tarda.
+  3. **Dashboard** (`web/`):
+     - izquierda: **transcripción en vivo** con foto, nombre y color de partido;
+     - centro: el **grafo en vivo** (Cytoscape.js por CDN, sin paso de build) que aplica los `graph.patch`;
+     - derecha: **tarjetas de argumentos** con su veredicto y sus fuentes, filtrables por tema u orador.
+  4. Un **slider de delay** (Live / 30 s / 60 s): muestra cada evento cuando `now ≥ t_audio + delay`. Así da tiempo a que lleguen los `check`.
+  5. *(Extra)* Reproductor del audio o vídeo sincronizado con `t_audio`.
+- **Hecho cuando:** con `replay_fixture.py` y los fixtures se ve el intercambio de welfare construyéndose en directo, y al menos un claim aparece con veredicto y fuente real.
+- **Mistral:** **Agents SDK** (orquestador + subagentes + guardrails), **MCP** (`uk-parliament-mcp`), web search, Le Chonk.
 - **Stack:** FastAPI + HTML + Tailwind (CDN) + EventSource + Cytoscape.js.
+- ⚠ Es el bloque más cargado. Si a las 13:30 va justo, el fact-check pasa a quien vaya más adelantado (probablemente el bloque 2 o el 3).
 
 ### Ideas para después (*backlog*, cuando funcione lo de arriba)
 - **Debrief al terminar** (Mistral **Workflows**): puntos fuertes y débiles, *briefing pack* (Accusation / Facts / Line to take) y lista de clips.
@@ -168,7 +195,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 | Hora | Hito |
 |---|---|
 | **11:45** | Cada uno con su bloque, rama creada y entorno funcionando |
-| **12:15** | Hub listo (bloque 4). Todos publican y leen eventos del hub |
+| **12:15** | Hub listo (Alex T.) y fusionado a `main`. Todos publican y leen eventos del hub |
 | **13:30** | **Check 1:** cada bloque funciona por separado con fixtures |
 | **15:00** | **Check 2:** de punta a punta con el tramo de welfare (380–560 s) |
 | **16:30** | **Congelamos funcionalidades.** Solo arreglos y estética |
@@ -212,16 +239,44 @@ Scripts que ya funcionan (`scripts/`):
 
 | Pieza | Dónde |
 |---|---|
-| **Le Chonk** (`mistral-large-4`) | Bloques 2 y 3 |
+| **Le Chonk** (`mistral-large-4`) | Bloques 2, 3 y 4 |
 | **Voxtral Realtime 3 / Small Transcribe 3** | Bloque 1 |
-| **Agents SDK** (subagentes, structured output, guardrails) | Bloque 2 (y 3) |
-| **MCP** (`uk-parliament-mcp`) | Bloque 2 |
+| **Agents SDK** (subagentes, structured output, guardrails) | Bloque 2 (extractor) y bloque 4 (fact-checker) |
+| **MCP** (`uk-parliament-mcp`) + web search | Bloque 4 (fact-check) |
 | **Workflows** | Estado de la sesión y debrief (bloque 3 y backlog) |
 | **Voxtral TTS 3 + Voice Agents** | Backlog: simulacro de entrevista |
 | **Vibe** (skills, MCP, schedules) | Con lo que construimos, y backlog |
 
-## 8. Reglas de colaboración (también para agentes de código)
-- Una rama por bloque. Se fusiona a `main` en los *checks*.
-- Cada bloque solo toca **su carpeta**. Lo compartido (contratos y README) se cambia avisando.
+## 8. Cómo trabajamos con git (también para agentes de código)
+
+**Una rama por bloque, una carpeta por bloque.** Como nadie toca la carpeta de otro, las fusiones no dan conflictos.
+
+| Quién | Rama | Solo toca |
+|---|---|---|
+| Alonso | `ws1-transcription` | `src/despatch/transcription/` |
+| Alejandro P. | `ws2-analysis` | `src/despatch/analysis/` |
+| Bernardo | `ws3-graph` | `src/despatch/graph/` |
+| Alex T. | `ws4-dashboard` | `src/despatch/hub/`, `src/despatch/factcheck/`, `web/`, `scripts/replay_fixture.py` |
+
+Arranque (una vez):
+```bash
+git checkout main && git pull
+```
+```bash
+git checkout -b ws1-transcription
+```
+```bash
+git push -u origin ws1-transcription
+```
+
+Durante el día:
+- **Commits pequeños y push a menudo** a tu rama, para que se vea el avance.
+- **Traer lo de los demás:** `git pull origin main` en tu rama después de cada fusión a `main`.
+- **Fusionar a `main`** en los puntos de control (12:15 el hub; 13:30 y 15:00 todos), con un PR desde tu rama. Cada uno fusiona el suyo; si solo has tocado tu carpeta, no habrá conflictos.
+- **Cosas compartidas** (este README, `pyproject.toml`, `uv.lock`, `fixtures/`): cambios pequeños directamente en `main` y avisando por el grupo. Si añades una dependencia con `uv add`, súbela a `main` enseguida para que los demás hagan `uv sync`.
+- **Contratos (sección 3):** solo se cambian en `main` y avisando a quien los consume.
+
+Reglas:
 - Nada de claves ni audio en git: `.env` y `_local/` son locales.
 - Ante la duda sobre un formato, manda la **sección 3** de este README.
+- Si usas un agente de código (Vibe, Claude…), dale este README y dile cuál es tu bloque y tu carpeta.
