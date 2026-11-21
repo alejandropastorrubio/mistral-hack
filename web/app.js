@@ -408,7 +408,7 @@
         ? `<span>Answers: <b class="ok">${r.ans.direct || 0} direct</b>, <b class="part">${r.ans.partial || 0} partial</b>, <b class="no">${r.ans.not_addressed || 0} dodged</b></span>` : "";
       const vs = ["supported", "contradicted", "misleading", "context"].filter((k) => r.v[k]).map((k) => `<span class="mini v-${k}">${r.v[k]} ${LABEL[k].toLowerCase()}</span>`).join(" ");
       return `<li>${avatar(p, "sm")}<div><b>${esc(p?.name || r.turn.speaker)}</b> <span class="muted">${r.speeches} speech${r.speeches > 1 ? "es" : ""}</span>${ans}${vs ? `<span>Fact-checks: ${vs}</span>` : ""}</div></li>`;
-    }).join("")}</ul><p class="q-note">Answers judged live against the question asked; facts checked against official sources.</p>`
+    }).join("")}</ul>`
       : '<p class="q-note">Who spoke, how they answered and whose facts held up appears here as the sitting goes on.</p>';
   }
   function renderQuestion() {
@@ -1616,9 +1616,9 @@
     $("m-question").value = "Should taxes go up to pay for public services?";
     $("m-for").value = "Raise taxes"; $("m-against").value = "Don't raise taxes";
     people.innerHTML = "";
-    [["Alonso", "for"], ["Rodrigo", "against"], ["Ale Treni", "for"], ["Bernardo", "against"]].forEach(([n, side]) => addPerson(n, side));
-    $("m-script").value = "Alonso, Rodrigo, Ale Treni, Bernardo, Alonso, Rodrigo, Ale Treni, Rodrigo, Alonso, Bernardo";
-    $("m-status").textContent = "Loaded. Recording each voice is optional: the rehearsed order already says who speaks.";
+    [["Alex", "for"], ["Rodrigo", "against"], ["Bernardo", "against"]].forEach(([n, side]) => addPerson(n, side));
+    $("m-script").value = "Alex, Rodrigo, Alex, Bernardo, Alex, Rodrigo, Alex, Bernardo, Alex, Rodrigo";
+    $("m-status").textContent = "Loaded. Now each person presses Record voice and talks for 12 seconds, then Create the debate.";
   };
   addPerson("", "for"); addPerson("", "against");
   $("m-create").onclick = async () => {
@@ -1739,6 +1739,12 @@
     updateMode();
   }
   $("mic-btn").onclick = () => (capturing ? micStop() : micStart());
+  $("mic-restart").onclick = async () => {
+    if (!confirm("Restart the debate? Everything analysed so far is cleared. Your recorded voices are kept.")) return;
+    if (capturing) micStop();
+    await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
+    location.search = `?session=${encodeURIComponent(SESSION)}`;    // clean screen, camera back on
+  };
   $("mic-brief").onclick = () => {
     if (capturing) micStop(true);
     $("brief-status") && ($("brief-status").textContent = "Closing the last speech, then writing…");
@@ -1755,6 +1761,7 @@
     }).join("");
     $("mic-people").onclick = (ev) => { const el = ev.target.closest("[data-name]"); if (el) forceSpeaker(el.dataset.name); };
     if (CFG.script?.length) $("mic-note").textContent = "Speakers follow the rehearsed order. If one is missed, press N or click a name.";
+    camStart();
     micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
     if (micBase > 0) { $("mic-btn").textContent = "Resume the debate"; $("mic-brief").hidden = false; }
     $("cam").hidden = false;
@@ -1766,15 +1773,15 @@
   // /live/camera/locate, where a Mistral vision model finds the centre of their face: that is their seat.
   // From then on the zoom is instant (a CSS transform); seats are looked up again after a while, and the
   // crop of the face becomes their photo.
-  const CAM = { on: false, seats: new Map(), busy: new Set(), photos: new Set(), tries: new Map(), current: null, idle: null };
-  const SEAT_TTL = 60000, FACES_IN_SHOT = 4.2;
+  const CAM = { on: false, shot: 0, seats: new Map(), busy: new Set(), photos: new Set(), tries: new Map(), current: null, idle: null };
+  const SEAT_TTL = 60000, FACES_IN_SHOT = 2.6, MAX_ZOOM = 4.5, PUSH_IN = 1.08;   // shot height in faces; slow push-in
   const camVideo = $("cam-video");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function camStart() {
     if (CAM.on || CAM.starting) return;
     CAM.starting = true;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       camVideo.srcObject = stream;
       await camVideo.play();
       if (camVideo.videoWidth) $("cam").style.aspectRatio = `${camVideo.videoWidth} / ${camVideo.videoHeight}`;
@@ -1798,13 +1805,27 @@
     el.textContent = finding ? `Finding ${name}…` : name;
     el.classList.toggle("finding", finding); el.hidden = false;
   }
-  function camWide() { camVideo.style.transform = ""; }
-  function camZoom(seat) {
-    // head and shoulders: the shot is FACES_IN_SHOT faces tall, the face a bit above the centre
-    const s = Math.min(3.2, Math.max(1.3, 1 / (FACES_IN_SHOT * seat.h)));
+  function frame(seat, s) {
     const clamp = (v) => Math.min(0, Math.max(1 - s, v));
-    const a = clamp(0.5 - s * seat.x), b = clamp(0.42 - s * seat.y);
-    camVideo.style.transform = `translate(${a * 100}%, ${b * 100}%) scale(${s})`;
+    const a = clamp(0.5 - s * seat.x), b = clamp(0.4 - s * seat.y);       // face a bit above the centre
+    return `translate(${a * 100}%, ${b * 100}%) scale(${s})`;
+  }
+  function camWide() {
+    CAM.shot++;
+    camVideo.style.transition = "transform 1.1s cubic-bezier(.3, .7, .2, 1)";
+    camVideo.style.transform = "";
+  }
+  function camZoom(seat) {
+    // a close-up like a camera operator would frame it: head and shoulders, then a slow push-in on the face
+    const s = Math.min(MAX_ZOOM, Math.max(1.6, 1 / (FACES_IN_SHOT * seat.h)));
+    const shot = ++CAM.shot;
+    camVideo.style.transition = "transform .9s cubic-bezier(.3, .7, .2, 1)";
+    camVideo.style.transform = frame(seat, s);
+    camVideo.addEventListener("transitionend", () => {
+      if (shot !== CAM.shot) return;               // another shot started meanwhile
+      camVideo.style.transition = "transform 12s linear";
+      camVideo.style.transform = frame(seat, Math.min(MAX_ZOOM * PUSH_IN, s * PUSH_IN));
+    }, { once: true });
   }
   function camSpeaking(k, name) {
     if (!CAM.on || !k || k === "unknown") return;
@@ -1860,14 +1881,15 @@
   async function boot() {
     const res = await (await fetch("/live/sessions")).json();
     SESSIONS = res.sessions;
-    SESSION = params.get("session") || res.default;
+    SESSION = params.get("session") || "2026-11-18-pmqs";
+    if (!params.has("session") && !params.has("t")) params.set("t", "end");
     CFG = SESSIONS.find((s) => s.id === SESSION);
     if (!CFG) { $("s-title").textContent = "Choose a sitting"; openDrawer(); return; }
     $("s-title").textContent = CFG.title;
     const debates = SESSIONS.filter((x) => x.mic).sort((a, b) => (a.id < b.id ? 1 : -1));
     const jump = $("jump");
-    if (CFG.mic) { jump.textContent = "Back to Parliament"; jump.onclick = () => { location.search = "?session=2026-11-18-pmqs"; }; jump.hidden = false; }
-    else if (debates.length) { jump.textContent = "Our live debate"; jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}`; }; jump.hidden = false; }
+    if (CFG.mic) { jump.textContent = "Back to Parliament"; jump.onclick = () => { location.search = "?session=2026-11-18-pmqs&t=end"; }; jump.hidden = false; }
+    else if (debates.length) { jump.textContent = "Our live debate"; jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}&fresh`; }; jump.hidden = false; }
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     document.title = `Marx · ${CFG.title}`;
     if (params.has("fresh")) {
@@ -1903,7 +1925,7 @@
     if (observer) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
     renderQuestion();
     await hydrate();
-    if (start == null) { start = Math.max(CFG.start_at, ...(S.coverage || []).map(([, b]) => b - 4)); seekStart(); }
+    if (start == null) { start = Math.max(CFG.start_at, ...(S.coverage || []).map(([, b]) => b + 0.5)); seekStart(); }
     $("tour-start").disabled = false;
     quoteAvailability();
     if (params.get("tour") === "record") recordStartTimer = setTimeout(() => startQuote(true), 1500);

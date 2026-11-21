@@ -568,3 +568,6 @@ button { cursor: pointer; }
 .jump { flex: none; border: 0; background: var(--ink); color: #fff; border-radius: 6px; padding: 6px 12px; font-size: 14px; font-weight: 700; }
 .jump:hover { background: var(--green); }
 .cam video:not([src]):not([srcObject]) { background: #0b0d0f; }
+
+.mic-actions .restart { background: none; border: 0; color: #c9d1d9; font-size: 13.5px; text-decoration: underline; padding: 6px 2px; cursor: pointer; }
+.mic-actions .restart:hover { color: #fff; }
