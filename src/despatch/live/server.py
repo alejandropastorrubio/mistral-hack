@@ -809,6 +809,53 @@ async def create_mic_debate(request: Request):
     return {"session": sid, "voices": sum(1 for p in people if p.get("wav"))}
 
 
+# -- camera (mic debates only): where each speaker sits, zoom and profile photo (see camera.py) --------
+FACES_DIR = ROOT / "_local/faces"
+FACES_DIR.mkdir(parents=True, exist_ok=True)
+
+
+async def is_mic_debate(session: str) -> bool:
+    """The camera never touches recorded Parliament sittings: only debates from our own microphone."""
+    return known(session) and (await runtime(session)).cfg.mic
+
+
+@api.post("/live/camera/locate")
+async def camera_locate(request: Request):
+    """Frames of the webcam while a participant speaks -> their seat in the shot (Mistral vision)."""
+    from . import camera
+    body = await request.json()
+    if not await is_mic_debate(body.get("session", "")):
+        return JSONResponse({"error": "the camera is only for our own live debates"}, status_code=400)
+    frames = [f for f in body.get("frames", []) if isinstance(f, str)][:4]
+    if not frames:
+        return JSONResponse({"error": "no frames"}, status_code=400)
+    others = {str(k): [float(v[0]), float(v[1])] for k, v in (body.get("others") or {}).items() if len(v) >= 2}
+    try:
+        found = await camera.locate(frames, who=body.get("name"), others=others)
+    except Exception as error:
+        log.warning("camera locate failed: %s", error)
+        return JSONResponse({"error": f"{type(error).__name__}: {error}"}, status_code=502)
+    log.info("camera: %s -> %s (%.1f s)", body.get("name"), found["seat"], found["seconds"])
+    return found
+
+
+@api.post("/live/camera/photo")
+async def camera_photo(request: Request):
+    """Crop of a participant's face from the webcam -> the photo on their speaker card."""
+    body = await request.json()
+    session, speaker, jpeg = body.get("session", ""), key(body.get("speaker", "")), body.get("jpeg", "")
+    if not await is_mic_debate(session) or not speaker or not jpeg.startswith("data:image/jpeg;base64,"):
+        return JSONResponse({"error": "bad photo"}, status_code=400)
+    sid = "".join(c for c in session if c.isalnum() or c == "-")
+    folder = FACES_DIR / sid
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{speaker}.jpg").write_bytes(base64.b64decode(jpeg.split(",", 1)[1]))
+    rt = await runtime(session)
+    photo = f"/faces/{sid}/{speaker}.jpg?v={int(time.time())}"
+    rt.publish({"type": "speaker", "id": speaker, "photo": photo, "photo_source": "camera"})
+    return {"photo": photo}
+
+
 @api.get("/live/chapters")
 async def chapters(session: str = DEFAULT):
     """Who spoke when, from the official log, for the player's timeline. A recorded sitting shows
@@ -900,6 +947,7 @@ async def audio(ws: WebSocket):
 
 
 api.mount("/media", StaticFiles(directory=VIDEO_DIR, check_dir=False), name="media")
+api.mount("/faces", StaticFiles(directory=FACES_DIR), name="faces")
 api.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
 
 

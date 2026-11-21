@@ -33,6 +33,12 @@
       <p class="screen-note" id="screen-note" hidden></p>
     </div>
 
+    <div class="cam" id="cam" hidden>
+      <video id="cam-video" muted playsinline autoplay></video>
+      <span class="cam-label" id="cam-label" hidden></span>
+      <button type="button" class="cam-on" id="cam-on">Turn on the camera</button>
+    </div>
+
     <div class="mic" id="mic" hidden>
       <div class="mic-top"><span class="mic-dot" id="mic-dot"></span><b id="mic-state">Microphone off</b><time id="mic-time">0:00</time></div>
       <canvas id="mic-wave" width="792" height="150" aria-hidden="true"></canvas>

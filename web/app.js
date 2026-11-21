@@ -694,6 +694,7 @@
       renderHolder();
     }
     if (CFG?.mic) document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === ev.speaker_key));
+    if (CFG?.mic) camSpeaking(ev.speaker_key, ev.speaker);
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
     if (!$("view-transcript").hidden) refreshViews();
@@ -1263,8 +1264,101 @@
     }).join("");
     micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
     if (micBase > 0) { $("mic-btn").textContent = "Resume the debate"; $("mic-brief").hidden = false; }
+    $("cam").hidden = false;
     requestAnimationFrame(drawWave);
   }
+
+  // ------------------------------------------------------------------ camera: zoom on whoever is speaking
+  // Voxtral says who is speaking (caption.speaker_key). The first time someone speaks, three frames go to
+  // /live/camera/locate, where a Mistral vision model finds the centre of their face: that is their seat.
+  // From then on the zoom is instant (a CSS transform); seats are looked up again after a while, and the
+  // crop of the face becomes their photo.
+  const CAM = { on: false, seats: new Map(), busy: new Set(), photos: new Set(), tries: new Map(), current: null, idle: null };
+  const SEAT_TTL = 60000, FACES_IN_SHOT = 4.2;
+  const camVideo = $("cam-video");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function camStart() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      camVideo.srcObject = stream;
+      await camVideo.play();
+      if (camVideo.videoWidth) $("cam").style.aspectRatio = `${camVideo.videoWidth} / ${camVideo.videoHeight}`;
+      CAM.on = true; $("cam").classList.add("live");
+      if (S.caption.key && Date.now() - S.caption.at < 4000) camSpeaking(S.caption.key, S.caption.name);
+    } catch { $("cam-on").textContent = "Camera blocked: allow it and click again"; }
+  }
+  $("cam-on").onclick = camStart;
+  function grab(width = 1024) {
+    const c = document.createElement("canvas");
+    c.width = width; c.height = Math.round(width * camVideo.videoHeight / camVideo.videoWidth);
+    c.getContext("2d").drawImage(camVideo, 0, 0, c.width, c.height);
+    return c;
+  }
+  function camLabel(name, k, finding = false) {
+    const el = $("cam-label");
+    if (!name) { el.hidden = true; return; }
+    const side = (CFG.participants || []).find((p) => keyOf(p.name) === k)?.side;
+    el.style.setProperty("--c", side === "for" ? "#2160a8" : side === "against" ? "#c0531c" : "#646d76");
+    el.textContent = finding ? `Finding ${name}…` : name;
+    el.classList.toggle("finding", finding); el.hidden = false;
+  }
+  function camWide() { camVideo.style.transform = ""; }
+  function camZoom(seat) {
+    // head and shoulders: the shot is FACES_IN_SHOT faces tall, the face a bit above the centre
+    const s = Math.min(3.2, Math.max(1.3, 1 / (FACES_IN_SHOT * seat.h)));
+    const clamp = (v) => Math.min(0, Math.max(1 - s, v));
+    const a = clamp(0.5 - s * seat.x), b = clamp(0.42 - s * seat.y);
+    camVideo.style.transform = `translate(${a * 100}%, ${b * 100}%) scale(${s})`;
+  }
+  function camSpeaking(k, name) {
+    if (!CAM.on || !k || k === "unknown") return;
+    clearTimeout(CAM.idle);
+    CAM.idle = setTimeout(() => { CAM.current = null; camWide(); camLabel(null); }, 6000);   // silence: wide shot
+    if (CAM.current === k) return;
+    CAM.current = k;
+    const seat = CAM.seats.get(k);
+    if (seat) { camZoom(seat); camLabel(name, k); }
+    else { camWide(); camLabel(name, k, true); }
+    if (!seat || Date.now() - seat.at > SEAT_TTL) camLocate(k, name);
+  }
+  async function camLocate(k, name) {
+    if (CAM.busy.has(k)) return;
+    CAM.busy.add(k);
+    try {
+      const frames = [];
+      let last = null;
+      for (let i = 0; i < 3; i++) {
+        if (i) await sleep(400);
+        if (CAM.current !== k) return;              // they stopped talking: these frames would mislead
+        last = grab(); frames.push(last.toDataURL("image/jpeg", 0.8));
+      }
+      const others = {};
+      for (const [ok, s] of CAM.seats) if (ok !== k) others[s.name] = [s.x, s.y];
+      const res = await fetch("/live/camera/locate", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session: SESSION, speaker: k, name, frames, others }) });
+      const r = await res.json();
+      if (!res.ok || !r.seat) { if (CAM.current === k) camLabel(name, k); return; }
+      const seat = { ...r.seat, name, at: Date.now() };
+      CAM.seats.set(k, seat);
+      if (CAM.current === k) { camZoom(seat); camLabel(name, k); }
+      const hasPhoto = CAM.photos.has(k) || S.speakers.get(k)?.photo_source === "camera";
+      const tries = (CAM.tries.get(k) || 0) + 1; CAM.tries.set(k, tries);
+      if (!hasPhoto && (r.photo_quality >= 0.4 || tries >= 3)) camPhoto(k, last, seat);
+      else if (!hasPhoto) seat.at = 0;               // poor photo: look again next time they speak
+    } catch { /* the zoom is a nicety: never break the debate */ }
+    finally { CAM.busy.delete(k); }
+  }
+  async function camPhoto(k, frame, seat) {
+    const side = Math.min(frame.width, frame.height, seat.h * frame.height * 2.1);
+    const sx = Math.min(frame.width - side, Math.max(0, seat.x * frame.width - side / 2));
+    const sy = Math.min(frame.height - side, Math.max(0, seat.y * frame.height - side * 0.55));
+    const c = document.createElement("canvas"); c.width = c.height = 320;
+    c.getContext("2d").drawImage(frame, sx, sy, side, side, 0, 0, 320, 320);
+    const res = await fetch("/live/camera/photo", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: SESSION, speaker: k, jpeg: c.toDataURL("image/jpeg", 0.85) }) });
+    if (res.ok) CAM.photos.add(k);
+  }
+  window.despatchCam = { speaking: camSpeaking, seats: CAM.seats };   // for debugging from the console
 
   // ------------------------------------------------------------------ boot
   async function boot() {
