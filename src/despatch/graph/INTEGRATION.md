@@ -82,6 +82,77 @@ Block 2 already splits each turn into claims with `topic_id`. Block 3 keeps them
 - **Withdrawing:** `{"type":"claim.retract","session":…,"id":…}` (proposed, already implemented) removes the claim, refreshes its card, and removes any emptied card, subtopic or topic. It fixes Block 2's documented gap, where a re-analysed turn with fewer ideas leaves its old IDs behind. Until Block 2 emits it, those stale claims stay visible.
 - **Wording:** bullets come from Block 2's `argument` until our summary model rewrites them. Block 2 starting every `argument` with an attribution verb ("Said…", "Asked…") keeps even the no-model cards from reading like facts.
 
+### Rules that apply to both inputs
+**Context is never speech.**
+- Block 2's `context` notes (definitions, legal explanations, research notes) are stored with the claim for Block 4 and never read by the live graph. They don't group, summarize, narrate or trigger anything.
+- A change to `context` alone produces no patch and no model call (`test_42`).
+- In the turns fallback, extra fields on a turn (glossaries, notes) are never sent to the model. A proposal whose evidence comes from them is dropped, because evidence must occur in the speaker's own text (`test_43`).
+- An AST check confirms the live code never reads `context` (`test_44`).
+
+**What creates a membership (turns fallback, `test_45`).** A topic/subtopic membership needs a meaningful contribution *about* the subject: a claim, question, proposal, figure or position.
+- **Length is never the test.** "And rents?" is a valid contribution. Short evidence is accepted only when it is a whole sentence of the speech, so a bare keyword can't anchor a membership.
+- **The pre-filter skips by pattern only:** ritual or courtesy-only turns ("Prime Minister.", "Order.", "Thank you, Mr Speaker.", "Question number one, sir."), and the chair's calls when they contain no question and are at most 15 words.
+- **Mentions are not memberships:** the model marks each item with a `basis` (`claim | question | proposal | figure | position | mention`). Incidental mentions, analogies and items in a list of examples (`mention`) are dropped, and each is listed in the diagnostics with its reason.
+- **Uncertain stays uncertain:** an item with `assignment: "uncertain"` goes to "Unsorted speech", and the proposed labels are kept in the trace.
+- **Every membership shows its evidence:** `snapshot()["memberships"]` lists, for each card, its source records with evidence, character spans, basis, assignment and referent.
+
+**Generic labels don't merge different programmes (`test_46`).**
+- Each contribution keeps a `referent`: the programme, scheme or project as the speaker named it.
+- A subtopic label made only of generic words ("Funding") becomes "<Referent> funding".
+- Labels are reused only when their distinctive words (the referent) **and** their generic words (the aspect) both match. So "Affordable homes programme funding" and "Social homes programme funding" stay apart, and so do a programme's funding and its delivery.
+- A later statement about the same programme reuses its subtopic ID.
+
+**Processing ledger (`test_47`).** Every turn version gets one ledger entry, in `snapshot()["pipeline"]["ledger"]`. Its states:
+- `received`, `pending`, `processing`: the version is waiting for or in extraction;
+- `processed`: N contributions. **Zero is a valid answer**, recorded as "model returned no substantive contributions", and flagged for review when the turn has 25 words or more;
+- `non_substantive`: the pre-filter's reason;
+- `failed`: the actual error (`timeout after …`, `exception: …`, `invalid model output: …`). The deterministic fallback is applied, and the entry says so;
+- `superseded`: a newer version arrived.
+
+`pipeline.no_contributions` lists every current turn with no accepted contributions and why, including what was dropped and which sentences were left unassigned. A version is committed **at most once**: the ledger is checked before the model call and again before applying the result, so retries, duplicate deliveries and forced duplicate jobs can't process it twice.
+
+**Figure fidelity (`fidelity.py`, `test_48`).** These are source-fidelity checks, not fact-checking. They compare each generated point with its own evidence, and each summary bullet with the claims it cites:
+- a figure (value, scale and kind) not in the cited source, which also catches a figure moved from one programme to another;
+- a self-corrected figure used instead of the correction ("£100 million—sorry, £10 million");
+- percent vs percentage points;
+- "per year" added or dropped;
+- a forecast or proposal presented as current or completed (questions don't count as forecasts);
+- an added geographic or population scope.
+
+On a flag, an extracted point is replaced by the verbatim evidence, and a model summary is rejected in favour of the bullets taken from the source. These are heuristics: spelled-out numbers aren't parsed, and a flagged paraphrase only makes the output more conservative.
+
+### Salience gate: only substantive points reach the map (`salience.py`, tests 51–63)
+Every claim (and every turns-path contribution) gets a decision **before** it can create a topic, subtopic, card or bullet. The decision is internal: the wire contract is unchanged.
+
+| Decision | Importance | When | On the map |
+|---|---|---|---|
+| `visible` | 2–3 | policy claim or clarification; specific question or answer; proposal or commitment; figure or attributed evidence; concrete case or consequence; criticism with specific substance | yes |
+| `held` | 1 | generic rhetoric, slogans, insults with no specific content; no information | no (promoted if the same MP later makes a substantive point on the same subject) |
+| `filtered` | 0 | complete procedural/ceremonial units: the chair, calls, "Order", thanks, tributes, condolences, congratulations, the engagements ritual, bill presentations and titles, reading dates | no |
+| `merged` | – | the same MP repeating a visible point: similar words **and** the same figures, negation, place/population, period (per year vs total), direction (up/down) and status (proposed vs done), per `meaning_differs()` (`test_63`). The model's `duplicate_of` passes the same check. When in doubt it fails closed, keeping two bullets. | as an extra source on the existing bullet, never a new bullet |
+| `pending` | – | model mode, held by the rules, waiting for the model's verdict | no |
+
+**How it decides**
+- **Stage A (rules, no model):** chair; ceremony and procedure patterns on the reported argument (Block 2's "Paid tribute…" and the verbatim `Said: "…"` form); procedural category labels.
+  - A rule removes only a **complete** routine unit. Any substance cue (a figure, a real question, a policy noun, a second reporting clause) sends the claim on, so a keyword never drops a point ("asked the PM to join her in congratulating Wales *and to back funding for grassroots rugby*" stays).
+  - A substantive claim filed under a procedural label ("Points of order", "Parliamentary business") moves to "Unsorted speech" rather than creating that branch. Procedural labels are rejected by the taxonomy and by subtopic placement too.
+- **Stage B:**
+  - without a model: a deterministic heuristic, **conservative** (substance is the default; only generic rhetoric or no information is held), labelled `source: "heuristic"`;
+  - with a model: the verdict (`importance`, `reason`, `duplicate_of`) **rides on the existing placement call**, so there's no extra model call. The placement payload no longer carries the speaker's name or party.
+  - On the turns path, the extraction model's `basis` is the verdict. A new basis, `routine`, is dropped in `validate()`, like `mention`.
+  - A failed or timed-out model call is **never** read as procedural: the deterministic decision stays, and its `detail` says so.
+- **No minimum** length, number of speakers or number of claims is ever required. A new issue raised once gets its subtopic at once (`test_56`).
+- **Neutrality:** the inputs are the argument, quote, figures and topic labels. Stance, party, speaker name and `member_id` are never read; an AST/source check enforces this (`test_57`). The only speaker fact used is the chair *role*. A chair-attributed point that looks substantive is held (a probable diarization merge, e.g. `t_0068`), never shown as the chair's.
+- **Nothing is deleted:** `snapshot()["pipeline"]["salience"]` has `counts`, `sources`, and a `ledger` (every claim, with its state, importance, reason, source, detail, history and `on_map`). It also has `retired` (the last decision of each retracted or superseded record). `/metrics` on `live.py` shows the counts, and `trace()` rows carry `salience`.
+- **Reconciling an existing projection:**
+  - `LiveGraph.regate(session)` re-runs the gate over all active records and emits real `remove_nodes`/`update_nodes` through the normal diff. Unaffected nodes keep their IDs (`test_60`).
+  - The hub adapter already does this on start: it seeds the hub's nodes, then re-ingests its claims, so stale fluff nodes on the hub are removed.
+
+**Recommended for Block 2 (Alejandro; Block 3 does not depend on these)**
+1. Widen `RITUAL_TOPICS` (`analysis/analyzer.py`) beyond prefix matching: `engagements`, `parliamentary-business`, `points-of-order`, `business-of-the-house`, `presentation-of-bills`, `congratulations`, `courtesy`, `speaker`/`chair`. Also drop ideas whose topic **contains** `tribute`/`condolence`.
+2. Optionally add `salience: {importance: 0-3, reason}` to `claim`. Block 3 would use it as a stage-B verdict for claims (with the same validation) and skip nothing else.
+3. The clerk's readings ("Powers of Attorney Bill.", "Friday 19th March 2027.") come from Block 1 attribution. Block 3 now filters bare bill titles and dates, but the speaker is still wrong upstream.
+
 ## 2. Block 3 → Block 4: live `graph.patch`
 
 ### Nodes (implemented)
@@ -139,6 +210,35 @@ Further rules:
 - `t_audio` is the audio position of the newest content in the patch, also set on removals. It is not wall-clock time.
 - **No `remove_edges` field is needed**, because edges only disappear with their nodes. If a future feature needs to remove edges independently, `remove_edges: [{source, target, kind}]` would be proposed then.
 - **Recovery:** `LiveGraph.snapshot(session)` returns sorted `nodes` and `edges` (equal to replaying every patch, `test_*` `check()`), plus `active_claims`, `pending_jobs` and `narration`. A dashboard that reloads should rebuild from the hub's `GET /state` graph. When the graph worker restarts against the hub, it rebuilds from the claims in `/state` and seeds the hub's current graph, so stale nodes are removed. There's no shared stream cursor, so events published during a disconnect are only recovered through `/state`.
+
+### Running live before the hub exists (`live.py`)
+- **Flow per turn:** Block 1 appends a finished `turn` (one JSON line) to a file. `live.py --follow FILE` picks it up within about 0.4 s and passes it to Block 2's `TurnAnalyzer.analyse(turn)` (about 3–6 s with `mistral-medium-latest`, Block 2's measurement). The resulting `claim` / `claim.retract` events go into the graph. A claim appears at once under its topic, then the background step files it under a subtopic and rewrites the card (one more model call). The local page animates every patch.
+- **Ordering:** turns are analysed concurrently (`--concurrency 3`). A slow turn never holds up the next one. Corrections (`pass: 2`) are handled by Block 2 (re-attribution or `claim.retract`) and by the graph.
+- **What Block 1 has to do:** write each finished intervention as one README-shaped `turn` line (`id`, `session`, `speaker`, `member_id`, `party`, `t_start`, `t_end`, `text`, `pass`) to an append-only file, and flush after each line. When Block 4's hub exists, `--hub` replaces the file.
+- **Expected delay:** about 5–15 s from the end of an intervention to its card on the map (Block 2's call plus the graph's subtopic call). This is unmeasured, because there's no key here.
+
+### Connecting Alonso's live transcription (`beta/live.py` on the `alonso` branch)
+His service already sends its page two messages per turn: `{"type":"closed","turn":{…}}` when a turn closes, and `{"type":"analysis","id":…,"claims":[…]}` once Block 2's `TurnAnalyzer` has analysed it (claims plus `claim.retract`). To feed the graph without the hub, his `emit()` also appends each message to a JSONL file. That's a three-line change in his folder, proposed below and **not applied**:
+
+```python
+EVENTS = os.getenv("DESPATCH_LIVE_EVENTS")          # e.g. _local/beta/live_events.jsonl
+
+async def emit(kind, **fields):
+    async with write_lock:
+        msg = dict(type=kind, **fields)
+        await ws.send_json(msg)
+        if EVENTS:
+            with open(EVENTS, "a", encoding="utf-8") as f:
+                f.write(json.dumps(msg, ensure_ascii=False) + "\n")
+```
+
+Then run:
+
+```bash
+uv run --no-sync python -m despatch.graph.live --follow _local/beta/live_events.jsonl --via source
+```
+
+Open http://localhost:8765. His turns update the "Now" ticker, and his Block 2 claims drive the map, so nothing is analysed twice. His turns carry no `session`, so `--session` (default `live`) is used. This was tested with messages in exactly his format, built from the 18/11 welfare exchange.
 
 ### Delivery from the worker
 - **Offline:** `uv run --no-sync python -m despatch.graph --in <file|-> [--inputs claims|chunks] [--out F] [--snapshot F] [--provider auto|mistral|fallback] [--timeout S] [--drain-timeout S]`. Patches are written to stdout in emission order.
@@ -213,10 +313,22 @@ function applyLivePatch(cy, p) {
 3. turn them into concrete tokens here for Block 4.
 
 ## 5. What remains / not verified
+- **Non-parliament video (Jubilee "Surrounded", 21 Nov 2026 demo): speakers are not identified.** The dashboard's
+  live turn builder only names people through Parliament's official speaker log or a voice library. A YouTube
+  discussion has neither, so every voice is "Unidentified member", and one speaker's turn runs until the
+  ~70 s passage cut. Block 3 now keeps each such intervention as its own card: "Unidentified …" is treated
+  like "Unknown (speaker_N)", a placeholder, never one shared identity. **This does not affect the parliamentary
+  sessions**, which identify members from the official log. Not planned to fix for the demo.
+- **First real Mistral run of Block 3 (21 Nov 2026):** on the Agents SDK path (`agents.Agent.run`,
+  mistralai 3.8.0, Python 3.12), every placement, summary and extraction call failed *after* the model answered
+  (`TypeError` while building `Completed[str]`), so the live graph silently stayed on the fallback. All three now
+  use one structured chat call (`StructuredChat` in `summarizers.py`, the same pattern as Block 2). Measured once
+  each with the real API: placement 1.6 s, summary 0.6 s, extraction 0.8 s (`mistral-medium-latest`).
 - **The model path has never run against the API:** no `MISTRAL_API_KEY` in this checkout. On the 83-turn fixture every extraction and refresh call failed and fell back, and the run finished. The quality of real extraction, topics and subtopics, and the latency, are unmeasured. Expect one extraction call per chunk, plus summary refreshes. The default model is `mistral-medium-latest`, which Block 2 measured at about 3–6 s per intervention. Don't use `mistral-large-4` live: it took about 100 s per intervention, over the 30 s timeout.
 - **The chunk schema is the README `turn`,** now confirmed by Alejandro's README update (one whole intervention, published in order). The fields still need checking against Block 1's real output once it exists.
 - **The e2e semantic checks are pending:** run `uv run --no-sync python -m despatch.graph.e2e --provider mistral` once a key is in `.env`. `DESPATCH_GRAPH_MODEL=mistral-small-latest` is faster, but Block 2 found it drops ideas.
 - **The hub adapter hasn't been tested against a real hub** (none on `main` yet).
+- **Full-transcript semantic review is pending.** `uv run --no-sync python -m despatch.graph.review` replays all 83 real turns and writes `demo/review_sheet.md` (and `.json`). The deterministic checks pass with no model: every turn has a ledger state, 0 are pending or failed, there are 0 attribution errors, and every turn without contributions has a reason. The semantic results (missed contributions, wrong topics, duplicate categories, unsupported summary content) need `--provider mistral` and a human pass over the sample, so they are marked **PENDING**. The no-model sample already shows an upstream issue for Block 1: the clerk's readings ("Powers of Attorney Bill.", "Friday 19th March 2027.") are attributed by diarization to Burnham and Badenoch, and `t_0068` merges a member's question into the Speaker's turn.
 - **No post-debate analysis mode** (support/opposition, comparisons, argument relations). It's deliberately out of scope here.
 - **No TTS** and no Workflows, persistence or embeddings.
 - **The neutrality text check is a heuristic, not a guarantee.** The real guarantee is structural: no stance or relation data ever reaches the summarizer or the output (`test_10`).
@@ -240,6 +352,21 @@ Each prompt was turned into no-network tests in `selftest.py`. Failures reproduc
 | 06 Summary scope | `test_37`, `test_22` | pass (selection policy and prompt bound); faithfulness of the model's paraphrases is pending |
 | 07 Boundaries and load | `test_38`, `test_39` | pass; no real-model latency was measured |
 | 08 End to end | `python -m despatch.graph.e2e`, report in `demo/e2e_report.json` | 12/12 plumbing pass; 7 semantic checks **pending (needs a real model)** |
+| Context separation | `test_42`–`test_44` | pass |
+| Membership criterion | `test_45` | plumbing pass; whether the model separates mentions from contributions is pending |
+| Generic labels and programmes | `test_46` | pass |
+| Processing ledger | `test_47` | pass |
+| Figure fidelity | `test_48` (8 distortion cases flagged, 5 faithful cases not flagged) | pass (heuristic) |
+| Block 2 `claim.retract` (PR #4) | `test_49`, with the exact shape and order | pass |
+| Full-transcript review | `python -m despatch.graph.review` | deterministic checks pass; semantic review **pending** |
+
+Reproduced before fixing in this batch:
+- turns under 4 words were skipped ("What about rents?");
+- short-sentence turns counted as courtesy;
+- the chair's questions were skipped;
+- short evidence ("And rents?") was rejected;
+- "2 percentage points" was parsed as a percent;
+- the forecast check treated questions ("will the Prime Minister…?") as forecasts.
 
 ## 6. Proposed README diff (for the team to agree; not applied)
 1. **§4 Bloque 3, "Qué hace":** replace with: *"Mantiene en directo un mapa neutral **tema → subtema → diputado** con 3–4 viñetas de resumen por diputado y subtema. No clasifica posturas ni dibuja relaciones entre argumentos durante el debate; eso va a un modo de análisis posterior, elegido explícitamente."*

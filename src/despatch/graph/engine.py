@@ -26,13 +26,16 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, TypeVar
 
+from . import fidelity
+from . import salience as sal
 from .chunks import ChunkPipeline
-from .extraction import Extractor
+from .extraction import Extractor, InvalidModelOutput
 from .models import (MAX_BULLETS, Bullet, Claim, Speaker, Statement, fingerprint,
                      looks_neutral, mp_node_id, redact, slug, speaker_of, subtopic_node_id,
                      topic_node_id)
 from .summarizers import (GENERAL_LABEL, OTHER_LABEL, FallbackSummarizer, PlaceRequest,
                           PlaceResult, Summarizer, SummaryRequest, fallback_bullets)
+from .taxonomy import UNSORTED, UNSORTED_LABEL
 
 T = TypeVar("T")
 GENERAL = slug(GENERAL_LABEL)   # "general-discussion"
@@ -60,7 +63,7 @@ class _Summary:
 class _TopicQueue:
     place: "OrderedDict[str, str]" = field(default_factory=OrderedDict)  # claim_id -> live_key
     refresh: "OrderedDict[tuple[str, str], None]" = field(default_factory=OrderedDict)
-    busy_entry: tuple[str, str] | None = None
+    busy: set = field(default_factory=set)   # (sub_key, speaker_key) refreshes running now
     task: asyncio.Task | None = None
 
 
@@ -78,6 +81,13 @@ class _Session:
     node_patches: dict[str, list[int]] = field(default_factory=dict)  # node id -> patch numbers
     edges: dict[tuple, dict] = field(default_factory=dict)         # as emitted
     queues: dict[str, _TopicQueue] = field(default_factory=dict)
+    # Salience gate (salience.py). Only claims with a placement are visible; held, filtered,
+    # merged and pending claims stay in `claims` and in this ledger, never on the map.
+    raw: dict[str, dict] = field(default_factory=dict)             # claim id -> event as received
+    salience: dict[str, sal.Decision] = field(default_factory=dict)
+    merged: dict[str, str] = field(default_factory=dict)           # repetition -> visible claim id
+    gating: dict[str, str] = field(default_factory=dict)           # hidden, awaiting the model verdict
+    retired: dict[str, dict] = field(default_factory=dict)         # removed claims' last decision
 
     def queue(self, topic_id: str) -> _TopicQueue:
         return self.queues.setdefault(topic_id, _TopicQueue())
@@ -113,17 +123,22 @@ class LiveGraph:
     def __init__(self, summarizer: Summarizer | None = None, *, timeout: float = 30.0,
                  max_subtopics_per_topic: int = 8, max_queue_per_topic: int = 200,
                  concurrency: int = 3, log: Callable[[str], None] | None = None,
+                 summary_concurrency: int = 2, refresh_debounce: float = 0.75,
                  on_patch: Callable[[dict], None] | None = None,
                  extractor: Extractor | None = None, max_topics: int = 12,
-                 extract_concurrency: int = 2, extract_retries: int = 1):
+                 extract_concurrency: int = 2, extract_retries: int = 1, gate: bool = True):
         self.summarizer: Summarizer = summarizer or FallbackSummarizer()
+        self.gate = gate   # salience gate (salience.py); False only for comparisons and tests
         self.refining = self.summarizer.name != "fallback"
         self.timeout = timeout
         self.max_subtopics = max_subtopics_per_topic
         self.max_queue = max_queue_per_topic
         base_log = log or (lambda msg: print(f"[graph] {msg}", file=sys.stderr))
         self.log = lambda msg: base_log(redact(msg))
+        # Two pools: new content (extraction, placement) never waits behind summary refreshes.
         self._sem = asyncio.Semaphore(concurrency)
+        self._sem_summary = asyncio.Semaphore(max(1, summary_concurrency))
+        self.refresh_debounce = max(0.0, refresh_debounce)
         self._on_patch = on_patch
         self._outbox: asyncio.Queue[dict] = asyncio.Queue()
         self._tasks: set[asyncio.Task] = set()
@@ -160,42 +175,279 @@ class LiveGraph:
         claim = raw if isinstance(raw, Claim) else Claim.model_validate(raw)
         s = self._sessions.setdefault(claim.session, _Session(claim.session))
 
-        old = s.claims.get(claim.id)
-        if old is not None and old.model_dump() == claim.model_dump():
+        dump = claim.model_dump()
+        if s.raw.get(claim.id) == dump:
             return []                                   # exact duplicate
+        s.raw[claim.id] = dump
+        claim = self._scoped(claim)
+        old = s.claims.get(claim.id)
         s.claims[claim.id] = claim                      # full replacement, no merge
         if old is not None and old.live_key() == claim.live_key():
             return []                                   # stance/check-type change only
         s.topic_labels[claim.topic_id] = claim.topic
-
-        prev = s.placement.get(claim.id)
-        old_entry = ((old.topic_id, prev.sub_key, speaker_of(old).key)
-                     if old is not None and prev is not None else None)
-        if prev is None or old is None or old.content_key() != claim.content_key():
-            # New content: show it now in the fallback group, refine in the background.
-            if self.refining:
-                s.placement[claim.id] = _Placement(GENERAL, "interim")
-                self._enqueue_place(s, claim)
-            else:
-                s.placement[claim.id] = _Placement(GENERAL, "fallback")
-        elif prev.state == "interim":
-            self._enqueue_place(s, claim)               # attribution changed while queued
-        elif self.refining:
-            # Attribution-only correction (e.g. identity resolved): keep the accepted
-            # subtopic, move the statement to the right person's card, refresh it.
-            self._enqueue_refresh(s, claim.topic_id, prev.sub_key, speaker_of(claim).key)
-        new_entry = (claim.topic_id, s.placement[claim.id].sub_key, speaker_of(claim).key)
-        if old_entry and old_entry != new_entry and self.refining:
-            self._enqueue_refresh(s, *old_entry)
+        kicks = self._admit(s, claim, old)
 
         patches = self._emit(s, claim.t_audio)
         if self._on_patch:
             for p in patches:
                 self._on_patch(copy.deepcopy(p))
-        self._kick(s, claim.topic_id)
-        if old_entry:
-            self._kick(s, old_entry[0])
+        for topic_id in sorted(kicks):
+            self._kick(s, topic_id)
         return patches
+
+    def regate(self, session: str) -> None:
+        """Re-run the salience gate over every active source record (e.g. after the rules
+        changed, or on a projection built without the gate) and reconcile the projection
+        through the normal diff: excluded branches are removed, supported ones keep their
+        IDs. Model verdicts already given are kept. Patches go to on_patch / take_patches()."""
+        s = self._sessions.get(session)
+        if s is None:
+            return
+        kicks: set[str] = set()
+        for c in sorted(s.claims.values(), key=lambda c: (c.t_audio, c.id)):
+            if c.id not in s.claims:
+                continue
+            before = s.salience.get(c.id)
+            dec = self._gate(s, c, content_changed=False)
+            if before is not None and (before.state, before.duplicate_of) == (dec.state, dec.duplicate_of):
+                continue
+            if c.type == "contribution":
+                kicks |= self._admit_contribution(s, c, dec)
+            else:
+                kicks |= self._admit(s, c, None)
+        for p in self._emit(s, None):
+            self._deliver(p)
+        for topic_id in sorted(kicks):
+            self._kick(s, topic_id)
+
+    # ------------------------------------------------------------------ salience gate
+
+    def _scoped(self, claim: Claim) -> Claim:
+        """A substantive claim filed under a procedural category ("Parliamentary business")
+        moves to the honest holding topic instead of creating a procedural branch."""
+        if not self.gate or not (sal.procedural_slug(claim.topic_id) or sal.procedural_slug(claim.topic)):
+            return claim
+        if sal.stage_a(claim) is not None:
+            return claim        # routine: filtered under its own label, never shown
+        return claim.model_copy(update={"topic": UNSORTED_LABEL, "topic_id": UNSORTED,
+                                        "original_topic": claim.topic, "original_topic_id": claim.topic_id})
+
+    def _visible_same(self, s: _Session, claim: Claim) -> list[Claim]:
+        spk = speaker_of(claim).key
+        return [c for c in self._claims_where(s, topic_id=claim.topic_id, speaker_key=spk) if c.id != claim.id]
+
+    def _gate(self, s: _Session, claim: Claim, content_changed: bool) -> sal.Decision:
+        if not self.gate:
+            return sal.Decision(sal.VISIBLE, 2, "policy-claim", "ungated")
+        a = sal.stage_a(claim)
+        if a is not None:
+            return a
+        prior = s.salience.get(claim.id)
+        if not content_changed and prior is not None and prior.source in ("model", "promoted", "basis"):
+            if prior.state != sal.MERGED:
+                return prior
+            target = s.claims.get(prior.duplicate_of or "")
+            if (target is not None and prior.duplicate_of in s.placement
+                    and speaker_of(target).key == speaker_of(claim).key):
+                return prior
+        dup = sal.find_duplicate(claim, self._visible_same(s, claim))
+        if dup:
+            return sal.Decision(sal.MERGED, 2, "repetition", "rules", dup,
+                                detail="same MP, same topic, same point and figures")
+        basis = getattr(claim, "basis", None)
+        if claim.type == "contribution" and basis and not str(getattr(claim, "extracted_by", "fallback")).startswith("fallback"):
+            # The extraction model already applied the membership criterion (mention and
+            # routine units are dropped in validate()); its basis is the verdict.
+            imp, reason = sal.heuristic(claim)
+            if reason != "rhetoric":
+                return sal.decide(2, sal.BASIS_REASON.get(basis, "policy-claim"), "basis")
+            return sal.decide(imp, reason, "heuristic", detail=f"extracted as {basis!r}, but generic rhetoric")
+        imp, reason = sal.heuristic(claim)
+        return sal.decide(imp, reason, "heuristic")
+
+    def _record(self, s: _Session, cid: str, dec: sal.Decision) -> None:
+        prior = s.salience.get(cid)
+        history = list(prior.history) if prior is not None else []
+        step = f"{dec.state}:{dec.source}:{dec.reason}"
+        if not history or history[-1] != step:
+            history.append(step)
+        dec = copy.copy(dec)
+        dec.history = history[-10:]
+        s.salience[cid] = dec
+        s.retired.pop(cid, None)
+
+    def _admit(self, s: _Session, claim: Claim, old: Claim | None) -> set[str]:
+        """Claims path: decide visibility, then place, refresh or hide. Returns topics to kick."""
+        cid = claim.id
+        prev = s.placement.get(cid)
+        src = old if old is not None else claim
+        old_entry = (src.topic_id, prev.sub_key, speaker_of(src).key) if prev is not None else None
+        content_changed = old is None or old.content_key() != claim.content_key()
+        was_gating = cid in s.gating
+        dec = self._gate(s, claim, content_changed)
+        self._record(s, cid, dec)
+        s.merged.pop(cid, None)
+        s.gating.pop(cid, None)
+        kicks = {claim.topic_id} | ({old_entry[0]} if old_entry else set())
+        ask_model = (self.refining and dec.source == "heuristic" and dec.state in (sal.VISIBLE, sal.HELD)
+                     and (content_changed or was_gating))
+        if dec.state == sal.VISIBLE:
+            if prev is None or content_changed:
+                # New content: shown at once in the fallback group, refined in the background.
+                if self.refining:
+                    s.placement[cid] = _Placement(GENERAL, "interim")
+                    self._enqueue_place(s, claim)
+                else:
+                    s.placement[cid] = _Placement(GENERAL, "fallback")
+            elif prev.state == "interim":
+                self._enqueue_place(s, claim)           # attribution changed while queued
+            elif self.refining:
+                # Attribution-only correction: keep the accepted subtopic, refresh the card.
+                self._enqueue_refresh(s, claim.topic_id, prev.sub_key, speaker_of(claim).key)
+        else:
+            s.placement.pop(cid, None)
+            if dec.state == sal.MERGED:
+                s.merged[cid] = dec.duplicate_of
+            elif ask_model:
+                # Held by the deterministic rules: hidden, but the model's verdict (on the
+                # placement call it would get anyway) can still admit it.
+                s.gating[cid] = claim.live_key()
+                self._enqueue_place(s, claim)
+        new_entry = (claim.topic_id, s.placement[cid].sub_key, speaker_of(claim).key) if cid in s.placement else None
+        if old_entry and old_entry != new_entry and self.refining:
+            self._enqueue_refresh(s, *old_entry)
+        if dec.state == sal.VISIBLE:
+            kicks |= self._promote(s, claim)
+        elif old_entry:
+            kicks |= self._release(s, cid, old_entry[1])[1]
+        if old is not None and (speaker_of(old).key, old.topic_id) != (speaker_of(claim).key, claim.topic_id):
+            # Repetitions merged into this point belong to its previous speaker/topic.
+            kicks |= self._release(s, cid, old_entry[1] if old_entry else GENERAL)[1]
+        return kicks
+
+    def _admit_contribution(self, s: _Session, c: Claim, dec: sal.Decision) -> set[str]:
+        """Regate on the turns path: hide, or show in its previous / holding subtopic."""
+        self._record(s, c.id, dec)
+        s.merged.pop(c.id, None)
+        prev = s.placement.pop(c.id, None)
+        entries = set()
+        if dec.state == sal.VISIBLE:
+            sub = getattr(c, "reconciled_subtopic", None) or GENERAL
+            s.placement[c.id] = prev or _Placement(sub, "accepted")
+            s.topic_labels.setdefault(c.topic_id, c.topic)
+            s.sub_labels.setdefault((c.topic_id, s.placement[c.id].sub_key),
+                                    getattr(c, "reconciled_subtopic_label", None) or s.sub_label(c.topic_id, sub))
+            entries.add((c.topic_id, s.placement[c.id].sub_key, speaker_of(c).key))
+        elif dec.state == sal.MERGED:
+            s.merged[c.id] = dec.duplicate_of
+        if prev is not None:
+            entries.add((c.topic_id, prev.sub_key, speaker_of(c).key))
+            if dec.state != sal.VISIBLE:
+                entries |= self._release(s, c.id, prev.sub_key)[0]
+        for topic_id, sub_key, spk in entries:
+            if self.refining and self._claims_where(s, topic_id=topic_id, sub_key=sub_key, speaker_key=spk):
+                self._enqueue_refresh(s, topic_id, sub_key, spk)
+        return {e[0] for e in entries}
+
+    def _promote(self, s: _Session, claim: Claim, sub_key: str | None = None) -> set[str]:
+        """A held point becomes visible when the same MP later makes a substantive point on
+        the same subject (same topic, shared content words). The chair's are never promoted."""
+        spk, kicks = speaker_of(claim).key, set()
+        for cid, d in list(s.salience.items()):
+            if d.state != sal.HELD or d.reason == "chair" or cid == claim.id or cid in s.gating:
+                continue
+            h = s.claims.get(cid)
+            if (h is None or h.topic_id != claim.topic_id or speaker_of(h).key != spk
+                    or h.t_audio > claim.t_audio or not sal.same_subject(h, claim)):
+                continue
+            self._record(s, cid, sal.Decision(sal.VISIBLE, 2, d.reason, "promoted",
+                                              detail=f"same MP, same subject as {claim.id}"))
+            if sub_key is not None:                       # turns path: the promoting subtopic
+                s.placement[cid] = _Placement(sub_key, "accepted")
+                if self.refining:
+                    self._enqueue_refresh(s, h.topic_id, sub_key, spk)
+            elif self.refining:
+                s.placement[cid] = _Placement(GENERAL, "interim")
+                self._enqueue_place(s, h)
+            else:
+                s.placement[cid] = _Placement(GENERAL, "fallback")
+            kicks.add(h.topic_id)
+        return kicks
+
+    def _release(self, s: _Session, target: str, hint: str) -> tuple[set[tuple[str, str, str]], set[str]]:
+        """Repetitions merged into a point that is no longer visible stand on their own again."""
+        entries: set[tuple[str, str, str]] = set()
+        kicks: set[str] = set()
+        for m in sorted(m for m, t in s.merged.items() if t == target):
+            del s.merged[m]
+            c = s.claims.get(m)
+            if c is None:
+                continue
+            if c.type == "contribution":
+                dec = self._gate(s, c, content_changed=True)
+                self._record(s, m, dec)
+                if dec.state == sal.MERGED:
+                    s.merged[m] = dec.duplicate_of
+                elif dec.state == sal.VISIBLE:
+                    s.placement[m] = _Placement(hint, "accepted")
+                    entries.add((c.topic_id, hint, speaker_of(c).key))
+            else:
+                kicks |= self._admit(s, c, None)
+            kicks.add(c.topic_id)
+        return entries, kicks
+
+    def _verdict(self, s: _Session, claim: Claim, result: PlaceResult) -> sal.Decision | None:
+        """The model's salience verdict from the placement call, validated by the code."""
+        if result.importance is None:
+            return None
+        d = s.salience.get(claim.id)
+        if d is not None and d.source == "promoted":
+            return None
+        dup = result.duplicate_of
+        if dup and not (dup != claim.id and dup in s.placement and dup in s.claims
+                        and s.claims[dup].topic_id == claim.topic_id
+                        and speaker_of(s.claims[dup]).key == speaker_of(claim).key):
+            dup = None
+        importance, reason, detail = result.importance, result.reason, ""
+        if dup and (why := sal.meaning_differs(claim, s.claims[dup])):
+            # The model proposed a repetition, but the points differ in meaning: keep both,
+            # rated on their own (a rejected "repetition" label must not hide the point).
+            dup, detail = None, f"model proposed a repetition of {result.duplicate_of}; kept apart: {why}"
+            if (reason or "").strip().lower() == "repetition":
+                imp, reason = sal.heuristic(claim)
+                importance = max(importance, imp)
+        elif not dup and (reason or "").strip().lower() == "repetition":
+            # "Repetition" with no valid target is not a verdict on the content itself.
+            imp, reason = sal.heuristic(claim)
+            importance = max(importance, imp)
+            detail = "model said repetition without a valid earlier point: rated on its own"
+        if importance == 1 and not dup and sal.real_numbers(claim.numbers):
+            importance, detail = 2, "model rated it minor; kept: it carries a figure"
+        return sal.decide(importance, reason, "model", dup, detail)
+
+    def salience_report(self, session: str) -> dict:
+        s = self._sessions.get(session) or _Session(session)
+        rows = []
+        for cid, c in sorted(s.claims.items(), key=lambda kv: (kv[1].t_audio, kv[0])):
+            d = s.salience.get(cid)
+            if d is None:
+                continue
+            state = sal.PENDING if cid in s.gating else d.state
+            rows.append({"claim_id": cid, "turn_id": c.turn_id, "speaker_id": speaker_of(c).speaker_id,
+                         "topic_id": c.topic_id, "original_topic_id": getattr(c, "original_topic_id", None),
+                         "argument": c.argument[:240], **d.as_dict(), "state": state,
+                         "on_map": cid in s.placement or cid in s.merged})
+        retired = [{"claim_id": cid, **r} for cid, r in sorted(s.retired.items())]
+        counts: dict[str, int] = {}
+        for r in rows:
+            counts[r["state"]] = counts.get(r["state"], 0) + 1
+        sources: dict[str, int] = {}
+        for r in rows:
+            sources[r["source"]] = sources.get(r["source"], 0) + 1
+        return {"counts": counts, "sources": sources, "ledger": rows, "retired": retired,
+                "gate": "on" if self.gate else "off",
+                "stage_b": ("model verdict on the placement call; deterministic decision until it arrives"
+                            if self.refining else "deterministic heuristic (no model configured)")}
 
     def take_patches(self) -> list[dict]:
         """Background (refinement) patches produced since the last call, in order."""
@@ -210,7 +462,7 @@ class LiveGraph:
 
     def pending_jobs(self) -> int:
         return self._chunks.pending() + sum(
-            len(qd.place) + len(qd.refresh) + (qd.task is not None)
+            len(qd.place) + len(qd.refresh) + len(qd.busy) + (qd.task is not None)
             for s in self._sessions.values() for qd in s.queues.values())
 
     async def drain(self, timeout: float | None = None) -> bool:
@@ -240,7 +492,12 @@ class LiveGraph:
                         p.state = "fallback"
                 qd.place.clear()
                 qd.refresh.clear()
+                qd.busy.clear()
                 qd.task = None
+            for cid in list(s.gating):      # the model never answered: keep the rules' decision
+                s.gating.pop(cid)
+                if cid in s.salience:
+                    s.salience[cid].detail = "cancelled before the model verdict: deterministic decision kept"
             for p in self._emit(s, None):
                 self._deliver(p)
 
@@ -253,16 +510,28 @@ class LiveGraph:
             "type": "graph.snapshot", "session": session, "mode": "live",
             "nodes": nodes, "edges": edges,
             "active_claims": len(s.claims),
+            "visible_claims": len(s.placement),
             "active_chunks": len(self._chunks.sessions[session].chunks) if session in self._chunks.sessions else 0,
             # Internal source records behind the bullets (not graph nodes), for traceability.
             "contributions": {c.id: {"chunk_id": c.turn_id, "chunk_version": getattr(c, "chunk_version", None),
                                      "point": c.argument, "evidence": c.quote, "t_audio": c.t_audio}
                               for c in sorted(s.claims.values(), key=lambda c: c.id)
                               if c.type == "contribution"},
-            "pending_jobs": sum(len(qd.place) + len(qd.refresh) for qd in s.queues.values()),
+            "pending_jobs": sum(len(qd.place) + len(qd.refresh) + len(qd.busy) for qd in s.queues.values()),
             "narration": {n["id"]: self.narration(session, n["id"]) for n in nodes},
-            "pipeline": self._chunks.report(session),
+            "pipeline": {**self._chunks.report(session), "salience": self.salience_report(session)},
+            "memberships": self.memberships(session),
         }
+
+    def memberships(self, session: str) -> dict[str, list[dict]]:
+        """For every MP card (= one subtopic membership): the source records behind it,
+        with their evidence, character spans, basis, assignment and referent."""
+        out: dict[str, list[dict]] = {}
+        for row in self.trace(session):
+            out.setdefault(row["mp_node_id"], []).append(
+                {k: row[k] for k in ("contribution_id", "chunk_id", "evidence", "evidence_spans",
+                                     "basis", "assignment", "referent", "point")})
+        return dict(sorted(out.items()))
 
     def trace(self, session: str) -> list[dict]:
         """One row per active source record: chunk/version -> evidence -> contribution ->
@@ -271,6 +540,8 @@ class LiveGraph:
         rows = []
         for cid, c in sorted(s.claims.items(), key=lambda kv: (kv[1].t_audio, kv[0])):
             p = s.placement.get(cid)
+            if p is None and cid in s.merged:   # a repetition: it sits on the card it repeats
+                p = s.placement.get(s.merged[cid])
             if p is None:
                 continue
             spk = speaker_of(c)
@@ -285,6 +556,11 @@ class LiveGraph:
                 "bullets": [i for i, b in enumerate(card.get("bullets", [])) if cid in b["source_claim_ids"]],
                 "patches": s.node_patches.get(mid, []),
                 "context_chunk_ids": getattr(c, "context_chunk_ids", []),
+                "basis": getattr(c, "basis", None), "assignment": getattr(c, "assignment", None),
+                "referent": getattr(c, "referent", None),
+                "proposed_topic": getattr(c, "proposed_topic", None),
+                "proposed_subtopic": getattr(c, "proposed_subtopic", None),
+                "salience": s.salience[cid].as_dict() if cid in s.salience else None,
             })
         return rows
 
@@ -337,23 +613,55 @@ class LiveGraph:
         """
         s = self._sessions.setdefault(session, _Session(session))
         touched: set[tuple[str, str, str]] = set()
+        released: list[tuple[str, str]] = []
         for cid in remove_ids:
             c, p = s.claims.pop(cid, None), s.placement.pop(cid, None)
+            d = s.salience.pop(cid, None)
+            s.merged.pop(cid, None)
+            s.gating.pop(cid, None)
+            s.raw.pop(cid, None)
+            if d is not None:   # nothing is deleted from the record: the last decision is kept
+                s.retired[cid] = {**d.as_dict(), "removed": "retracted or superseded by a newer version",
+                                  "argument": c.argument[:240] if c else None}
             if c is not None and p is not None:
                 touched.add((c.topic_id, p.sub_key, speaker_of(c).key))
+                released.append((cid, p.sub_key))
         model_points: set[str] = set()
         for claim, sub_key, sub_label, from_model in adds:
-            s.topic_labels[claim.topic_id] = claim.topic
-            s.sub_labels.setdefault((claim.topic_id, sub_key), sub_label)
             old, prev = s.claims.get(claim.id), s.placement.get(claim.id)
             if old is not None and prev is not None:
                 touched.add((old.topic_id, prev.sub_key, speaker_of(old).key))
-            keep = old is not None and prev is not None and old.content_key() == claim.content_key()
+            content_changed = old is None or old.content_key() != claim.content_key()
             s.claims[claim.id] = claim
+            if old is not None and (speaker_of(old).key, old.topic_id) != (speaker_of(claim).key, claim.topic_id):
+                released.append((claim.id, prev.sub_key if prev is not None else GENERAL))
+            dec = self._gate(s, claim, content_changed)
+            self._record(s, claim.id, dec)
+            s.merged.pop(claim.id, None)
+            if dec.state != sal.VISIBLE:
+                # Held, filtered or merged: no topic, subtopic, card or bullet of its own.
+                s.placement.pop(claim.id, None)
+                if dec.state == sal.MERGED:
+                    s.merged[claim.id] = dec.duplicate_of
+                    target = s.claims[dec.duplicate_of]
+                    touched.add((target.topic_id, s.placement[dec.duplicate_of].sub_key, speaker_of(target).key))
+                if prev is not None:
+                    released.append((claim.id, prev.sub_key))
+                continue
+            s.topic_labels[claim.topic_id] = claim.topic
+            s.sub_labels.setdefault((claim.topic_id, sub_key), sub_label)
+            keep = old is not None and prev is not None and old.content_key() == claim.content_key()
             s.placement[claim.id] = _Placement(prev.sub_key if keep else sub_key, "accepted")
             touched.add((claim.topic_id, s.placement[claim.id].sub_key, speaker_of(claim).key))
             if from_model:
                 model_points.add(claim.id)
+            before = {cid for cid in s.placement}
+            self._promote(s, claim, s.placement[claim.id].sub_key)
+            for cid in set(s.placement) - before:
+                c = s.claims[cid]
+                touched.add((c.topic_id, s.placement[cid].sub_key, speaker_of(c).key))
+        for cid, hint in released:
+            touched |= self._release(s, cid, hint)[0]
         for topic_id, sub_key, spk in sorted(touched):
             mid = mp_node_id(topic_id, sub_key, spk)
             claims = self._claims_where(s, topic_id=topic_id, sub_key=sub_key, speaker_key=spk)
@@ -395,6 +703,8 @@ class LiveGraph:
             p = s.placement.get(cid)
             if p and p.state == "interim":
                 p.state = "fallback"
+            if s.gating.pop(cid, None) is not None and cid in s.salience:
+                s.salience[cid].detail = "queue full: deterministic decision kept"
             self.log(f"queue full for topic {claim.topic_id!r}: {cid} stays in {GENERAL_LABEL}")
 
     def _enqueue_refresh(self, s: _Session, topic_id: str, sub_key: str, speaker_key: str) -> None:
@@ -402,7 +712,7 @@ class LiveGraph:
 
     def _kick(self, s: _Session, topic_id: str) -> None:
         qd = s.queues.get(topic_id)
-        if qd is None or qd.task is not None or not (qd.place or qd.refresh):
+        if qd is None or qd.task is not None or not (qd.place or any(k not in qd.busy for k in qd.refresh)):
             return
         qd.task = self._track(self._worker(s, topic_id))
 
@@ -415,43 +725,75 @@ class LiveGraph:
     async def _worker(self, s: _Session, topic_id: str) -> None:
         qd = s.queues[topic_id]
         try:
-            while qd.place or qd.refresh:
-                t_hint = None
-                try:
-                    if qd.place:
-                        cid, key = qd.place.popitem(last=False)
+            # Placements change the topic's subtopics, so they run one at a time. Summary
+            # refreshes of different cards are independent: they run in parallel (bounded by
+            # the shared model-call semaphore), one per card at a time.
+            while qd.place or any(k not in qd.busy for k in qd.refresh):
+                if qd.place:
+                    t_hint = None
+                    cid, key = qd.place.popitem(last=False)
+                    try:
                         t_hint = await self._run_place(s, cid, key)
-                    else:
-                        (sub_key, spk), _ = qd.refresh.popitem(last=False)
-                        qd.busy_entry = (sub_key, spk)
-                        try:
-                            t_hint = await self._run_refresh(s, topic_id, sub_key, spk)
-                        finally:
-                            qd.busy_entry = None
-                except asyncio.CancelledError:
-                    raise
-                except Exception as exc:  # a bug in one job must not stop the worker
-                    self.log(f"refinement job failed in topic {topic_id!r}: {type(exc).__name__}: {exc}")
-                for p in self._emit(s, t_hint):
-                    self._deliver(p)
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:  # a bug in one job must not stop the worker
+                        self.log(f"placement job failed in topic {topic_id!r}: {type(exc).__name__}: {exc}")
+                    for p in self._emit(s, t_hint):
+                        self._deliver(p)
+                    continue
+                for key in [k for k in qd.refresh if k not in qd.busy]:
+                    del qd.refresh[key]
+                    qd.busy.add(key)
+                    self._track(self._refresh_task(s, topic_id, key))
         finally:
             qd.task = None
 
-    async def _call(self, coro: Awaitable[T], what: str) -> T | None:
-        async with self._sem:
+    async def _refresh_task(self, s: _Session, topic_id: str, key: tuple[str, str]) -> None:
+        qd = s.queues[topic_id]
+        t_hint = None
+        try:
+            if self.refresh_debounce:
+                # Let a burst of claims for this card land first, then summarise once.
+                await asyncio.sleep(self.refresh_debounce)
+                qd.refresh.pop(key, None)
+            t_hint = await self._run_refresh(s, topic_id, *key)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.log(f"refresh job failed in topic {topic_id!r}: {type(exc).__name__}: {exc}")
+        finally:
+            qd.busy.discard(key)
+        for p in self._emit(s, t_hint):
+            self._deliver(p)
+        self._kick(s, topic_id)   # a refresh re-queued for this card while it ran
+
+    async def _call(self, coro: Awaitable[T], what: str, pool: str = "content") -> T | None:
+        return (await self._call_ex(coro, what, pool))[0]
+
+    async def _call_ex(self, coro: Awaitable[T], what: str, pool: str = "content") -> tuple[T | None, str | None]:
+        """(result, None) on success; (None, reason) on timeout, exception or invalid
+        model output. An empty result list is a success, not an error. `pool` is "content"
+        (extraction, placement) or "summary" (card refreshes)."""
+        async with (self._sem_summary if pool == "summary" else self._sem):
             try:
-                return await asyncio.wait_for(coro, self.timeout)
+                return await asyncio.wait_for(coro, self.timeout), None
             except asyncio.TimeoutError:
-                self.log(f"{what}: model call timed out after {self.timeout:g}s")
+                reason = f"timeout after {self.timeout:g}s"
             except asyncio.CancelledError:
                 raise
+            except InvalidModelOutput as exc:
+                reason = f"invalid model output: {exc}"
             except Exception as exc:
-                self.log(f"{what}: model call failed ({type(exc).__name__}: {exc})")
-        return None
+                reason = f"exception: {type(exc).__name__}: {exc}"
+        self.log(f"{what}: model call failed ({reason})")
+        return None, redact(reason)
 
     async def _run_place(self, s: _Session, cid: str, key: str) -> float | None:
         claim, p = s.claims.get(cid), s.placement.get(cid)
-        if claim is None or claim.live_key() != key or p is None or p.state != "interim":
+        gating = s.gating.get(cid) == key       # hidden, waiting for the model's verdict
+        if claim is None or claim.live_key() != key:
+            return None
+        if not gating and (p is None or p.state != "interim"):
             return None
         speaker = speaker_of(claim)
         used = self._subtopics_in_use(s, claim.topic_id)
@@ -468,11 +810,41 @@ class LiveGraph:
             statements_by_subtopic=by_sub, new_statement=Statement.of(claim))
 
         result: PlaceResult | None = await self._call(self.summarizer.place(req), f"place {cid}")
-        if s.claims.get(cid) is not claim or s.placement.get(cid) is not p or p.state != "interim":
+        if s.claims.get(cid) is not claim or s.placement.get(cid) is not p:
             return None                                   # superseded while the model worked
+        if (s.gating.get(cid) == key) != gating or (p is not None and p.state != "interim"):
+            return None
         if result is None:
-            p.state = "fallback"
+            # A failed call is not evidence that the speech was procedural: the
+            # deterministic decision stays, labelled as such.
+            d = s.salience.get(cid)
+            if d is not None:
+                d.detail = "model call failed: deterministic decision kept"
+            if gating:
+                s.gating.pop(cid, None)
+            else:
+                p.state = "fallback"
             return claim.t_audio
+
+        verdict = self._verdict(s, claim, result)
+        if verdict is not None:
+            self._record(s, cid, verdict)
+        if verdict is not None and verdict.state != sal.VISIBLE:
+            s.gating.pop(cid, None)
+            if verdict.state == sal.MERGED:
+                s.merged[cid] = verdict.duplicate_of
+            if p is not None:
+                del s.placement[cid]
+                left = self._claims_where(s, topic_id=claim.topic_id, sub_key=p.sub_key, speaker_key=speaker.key)
+                if any(s.placement[c.id].state != "interim" for c in left):
+                    self._enqueue_refresh(s, claim.topic_id, p.sub_key, speaker.key)
+                self._release(s, cid, p.sub_key)
+            return claim.t_audio
+        if gating:
+            s.gating.pop(cid, None)
+            if verdict is None:
+                return None                               # no verdict: stays held by the rules
+            p = s.placement[cid] = _Placement(GENERAL, "interim")
 
         sub_key = self._resolve_subtopic(s, claim.topic_id, result, used)
         departure = p.sub_key
@@ -489,6 +861,7 @@ class LiveGraph:
             left = self._claims_where(s, topic_id=claim.topic_id, sub_key=departure, speaker_key=speaker.key)
             if any(s.placement[c.id].state != "interim" for c in left):
                 self._enqueue_refresh(s, claim.topic_id, departure, speaker.key)
+        self._promote(s, claim)
         return claim.t_audio
 
     async def _run_refresh(self, s: _Session, topic_id: str, sub_key: str, spk: str) -> float | None:
@@ -499,7 +872,7 @@ class LiveGraph:
         speaker = speaker_of(claims[-1])
         req = SummaryRequest(s.topic_labels.get(topic_id, topic_id), s.sub_label(topic_id, sub_key),
                              speaker.label, speaker.party, self._bounded(claims, f"{sub_key}/{spk}"))
-        bullets = await self._call(self.summarizer.summarize(req), f"refresh {sub_key}/{spk}")
+        bullets = await self._call(self.summarizer.summarize(req), f"refresh {sub_key}/{spk}", pool="summary")
         now = self._claims_where(s, topic_id=topic_id, sub_key=sub_key, speaker_key=spk)
         if bullets is not None and now and _version(now) == version:
             valid = self._validated(bullets, now, f"refresh {sub_key}/{spk}")
@@ -528,7 +901,8 @@ class LiveGraph:
         if result.subtopic_id and result.subtopic_id in used:
             return result.subtopic_id
         label = " ".join((result.new_subtopic_label or "").split())
-        if not label or len(label) > 60 or len(label.split()) > 8 or not looks_neutral(label):
+        if (not label or len(label) > 60 or len(label.split()) > 8 or not looks_neutral(label)
+                or sal.procedural_slug(label)):
             return GENERAL
         key = slug(label)
         if key in used:
@@ -557,6 +931,12 @@ class LiveGraph:
                 continue
             if not looks_neutral(text):
                 self.log(f"{what}: generated bullet flagged by the neutrality heuristic; "
+                         f"keeping source-based fallback: {text!r}")
+                return None
+            cited = " ".join(f"{c.argument} {c.quote or ''}" for c in claims if c.id in ids)
+            problems = fidelity.issues(text, cited)
+            if problems:
+                self.log(f"{what}: generated bullet changes its sources' figures ({'; '.join(problems)}); "
                          f"keeping source-based fallback: {text!r}")
                 return None
             seen.add(text.lower())
@@ -594,6 +974,14 @@ class LiveGraph:
             c = s.claims[cid]
             groups.setdefault((c.topic_id, p.sub_key, speaker_of(c).key), []).append(c)
 
+        repeats: dict[str, list[str]] = {}      # visible claim -> same-MP repetitions merged into it
+        for m, target in s.merged.items():
+            # Defensive: a repetition is only ever shown on its own speaker's card, same topic.
+            if (target in s.placement and m in s.claims and target in s.claims
+                    and speaker_of(s.claims[m]).key == speaker_of(s.claims[target]).key
+                    and s.claims[m].topic_id == s.claims[target].topic_id):
+                repeats.setdefault(target, []).append(m)
+
         nodes: dict[str, dict] = {}
         edges: dict[tuple, dict] = {}
         for (topic_id, sub_key, spk), claims in groups.items():
@@ -617,9 +1005,17 @@ class LiveGraph:
                 bullets, source = fallback_bullets([Statement.of(c) for c in claims]), "fallback"
             qd = s.queues.get(topic_id)
             pending = (any(s.placement[c.id].state == "interim" for c in claims) or
-                       (qd is not None and ((sub_key, spk) in qd.refresh or qd.busy_entry == (sub_key, spk))))
+                       (qd is not None and ((sub_key, spk) in qd.refresh or (sub_key, spk) in qd.busy)))
             status = "pending" if pending else ("partial" if len(bullets) < 3 else "ready")
+            extra = sorted((m for c in claims for m in repeats.get(c.id, [])),
+                           key=lambda m: (s.claims[m].t_audio, m))
+            if extra:
+                # A repetition is another source for the bullet it repeats, never a new bullet.
+                bullets = [Bullet(b.text, b.source_claim_ids + [m for m in extra
+                                                                if s.merged[m] in b.source_claim_ids])
+                           for b in bullets]
             bullet_dicts = [b.as_dict() for b in bullets]
+            sources = claims + [s.claims[m] for m in extra]
             nodes[mid] = {
                 "id": mid, "kind": "mp", "label": speaker.label,
                 "speaker_id": speaker.speaker_id, "member_id": speaker.member_id,
@@ -628,10 +1024,10 @@ class LiveGraph:
                 "bullets": bullet_dicts, "summary_source": source, "summary_status": status,
                 # statement_count = distinct active source records (contributions or claims) in
                 # this card; source_chunk_count = distinct interventions (turns) behind them.
-                "statement_count": len(claims),
-                "source_chunk_count": len({c.turn_id or c.id for c in claims}),
-                "source_claim_ids": [c.id for c in claims],
-                "turn_ids": list(dict.fromkeys(c.turn_id for c in claims if c.turn_id)),
+                "statement_count": len(sources),
+                "source_chunk_count": len({c.turn_id or c.id for c in sources}),
+                "source_claim_ids": [c.id for c in sources],
+                "turn_ids": list(dict.fromkeys(c.turn_id for c in sources if c.turn_id)),
                 "t_audio_first": claims[0].t_audio, "t_audio_last": claims[-1].t_audio,
                 "content_version": fingerprint([version, speaker.label, speaker.party,
                                                 sub_label, bullet_dicts]),

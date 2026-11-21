@@ -33,6 +33,7 @@
       "accepted_versions": 13,
       "model_extractions": 11,
       "reattributed_chunks": 1,
+      "superseded_versions": 1,
       "duplicate_events": 2
     }
   },
@@ -62,7 +63,23 @@
       ],
       "context_chunk_ids": [
         "e2e_t01"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "Housing",
+      "proposed_subtopic": "Programme funding",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t02",
@@ -88,7 +105,23 @@
       ],
       "context_chunk_ids": [
         "e2e_t01"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "Housing",
+      "proposed_subtopic": "Construction skills",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t03",
@@ -115,7 +148,23 @@
       "context_chunk_ids": [
         "e2e_t01",
         "e2e_t02"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "housing",
+      "proposed_subtopic": "construction-skills",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t03",
@@ -142,7 +191,23 @@
       "context_chunk_ids": [
         "e2e_t01",
         "e2e_t02"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "Housing",
+      "proposed_subtopic": "Rents and affordability",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t04",
@@ -170,7 +235,23 @@
       "context_chunk_ids": [
         "e2e_t02",
         "e2e_t03"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "health",
+      "proposed_subtopic": "gp-appointments",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t04",
@@ -198,7 +279,23 @@
       "context_chunk_ids": [
         "e2e_t02",
         "e2e_t03"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "health",
+      "proposed_subtopic": "gp-appointments",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t05",
@@ -226,7 +323,23 @@
       "context_chunk_ids": [
         "e2e_t03",
         "e2e_t04"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "health",
+      "proposed_subtopic": "gp-appointments",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t06",
@@ -239,7 +352,7 @@
         ]
       ],
       "contribution_id": "e2e_t06@d5da5b08582a#0",
-      "point": "Quoted the Minister as saying 100,000 homes would be built and asked when the housing funding plan will be published.",
+      "point": "Said: \"I asked when the housing funding plan will be published\"",
       "topic_id": "housing",
       "subtopic_id": "programme-funding",
       "speaker_id": "speaker:9002",
@@ -253,7 +366,23 @@
       "context_chunk_ids": [
         "e2e_t04",
         "e2e_t05"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "housing",
+      "proposed_subtopic": "programme-funding",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t07",
@@ -281,7 +410,23 @@
       "context_chunk_ids": [
         "e2e_t05",
         "e2e_t06"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "housing",
+      "proposed_subtopic": "programme-funding",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t08",
@@ -308,7 +453,23 @@
       "context_chunk_ids": [
         "e2e_t06",
         "e2e_t07"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "Housing",
+      "proposed_subtopic": "Accessible homes",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t09",
@@ -335,7 +496,23 @@
       "context_chunk_ids": [
         "e2e_t07",
         "e2e_t08"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "Transport",
+      "proposed_subtopic": "Rural rail",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t11",
@@ -362,7 +539,23 @@
       "context_chunk_ids": [
         "e2e_t08",
         "e2e_t09"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "Education",
+      "proposed_subtopic": "School funding",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t13",
@@ -390,7 +583,23 @@
       "context_chunk_ids": [
         "e2e_t09",
         "e2e_t11"
-      ]
+      ],
+      "basis": "claim",
+      "assignment": "clear",
+      "referent": null,
+      "proposed_topic": "health",
+      "proposed_subtopic": "gp-appointments",
+      "salience": {
+        "state": "merged",
+        "importance": 2,
+        "reason": "repetition",
+        "source": "rules",
+        "duplicate_of": "e2e_t05@9a546ba9301a#0",
+        "detail": "same MP, same topic, same point and figures",
+        "history": [
+          "merged:rules:repetition"
+        ]
+      }
     }
   ],
   "cards": {
@@ -464,7 +673,7 @@
     "mp:housing/programme-funding/9002": {
       "label": "Bob Example (synthetic)",
       "bullets": [
-        "Quoted the Minister as saying 100,000 homes would be built and asked when the housing funding plan will be published."
+        "Said: \"I asked when the housing funding plan will be published\""
       ],
       "turn_ids": [
         "e2e_t06"
@@ -493,10 +702,13 @@
     "e2e_t01": {
       "version": "13d2a58432ad",
       "pass": 1,
-      "source": "skipped: procedural: chair",
+      "source": "skipped: procedural: chair calling a member or keeping order",
       "contributions": [],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [
+        "We now come to questions."
+      ],
+      "uncertain": []
     },
     "e2e_t02": {
       "version": "7b2a40de0b8f",
@@ -507,7 +719,8 @@
         "e2e_t02@7b2a40de0b8f#1"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t03": {
       "version": "1e80feaf6e37",
@@ -518,7 +731,8 @@
         "e2e_t03@1e80feaf6e37#1"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t04": {
       "version": "f50e13c900e4",
@@ -529,7 +743,8 @@
         "e2e_t04@f50e13c900e4#1"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t05": {
       "version": "9a546ba9301a",
@@ -539,7 +754,8 @@
         "e2e_t05@9a546ba9301a#0"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t06": {
       "version": "d5da5b08582a",
@@ -548,8 +764,14 @@
       "contributions": [
         "e2e_t06@d5da5b08582a#0"
       ],
-      "dropped": [],
-      "unassigned": []
+      "dropped": [
+        {
+          "reason": "figure fidelity: figure not in the cited source (100000) (point replaced by verbatim evidence)",
+          "point": "Quoted the Minister as saying 100,000 homes would be built and asked when the housing funding plan will be published."
+        }
+      ],
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t07": {
       "version": "b7096071e741",
@@ -559,7 +781,8 @@
         "e2e_t07@b7096071e741#0"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t08": {
       "version": "0503745c7455",
@@ -569,7 +792,8 @@
         "e2e_t08@0503745c7455#0"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t09": {
       "version": "9be7bed3462e",
@@ -579,7 +803,8 @@
         "e2e_t09@9be7bed3462e#0"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t11": {
       "version": "7fef9fd05da7",
@@ -589,7 +814,8 @@
         "e2e_t11@7fef9fd05da7#0"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     },
     "e2e_t13": {
       "version": "9a546ba9301a",
@@ -599,8 +825,11 @@
         "e2e_t13@9a546ba9301a#0"
       ],
       "dropped": [],
-      "unassigned": []
+      "unassigned": [],
+      "uncertain": []
     }
   },
-  "log": []
+  "log": [
+    "chunk e2e_t06: point replaced by verbatim evidence (figure not in the cited source (100000)): 'Quoted the Minister as saying 100,000 homes would be built and asked when the ho'"
+  ]
 }
