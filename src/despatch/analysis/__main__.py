@@ -1,16 +1,20 @@
-"""Corre el bloque 2 sobre un JSONL de turnos y escribe la lista de claims.
+"""Corre el bloque 2 sobre un JSONL de turnos, o en directo conectado al hub.
 
     uv run python -m despatch.analysis fixtures/turns_pmqs_2026-11-18.jsonl --from 380 --to 560
+    uv run python -m despatch.analysis --hub [URL]
 
-Salida: .jsonl (un evento por línea, como los fixtures) o .json (un array). Son claims y,
-si el fichero trae dos pasadas de un turno y la segunda tiene menos ideas, claim.retract.
+Con fichero, la salida es .jsonl (un evento por línea, como los fixtures) o .json (un
+array). Son claims y, si el fichero trae dos pasadas de un turno y la segunda tiene menos
+ideas, claim.retract. Con --hub escucha `turn` y publica `claim` / `claim.retract`.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
+import os
 import time
 from pathlib import Path
 
@@ -19,11 +23,16 @@ from dotenv import find_dotenv, load_dotenv
 from .analyzer import analyse_turns, should_analyse
 from .llm import DEFAULT_MODEL, DEFAULT_REASONING
 from .models import Claim, ClaimRetract
+from .worker import run as run_worker
 
 
 def main() -> None:
     p = argparse.ArgumentParser(prog="python -m despatch.analysis")
-    p.add_argument("turns", type=Path, help="JSONL con eventos turn")
+    p.add_argument("turns", type=Path, nargs="?", help="JSONL con eventos turn (sin --hub)")
+    p.add_argument("--hub", nargs="?", const=os.getenv("DESPATCH_HUB_URL", "http://127.0.0.1:8000"),
+                   default=None, help="escuchar turn del hub y publicar claims (URL opcional)")
+    p.add_argument("--no-backfill", action="store_true",
+                   help="con --hub, no analizar los turnos que ya estaban en el hub sin claims")
     p.add_argument("--from", dest="t_from", type=float, default=None, help="segundo inicial (t_start)")
     p.add_argument("--to", dest="t_to", type=float, default=None, help="segundo final (t_start)")
     p.add_argument("-o", "--out", type=Path, default=None, help=".jsonl o .json (por defecto _local/analysis/)")
@@ -37,6 +46,16 @@ def main() -> None:
     args = p.parse_args()
 
     load_dotenv(find_dotenv(usecwd=True))
+    if args.hub:
+        kwargs = dict(model=args.model, backend=args.backend, lang=args.lang, reasoning=args.reasoning)
+        if args.briefing:
+            kwargs["briefing"] = args.briefing.read_text()
+        with contextlib.suppress(KeyboardInterrupt):
+            asyncio.run(run_worker(args.hub, concurrency=args.concurrency,
+                                   backfill=not args.no_backfill, **kwargs))
+        return
+    if args.turns is None:
+        p.error("falta el fichero de turnos (o usa --hub)")
     turns = [json.loads(line) for line in args.turns.read_text().splitlines() if line.strip()]
     turns.sort(key=lambda t: t["t_start"])
     if not turns:
