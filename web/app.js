@@ -1739,6 +1739,12 @@
     updateMode();
   }
   $("mic-btn").onclick = () => (capturing ? micStop() : micStart());
+  $("mic-restart").onclick = async () => {
+    if (!confirm("Restart the debate? Everything analysed so far is cleared. Your recorded voices are kept.")) return;
+    if (capturing) micStop();
+    await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
+    location.search = `?session=${encodeURIComponent(SESSION)}`;    // clean screen, camera back on
+  };
   $("mic-brief").onclick = () => {
     if (capturing) micStop(true);
     $("brief-status") && ($("brief-status").textContent = "Closing the last speech, then writing…");
