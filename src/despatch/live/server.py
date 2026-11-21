@@ -213,6 +213,10 @@ class Runtime:
         self.count = max((int(t["id"].split("_")[-1]) for t in turns if t["id"].split("_")[-1].isdigit()), default=0)
         self.coverage = coverage_of(turns)
         self.profiled = set(st["speakers"])
+        for profile in st["speakers"].values():
+            photo = self.cfg.portraits.get(profile.get("name"))
+            if photo and profile.get("photo") != photo:
+                self.publish({**profile, "photo": photo})
         self.divisions_done = {d["id"] for d in st["divisions"].values() if d.get("status") == "result"}
         self.revealed_until = max((f.get("t", float("-inf")) for f in st["floor"]), default=float("-inf"))
         insights = [i for i in st["insights"].values() if i.get("now")]
@@ -334,10 +338,12 @@ class Runtime:
         started = time.perf_counter()
         name = self.cfg.chair if who.kind == "chair" else who.name
         profile = None
-        if name and name != "Mr Speaker":
+        if self.cfg.uk_commons and name and name != "Mr Speaker":
             profile = await self.members.profile(name, None if who.kind == "chair" else who.constituency, who.member_id)
         base = {"type": "speaker", "id": who.key, "name": who.name, "kind": who.kind, "role": who.role,
                 "constituency": who.constituency, "party": who.party, "source": who.source}
+        if who.name in self.cfg.portraits:
+            base["photo"] = self.cfg.portraits[who.name]
         if profile:
             base.update({k: v for k, v in profile.items() if v not in (None, [], "")})
             base["name"] = who.name if who.kind == "chair" else profile.get("name", who.name)
@@ -389,6 +395,9 @@ class Runtime:
     # -- turns ---------------------------------------------------------------------
     async def on_open(self, turn: Turn):
         self.spawn(self.ensure_profile(turn.who))
+        if not self.cfg.uk_commons:
+            self.publish({"type": "floor", "kind": turn.who.kind, "name": turn.who.name,
+                          "role": turn.who.role, "party": turn.who.party, "t": turn.t_start, "source": turn.who.source})
 
     async def on_close(self, event: dict, turn: Turn):
         self.turns.append(event)
@@ -497,7 +506,8 @@ class Runtime:
                 return builder
             await builder.flush(where, "stream stopped")   # jumped elsewhere: close what was open
         return TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
-                           self.on_open, self.on_close)
+                           self.on_open, self.on_close, participant_parties=self.cfg.participant_parties,
+                           moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues)
 
     # -- one audio stream ------------------------------------------------------------
     async def stream(self, ws: WebSocket, offset: float):
@@ -508,7 +518,7 @@ class Runtime:
         end_reason = "stream stopped"
         await self.reveal(position)
         async with await client.audio.realtime.connect(
-                model="voxtral-mini-transcribe-realtime-3", diarize=True, language="en",
+                model="voxtral-mini-transcribe-realtime-3", diarize=True, language=self.cfg.audio_language,
                 speaker_references=self.voices or None, context_bias=list(self.cfg.context_bias) or None,
                 audio_format=AudioFormat(encoding="pcm_s16le", sample_rate=RATE),
                 target_streaming_delay_ms=480) as upstream:
@@ -565,7 +575,7 @@ class Runtime:
                     if self.cfg.live and self.feed and position - self.refreshed_at >= 10:
                         self.refreshed_at = position
                         self.spawn(self.feed.refresh(self.http))
-                    if position - self.business_at >= 30:
+                    if self.cfg.uk_commons and position - self.business_at >= 30:
                         self.business_at = position
                         self.spawn(self.business(position))
                     self.stats.update(listening=True, position=round(position, 1),
@@ -765,7 +775,9 @@ async def chapters(session: str = DEFAULT):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
     if not rt.feed:
-        return {"chapters": []}
+        return {"chapters": [{"t": start, "kind": "chair" if name == rt.cfg.chair else "member",
+                              "name": name, "party": rt.cfg.participant_parties.get(name)}
+                             for start, _, name in rt.cfg.speaker_cues]}
     limit = rt.revealed_until if rt.cfg.live else float("inf")
     return {"chapters": [{"t": e.t, "kind": e.kind, "name": e.name or e.label, "party": e.party, "role": e.role}
                          for e in rt.feed.entries if e.t >= -5 and e.t <= limit and e.kind in ("member", "chair", "procedure", "item")]}

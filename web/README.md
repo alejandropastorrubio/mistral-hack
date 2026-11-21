@@ -1,4 +1,4 @@
-# Despatch en directo (bloque 4)
+# Marx en directo (bloque 4)
 
 Sigue una sesión del Parlamento **en tiempo real**. No hay nada precalculado: el navegador reproduce la sesión, manda el audio al servidor y el dashboard pinta cada pieza en cuanto el pipeline la produce. Lo que ya está analizado se vuelve a ver sin coste, así que se puede avanzar y retroceder el vídeo libremente.
 
