@@ -154,8 +154,8 @@ PMQS = SessionConfig(
     briefing="Prime Minister's Questions, House of Commons, Wednesday 18 November 2026. "
              "Prime Minister: Andy Burnham (Labour). Leader of the Opposition: Kemi Badenoch (Conservative).",
     vote_keywords=("Welfare", "Universal Credit", "Budget", "Finance"),
-    context_bias=("Burnham", "Badenoch", "welfare", "Milburn", "NHS", "Hoyle"),
-    start_at=130.0,
+    context_bias=("Burnham", "Badenoch", "welfare", "Milburn", "NHS", "Hoyle", "Youth Guarantee", "NEET"),
+    start_at=368.0,    # demo: the Leader of the Opposition's welfare questions
 )
 
 BUILT_IN = {s.id: s for s in (CAMERON, BREXIT, PMQS)}

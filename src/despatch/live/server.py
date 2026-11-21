@@ -100,7 +100,7 @@ def voice_library(cfg: SessionConfig) -> dict[str, str]:
 def fold(events: list[dict]) -> dict:
     """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
     st = {"turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
-          "topics": {}, "divisions": {}, "floor": [], "graph": empty()}
+          "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None}
     for ev in events:
         kind = ev["type"]
         if kind == "session.reset":
@@ -116,6 +116,8 @@ def fold(events: list[dict]) -> dict:
         elif kind == "graph.patch":
             with contextlib.suppress(Exception):
                 apply_patch(st["graph"], ev)
+        elif kind == "briefing":
+            st["briefing"] = ev
         elif kind in ("speaker", "insight", "division", "topic"):
             bucket = st[kind + "s"]
             bucket[ev["id"]] = {**bucket.get(ev["id"], {}), **ev}
@@ -472,13 +474,37 @@ class Runtime:
             self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"],
                           "speaker_key": turn["speaker_key"], **reading.model_dump()})
 
+    # -- pausing without cutting the speech ----------------------------------------------
+    def park(self, builder: TurnBuilder, position: float):
+        self.parked = (builder, position)
+        if getattr(self, "park_timer", None):
+            self.park_timer.cancel()
+
+        async def expire():
+            await asyncio.sleep(45)               # nobody resumed: close the open turn
+            if self.parked and self.parked[0] is builder:
+                self.parked = None
+                await builder.flush(position, "paused")
+        self.park_timer = self.spawn(expire())
+
+    async def resume_builder(self, offset: float) -> TurnBuilder:
+        parked, self.parked = getattr(self, "parked", None), None
+        if getattr(self, "park_timer", None):
+            self.park_timer.cancel()
+        if parked:
+            builder, where = parked
+            if abs(offset - where) <= 3:          # resumed where it stopped: same turn goes on
+                return builder
+            await builder.flush(where, "stream stopped")   # jumped elsewhere: close what was open
+        return TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
+                           self.on_open, self.on_close)
+
     # -- one audio stream ------------------------------------------------------------
     async def stream(self, ws: WebSocket, offset: float):
         client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
         position = offset
         last_sound = offset
-        builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
-                              self.on_open, self.on_close)
+        builder = await self.resume_builder(offset)
         end_reason = "stream stopped"
         await self.reveal(position)
         async with await client.audio.realtime.connect(
@@ -553,7 +579,10 @@ class Runtime:
                     group.create_task(words())
             finally:
                 tick.cancel()
-                await builder.flush(position, end_reason)
+                if end_reason == "stream stopped":
+                    self.park(builder, position)     # a pause: the turn continues if playback resumes here
+                else:
+                    await builder.flush(position, end_reason)
                 self.stats["listening"] = False
                 self.status()
 
@@ -616,6 +645,7 @@ async def state(session: str = DEFAULT):
             "speakers": list(st["speakers"].values()), "insights": list(st["insights"].values()),
             "points": st["points"], "topics": list(st["topics"].values()),
             "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
+            "briefing": st["briefing"],
             "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values())),
             "status": rt.stats if rt else None}
 
@@ -678,6 +708,53 @@ async def prepare(session: str = DEFAULT):
     if not rt.cfg.live and not getattr(rt, "warming", None):
         rt.warming = asyncio.create_task(rt.warm(until=3600))
     return {"session": session, "voices": sorted(rt.voices), "feed": len(rt.feed.entries) if rt.feed else 0}
+
+
+@api.post("/live/briefing")
+async def briefing(session: str = DEFAULT):
+    """End-of-sitting briefing from everything analysed so far (about 10-20 s)."""
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    rt = await runtime(session)
+    st = fold([e for e in hub.events if e.get("session") == session])
+    turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
+    if len([t for t in turns if t["side"] != "chair"]) < 2:
+        return JSONResponse({"error": "Not enough has been said yet. Play more of the sitting first."}, status_code=400)
+    from .reader import write_briefing
+    start = utc(rt.cfg.clip_start_utc)
+    hhmm = lambda t: (start + timedelta(seconds=t)).strftime("%H:%M")
+    lines = []
+    for t in turns:
+        if t["side"] == "chair":
+            continue
+        ins = st["insights"].get(t["id"], {})
+        pts = st["points"].get(t["id"], {})
+        claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
+        lines.append(f"[{hhmm(t['t_start'])}] {t['speaker']}{' (' + t['role'] + ')' if t.get('role') else ''}, {t.get('party') or ''}")
+        if ins.get("headline"):
+            lines.append(f"  headline: {ins['headline']}")
+        if ins.get("answer") in ("partial", "not_addressed"):
+            lines.append(f"  answer: {ins['answer']} ({ins.get('answer_note', '')})")
+        if ins.get("position") not in (None, "unclear", "not_stated"):
+            lines.append(f"  position: {ins['position']} ({ins.get('position_reason', '')})")
+        for c in claims:
+            k = st["checks"].get(c["id"])
+            verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]" if k and k.get("final") is not False and k["status"] != "unverified" else ""
+            lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
+        lines.append(f"  speech: {t['text'][:900]}")
+    for d in st["divisions"].values():
+        if d.get("status") == "result":
+            lines.append(f"[{d['utc'][11:16]}] Division: {d['title']}: Ayes {d['ayes']}, Noes {d['noes']}")
+    started = time.perf_counter()
+    try:
+        out = await write_briefing(rt.reader, "\n".join(lines))
+    except Exception as error:
+        log.warning("briefing failed: %s", error)
+        return JSONResponse({"error": "The briefing could not be written. Try again."}, status_code=502)
+    event = {"type": "briefing", "id": "briefing", "session": session, "turns": len(turns),
+             "until": round(turns[-1]["t_end"], 1), "seconds": round(time.perf_counter() - started, 1), **out.model_dump()}
+    rt.publish(event)
+    return event
 
 
 @api.get("/live/chapters")

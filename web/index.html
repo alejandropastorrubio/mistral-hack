@@ -78,6 +78,7 @@
       <button role="tab" id="tab-topics" aria-selected="false" aria-controls="view-topics" data-view="topics">Topics <span class="count" id="n-topics"></span></button>
       <button role="tab" id="tab-checks" aria-selected="false" aria-controls="view-checks" data-view="checks">Fact-checks <span class="count" id="n-checks"></span></button>
       <button role="tab" id="tab-transcript" aria-selected="false" aria-controls="view-transcript" data-view="transcript">Transcript</button>
+      <button role="tab" id="tab-briefing" aria-selected="false" aria-controls="view-briefing" data-view="briefing">Briefing</button>
       <span class="filter" id="filter" hidden>Topic: <b id="filter-name"></b> <button type="button" id="filter-clear">Show all</button></span>
     </nav>
 
@@ -101,12 +102,25 @@
       <p class="empty center" id="checks-empty">Every factual claim is checked against official sources as soon as it is made. Results appear here.</p>
     </section>
 
+    <section class="view" id="view-briefing" role="tabpanel" aria-labelledby="tab-briefing" hidden>
+      <div class="briefing" id="briefing">
+        <div class="b-empty">
+          <h2>End-of-sitting briefing</h2>
+          <p>Everything analysed so far, written up for a team that could not watch: what happened, each side's case, questions dodged, claims that did not stand up, promises made, lines to quote and what to follow up.</p>
+          <button type="button" class="primary" id="brief-btn">Write the briefing</button>
+          <p class="hint" id="brief-status"></p>
+        </div>
+      </div>
+    </section>
+
     <section class="view" id="view-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden>
       <label class="follow"><input type="checkbox" id="follow" checked> Follow live</label>
       <div class="transcript" id="transcript"></div>
     </section>
   </main>
 </div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
 <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
   <div class="drawer-panel">

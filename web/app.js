@@ -42,6 +42,7 @@
       topics: new Map(), divisions: new Map(), holder: null, coverage: [], status: null, positions: new Map(),
       caption: { key: null, name: "", side: null, words: [], all: [], started: 0, t: 0, at: 0 },
       open: new Set(), more: new Set(), speech: new Set(), topic: null, checkFilter: null, nowTurn: -1, voting: false,
+      seenAt: new Map(), took: new Map(), briefing: null,
     });
   }
   blank();
@@ -218,6 +219,7 @@
       proof += `<div class="proof v-${v && v !== "checking" ? v : "none"}">`;
       if (v && v !== "checking") {
         proof += `<p class="concl">${LABEL[v]}. ${esc(k.conclusion || MEANING[v])}</p>`;
+        if (S.took.has(c.id)) proof += `<p class="took">Checked live in ${S.took.get(c.id)} s, against ${k.sources?.length || 0} official source${k.sources?.length === 1 ? "" : "s"}.</p>`;
         if (k.summary && k.summary !== k.conclusion) proof += `<p class="summ">${esc(k.summary)}</p>`;
         if (k.sources?.length) {
           proof += `<h4>Source</h4>` + k.sources.slice(0, 2).map((s) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}</p>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}`).join("");
@@ -277,10 +279,18 @@
     if (!c.key || c.side === "chair") { liveRow.hidden = true; return; }
     const p = profileFor(c.key, { speaker: c.name, side: c.side });
     const secs = Math.max(0, Math.round(c.t - c.started));
-    const card = `<article class="card ${lane(c.side)} speaking" style="--ring:${partyColour(p)}">
-      <div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, c.key))}</span><span class="who-role">${esc(roleLine(p, { side: c.side }))}</span></div></div>
-      <p class="status"><span class="wave"><i></i><i></i><i></i><i></i></span>Speaking, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}. Their points appear as soon as they finish.</p></article>`;
-    liveRow.innerHTML = c.side === "government" ? card + `<span class="when">now</span><span></span>` : `<span></span><span class="when">now</span>` + card;
+    const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+    const sig = `${c.key}|${c.side}|${p?.photo || ""}|${p?.name || ""}|${roleLine(p, { side: c.side })}`;
+    if (liveRow.dataset.sig !== sig) {
+      const card = `<article class="card ${lane(c.side)} speaking" style="--ring:${partyColour(p)}">
+        <div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, c.key))}</span><span class="who-role">${esc(roleLine(p, { side: c.side }))}</span></div></div>
+        <p class="status"><span class="wave"><i></i><i></i><i></i><i></i></span><span>Speaking for <span class="live-clock">${clock}</span>. Their points appear as soon as they finish.</span></p></article>`;
+      liveRow.innerHTML = c.side === "government" ? card + `<span class="when">now</span><span></span>` : `<span></span><span class="when">now</span>` + card;
+      liveRow.dataset.sig = sig;
+    } else {
+      const el = liveRow.querySelector(".live-clock");
+      if (el) el.textContent = clock;
+    }
     liveRow.hidden = false;
     $("floor-empty").hidden = true;
   }
@@ -307,23 +317,54 @@
   window.addEventListener("resize", scheduleLinks);
 
   // ------------------------------------------------------------------ sidebar: who is speaking
+  function speakerStats(key) {
+    const turns = [...S.turns.values()].filter((e) => e.turn?.speaker_key === key);
+    const claims = turns.flatMap((e) => e.claims.map((c) => S.claims.get(c)).filter(Boolean));
+    const verdicts = {};
+    claims.forEach((c) => { const v = verdictOf(c); if (v) verdicts[v] = (verdicts[v] || 0) + 1; });
+    const last = turns.filter((e) => e.insight?.headline).sort((a, b) => b.turn.t_start - a.turn.t_start)[0];
+    const words = turns.reduce((n, e) => n + (e.turn.text || "").split(/\s+/).length, 0);
+    const dodged = turns.filter((e) => ["partial", "not_addressed"].includes(e.insight?.answer)).length;
+    const topics = [...new Set(claims.map((c) => c.topic))].slice(0, 3);
+    return { speeches: turns.length, points: claims.length, verdicts, last, words, dodged, topics };
+  }
   function renderHolder() {
     const h = S.holder;
     if (!h) return;
     const p = profileFor(h.key, { speaker: h.name, side: h.kind === "chair" ? "chair" : null, role: h.role, party: h.party, constituency: h.constituency });
+    const chair = h.kind === "chair";
     const pos = S.positions.get(h.key);
     const st = pos && stance(pos.position);
     const years = p?.mp_since ? `MP since ${p.mp_since.slice(0, 4)}` : "";
     const meta = [shortParty(p) || (p?.party !== "Speaker" ? p?.party : ""), p?.constituency, years].filter(Boolean).join(" · ");
-    const votes = (p?.recent_votes || []).slice(0, 3).map((v) => `<li><span class="d">${new Date(v.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span><span class="t" title="${esc(v.title)}">${esc(cleanTitle(v.title))}</span><span class="vote ${v.vote === "Aye" ? "aye" : "no"}">${v.vote === "Aye" ? "Voted aye" : "Voted no"}</span></li>`).join("");
-    $("holder").innerHTML = `
+    const rows = [];
+    const e = p?.election;
+    if (e && !chair) rows.push(["Seat", `${esc(e.result || "")}${e.title ? `, ${esc(e.title.replace(" General Election", ""))}` : ""}. Majority ${Number(e.majority).toLocaleString("en-GB")}${e.majority_pct ? ` (${e.majority_pct}%)` : ""}${e.majority_pct && e.majority_pct < 10 ? ' <span class="tag">marginal</span>' : ""}`]);
+    const s2 = speakerStats(h.key);
+    if (!chair && s2.speeches) {
+      const v = s2.verdicts;
+      const vv = ["supported", "contradicted", "misleading", "context"].filter((k) => v[k]).map((k) => `<span class="mini v-${k}">${v[k]} ${LABEL[k].toLowerCase()}</span>`).join(" ");
+      rows.push(["Today", `${s2.speeches} speech${s2.speeches > 1 ? "es" : ""}, ${s2.points} point${s2.points === 1 ? "" : "s"}${s2.dodged ? `, ${s2.dodged} answer${s2.dodged > 1 ? "s" : ""} dodged` : ""}${vv ? `<br>${vv}` : ""}`]);
+    }
+    if (st && CFG?.question) rows.push(["Position", `<span class="stance ${st.group}${st.lean ? " lean" : ""}">${esc(st.label)}</span> ${esc(pos.reason || "")}`]);
+    if (s2.last) rows.push(["Latest", esc(s2.last.insight.headline)]);
+    const hasVotes = (p?.recent_votes || []).length > 0;
+    if (s2.topics.length && rows.length < 4) rows.push(["On", esc(s2.topics.join(", "))]);
+    const extraPosts = (p?.posts || []).slice(1, 3).map((x) => x.name.split(",")[0]);
+    if (extraPosts.length && !chair && !hasVotes && rows.length < 5) rows.push(["Also", esc(extraPosts.join("; "))]);
+    if (p?.committees?.length && !chair && !hasVotes && rows.length < 5) rows.push(["Committees", esc(p.committees.slice(0, 2).join("; "))]);
+    const votes = (p?.recent_votes || []).slice(0, rows.length > 3 ? 0 : rows.length > 2 ? 2 : 3).map((v) => `<li><span class="d">${new Date(v.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span><span class="t" title="${esc(v.title)}">${esc(cleanTitle(v.title))}</span><span class="vote ${v.vote === "Aye" ? "aye" : "no"}">${v.vote === "Aye" ? "Voted aye" : "Voted no"}</span></li>`).join("");
+    const html = `
       <div class="ns-top">${avatar(p, "lg")}
         <div class="ns-id"><span class="ns-label">Speaking since ${hhmm(h.t)}</span>
           <span class="ns-name">${esc(p?.name || h.name)}</span>
-          <span class="ns-role">${esc(roleOf(p, { role: h.role, side: h.kind === "chair" ? "chair" : null }))}</span>
+          <span class="ns-role">${esc(roleOf(p, { role: h.role, side: chair ? "chair" : null }))}</span>
           <span class="ns-meta"><span class="dot" style="--c:${partyColour(p)}"></span>${esc(meta)}</span></div></div>
-      ${st && CFG?.question ? `<p class="ns-pos"><span class="stance ${st.group}${st.lean ? " lean" : ""}">${esc(st.label)}</span><span class="why">${esc(pos.reason || "")}</span></p>` : ""}
-      ${votes ? `<ul class="ns-votes">${votes}</ul>` : ""}`;
+      ${rows.length ? `<dl class="ns-facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` : ""}
+      ${votes ? `<p class="ns-sub">Recent votes on this subject</p><ul class="ns-votes">${votes}</ul>` : ""}`;
+    if ($("holder").dataset.html === html) return;      // unchanged: keep the photo still
+    $("holder").dataset.html = html;
+    $("holder").innerHTML = html;
   }
   function cleanTitle(t) {
     return (t || "").replace(/\(Section 13\(1\)\(b\) of the European Union \(Withdrawal\) Act 2018\)/, "").replace(/\s+/g, " ").trim();
@@ -341,9 +382,32 @@
     }
     return out;
   }
+  function renderScorecard() {
+    // sittings without a motion (PMQs, statements): who spoke, who answered, whose facts held up
+    const by = new Map();
+    for (const e of S.turns.values()) {
+      const t = e.turn;
+      if (!t || t.side === "chair" || t.speaker_key === "unknown") continue;
+      const r = by.get(t.speaker_key) || { key: t.speaker_key, turn: t, speeches: 0, words: 0, ans: {}, v: {} };
+      r.speeches++; r.words += (t.text || "").split(/\s+/).length;
+      if (["direct", "partial", "not_addressed"].includes(e.insight?.answer)) r.ans[e.insight.answer] = (r.ans[e.insight.answer] || 0) + 1;
+      e.claims.map((c) => S.claims.get(c)).filter(Boolean).forEach((c) => { const v = verdictOf(c); if (v && v !== "checking" && v !== "unverified") r.v[v] = (r.v[v] || 0) + 1; });
+      by.set(t.speaker_key, r);
+    }
+    const rows = [...by.values()].sort((a, b) => b.words - a.words).slice(0, 6);
+    $("q-text").textContent = "Scorecard";
+    $("groups").innerHTML = rows.length ? `<ul class="score">${rows.map((r) => {
+      const p = profileFor(r.key, r.turn);
+      const ans = r.ans.direct || r.ans.partial || r.ans.not_addressed
+        ? `<span>Answers: <b class="ok">${r.ans.direct || 0} direct</b>, <b class="part">${r.ans.partial || 0} partial</b>, <b class="no">${r.ans.not_addressed || 0} dodged</b></span>` : "";
+      const vs = ["supported", "contradicted", "misleading", "context"].filter((k) => r.v[k]).map((k) => `<span class="mini v-${k}">${r.v[k]} ${LABEL[k].toLowerCase()}</span>`).join(" ");
+      return `<li>${avatar(p, "sm")}<div><b>${esc(p?.name || r.turn.speaker)}</b> <span class="muted">${r.speeches} speech${r.speeches > 1 ? "es" : ""}</span>${ans}${vs ? `<span>Fact-checks: ${vs}</span>` : ""}</div></li>`;
+    }).join("")}</ul><p class="q-note">Answers judged live against the question asked; facts checked against official sources.</p>`
+      : '<p class="q-note">Who spoke, how they answered and whose facts held up appears here as the sitting goes on.</p>';
+  }
   function renderQuestion() {
     S.positions = positions();
-    if (!CFG?.question) { $("question").hidden = true; return; }
+    if (!CFG?.question) { $("question").hidden = false; renderScorecard(); return; }
     $("question").hidden = false;
     $("q-text").textContent = CFG.question;
     const speakers = new Map();
@@ -454,7 +518,7 @@
       .sort((a, b) => ORDER.indexOf(a.v) - ORDER.indexOf(b.v) || b.c.t_audio - a.c.t_audio);
     $("checks").innerHTML = shown.map(({ c, v }) => {
       const k = S.checks.get(c.id);
-      const src = v !== "checking" && k?.sources?.length ? k.sources.slice(0, 2).map((s) => `<p class="fc-src">Source: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}</p>`).join("") : "";
+      const src = v !== "checking" && k?.sources?.length ? k.sources.slice(0, 2).map((s) => `<div class="fc-src">Source: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}</div>`).join("") : "";
       const concl = v === "checking" ? "Searching official sources…" : (k?.conclusion || MEANING[v]) + (k?.summary && k.summary !== k.conclusion ? ` ${k.summary}` : "");
       return `<article class="fc">${badge(v)}<div><p class="fc-who">${esc(c.speaker)}, ${hhmm(c.t_audio)}</p>
         <p class="fc-claim">${esc(pointText(c))}</p><p class="fc-concl">${esc(concl)}</p>
@@ -499,9 +563,81 @@
   }
   $("transcript").addEventListener("click", (ev) => { const s = ev.target.closest("[data-seek]"); if (s) seekTo(Number(s.dataset.seek)); });
 
+  // ------------------------------------------------------------------ briefing
+  async function writeBriefing(auto = false) {
+    const btn = $("brief-btn"), status = $("brief-status");
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = "Writing the briefing from everything analysed so far…";
+    if (auto) toast(`<b>Writing the end-of-sitting briefing</b><span>Open the Briefing tab in a few seconds.</span>`, "info");
+    try {
+      const res = await fetch(`/live/briefing?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      S.briefing = data; renderBriefing();
+      if (auto) toast(`<b>Briefing ready</b><span>${esc(data.headline)}</span>`, "info", () => showView("briefing"));
+    } catch (err) {
+      if (status) status.textContent = err.message;
+      if (btn) btn.disabled = false;
+    }
+  }
+  function briefingText(b) {
+    const L = [`# ${CFG.title}, ${CFG.date}`, "", b.headline, "", b.summary, "", "## Key moments"];
+    b.key_moments.forEach((m) => L.push(`- ${m.time} ${m.speaker}: ${m.what}`));
+    L.push("", "## Each side's case");
+    b.sides.forEach((x) => L.push(`- ${x.side}: ${x.case} Strongest: ${x.strongest} Weakest: ${x.weakest}`));
+    if (b.unanswered.length) { L.push("", "## Questions not answered"); b.unanswered.forEach((u) => L.push(`- ${u.asked_by} to ${u.asked_to}: ${u.question}`)); }
+    if (b.flagged.length) { L.push("", "## Claims that did not stand up"); b.flagged.forEach((f) => L.push(`- ${f.speaker} (${f.verdict}): ${f.claim} ${f.why}`)); }
+    if (b.commitments.length) { L.push("", "## Commitments"); b.commitments.forEach((c) => L.push(`- ${c.speaker}: ${c.commitment}`)); }
+    if (b.quotes.length) { L.push("", "## Lines to quote"); b.quotes.forEach((q) => L.push(`- ${q.speaker}: "${q.quote}"`)); }
+    if (b.watch_next.length) { L.push("", "## Follow up"); b.watch_next.forEach((w) => L.push(`- ${w}`)); }
+    return L.join("\n");
+  }
+  function renderBriefing() {
+    const box = $("briefing");
+    const b = S.briefing;
+    if (!b) {
+      box.innerHTML = `<div class="b-empty"><h2>End-of-sitting briefing</h2>
+        <p>Everything analysed so far, written up for a team that could not watch: what happened, each side's case, questions dodged, claims that did not stand up, promises made, lines to quote and what to follow up.</p>
+        <button type="button" class="primary" id="brief-btn">Write the briefing</button><p class="hint" id="brief-status"></p></div>`;
+      $("brief-btn").onclick = () => writeBriefing();
+      return;
+    }
+    const by = (name) => profileFor([...S.speakers.values()].find((p) => surname(p.name) === surname(name))?.id) || { name };
+    const sec = (title, body) => body ? `<section><h3>${title}</h3>${body}</section>` : "";
+    box.innerHTML = `
+      <header class="b-head"><p class="b-kicker">Briefing, ${esc(CFG.title)}, up to ${hhmm(b.until)}</p><h2>${esc(b.headline)}</h2><p class="b-sum">${esc(b.summary)}</p>
+        <div class="b-actions"><button type="button" id="brief-copy">Copy as text</button><button type="button" id="brief-again">Write it again</button><span class="hint" id="brief-status">Written in ${b.seconds} s from ${b.turns} speeches.</span></div></header>
+      <div class="b-grid">
+        ${sec("Key moments", `<ol class="b-moments">${b.key_moments.map((m) => `<li><span class="b-time">${esc(m.time)}</span><b>${esc(m.speaker)}</b> ${esc(m.what)}</li>`).join("")}</ol>`)}
+        ${sec("Each side's case", b.sides.map((x) => `<div class="b-side"><h4>${esc(x.side)}</h4><p>${esc(x.case)}</p><p><span class="good">Strongest:</span> ${esc(x.strongest)}</p><p><span class="weak">Weakest:</span> ${esc(x.weakest)}</p></div>`).join(""))}
+        ${sec("Questions not answered", b.unanswered.length ? `<ul class="b-list">${b.unanswered.map((u) => `<li><b>${esc(u.asked_by)}</b> asked ${esc(surname(u.asked_to))}: ${esc(u.question)}</li>`).join("")}</ul>` : "")}
+        ${sec("Claims that did not stand up", b.flagged.length ? `<ul class="b-list">${b.flagged.map((f) => `<li><span class="verdict v-${/false|contradict/i.test(f.verdict) ? "contradicted" : /mislead/i.test(f.verdict) ? "misleading" : "context"}">${esc(f.verdict)}</span> <b>${esc(f.speaker)}:</b> ${esc(f.claim)} <span class="muted">${esc(f.why)}</span></li>`).join("")}</ul>` : "")}
+        ${sec("Commitments made", b.commitments.length ? `<ul class="b-list">${b.commitments.map((c) => `<li><b>${esc(c.speaker)}:</b> ${esc(c.commitment)}</li>`).join("")}</ul>` : "")}
+        ${sec("Lines to quote", b.quotes.length ? b.quotes.map((q) => `<blockquote class="b-quote">${avatar(by(q.speaker), "sm")}<span>“${esc(q.quote)}”<cite>${esc(q.speaker)}</cite></span></blockquote>`).join("") : "")}
+        ${sec("Follow up", b.watch_next.length ? `<ul class="b-list">${b.watch_next.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : "")}
+      </div>`;
+    $("brief-again").onclick = () => writeBriefing();
+    $("brief-copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(briefingText(b)); $("brief-status").textContent = "Copied. Paste it into an email or a document."; }
+      catch { $("brief-status").textContent = "Copy is blocked here; select the text instead."; }
+    };
+  }
+
+  // ------------------------------------------------------------------ verdict alerts
+  function toast(html, kind = "info", onClick = null) {
+    const el = document.createElement("div");
+    el.className = `toast toast-${kind}`;
+    el.innerHTML = html;
+    if (onClick) { el.classList.add("clickable"); el.onclick = () => { onClick(); el.remove(); }; }
+    $("toasts").prepend(el);
+    while ($("toasts").children.length > 3) $("toasts").lastChild.remove();
+    setTimeout(() => el.classList.add("out"), kind === "info" ? 6000 : 9000);
+    setTimeout(() => el.remove(), kind === "info" ? 6600 : 9600);
+  }
+
   // ------------------------------------------------------------------ views
   function showView(name) {
-    for (const v of ["timeline", "topics", "checks", "transcript"]) {
+    for (const v of ["timeline", "topics", "checks", "transcript", "briefing"]) {
       $(`view-${v}`).hidden = v !== name;
       $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
     }
@@ -582,7 +718,9 @@
     e.insight = { ...(e.insight || {}), ...ev };
     S.turns.set(ev.turn_id, e);
     if (ev.now && !S.voting && turnIndex(ev.turn_id) >= S.nowTurn) { S.nowTurn = turnIndex(ev.turn_id); setNow(ev.now); }
-    if (ev.position) { renderQuestion(); if (S.holder?.key === ev.speaker_key) renderHolder(); }
+    if (ev.position) renderQuestion();
+    renderHolder();
+
     if (e.card) renderCard(ev.turn_id);
     refreshViews();
   }
@@ -627,7 +765,8 @@
         if (!e.claims.includes(ev.id)) e.claims.push(ev.id);
         S.turns.set(ev.turn_id, e);
         if (e.card) renderCard(ev.turn_id);
-        refreshViews(); renderCheckCount();
+        if (!hydrating) S.seenAt.set(ev.id, Date.now());
+        refreshViews(); renderCheckCount(); renderHolder();
         return;
       }
       case "claim.retract": {
@@ -639,12 +778,18 @@
         return;
       }
       case "check": {
+        const before = S.checks.get(ev.claim_id);
         S.checks.set(ev.claim_id, ev);
         const c = S.claims.get(ev.claim_id);
-        if (c) renderCard(c.turn_id);
-        refreshViews(); renderCheckCount();
+        if (c) {
+          if (pending(before) && !pending(ev) && S.seenAt.has(c.id)) S.took.set(c.id, Math.round((Date.now() - S.seenAt.get(c.id)) / 1000));
+          renderCard(c.turn_id);
+        }
+        refreshViews(); renderCheckCount(); renderHolder();
+        if (!CFG?.question) renderScorecard();
         return;
       }
+      case "briefing": S.briefing = ev; renderBriefing(); return;
       case "points": {
         for (const [cid, p] of Object.entries(ev.points || {})) S.points.set(cid, p);
         renderCard(ev.turn_id); refreshViews();
@@ -661,6 +806,8 @@
     floor.querySelectorAll(":scope > .row:not(.live-row)").forEach((r) => r.remove());
     liveRow.hidden = true; links.innerHTML = "";
     $("holder").innerHTML = '<p class="empty">The person speaking appears here, from Parliament\'s official speaker log.</p>';
+    $("holder").dataset.html = "";
+    renderBriefing();
     $("strip-words").innerHTML = "<bdi>Words appear here as they are spoken.</bdi>";
     $("floor-empty").hidden = false;
     $("result").hidden = true;
@@ -669,8 +816,11 @@
     renderQuestion(); refreshViews(); renderCheckCount(); drawCoverage(); updateMode();
   }
 
+  let hydrating = false;
   async function hydrate() {
+    hydrating = true;
     const st = await (await fetch(`/live/state?session=${encodeURIComponent(SESSION)}`)).json();
+    if (st.briefing) S.briefing = st.briefing;
     st.speakers.forEach((s) => S.speakers.set(s.id, s));
     st.turns.forEach((t) => ensureTurn(t));
     st.claims.forEach((c) => { S.claims.set(c.id, c); const e = S.turns.get(c.turn_id); if (e && !e.claims.includes(c.id)) e.claims.push(c.id); });
@@ -689,7 +839,8 @@
     if (st.status) onStatus({ ...st.status, coverage: S.coverage });
     for (const id of S.turns.keys()) renderCard(id);
     if (S.turns.size) $("floor-empty").hidden = true;
-    renderQuestion(); renderHolder(); renderCheckCount(); refreshViews(); drawCoverage();
+    renderQuestion(); renderHolder(); renderCheckCount(); refreshViews(); drawCoverage(); renderBriefing();
+    hydrating = false;
   }
 
   function listen() {
@@ -775,7 +926,7 @@
   video.addEventListener("play", () => { drawPlayhead(); tick(); });
   video.addEventListener("pause", () => { drawPlayhead(); if (capturing) stop(); updateMode(); });
   video.addEventListener("seeking", () => { if (capturing) stop(); });
-  video.addEventListener("ended", () => { stop(); updateMode(); });
+  video.addEventListener("ended", () => { stop(); updateMode(); if (!observer) setTimeout(() => writeBriefing(true), 6000); });
   video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
 
   async function togglePlay() {
@@ -891,7 +1042,7 @@
     if (ev.key === "ArrowLeft") { ev.preventDefault(); seekTo(video.currentTime - 10); }
     if (ev.key === "ArrowRight") { ev.preventDefault(); seekTo(video.currentTime + 10); }
     if (ev.key === "n" || ev.key === "N") nextSpeaker();
-    const views = { 1: "timeline", 2: "topics", 3: "checks", 4: "transcript" };
+    const views = { 1: "timeline", 2: "topics", 3: "checks", 4: "transcript", 5: "briefing" };
     if (views[ev.key]) showView(views[ev.key]);
   });
 

@@ -30,6 +30,34 @@ Hace falta `MISTRAL_API_KEY` en `.env`. Los vídeos van en `_local/video/`:
 | PMQs, 18/11/2026 | `pmqs_2026-11-18.mp4` | `yt-dlp` (README principal) |
 | Cualquier otra | se descarga sola | desde el menú de sesiones del dashboard |
 
+## Guion de la demo (recomendado)
+
+**Sesión: PMQs del miércoles 18/11/2026, Badenoch contra Burnham sobre welfare.** Es la más fuerte para enseñar el producto:
+- es de esta semana;
+- es el formato que más siguen los equipos políticos (pregunta y respuesta);
+- tiene cifras que se pueden comprobar: en el ensayo, dos afirmaciones de Badenoch salieron **False** con la cita literal del IFS y de GOV.UK;
+- sirve para enseñar las respuestas que no contestan a la pregunta.
+
+1. Abrir `http://127.0.0.1:8080/?session=2026-11-18-pmqs&fresh` (`&fresh` deja la sesión vacía una vez). Empieza a las 12:05, cuando Badenoch hace su primera pregunta.
+2. **Start live analysis**. En unos 7 minutos se ve:
+   - la ficha de Badenoch: escaño marginal, mayoría de 2.610 (4,8 %);
+   - las tarjetas de cada intervención;
+   - "Answering Badenoch: partly answered";
+   - los fact-checks llegando, con dos **False** sobre los 180.000 millones y los "10 años sin ahorros";
+   - el marcador (quién respondió y qué datos se sostuvieron) y el «Right now».
+3. Pestañas: **Fact-checks** (cada veredicto con su fuente oficial y la cita), **Topics**, **Transcript**.
+4. **Briefing**: el resumen final de la sesión en unos 5 s (momentos clave, el caso de cada lado, preguntas sin responder, afirmaciones que no se sostienen, compromisos, frases para citar, qué seguir). "Copy as text" lo deja listo para un email. Si el vídeo llega al final, se escribe solo.
+
+Alternativas ya probadas:
+- **Cameron, 22/02/2016** (`?session=2016-02-22-european-council&fresh`): la mejor para el panel de la pregunta, Remain frente a Leave con Robertson, Cash, Clegg, Boris Johnson y Miliband.
+- **May, 15/01/2019**, empezando en `t=3495`: llega el resultado oficial 202–432 y aparece "the live reading matched X of Y speakers' votes".
+
+**Qué pasa al moverse por el vídeo**:
+- **Pausar**: no corta el discurso; al reanudar sigue la misma tarjeta.
+- **Volver atrás**: repite sin reanalizar ("Replaying analysed part").
+- **Saltar adelante**: conserva lo anterior y reanuda el directo.
+- Solo "Start this sitting from scratch" (en el menú de sesiones) o `&fresh` borran lo analizado.
+
 ## Uso
 
 - **Start live analysis** (o espacio): reproduce y analiza.

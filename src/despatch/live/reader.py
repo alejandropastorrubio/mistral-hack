@@ -81,6 +81,54 @@ class TopicBrief(BaseModel):
     where_it_stands: str = Field(description="Where this issue stands in the debate now, max 20 words")
 
 
+class Moment(BaseModel):
+    time: str = Field(description="HH:MM as given in the input")
+    speaker: str
+    what: str = Field(description="What happened, max 16 words")
+
+
+class SideCase(BaseModel):
+    side: str = Field(description="The side or speaker group, e.g. 'Remain' or 'Government'")
+    case: str = Field(description="Their case in plain English, max 30 words")
+    strongest: str = Field(description="Their strongest point today, max 18 words")
+    weakest: str = Field(description="Where they were weakest or challenged, max 18 words")
+
+
+class Unanswered(BaseModel):
+    asked_by: str
+    asked_to: str
+    question: str = Field(description="The question that was not (fully) answered, max 18 words")
+
+
+class Flagged(BaseModel):
+    speaker: str
+    claim: str
+    verdict: str
+    why: str = Field(description="Max 18 words, from the fact-check conclusion")
+
+
+class Commitment(BaseModel):
+    speaker: str
+    commitment: str = Field(description="A promise or commitment made, max 18 words")
+
+
+class Quote(BaseModel):
+    speaker: str
+    quote: str = Field(description="Verbatim from the transcript, max 25 words")
+
+
+class Briefing(BaseModel):
+    headline: str = Field(description="The sitting in one line, max 16 words")
+    summary: str = Field(description="What happened and why it matters, 3 short sentences, plain English")
+    key_moments: list[Moment] = Field(description="The 4-6 moments that mattered, in order")
+    sides: list[SideCase] = Field(description="Each side's case (2-3 entries)")
+    unanswered: list[Unanswered] = Field(description="Questions that were dodged or only partly answered")
+    flagged: list[Flagged] = Field(description="Claims the fact-check found false, misleading or lacking context")
+    commitments: list[Commitment] = Field(description="Promises or commitments made")
+    quotes: list[Quote] = Field(description="2-3 lines a press office would use, verbatim")
+    watch_next: list[str] = Field(description="2-4 things the team should follow up, each max 14 words")
+
+
 def tidy(text: str, sentences: int = 2, chars: int = 260) -> str:
     """Keep the summary short even if the model runs on: first sentences, no repeats."""
     parts, seen = [], set()
@@ -170,6 +218,14 @@ class Reader:
                 merged[k] = side
         brief.sides = list(merged.values())
         return brief
+
+
+async def write_briefing(reader: "Reader", material: str) -> Briefing:
+    prompt = "\n\n".join(reader._context() + [
+        "Write the end-of-sitting briefing for a political team that could not watch it. Use only the "
+        "material below. Never invent quotes: quotes must be copied from the speeches.",
+        material])
+    return await reader._ask(prompt, Briefing, max_tokens=3000)
 
 
 def who(turn: dict) -> str:
