@@ -1594,7 +1594,6 @@
 
   // ------------------------------------------------------------------ our own debate, from the microphone
   const people = $("m-people");
-  const SAMPLE_S = 12;      // the debate starts by playing these into Voxtral so it learns who is who (server.enrol)
   function addPerson(name = "", side = "for") {
     const li = document.createElement("li");
     li.innerHTML = `<input placeholder="Name" value="${esc(name)}" aria-label="Name">
@@ -1604,12 +1603,11 @@
     li.querySelector(".x").onclick = () => li.remove();
     li.querySelector(".voice").onclick = async (ev) => {
       const b = ev.currentTarget;
-      b.classList.add("rec"); b.textContent = `Read aloud… ${SAMPLE_S}`; $("m-read").hidden = false;
+      b.classList.add("rec"); b.textContent = "Speak now… 12";
       try {
-        li.dataset.wav = await recordSample(SAMPLE_S, (left) => { b.textContent = `Read aloud… ${left}`; });
-        b.classList.remove("rec"); b.classList.add("done"); b.textContent = "Voice recorded · again";
+        li.dataset.wav = await recordSample(12, (left) => { b.textContent = `Speak now… ${left}`; });
+        b.classList.remove("rec"); b.classList.add("done"); b.textContent = "Voice recorded";
       } catch (err) { b.classList.remove("rec"); b.textContent = "Microphone blocked"; }
-      $("m-read").hidden = true;
     };
     people.append(li);
   }
@@ -1720,11 +1718,7 @@
     sock.onopen = () => sock.send(JSON.stringify({ session: SESSION, offset: micBase }));
     sock.onmessage = (m) => {
       const msg = JSON.parse(m.data);
-      if (msg.type === "enrolling" && ws === sock) {
-        $("mic-state").textContent = "Learning your voices…";
-        $("mic-note").textContent = `Listening to the ${msg.people} voice samples first (about ${Math.round(4 + msg.people * 2)} s). Start talking when it says Live.`;
-      } else if (msg.type === "ready" && ws === sock) {
-        $("mic-note").textContent = "";
+      if (msg.type === "ready" && ws === sock) {
         connecting = false; capturing = true; micSince = performance.now();
         mic.node.port.onmessage = (e) => { if (capturing && sock.readyState === 1) sock.send(e.data); };
         $("mic").classList.add("on"); $("mic-state").textContent = "Live";
