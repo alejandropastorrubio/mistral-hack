@@ -34,6 +34,7 @@ class Members:
         self.client = client
         self.day = date.fromisoformat(sitting)
         self.cache: dict[str, dict | None] = {}
+        self.votes_cache: dict[tuple, list] = {}
         self.locks: dict[str, asyncio.Lock] = {}
 
     async def _get(self, url: str, **params):
@@ -121,6 +122,8 @@ class Members:
         """Their recorded votes on the subject of the sitting in the weeks before it."""
         if not keywords:
             return []
+        if (mid, keywords, days) in self.votes_cache:
+            return self.votes_cache[(mid, keywords, days)]
         rows = await self._get(f"{VOTES}/divisions.json/membervoting", **{
             "queryParameters.memberId": mid,
             "queryParameters.startDate": (self.day - timedelta(days=days)).isoformat(),
@@ -135,6 +138,7 @@ class Members:
                             "vote": "Aye" if row.get("MemberVotedAye") else "No",
                             "ayes": division.get("AyeCount"), "noes": division.get("NoCount"),
                             "division_id": division.get("DivisionId")})
+        self.votes_cache[(mid, keywords, days)] = out[:3]
         return out[:3]
 
     async def divisions_on(self, day: str) -> list[dict]:

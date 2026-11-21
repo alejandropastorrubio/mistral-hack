@@ -1,7 +1,7 @@
 """Stream a recording into the live server without a browser (tests, or a headless audio source).
 
-    uv run python -m despatch.hub.push_audio --from 455 --to 720
-    uv run python -m despatch.hub.push_audio --from 455 --to 720 --record _local/live/run.jsonl
+    uv run python -m despatch.live.push_audio --from 455 --to 720
+    uv run python -m despatch.live.push_audio --from 455 --to 720 --record _local/live/run.jsonl
 
 Sends the audio at real speed, exactly as the dashboard does, so every latency is real.
 With --record it also saves every hub event it sees (for checking a run afterwards).
@@ -19,8 +19,8 @@ from pathlib import Path
 import httpx
 import websockets
 
-from .live import RATE, ffmpeg
-from .sessions import DEFAULT, SESSIONS
+from .server import RATE, ffmpeg
+from .sessions import DEFAULT, all_sessions
 
 FRAME = RATE // 10 * 2   # 100 ms of 16-bit mono
 
@@ -29,7 +29,7 @@ async def record(url: str, session: str, out: Path, stop: asyncio.Event):
     out.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     async with httpx.AsyncClient(timeout=None) as client:
-        async with client.stream("GET", f"{url}/hub/stream", params={"session": session}) as res:
+        async with client.stream("GET", f"{url}/live/stream", params={"session": session}) as res:
             with out.open("w") as fh:
                 async for line in res.aiter_lines():
                     if stop.is_set():
@@ -42,7 +42,7 @@ async def record(url: str, session: str, out: Path, stop: asyncio.Event):
 
 
 async def push(url: str, session: str, start: float, end: float, speed: float):
-    cfg = SESSIONS[session]
+    cfg = all_sessions()[session]
     pcm = subprocess.check_output([ffmpeg(), "-loglevel", "error", "-ss", str(start), "-i", str(cfg.video_path),
                                    "-t", str(end - start), "-vn", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "pipe:1"])
     ws_url = url.replace("http", "ws", 1) + "/live/audio"

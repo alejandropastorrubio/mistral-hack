@@ -3,94 +3,136 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Despatch live</title>
+<title>Despatch</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400;1,7..72,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="bar">
-  <div class="brand">Despatch</div>
-  <div class="session">
-    <strong id="s-title">Loading the sitting</strong>
-    <span id="s-sub"></span>
-    <span class="business" id="s-business" hidden></span>
-  </div>
-  <label class="pick"><span>Sitting</span><select id="s-pick" aria-label="Choose a sitting"></select></label>
+<header class="top">
+  <span class="mark">Despatch</span>
+  <button class="sitting" id="sitting-btn" type="button" aria-haspopup="dialog" title="Change sitting">
+    <b id="s-title">Loading</b><span id="s-sub"></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
+  </button>
+  <span class="business" id="s-business"></span>
   <ol class="pipe" id="pipe" aria-label="Live pipeline">
-    <li data-stage="asr"><span class="dot"></span>Transcribing<b></b></li>
-    <li data-stage="analysis"><span class="dot"></span>Arguments<b></b></li>
-    <li data-stage="insight"><span class="dot"></span>Reading<b></b></li>
-    <li data-stage="checks"><span class="dot"></span>Fact-checks<b></b></li>
+    <li data-stage="asr" title="Speech to text (Voxtral Realtime)">Transcript<b></b></li>
+    <li data-stage="analysis" title="Time to find the arguments in a speech">Arguments<b></b></li>
+    <li data-stage="checks" title="Fact-checks against official sources">Checks<b></b></li>
   </ol>
-  <div class="live" id="live" data-state="idle">
-    <span class="pulse" aria-hidden="true"></span>
-    <span class="live-word" id="live-word">Ready</span>
-    <time id="clock">--:--:--</time>
-  </div>
+  <span class="mode" id="mode" data-mode="idle"><i></i><span id="mode-word">Ready</span></span>
+  <time class="clock" id="clock" title="Time in the chamber (UK)">--:--:--</time>
 </header>
 
-<main class="room">
-  <section class="watch" aria-label="The chamber">
+<div class="app">
+  <aside class="side" aria-label="The chamber">
     <div class="screen">
-      <video id="video" playsinline preload="auto" crossorigin="anonymous"></video>
-      <button class="start" id="start" type="button">Start live analysis</button>
+      <video id="video" playsinline preload="auto"></video>
+      <button class="bigplay" id="bigplay" type="button">Start live analysis</button>
       <p class="screen-note" id="screen-note" hidden></p>
     </div>
 
-    <div class="caption" aria-live="off">
-      <div class="caption-who"><span class="tick" id="cap-tick"></span><span id="cap-who">Live transcript</span><span class="prov">Voxtral Realtime</span></div>
-      <p class="caption-words" id="cap-words"><span class="hint">The words appear here as they are spoken.</span></p>
+    <div class="player" id="player">
+      <button class="pbtn" id="p-play" type="button" aria-label="Play">
+        <svg viewBox="0 0 16 16" class="i-play" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+        <svg viewBox="0 0 16 16" class="i-pause" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
+      </button>
+      <button class="pbtn" id="p-back" type="button" aria-label="Back 15 seconds" title="Back 15 s (←)">−15</button>
+      <button class="pbtn" id="p-fwd" type="button" aria-label="Forward 15 seconds" title="Forward 15 s (→)">+15</button>
+      <button class="pbtn next" id="p-next" type="button" title="Jump to the next speaker in the official log (N)">Next speaker</button>
+      <div class="scrub" id="scrub" role="slider" tabindex="0" aria-label="Position in the sitting" aria-valuemin="0">
+        <div class="track"><div class="covered" id="covered"></div><div class="played" id="played"></div></div>
+        <div class="chapters" id="chapters"></div>
+        <div class="thumb" id="thumb"></div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <span class="ptime" id="ptime">0:00</span>
     </div>
 
-    <article class="floorholder" id="holder" aria-live="polite">
-      <p class="empty">Who has the floor appears here, from Parliament's official Annunciator feed.</p>
-    </article>
+    <button class="strip" id="strip" type="button" aria-controls="view-transcript">
+      <span class="strip-label">Transcript</span>
+      <span class="strip-words" id="strip-words"><bdi>Words appear here as they are spoken.</bdi></span>
+      <span class="strip-open">Open</span>
+    </button>
 
-    <section class="agenda" aria-labelledby="agenda-title">
-      <div class="agenda-head">
-        <h2 id="agenda-title">What they are arguing about</h2>
-        <div class="axis" aria-hidden="true"><span>Government</span><span>Opposition</span></div>
-      </div>
-      <ol id="topics" class="topics"></ol>
-      <p class="empty" id="topics-empty">Topics appear with the first argument.</p>
+    <section class="now-speaking" id="holder" aria-live="polite">
+      <p class="empty">The person speaking appears here, from Parliament's official speaker log.</p>
     </section>
-  </section>
 
-  <section class="stage" aria-label="The debate">
-    <div class="band">
-      <div class="now" id="now">
-        <h2>Right now</h2>
-        <p id="now-text">Press <b>Start live analysis</b>. Every speaker, argument and check is worked out live from the audio.</p>
-      </div>
-      <div class="question" id="question" hidden>
-        <h2 id="q-text"></h2>
-        <div class="sides" id="sides">
-          <div class="side for"><span class="side-label">For</span><span class="faces" data-pos="for"></span></div>
-          <div class="side against"><span class="side-label">Against</span><span class="faces" data-pos="against"></span></div>
-        </div>
-        <p class="q-note" id="q-note">Read live from what each speaker says. Not a vote count.</p>
-        <div class="result" id="result" hidden></div>
-      </div>
-    </div>
+    <section class="question" id="question" hidden>
+      <h2 id="q-text"></h2>
+      <div class="groups" id="groups"></div>
+      <div class="result" id="result" hidden></div>
+    </section>
+  </aside>
 
-    <div class="floor">
-      <div class="floor-head">
-        <span class="bench">Government benches</span>
-        <span class="tally" id="tally"></span>
-        <span class="bench opp">Opposition benches</span>
+  <main class="main">
+    <section class="rightnow" id="rightnow" data-kind="">
+      <span class="rn-label">Right now</span>
+      <p id="now-text">Press <b>Start live analysis</b>. Speakers, arguments and fact-checks are worked out live from the audio.</p>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-timeline" aria-selected="true" aria-controls="view-timeline" data-view="timeline">Timeline</button>
+      <button role="tab" id="tab-topics" aria-selected="false" aria-controls="view-topics" data-view="topics">Topics <span class="count" id="n-topics"></span></button>
+      <button role="tab" id="tab-checks" aria-selected="false" aria-controls="view-checks" data-view="checks">Fact-checks <span class="count" id="n-checks"></span></button>
+      <button role="tab" id="tab-transcript" aria-selected="false" aria-controls="view-transcript" data-view="transcript">Transcript</button>
+      <span class="filter" id="filter" hidden>Topic: <b id="filter-name"></b> <button type="button" id="filter-clear">Show all</button></span>
+    </nav>
+
+    <section class="view" id="view-timeline" role="tabpanel" aria-labelledby="tab-timeline">
+      <div class="benches"><span>Government benches</span><span>Opposition benches</span></div>
+      <div class="floor" id="floor">
+        <svg class="links" id="links" aria-hidden="true"></svg>
+        <div class="row live-row" id="live-row" hidden></div>
       </div>
-      <div class="floor-scroll" id="floor-scroll">
-        <div class="floor-grid" id="floor">
-          <svg class="links" id="links" aria-hidden="true"></svg>
-          <div class="row live-row" id="live-row" hidden></div>
-        </div>
-        <p class="empty floor-empty" id="floor-empty">Each speech lands here when the speaker finishes: who they answered, what they argued, and what the sources say.</p>
+      <p class="empty center" id="floor-empty">Each speech lands here when the speaker finishes: who they answered, the points they made, and what the sources say.</p>
+    </section>
+
+    <section class="view" id="view-topics" role="tabpanel" aria-labelledby="tab-topics" hidden>
+      <div class="topics" id="topics"></div>
+      <p class="empty center" id="topics-empty">Topics appear once people start arguing about them. Each one explains the issue, what is in dispute and who says what.</p>
+    </section>
+
+    <section class="view" id="view-checks" role="tabpanel" aria-labelledby="tab-checks" hidden>
+      <div class="check-summary" id="check-summary"></div>
+      <div class="checks" id="checks"></div>
+      <p class="empty center" id="checks-empty">Every factual claim is checked against official sources as soon as it is made. Results appear here.</p>
+    </section>
+
+    <section class="view" id="view-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden>
+      <label class="follow"><input type="checkbox" id="follow" checked> Follow live</label>
+      <div class="transcript" id="transcript"></div>
+    </section>
+  </main>
+</div>
+
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+  <div class="drawer-panel">
+    <header><h2 id="drawer-title">Sittings</h2><button type="button" class="x" id="drawer-close" aria-label="Close">×</button></header>
+    <section>
+      <h3>Ready to analyse</h3>
+      <ul class="sittings" id="sittings"></ul>
+    </section>
+    <section>
+      <h3>Find a sitting on parliamentlive.tv</h3>
+      <div class="finder">
+        <button type="button" id="find-latest">Latest sittings</button>
+        <span class="or">or</span>
+        <input type="date" id="find-day" aria-label="Day of the sitting">
+        <button type="button" id="find-day-go">Search that day</button>
       </div>
-    </div>
-  </section>
-</main>
+      <p class="hint" id="find-status"></p>
+      <ul class="events" id="events"></ul>
+      <div class="agenda" id="agenda" hidden></div>
+    </section>
+    <section class="danger">
+      <button type="button" id="reset-btn">Start this sitting from scratch</button>
+      <p class="hint">Clears everything analysed so far for the sitting that is open.</p>
+    </section>
+  </div>
+</div>
 
 <script src="app.js"></script>
 </body>

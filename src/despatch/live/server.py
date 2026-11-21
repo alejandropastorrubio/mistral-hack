@@ -1,18 +1,20 @@
 """Despatch live: follow a sitting as it happens and build the dashboard in real time.
 
-    uv run python -m despatch.hub.live            # http://127.0.0.1:8080
+    uv run python -m despatch.live            # http://127.0.0.1:8080
 
-One process runs the whole chain, all through the event hub (mounted at /hub):
+One process runs the whole chain on top of the team hub (despatch.hub, mounted at /hub):
 
   browser plays the sitting ──16 kHz PCM──► /live/audio ─► Voxtral Realtime (diarization + voice library)
-                                                               │ words + voices
-  official floor feed (Annunciator / parliamentlive log) ─────►│ TurnBuilder ─► turn
-                                                               ├─► block 2 TurnAnalyzer ─► claim ─► block 3 LiveGraph ─► graph.patch
-                                                               ├─► Reader (insight) ─► insight
-                                                               └─► fact-check worker (listens to /hub) ─► check
+  official speaker log (parliamentlive.tv) ──► TurnBuilder ─► turn
+        turn ─► block 2 TurnAnalyzer ─► claim ─► block 3 LiveGraph ─► graph.patch
+             │                          └──► fact-check worker (listens to /hub) ─► check
+             └► Reader ─► insight (headline, answer, position, right now), points, topic cards
   Members API + Commons Votes ─► speaker profiles, recent votes, division results
+  Parliament Now ─► current business
 
-The dashboard (web/) listens to /hub/stream and shows each piece as soon as it exists.
+Durable events go to the hub (and its log on disk, so a restart keeps the sitting). Captions and
+pipeline status are ephemeral and only go to dashboards, through /live/stream.
+Only parts of the video that were not analysed yet are streamed: replaying is free.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import argparse
 import asyncio
 import base64
 import contextlib
+import json
 import logging
 import os
 import shutil
@@ -29,34 +32,43 @@ import subprocess
 import sys
 import time
 from array import array
+from contextlib import asynccontextmanager
+from datetime import timedelta
 from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parents[3]
+from .sessions import DEFAULT, ROOT, VIDEO_DIR, SessionConfig, all_sessions
+
 load_dotenv(ROOT / ".env")
 PORT = int(os.getenv("DESPATCH_PORT", "8080"))
 os.environ.setdefault("DESPATCH_HUB", f"http://127.0.0.1:{PORT}/hub")   # before importing the worker
 
 import uvicorn  # noqa: E402
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect  # noqa: E402
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect  # noqa: E402
+from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from mistralai.client import Mistral  # noqa: E402
 from mistralai.client.models import AudioFormat  # noqa: E402
 
 from despatch.analysis import TurnAnalyzer  # noqa: E402
-from . import app as hub  # noqa: E402
-from .feeds import FloorEntry, ParliamentLiveLog, key  # noqa: E402
-from .insight import Reader  # noqa: E402
+from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
+from despatch.hub.app import create_app  # noqa: E402
+from despatch.hub.store import Hub, SessionState  # noqa: E402
+
+from . import catalog  # noqa: E402
+from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, key, utc  # noqa: E402
 from .members import Members  # noqa: E402
-from .sessions import DEFAULT, SESSIONS, SessionConfig  # noqa: E402
+from .reader import Reader  # noqa: E402
 from .turns import Identity, Turn, TurnBuilder  # noqa: E402
 
 log = logging.getLogger("despatch.live")
 RATE = 16000
-ASR_DELAY = 0.5           # Voxtral target_streaming_delay (0.48 s), so a word was said ~0.5 s earlier
+ASR_DELAY = 0.5           # Voxtral target_streaming_delay (0.48 s): a word was said ~0.5 s earlier
 UA = {"User-Agent": "Despatch/0.1 (hackathon prototype)"}
+HUB_LOG = ROOT / f"_local/live/hub-{PORT}.jsonl"     # one log per server, so two servers never mix
+EPHEMERAL = {"caption", "status"}
 
 
 def ffmpeg() -> str:
@@ -69,22 +81,76 @@ def ffmpeg() -> str:
 
 
 def voice_library(cfg: SessionConfig) -> dict[str, str]:
-    """name -> base64 WAV, cut once from the recording and cached under _local/voices/."""
+    """name -> base64 WAV, cut once from its recording and cached under _local/voices/."""
     out = {}
-    folder = ROOT / "_local/voices" / cfg.id
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, (start, length) in cfg.voice_refs.items():
+    for name, (video, start, length) in cfg.voice_refs.items():
+        folder = ROOT / "_local/voices" / Path(video).stem
+        folder.mkdir(parents=True, exist_ok=True)
         wav = folder / f"{key(name)}.wav"
-        if not wav.exists() and cfg.video_path.exists():
-            subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-ss", str(start), "-i", str(cfg.video_path),
+        source = VIDEO_DIR / video
+        if not wav.exists() and source.exists():
+            subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-ss", str(start), "-i", str(source),
                             "-t", str(length), "-vn", "-ac", "1", "-ar", str(RATE), str(wav)], check=True)
         if wav.exists():
             out[name] = base64.b64encode(wav.read_bytes()).decode()
     return out
 
 
+# ------------------------------------------------------------------------------------ the sitting's state
+def fold(events: list[dict]) -> dict:
+    """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
+    st = {"turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
+          "topics": {}, "divisions": {}, "floor": [], "graph": empty()}
+    for ev in events:
+        kind = ev["type"]
+        if kind == "session.reset":
+            st = fold([])
+        elif kind == "turn":
+            st["turns"][ev["id"]] = ev
+        elif kind == "claim":
+            st["claims"][ev["id"]] = ev
+        elif kind == "claim.retract":
+            st["claims"].pop(ev["id"], None)
+        elif kind == "check":
+            st["checks"][ev["claim_id"]] = ev
+        elif kind == "graph.patch":
+            with contextlib.suppress(Exception):
+                apply_patch(st["graph"], ev)
+        elif kind in ("speaker", "insight", "division", "topic"):
+            bucket = st[kind + "s"]
+            bucket[ev["id"]] = {**bucket.get(ev["id"], {}), **ev}
+        elif kind == "points":
+            st["points"].setdefault(ev["turn_id"], {}).update(ev.get("points", {}))
+        elif kind == "floor":
+            st["floor"].append(ev)
+    return st
+
+
+def coverage_of(turns: list[dict]) -> list[list[float]]:
+    spans = sorted([t["t_start"] - 2, t["t_end"] + 2] for t in turns)
+    out: list[list[float]] = []
+    for a, b in spans:
+        if out and a <= out[-1][1] + 15:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+class Bus:
+    """Ephemeral events (captions, status) for dashboards only."""
+
+    def __init__(self):
+        self.subs: set[tuple[str, asyncio.Queue]] = set()
+
+    def send(self, event: dict):
+        for session, queue in tuple(self.subs):
+            if session == event["session"]:
+                queue.put_nowait(event)
+
+
 class Runtime:
-    """Everything that belongs to one sitting: survives reconnects, reset with /live/reset."""
+    """Everything that belongs to one sitting: survives reconnects; rebuilt from the hub log on restart."""
 
     def __init__(self, cfg: SessionConfig, http: httpx.AsyncClient):
         self.cfg = cfg
@@ -94,18 +160,23 @@ class Runtime:
         self.analyzer = TurnAnalyzer(session=cfg.id, lang="English", briefing=cfg.briefing)
         if cfg.topics:
             self.analyzer.topics = dict(cfg.topics)
-        self.reader = Reader(cfg.briefing, cfg.question)
+        self.reader = Reader(cfg.briefing, cfg.question, cfg.stance_labels)
         self.reader_lock = asyncio.Lock()
         self.graph = None
         self.turns: list[dict] = []
         self.count = 0
         self.revealed_until = float("-inf")
         self.profiled: set[str] = set()
+        self.divisions_done: set[str] = set()
+        self.jobs: set[asyncio.Task] = set()
+        self.voices = voice_library(cfg)
+        self.coverage: list[list[float]] = []
+        self.topic_claims: dict[str, int] = {}
+        self.topic_running: set[str] = set()
+        self.topic_last: dict[str, float] = {}
         self.last_business = None
         self.business_at = float("-inf")
         self.refreshed_at = float("-inf")
-        self.jobs: set[asyncio.Task] = set()
-        self.voices = voice_library(cfg)
         self.stats = {"asr_lag": None, "analysis_s": None, "insight_s": None, "profile_s": None,
                       "turns": 0, "claims": 0, "listening": False, "position": None}
         self.stream_task: asyncio.Task | None = None
@@ -113,10 +184,16 @@ class Runtime:
     # -- plumbing ------------------------------------------------------------------
     def publish(self, event: dict):
         event.setdefault("session", self.cfg.id)
+        if event["type"] in EPHEMERAL:
+            bus.send(event)
+            return
         try:
-            hub.ingest(event)
+            hub.publish([event])
         except Exception as error:   # a bad event must never stop the live chain
             log.warning("rejected %s: %s", event.get("type"), error)
+
+    def status(self):
+        self.publish({"type": "status", **self.stats, "coverage": self.coverage})
 
     def spawn(self, coro):
         task = asyncio.create_task(coro)
@@ -124,14 +201,48 @@ class Runtime:
         task.add_done_callback(self.jobs.discard)
         return task
 
+    def resume(self):
+        """Pick up where a previous run of the server left this sitting."""
+        st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
+        turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
+        for t in turns:
+            self.analyzer.observe(t)
+        self.turns = turns
+        self.count = max((int(t["id"].split("_")[-1]) for t in turns if t["id"].split("_")[-1].isdigit()), default=0)
+        self.coverage = coverage_of(turns)
+        self.profiled = set(st["speakers"])
+        self.divisions_done = {d["id"] for d in st["divisions"].values() if d.get("status") == "result"}
+        self.revealed_until = max((f.get("t", float("-inf")) for f in st["floor"]), default=float("-inf"))
+        insights = [i for i in st["insights"].values() if i.get("now")]
+        if insights:
+            self.reader.summary = sorted(insights, key=lambda i: i["turn_id"])[-1]["now"]
+        for i in st["insights"].values():
+            name = st["turns"].get(i.get("turn_id"), {}).get("speaker")
+            if name and i.get("position") not in (None, "unclear", "not_stated"):
+                self.reader.positions[name] = i["position"]
+        for c in st["claims"].values():
+            self.topic_claims[c["topic_id"]] = self.topic_claims.get(c["topic_id"], 0)
+        self.stats.update(turns=len(turns), claims=len(st["claims"]))
+
+    async def recheck(self):
+        """Claims whose fact-check was still running when the server stopped go back to the checker."""
+        await asyncio.sleep(4)          # the in-process checker subscribes to the hub first
+        st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
+        for c in st["claims"].values():
+            k = st["checks"].get(c["id"])
+            if c.get("checkable") and (k is None or k.get("final") is False or k.get("summary") == "Checking sources."):
+                self.publish(dict(c))
+
     async def start(self):
+        self.resume()
+        self.spawn(self.recheck())
         if self.cfg.parliamentlive_event:
             try:
                 self.feed = await ParliamentLiveLog(self.cfg.parliamentlive_event, self.cfg.clip_start_utc).load(self.http)
-                log.info("official log: %d entries", len(self.feed.entries))
+                log.info("%s: official log with %d entries", self.cfg.id, len(self.feed.entries))
             except httpx.HTTPError as error:
                 log.warning("no official log (%s); identity from voices only", error)
-        if os.getenv("DESPATCH_GRAPH", "1") == "1":
+        if os.getenv("DESPATCH_GRAPH", "0") == "1":     # block 3's graph: on for the team hub, off for demos
             try:
                 from despatch.graph.engine import LiveGraph
                 from despatch.graph.summarizers import MistralSummarizer
@@ -139,7 +250,26 @@ class Runtime:
                                        on_patch=self.publish)
             except Exception as error:
                 log.warning("graph disabled: %s", error)
-        self.publish({"type": "status", "id": "status", **self.stats})
+
+    async def warm(self, until: float):
+        """Look up everyone in the official log of this recording before they speak, so their card is
+        instant. Only a cache: nothing is shown until they take the floor."""
+        if not self.feed:
+            return
+        people = {}
+        for e in self.feed.entries:
+            if e.kind == "member" and -60 <= e.t <= until and e.name:
+                people.setdefault(key(e.name), e)
+        sem = asyncio.Semaphore(4)
+
+        async def one(e):
+            async with sem:
+                with contextlib.suppress(Exception):
+                    p = await self.members.profile(e.name, e.constituency, e.member_id)
+                    if p and self.cfg.vote_keywords:
+                        await self.members.recent_votes(p["member_id"], self.cfg.vote_keywords, self.cfg.vote_window_days)
+        await asyncio.gather(*(one(e) for e in people.values()))
+        log.info("%s: %d speaker profiles ready", self.cfg.id, len(people))
 
     def side_of(self, who: Identity) -> str:
         if who.kind == "chair":
@@ -152,20 +282,29 @@ class Runtime:
         self.count += 1
         return f"t_{self.count:04d}"
 
+    def cover(self, a: float, b: float):
+        spans = sorted(self.coverage + [[a, b]])
+        merged: list[list[float]] = []
+        for x, y in spans:
+            if merged and x <= merged[-1][1] + 1:
+                merged[-1][1] = max(merged[-1][1], y)
+            else:
+                merged.append([x, y])
+        self.coverage = merged
+
     # -- official feed -------------------------------------------------------------
     async def reveal(self, position: float):
         """Publish feed entries that a live Annunciator would have shown by `position`."""
-        if not self.feed:
+        if not self.feed or position <= self.revealed_until:
             return
-        if position <= self.revealed_until:     # two streams overlapping, or a jump back: nothing new
-            return
-        new = self.feed.revealed(position, self.revealed_until)
-        if self.revealed_until == float("-inf"):   # first look: what the Annunciator shows now, not history
+        if self.revealed_until == float("-inf"):   # first look: what is on screen now, not history
             current = self.feed.holder_at(position, position)
             if self.feed.in_division(position):
                 current = next(e for e in reversed(self.feed.revealed(position)) if e.label == "Division")
             business = next((e for e in reversed(self.feed.revealed(position)) if e.kind == "item"), None)
             new = [e for e in (business, current) if e]
+        else:
+            new = self.feed.revealed(position, self.revealed_until)
         self.revealed_until = position
         for entry in new:
             self.publish(entry.event(self.cfg.id))
@@ -176,17 +315,15 @@ class Runtime:
 
     async def business(self, position: float):
         """Current business from the Annunciator screens (Parliament Now), when it has that moment."""
-        from datetime import timedelta
-        from .feeds import ParliamentNowFeed, utc
         when = (utc(self.cfg.clip_start_utc) + timedelta(seconds=position)).strftime("%Y-%m-%dT%H:%M:%S")
         try:
-            info = ParliamentNowFeed.parse(await ParliamentNowFeed().message(self.http, when))
+            info = ParliamentNowFeed.parse(await ParliamentNowFeed().message(self.http, "current" if self.cfg.live else when))
         except (httpx.HTTPError, ValueError):
             return
         if info["business"] and info["business"] != self.last_business:
             self.last_business = info["business"]
-            self.publish({"type": "floor", "kind": "business", "label": string.capwords(info["business"].lower()), "t": position,
-                          "source": "parliament-now", "member": info["member"]})
+            self.publish({"type": "floor", "kind": "business", "label": string.capwords(info["business"].lower()),
+                          "t": position, "source": "parliament-now", "member": info["member"]})
 
     async def ensure_profile(self, who: Identity):
         if who.kind == "unknown" or who.key in self.profiled:
@@ -194,7 +331,9 @@ class Runtime:
         self.profiled.add(who.key)
         started = time.perf_counter()
         name = self.cfg.chair if who.kind == "chair" else who.name
-        profile = await self.members.profile(name, None if who.kind == "chair" else who.constituency, who.member_id)
+        profile = None
+        if name and name != "Mr Speaker":
+            profile = await self.members.profile(name, None if who.kind == "chair" else who.constituency, who.member_id)
         base = {"type": "speaker", "id": who.key, "name": who.name, "kind": who.kind, "role": who.role,
                 "constituency": who.constituency, "party": who.party, "source": who.source}
         if profile:
@@ -206,7 +345,8 @@ class Runtime:
         self.publish(base)
         if profile and who.kind != "chair" and self.cfg.vote_keywords:
             try:
-                votes = await self.members.recent_votes(profile["member_id"], self.cfg.vote_keywords)
+                votes = await self.members.recent_votes(profile["member_id"], self.cfg.vote_keywords,
+                                                        self.cfg.vote_window_days)
                 self.publish({"type": "speaker", "id": who.key, "recent_votes": votes})
             except httpx.HTTPError:
                 pass
@@ -214,11 +354,13 @@ class Runtime:
     async def division(self, entry: FloorEntry):
         if entry.label == "Division":
             number = sum(1 for e in self.feed.entries if e.label == "Division" and e.t <= entry.t)
-            self.publish({"type": "division", "id": f"div_{number}", "status": "voting",
-                          "t": entry.t, "utc": entry.utc})
+            if f"div_{number}" not in self.divisions_done:
+                self.publish({"type": "division", "id": f"div_{number}", "status": "voting", "t": entry.t, "utc": entry.utc})
             return
         results = [e for e in self.feed.entries if e.label == "Division result"]
         number = next((i + 1 for i, e in enumerate(results) if e.t == entry.t), len(results))
+        if f"div_{number}" in self.divisions_done:
+            return
         try:
             divisions = await self.members.divisions_on(self.cfg.date)
             d = divisions[number - 1]
@@ -226,10 +368,11 @@ class Runtime:
         except (httpx.HTTPError, IndexError, KeyError) as error:
             log.warning("division result unavailable: %s", error)
             return
+        self.divisions_done.add(f"div_{number}")
         ayes = {m["MemberId"] for m in detail.get("Ayes", [])}
         noes = {m["MemberId"] for m in detail.get("Noes", [])}
         votes = {}
-        for speaker in hub.sessions[self.cfg.id]["speakers"].values():
+        for speaker in fold([e for e in hub.events if e.get("session") == self.cfg.id])["speakers"].values():
             mid = speaker.get("member_id")
             if mid and speaker.get("kind") != "chair":
                 votes[speaker["id"]] = "Aye" if mid in ayes else "No" if mid in noes else "Did not vote"
@@ -238,8 +381,8 @@ class Runtime:
         self.reader.summary = f"The House {verdict} {d.get('Title')} by {d.get('AyeCount')} to {d.get('NoCount')}."
         self.publish({"type": "division", "id": f"div_{number}", "status": "result", "t": entry.t,
                       "utc": entry.utc, "title": d.get("Title"), "ayes": d.get("AyeCount"),
-                      "noes": d.get("NoCount"), "number": d.get("Number"), "votes": votes,
-                      "source": f"https://commonsvotes.digiminster.com/Divisions/Details/{d['DivisionId']}"})
+                      "noes": d.get("NoCount"), "number": d.get("Number"), "votes": votes, "verdict": verdict,
+                      "source": f"https://votes.parliament.uk/Votes/Commons/Division/{d['DivisionId']}"})
 
     # -- turns ---------------------------------------------------------------------
     async def on_open(self, turn: Turn):
@@ -249,6 +392,7 @@ class Runtime:
         self.turns.append(event)
         self.stats["turns"] = len(self.turns)
         self.publish(event)
+        self.spawn(self.ensure_profile(turn.who))
         self.analyzer.observe(event)
         self.spawn(self.analyse(event))
         self.spawn(self.read(event))
@@ -261,23 +405,56 @@ class Runtime:
             log.warning("analysis failed for %s: %s", turn["id"], error)
             self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"], "analysis": "failed"})
             return
-        claims = 0
+        claims = []
         for ev in events:
             data = ev.model_dump()
             if data["type"] == "claim":
-                claims += 1
-            self.publish({**data, "speaker_key": turn["speaker_key"], "side": turn["side"]}
-                         if data["type"] == "claim" else data)
+                data = {**data, "speaker_key": turn["speaker_key"], "side": turn["side"]}
+                claims.append(data)
+            self.publish(data)
             if self.graph:
-                try:
-                    await self.graph.ingest(data)
-                except Exception as error:
-                    log.debug("graph skipped %s: %s", data.get("id"), error)
-        self.stats["claims"] += claims
+                with contextlib.suppress(Exception):
+                    await self.graph.ingest(ev.model_dump())
+        self.stats["claims"] += len(claims)
         if claims:
             self.stats["analysis_s"] = round(time.perf_counter() - started, 1)
         self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"], "analysis": "done",
-                      "claims": claims, "analysis_s": self.stats["analysis_s"]})
+                      "claims": len(claims)})
+        if claims:
+            try:
+                points = await self.reader.points(turn, claims)
+                self.publish({"type": "points", "id": turn["id"], "turn_id": turn["id"], "points": points})
+                for c in claims:
+                    c["point"] = points.get(c["id"], {}).get("point")
+            except Exception as error:
+                log.warning("points failed for %s: %s", turn["id"], error)
+            for topic in {c["topic_id"] for c in claims}:
+                self.topic_claims[topic] = self.topic_claims.get(topic, 0) + sum(c["topic_id"] == topic for c in claims)
+                self.spawn(self.brief(topic))
+
+    async def brief(self, topic_id: str):
+        """Refresh a topic card when it has new material (at most every 25 s per topic)."""
+        if topic_id in self.topic_running:
+            return
+        self.topic_running.add(topic_id)
+        try:
+            wait = 25 - (time.monotonic() - self.topic_last.get(topic_id, -1e9))
+            if wait > 0:
+                await asyncio.sleep(wait)
+            st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
+            claims = sorted((c for c in st["claims"].values() if c["topic_id"] == topic_id), key=lambda c: c["t_audio"])
+            if len(claims) < 2:
+                return
+            for c in claims:
+                c["point"] = st["points"].get(c["turn_id"], {}).get(c["id"], {}).get("point")
+            card = await self.reader.brief(claims[-1]["topic"], claims)
+            self.topic_last[topic_id] = time.monotonic()
+            self.publish({"type": "topic", "id": topic_id, "label": claims[-1]["topic"], "claims": len(claims),
+                          "t": claims[-1]["t_audio"], **card.model_dump()})
+        except Exception as error:
+            log.warning("topic card failed for %s: %s", topic_id, error)
+        finally:
+            self.topic_running.discard(topic_id)
 
     async def read(self, turn: dict):
         if turn["side"] == "chair" and len(turn["text"].split()) < 25:
@@ -285,15 +462,15 @@ class Runtime:
         async with self.reader_lock:     # in order, so the rolling summary stays coherent
             started = time.perf_counter()
             previous = [t for t in self.turns if t["id"] != turn["id"]][-4:]
+            own = [t for t in self.turns if t["speaker_key"] == turn["speaker_key"] and t["id"] != turn["id"]]
             try:
-                reading = await self.reader.read(turn, previous)
+                reading = await self.reader.read(turn, previous, own)
             except Exception as error:
                 log.warning("reading failed for %s: %s", turn["id"], error)
                 return
             self.stats["insight_s"] = round(time.perf_counter() - started, 1)
             self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"],
-                          "speaker_key": turn["speaker_key"], **reading.model_dump(),
-                          "insight_s": self.stats["insight_s"]})
+                          "speaker_key": turn["speaker_key"], **reading.model_dump()})
 
     # -- one audio stream ------------------------------------------------------------
     async def stream(self, ws: WebSocket, offset: float):
@@ -303,7 +480,6 @@ class Runtime:
         builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
                               self.on_open, self.on_close)
         end_reason = "stream stopped"
-        caption = {"t": 0.0}
         await self.reveal(position)
         async with await client.audio.realtime.connect(
                 model="voxtral-mini-transcribe-realtime-3", diarize=True, language="en",
@@ -328,6 +504,7 @@ class Runtime:
                         continue
                     samples = array("h", data)
                     position += len(samples) / RATE
+                    self.cover(offset, position)
                     if samples and sum(v * v for v in samples[::8]) * 8 > len(samples) * 180 ** 2:
                         last_sound = position
                     await upstream.send_audio(data)
@@ -345,10 +522,9 @@ class Runtime:
                     voice = ev.speaker_id if isinstance(ev.speaker_id, str) else None
                     builder.add(voice, ev.text, t)
                     self.stats["asr_lag"] = round(position - t, 1)
-                    caption["t"] = t
                     guess = builder.guess(voice, t)
                     active = builder.active
-                    self.publish({"type": "caption", "id": "caption", "t": round(t, 1), "text": ev.text,
+                    self.publish({"type": "caption", "t": round(t, 1), "text": ev.text,
                                   "speaker": guess.name, "speaker_key": guess.key, "side": self.side_of(guess),
                                   "turn_id": active.id if active and active.who.key == guess.key else None})
                     await builder.advance(position)
@@ -358,18 +534,17 @@ class Runtime:
                     await asyncio.sleep(0.5)
                     await self.reveal(position)
                     await builder.advance(position)
+                    if builder.active and self.feed and self.feed.in_division(position):
+                        await builder.flush(position, "division")
                     if self.cfg.live and self.feed and position - self.refreshed_at >= 10:
                         self.refreshed_at = position
                         self.spawn(self.feed.refresh(self.http))
                     if position - self.business_at >= 30:
                         self.business_at = position
                         self.spawn(self.business(position))
-                    # the House stops for a division: close the open turn
-                    if builder.active and self.feed and self.feed.in_division(position):
-                        await builder.flush(position, "division")
                     self.stats.update(listening=True, position=round(position, 1),
                                       silent_s=round(position - last_sound, 1))
-                    self.publish({"type": "status", "id": "status", **self.stats})
+                    self.status()
 
             tick = asyncio.create_task(ticker())
             try:
@@ -380,26 +555,20 @@ class Runtime:
                 tick.cancel()
                 await builder.flush(position, end_reason)
                 self.stats["listening"] = False
-                self.publish({"type": "status", "id": "status", **self.stats})
+                self.status()
 
 
 # ------------------------------------------------------------------------------------ app
-api = FastAPI(title="Despatch live")
-api.mount("/hub", hub.app)
+hub = Hub(HUB_LOG)
+bus = Bus()
 runtimes: dict[str, Runtime] = {}
 http_client: httpx.AsyncClient | None = None
+importer = catalog.Importer()
+background: set[asyncio.Task] = set()
 
 
-async def runtime(session: str) -> Runtime:
-    if session not in runtimes:
-        rt = Runtime(SESSIONS[session], http_client)
-        runtimes[session] = rt
-        await rt.start()
-    return runtimes[session]
-
-
-@api.on_event("startup")
-async def startup():
+@asynccontextmanager
+async def lifespan(app):
     global http_client
     http_client = httpx.AsyncClient(headers=UA, follow_redirects=True)
     if os.getenv("DESPATCH_FACTCHECK", "1") == "1":
@@ -407,33 +576,167 @@ async def startup():
             await asyncio.sleep(1.0)        # let uvicorn start serving /hub first
             from despatch.factcheck import worker
             await worker.main()
-        asyncio.create_task(factcheck())
+        background.add(asyncio.create_task(factcheck()))
+    yield
+    for task in list(background) + [t for rt in runtimes.values() for t in rt.jobs]:
+        task.cancel()
+    await http_client.aclose()
+
+
+api = FastAPI(title="Despatch live", lifespan=lifespan)
+api.mount("/hub", create_app(hub))
+
+
+async def runtime(session: str) -> Runtime:
+    if session not in runtimes:
+        rt = Runtime(all_sessions()[session], http_client)
+        runtimes[session] = rt
+        await rt.start()
+    return runtimes[session]
+
+
+def known(session: str) -> bool:
+    return session in all_sessions()
 
 
 @api.get("/live/sessions")
 async def list_sessions():
-    return {"default": DEFAULT, "sessions": [s.public() for s in SESSIONS.values()]}
+    sessions = all_sessions()
+    return {"default": DEFAULT, "sessions": [s.public() for s in sessions.values()]}
+
+
+@api.get("/live/state")
+async def state(session: str = DEFAULT):
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    st = fold([e for e in hub.events if e.get("session") == session])
+    rt = runtimes.get(session)
+    return {"session": session, "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
+            "claims": list(st["claims"].values()), "checks": list(st["checks"].values()),
+            "speakers": list(st["speakers"].values()), "insights": list(st["insights"].values()),
+            "points": st["points"], "topics": list(st["topics"].values()),
+            "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
+            "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values())),
+            "status": rt.stats if rt else None}
+
+
+@api.get("/live/stream")
+async def stream(session: str = DEFAULT):
+    """Everything a dashboard needs, live: hub events of this sitting plus captions and status."""
+    queue: asyncio.Queue = asyncio.Queue()
+    sub = hub.subscribe(None, session)
+    entry = (session, queue)
+    bus.subs.add(entry)
+
+    async def pump():
+        while True:
+            _, event = await sub.queue.get()
+            queue.put_nowait(event)
+
+    pumping = asyncio.create_task(pump())
+
+    async def events():
+        try:
+            yield ": connected\n\n"
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), 15)
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+                    continue
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        finally:
+            pumping.cancel()
+            hub.unsubscribe(sub)
+            bus.subs.discard(entry)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @api.post("/live/reset")
 async def reset(session: str = DEFAULT):
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
     old = runtimes.pop(session, None)
     if old:
         for task in list(old.jobs):
             task.cancel()
         if old.stream_task:
             old.stream_task.cancel()
-    hub.reset(session)
+    hub.publish([{"type": "session.reset", "session": session}])
+    hub.sessions[session] = SessionState(session)     # the team's /hub/state starts clean too
     await runtime(session)
     return {"reset": session}
 
 
 @api.post("/live/prepare")
 async def prepare(session: str = DEFAULT):
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
+    if not rt.cfg.live and not getattr(rt, "warming", None):
+        rt.warming = asyncio.create_task(rt.warm(until=3600))
     return {"session": session, "voices": sorted(rt.voices), "feed": len(rt.feed.entries) if rt.feed else 0}
 
 
+@api.get("/live/chapters")
+async def chapters(session: str = DEFAULT):
+    """Who spoke when, from the official log, for the player's timeline. A recorded sitting shows
+    all of it (it is an index of the recording); a live one only what has been published."""
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    rt = await runtime(session)
+    if not rt.feed:
+        return {"chapters": []}
+    limit = rt.revealed_until if rt.cfg.live else float("inf")
+    return {"chapters": [{"t": e.t, "kind": e.kind, "name": e.name or e.label, "party": e.party, "role": e.role}
+                         for e in rt.feed.entries if e.t >= -5 and e.t <= limit and e.kind in ("member", "chair", "procedure", "item")]}
+
+
+# -- finding other sittings on parliamentlive.tv --------------------------------------------
+@api.get("/live/catalog/recent")
+async def catalog_recent():
+    try:
+        return {"events": await catalog.recent(http_client)}
+    except httpx.HTTPError as error:
+        return JSONResponse({"error": f"parliamentlive.tv did not answer ({type(error).__name__})"}, status_code=502)
+
+
+@api.get("/live/catalog/search")
+async def catalog_search(day: str, house: str = ""):
+    try:
+        return {"events": await catalog.search(http_client, day, house)}
+    except (httpx.HTTPError, ValueError) as error:
+        return JSONResponse({"error": f"Search failed ({type(error).__name__})"}, status_code=502)
+
+
+@api.get("/live/catalog/agenda")
+async def catalog_agenda(event: str):
+    try:
+        return await catalog.agenda(http_client, event)
+    except Exception as error:
+        return JSONResponse({"error": f"Could not read that event ({type(error).__name__})"}, status_code=502)
+
+
+@api.post("/live/catalog/import")
+async def catalog_import(request: Request):
+    body = await request.json()
+    try:
+        job = importer.start(body["event"], body["title"], body.get("house", "House of Commons"),
+                             body["video_start"], float(body["from_t"]), min(float(body.get("minutes", 20)), 60))
+    except (KeyError, ValueError) as error:
+        return JSONResponse({"error": f"Missing or invalid field: {error}"}, status_code=400)
+    return job
+
+
+@api.get("/live/catalog/job")
+async def catalog_job(id: str):
+    job = importer.status(id)
+    return job or JSONResponse({"error": "no such import"}, status_code=404)
+
+
+# -- audio in ------------------------------------------------------------------------------
 @api.websocket("/live/audio")
 async def audio(ws: WebSocket):
     origin = ws.headers.get("origin", "")
@@ -446,7 +749,7 @@ async def audio(ws: WebSocket):
         hello = await ws.receive_json()
         session = hello.get("session") or DEFAULT
         offset = float(hello.get("offset", 0))
-        if session not in SESSIONS or not 0 <= offset <= 6 * 3600:
+        if not known(session) or not 0 <= offset <= 12 * 3600:
             await ws.close(code=1008)
             return
         rt = await runtime(session)
@@ -461,13 +764,13 @@ async def audio(ws: WebSocket):
     except Exception as error:
         log.exception("live stream ended")
         with contextlib.suppress(Exception):
-            await ws.send_json({"type": "error", "message": f"Live stream ended: {type(error).__name__}"})
+            await ws.send_json({"type": "error", "message": f"The live connection stopped ({type(error).__name__}). Press play to reconnect."})
     finally:
         with contextlib.suppress(Exception):
             await ws.close()
 
 
-api.mount("/media", StaticFiles(directory=ROOT / "_local/video", check_dir=False), name="media")
+api.mount("/media", StaticFiles(directory=VIDEO_DIR, check_dir=False), name="media")
 api.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
 
 
@@ -475,12 +778,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=int, default=PORT)
     args = parser.parse_args()
+    if args.port != PORT:     # the port also names the hub URL and log, fixed at import: restart with it set
+        os.environ["DESPATCH_PORT"] = str(args.port)
+        os.environ["DESPATCH_HUB"] = f"http://127.0.0.1:{args.port}/hub"
+        os.execv(sys.executable, [sys.executable, "-m", "despatch.live"])
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s", stream=sys.stderr)
     for noisy in ("httpx", "httpx2", "mistralai", "mistralai.vibe"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     if not os.getenv("MISTRAL_API_KEY"):
         raise SystemExit("MISTRAL_API_KEY is missing (.env)")
-    uvicorn.run(api, host="127.0.0.1", port=args.port, log_level="warning")
+    uvicorn.run(api, host="127.0.0.1", port=args.port, log_level="warning", timeout_graceful_shutdown=2)
 
 
 if __name__ == "__main__":

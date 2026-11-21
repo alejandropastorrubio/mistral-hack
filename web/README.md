@@ -1,108 +1,110 @@
-# Dashboard en directo (bloque 4)
+# Despatch en directo (bloque 4)
 
-Sigue una sesión del pleno **en tiempo real**. No hay nada precalculado: el navegador reproduce la sesión, envía su audio al servidor y el dashboard pinta cada pieza en cuanto el pipeline la produce.
+Sigue una sesión del Parlamento **en tiempo real**. No hay nada precalculado: el navegador reproduce la sesión, manda el audio al servidor y el dashboard pinta cada pieza en cuanto el pipeline la produce. Lo que ya está analizado se vuelve a ver sin coste, así que se puede avanzar y retroceder el vídeo libremente.
 
 ```
 navegador (vídeo) ──audio 16 kHz──► Voxtral Realtime (diarización + biblioteca de voces)
 registro oficial de quién habla ───► montador de turnos ──► turn
-  (parliamentlive.tv / Annunciator)        ├─► bloque 2: argumentos (claim, con contexto)
-                                           │      ├─► bloque 3: mapa de temas (graph.patch)
-                                           │      └─► fact-checker: veredictos (check)
-                                           └─► lector: titular, ¿respondió?, posición, «Right now»
-Members API + Commons Votes ──► perfil de cada orador en esa fecha, sus votos previos, resultado de la división
-Parliament Now (pantallas del Annunciator) ──► asunto en curso
+  (parliamentlive.tv)                     ├─► bloque 2: argumentos (claim) ─► lector: puntos en lenguaje llano
+                                          │      ├─► bloque 3: grafo (graph.patch)       └─► fichas de tema
+                                          │      └─► fact-checker: veredictos (check)
+                                          └─► lector: titular, ¿respondió?, posición de cada orador, «Right now»
+Members API + Commons Votes ──► quién es cada orador ese día, sus votos previos, resultado de las divisiones
+Parliament Now ──► asunto en curso
 ```
 
-Todo pasa por el hub (`/hub/events`, `/hub/stream`, `/hub/state`), así que los demás bloques ven lo mismo.
+Todo pasa por el hub del equipo (`despatch.hub`, montado en `/hub`), con registro en `_local/live/hub.jsonl`: un reinicio no pierde la sesión.
 
 ## Arrancar
 
-1. El vídeo del 15/01/2019 (LFS de la rama `alonso`):
-   ```bash
-   git lfs fetch origin origin/alonso --include="hansard-uk/viewer-brexit/brexit_vote.mp4"
-   git show origin/alonso:hansard-uk/viewer-brexit/brexit_vote.mp4 | git lfs smudge > _local/video/brexit_2019-01-15.mp4
-   ```
-   El de las PMQs del 18/11/2026 va en `_local/video/pmqs_2026-11-18.mp4` (comando `yt-dlp` en el README principal, con `-f "1444+66"`).
-2. Dependencias que aún no están en `pyproject.toml` (cambio compartido pendiente):
-   ```bash
-   uv pip install --python .venv/bin/python fastapi uvicorn
-   ```
-3. Con `MISTRAL_API_KEY` en `.env`:
-   ```bash
-   uv run python -m despatch.hub.live
-   ```
-4. Abrir **http://127.0.0.1:8080** en Chrome y pulsar **Start live analysis**.
+```bash
+uv run python -m despatch.live          # http://127.0.0.1:8080
+```
 
-| URL | Para qué |
-|---|---|
-| `/?t=455` | empezar en un segundo concreto (455 = justo antes de la intervención de Leigh) |
-| `/?session=2026-11-18-pmqs` | otra sesión (también desde el selector «Sitting») |
-| `/?watch` | segunda pantalla: solo mira, no envía audio |
+Hace falta `MISTRAL_API_KEY` en `.env`. Los vídeos van en `_local/video/`:
 
-Teclas: espacio pausa o reanuda; saltar en el vídeo reconecta el directo desde ese punto; **Shift+R** empieza la sesión de cero.
+| Sesión | Fichero | Cómo conseguirlo |
+|---|---|---|
+| Cameron, 22/02/2016 (por defecto) | `cameron_2016-02-22.mp4` | `git lfs fetch origin origin/alonso --include="hansard-uk/european-council-2016-02-22/cameron-eu-referendum.mp4"` y `git show origin/alonso:hansard-uk/european-council-2016-02-22/cameron-eu-referendum.mp4 \| git lfs smudge > _local/video/cameron_2016-02-22.mp4` |
+| May, 15/01/2019 | `brexit_2019-01-15.mp4` | igual, con `hansard-uk/viewer-brexit/brexit_vote.mp4` |
+| PMQs, 18/11/2026 | `pmqs_2026-11-18.mp4` | `yt-dlp` (README principal) |
+| Cualquier otra | se descarga sola | desde el menú de sesiones del dashboard |
+
+## Uso
+
+- **Start live analysis** (o espacio): reproduce y analiza.
+- Barra del vídeo:
+  - Botones −15 / +15 y flechas ← → para moverse 10 s.
+  - Se puede arrastrar por la barra.
+  - Las marcas de colores son los cambios de orador según el registro oficial: al pasar el ratón se ve quién habla.
+  - La franja verde clara es lo ya analizado.
+- **Modos** (arriba a la derecha):
+  - *Live analysis*: se está mandando audio.
+  - *Replaying analysed part*: estás en una parte ya analizada y no se gasta nada.
+  - Al salir de lo analizado vuelve solo al directo.
+- **Vistas**:
+  - *Timeline*: bancos del Gobierno y de la oposición a cada lado del pasillo.
+  - *Topics*: de qué discuten, en qué consiste cada tema y quién dice qué.
+  - *Fact-checks*: todos los veredictos, con conclusión y fuente.
+  - *Transcript*: la transcripción completa; la tira lateral la abre.
+- **Sesiones** (botón con el título, arriba a la izquierda):
+  - Cambiar de sesión.
+  - Buscar en parliamentlive.tv las últimas sesiones o las de un día.
+  - Ver el orden del día de cada una con sus oradores.
+  - "Analyse N minutes from here": descarga ese tramo y lo abre listo para analizarlo en directo.
+  - "Start this sitting from scratch": borra lo analizado de la sesión abierta.
+- `?watch`: segunda pantalla que solo mira y no manda audio.
 
 Prueba sin navegador (manda el audio a 1x por el mismo WebSocket y graba los eventos):
 ```bash
-uv run python -m despatch.hub.push_audio --from 455 --to 720 --record _local/live/run.jsonl
+uv run python -m despatch.live.push_audio --session 2016-02-22-european-council --from 0 --to 300 --record _local/live/run.jsonl
 ```
 
-## Guion de la demo (15/01/2019, voto significativo)
-
-| Segundo del vídeo | Hora | Qué pasa |
-|---|---|---|
-| 0 | 18:40 | May cierra el debate |
-| 468 | 18:47 | Sir Edward Leigh (conservador) pregunta por su enmienda sobre el backstop |
-| 548 | 18:49 | El Speaker pide orden |
-| 651 | 18:50 | Nigel Dodds (DUP) |
-| 1009 | 18:56 | Ian Blackford (SNP) pide ampliar el artículo 50 |
-| 1336–3538 | 19:02–19:38 | dos divisiones (los diputados votan; casi sin audio) |
-| 3538 | 19:38 | resultado: Ayes 202, Noes 432 |
-| 3584 | 19:39 | May: «The House has spoken» |
-
-Lo normal: empezar en 0 o en 455, dejarlo unos minutos, saltar a ~1000 (Blackford) y después a ~3495 para el resultado.
-
-## Qué se ve y de dónde sale
-
-| En pantalla | Fuente | Latencia medida |
-|---|---|---|
-| Subtítulo en vivo | Voxtral Realtime, 480 ms de retardo | ~0,5 s |
-| **On the floor**: nombre, cargo ese día, partido, circunscripción, años de diputado | registro oficial de parliamentlive.tv + Members API (historial por fecha) | 1–2 s |
-| Votos previos sobre el tema | Commons Votes API | 3–7 s |
-| Tarjeta de la intervención | montador de turnos: cierra al cambiar de orador; los monólogos se cortan cada ~70 s | ~3 s tras el cambio |
-| Titular, «Answered / Partly / Did not address», posición sobre la moción | lector (`hub/insight.py`, `mistral-medium-latest`) | 0,7–1,5 s |
-| Argumentos con cita y términos explicados | bloque 2 (`TurnAnalyzer`) con temas propios de la sesión | 1,5–4 s |
-| Veredictos y fuentes | fact-checker (`factcheck/worker.py`) | 10–60 s |
-| Mapa de subtemas al pulsar un tema | bloque 3 (`LiveGraph`) | segundo plano |
-| Resultado de la división y voto de cada orador frente a lo leído en directo | Commons Votes API | <1 s tras el resultado |
-
-## Identidad: cómo se decide quién habla
+## Quién habla
 
 Cada palabra se coloca 2,5 s después de oírla, para dar tiempo al registro oficial:
-1. Si la voz está en la biblioteca, se usa, salvo que el registro diga que tiene la palabra otra persona y el dueño de esa voz no aparezca cerca. En ese caso es un error de diarización y gana el registro. En las pruebas corrigió que Voxtral atribuyera al Speaker media pregunta de Leigh.
-2. Una voz desconocida toma el nombre de quien tiene la palabra según el registro.
-3. Durante una división, su resultado o una cuestión de orden, habla la presidencia.
-4. Un cambio de orador necesita 4 palabras de la persona nueva, o que lo confirme el registro.
+1. **Voz de la biblioteca**: se usa, salvo que el registro diga que tiene la palabra otra persona y el dueño de esa voz no aparezca cerca. En ese caso Voxtral se ha equivocado.
+2. **Voz desconocida**: toma el nombre de quien tiene la palabra en el registro.
+3. **Voz del Speaker**: solo vale para intervenciones cortas (llamadas, "Order!"). Voxtral tiende a asignar al Speaker voces desconocidas. Por eso:
+   - una racha larga con su voz mientras un diputado tiene la palabra se atribuye a ese diputado;
+   - si el registro le da la palabra a alguien en mitad de un turno "del Speaker", el turno se parte ahí.
+4. **Votación, resultado o cuestión de orden**: habla la presidencia.
+5. **Cambio de orador**: hacen falta 4 palabras de la persona nueva, o que lo confirme el registro.
 
-**Biblioteca de voces:** son clips cortos de las voces habituales sacados de la propia grabación. En producción se construye sola a partir de sesiones anteriores, usando el registro oficial para etiquetar cada clip. Las PMQs funcionan sin biblioteca, solo con el registro.
+**Biblioteca de voces**: clips cortos de voces habituales, que valen para varias sesiones. Bercow, por ejemplo, sale de la grabación de 2019 y se usa también en la de 2016. En producción se construiría sola a partir del registro oficial de sesiones anteriores. Las sesiones importadas funcionan solo con el registro oficial.
 
-**Fuentes oficiales comprobadas:**
-- `parliamentlive.tv/Event/Logs/{evento}`: cada cambio de orador con hora, cargo, circunscripción y partido, más divisiones y cuestiones de orden. Es la fuente de identidad. En una sesión en directo el registro crece mientras se emite (`ParliamentLiveLog.refresh`), aunque no se ha podido probar sin sesión abierta.
-- `now-api.parliament.uk` (Parliament Now): tiene histórico reciente. Da el asunto en curso y a veces el diputado, pero **no cambia con cada orador** (en las PMQs solo muestra «Prime Minister's Questions»). Por eso se usa como contexto, no como identidad. No tiene datos de 2019.
+**Fuentes oficiales comprobadas**:
+- `parliamentlive.tv/Event/Logs/{evento}`: cada cambio de orador con hora, cargo, circunscripción y partido, más divisiones y cuestiones de orden.
+- `parliamentlive.tv/Search` y las portadas `/Commons` y `/Lords`: el catálogo de sesiones.
+- `yt-dlp`: la hora de inicio de cada vídeo y la descarga de un tramo.
+- `now-api.parliament.uk` (Parliament Now): el asunto en curso. No sirve para identificar oradores: no cambia con cada uno.
+
+## Lo que hace cada llamada a Mistral
+
+| Llamada | Modelo | Qué devuelve |
+|---|---|---|
+| Voxtral Realtime | `voxtral-mini-transcribe-realtime-3` | palabras y voces, 0,5 s de retraso |
+| Bloque 2 (`TurnAnalyzer`) | `mistral-medium-latest` | argumentos con cita, tema y términos explicados |
+| Lector: turno (`reader.read`) | `mistral-medium-latest` | titular; si respondió a la pregunta; posición del orador (a favor, en contra, "se inclina" o sin aclarar) según todo lo que ha dicho; resumen «Right now» |
+| Lector: puntos (`reader.points`) | `mistral-medium-latest` | cada argumento en una frase llana, con el mismo id |
+| Lector: tema (`reader.brief`) | `mistral-medium-latest` | qué es el tema, qué se discute, quién dice qué y cómo va |
+| Bloque 3 (`LiveGraph`) | `mistral-medium-latest` | grafo tema → subtema → diputado |
+| Fact-checker | ver `src/despatch/factcheck/README.md` | veredicto, conclusión y fuente con cita |
 
 ## Contratos
 
-Los tipos del README §3 (`turn`, `claim`, `check`, `graph.patch`) no cambian. El hub acepta además tipos que solo usa el dashboard y que los demás bloques pueden ignorar: `claim.retract`, `caption` (no se guarda), `floor`, `speaker`, `insight`, `division` y `status`. Los `turn` llevan campos extra: `role`, `constituency`, `side`, `speaker_key`, `continues` y `closed_by`.
+Los tipos del README §3 (`turn`, `claim`, `check`, `graph.patch`) no cambian. Además se publican en el hub `floor`, `speaker`, `insight`, `points`, `topic`, `division` y `session.reset`, que los demás bloques pueden ignorar. `caption` y `status` no pasan por el hub: solo van a los dashboards, por `/live/stream`.
 
 ## Ficheros
 
 | Fichero | Qué hace |
 |---|---|
-| `src/despatch/hub/live.py` | servidor: hub, audio, pipeline, estáticos |
-| `src/despatch/hub/turns.py` | turnos a partir de voces y registro oficial |
-| `src/despatch/hub/feeds.py` | registro de parliamentlive y Parliament Now |
-| `src/despatch/hub/members.py` | Members API y Commons Votes |
-| `src/despatch/hub/insight.py` | lector del debate |
-| `src/despatch/hub/sessions.py` | sesiones disponibles (para añadir una basta el id del evento de parliamentlive) |
-| `src/despatch/hub/push_audio.py` | fuente de audio sin navegador, para pruebas |
-| `web/index.html`, `app.js`, `styles.css` | dashboard |
-| `web/pcm.js` | worklet de audio (de `beta/pcm.js`, rama `alonso`) |
+| `src/despatch/live/server.py` | servidor: hub, audio, pipeline, catálogo, estáticos |
+| `src/despatch/live/turns.py` | turnos a partir de voces y registro oficial |
+| `src/despatch/live/feeds.py` | registro de parliamentlive y Parliament Now |
+| `src/despatch/live/members.py` | Members API y Commons Votes |
+| `src/despatch/live/reader.py` | lector: titulares, posiciones, puntos llanos, fichas de tema |
+| `src/despatch/live/catalog.py` | buscar e importar sesiones de parliamentlive.tv |
+| `src/despatch/live/sessions.py` | sesiones disponibles; las importadas van en `_local/sessions/` |
+| `src/despatch/live/push_audio.py` | fuente de audio sin navegador, para pruebas |
+| `web/` | dashboard (`pcm.js` viene de `beta/pcm.js`, rama `alonso`) |
