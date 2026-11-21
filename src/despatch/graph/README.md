@@ -20,16 +20,21 @@ uv sync --no-install-package pyaudio
 (`pyaudio` needs PortAudio, which only the voice rehearsal uses. After `brew install portaudio`, a plain `uv sync` works.)
 
 ```bash
-uv run python -m despatch.graph.selftest
+uv run --no-sync python -m despatch.graph.selftest
 ```
 
 ```bash
-uv run python -m despatch.graph --in fixtures/turns_pmqs_2026-11-18.jsonl --snapshot /tmp/graph_snapshot.json
+uv run --no-sync python -m despatch.graph --in fixtures/turns_pmqs_2026-11-18.jsonl --snapshot /tmp/graph_snapshot.json
 ```
 
 ```bash
-cat fixtures/claims_example.jsonl fixtures/checks_example.jsonl | uv run python -m despatch.graph --inputs claims --in -
+cat fixtures/claims_example.jsonl fixtures/checks_example.jsonl | uv run --no-sync python -m despatch.graph --inputs claims --in -
 ```
+
+```bash
+uv run --no-sync python -m despatch.graph.e2e
+```
+(End-to-end trace over a synthetic 13-scenario fixture. Add `--provider mistral` to run the semantic checks on the real model.)
 
 - Patches go to stdout and diagnostics to stderr.
 - `--provider auto` uses Mistral (extraction and summaries) when `MISTRAL_API_KEY` is set. Otherwise it uses the no-model fallback: chunks go to "Unsorted speech" as verbatim excerpts, and claims go to "General discussion". Set the model with `DESPATCH_GRAPH_MODEL` (default `mistral-large-4`).
@@ -50,6 +55,7 @@ The sample output in [demo/](demo/) was generated from the fixtures with no mode
 | `render.py` | Cytoscape element mapping example for Block 4 |
 | `hub.py` | SSE parser and hub adapter |
 | `__main__.py` | Command-line interface |
-| `selftest.py` | 24 offline checks |
+| `selftest.py` | 39 offline checks, including the correctness pack |
+| `e2e.py` | End-to-end trace over `demo/e2e_synthetic_turns.jsonl`, with plumbing and semantic results |
 | `INTEGRATION.md` | Contracts, renderer and design handoff, proposed README diff |
 | `PROMPT.md` | The implementation prompt this module follows |

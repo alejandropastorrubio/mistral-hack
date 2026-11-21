@@ -1,11 +1,11 @@
 """Live graph worker.
 
 Offline (JSONL of per-person speech chunks, README `turn` shape):
-    uv run python -m despatch.graph --in fixtures/turns_pmqs_2026-11-18.jsonl --snapshot snap.json
+    uv run --no-sync python -m despatch.graph --in fixtures/turns_pmqs_2026-11-18.jsonl --snapshot snap.json
 Offline, legacy claim input:
-    uv run python -m despatch.graph --inputs claims --in fixtures/claims_example.jsonl
+    uv run --no-sync python -m despatch.graph --inputs claims --in fixtures/claims_example.jsonl
 Hub (once Block 4's hub is running):
-    uv run python -m despatch.graph --hub http://localhost:8000
+    uv run --no-sync python -m despatch.graph --hub http://localhost:8000
 
 stdout carries only `graph.patch` JSON lines, in emission order; diagnostics go to stderr.
 With --inputs chunks (default) `turn`/`chunk` lines drive the graph; with --inputs

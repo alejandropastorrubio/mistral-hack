@@ -32,6 +32,7 @@
       "summary_source": "fallback",
       "summary_status": "partial",
       "statement_count": 2,
+      "source_chunk_count": 2,
       "source_claim_ids": [
         "c_0002",
         "c_0004"
@@ -78,6 +79,7 @@
       "summary_source": "fallback",
       "summary_status": "partial",
       "statement_count": 2,
+      "source_chunk_count": 2,
       "source_claim_ids": [
         "c_0001",
         "c_0003"
@@ -110,7 +112,8 @@
       "kind": "topic",
       "label": "Welfare",
       "topic_id": "welfare",
-      "depth": 0
+      "depth": 0,
+      "grouping": "specific"
     }
   ],
   "edges": [
@@ -203,5 +206,11 @@
         "content_version": null
       }
     }
+  },
+  "pipeline": {
+    "stats": {},
+    "diagnostics": {},
+    "taxonomy": [],
+    "aliases": {}
   }
 }

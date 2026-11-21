@@ -63,22 +63,24 @@ class Summarizer(Protocol):
 
 
 def fallback_bullets(statements: list[Statement]) -> list[Bullet]:
-    """Deterministic bullets: the latest distinct analysed `argument` texts, in order.
+    """Deterministic bullets from the source points, in debate order.
 
-    Each bullet keeps its source claim ID. If the argument text trips the heuristic
-    check, the speaker's own quoted words are used instead (verbatim, never edited).
+    Selection policy (at most 4): repeated identical points merge into one bullet that
+    cites every source; with more distinct points than fit, the EARLIEST distinct
+    point is kept plus the 3 most recent, so repetition cannot push out an early
+    distinct point. Omitted points stay in the source records. If a point trips the
+    heuristic check, the speaker's own quoted words are used instead (verbatim).
     """
+    distinct: list[Statement] = []
     seen: set[str] = set()
-    picked: list[Statement] = []
-    for st in sorted(statements, key=lambda s: (s.t_audio, s.claim_id), reverse=True):
+    for st in sorted(statements, key=lambda s: (s.t_audio, s.claim_id)):
         key = " ".join(st.argument.lower().split())
         if key and key not in seen:
             seen.add(key)
-            picked.append(st)
-        if len(picked) == MAX_BULLETS:
-            break
+            distinct.append(st)
+    picked = distinct if len(distinct) <= MAX_BULLETS else [distinct[0], *distinct[-(MAX_BULLETS - 1):]]
     bullets = []
-    for st in sorted(picked, key=lambda s: (s.t_audio, s.claim_id)):
+    for st in picked:
         text = st.argument.strip()
         if not looks_neutral(text) and st.quote:
             text = f'Said: "{st.quote.strip()}"'
@@ -122,8 +124,11 @@ Bullets (this MP, this subtopic only)
   Keep important earlier points; merge repetitions; add substantive new points.
 - Each bullet is one short sentence describing what the MP said, attributed:
   start with a verb such as "Said", "Asked", "Stated", "Described", "Announced",
-  "Cited". Keep qualifiers and uncertainty. Report allegations as the MP's words,
-  never as established fact.
+  "Cited". Preserve negation, conditions, uncertainty and proposed-vs-completed
+  actions exactly. Report allegations and figures as the MP's words, never as fact.
+  Words the MP quotes from someone else stay attributed to that person.
+- Use only the statements given (they are all this MP's, on this subtopic). Do not
+  rely on any earlier summary.
 - Never label anyone as for/against, supporting/opposing, attacking/defending,
   rebutting or contradicting. Never compare MPs, never mention or infer votes,
   never judge truth or intent.

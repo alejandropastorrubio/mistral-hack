@@ -14,47 +14,61 @@ What Block 3 receives (per-person speech chunks), what Block 4 (hub + dashboard,
 ## 1. Input → Block 3
 
 ### Per-person speech chunks (default)
-**Fields accepted**
-- **Required:** `id`, `session` and `text`.
-- **Optional:** `speaker`, `member_id`, `party`, `name_source`, `t_start`, `t_end`, `pass`. Other fields are kept and ignored.
-- The display position is `t_end`, or `t_start` if there is no `t_end`.
+**Fields accepted:** the README §3 `turn`.
+- **Required:** `id`, `session`, `text`.
+- **Optional:** `speaker`, `member_id`, `party`, `name_source`, `t_start`, `t_end`, `pass`.
+- The display position is `t_end`.
+- Since Alejandro's README update, a `turn` is one speaker's **whole** intervention, published in order. The chair is `"Mr Speaker"` / `"Madam Deputy Speaker"`… or `party: "Speaker"`.
 
-**Pipeline** (`chunks.py`, `extraction.py`, `taxonomy.py`)
-1. **Extraction** (structured output, `MistralExtractor`). The model gets:
+**Pipeline**
+1. **Re-sent chunks and revisions**
+   - **Transport duplicate** (same `id`, identical event): ignored.
+   - **Same text under a different `id`:** a distinct intervention, kept as its own source record.
+   - **`pass: 2` replaces `pass: 1`.** A `pass: 1` arriving after an accepted `pass: 2` for the same `id` is ignored. Without pass numbers, the latest delivery wins. There's no revision field in the contract.
+   - **Speaker metadata changed, text unchanged:** the contributions are re-attributed without a model call.
+2. **Pre-filter, deterministic, with no model call.** These chunks are skipped and recorded in the diagnostics:
+   - chunks under 4 words;
+   - the chair under 15 words (name calls, "Order");
+   - courtesy-only chunks.
+
+   A longer chair statement is extracted and shown as the chair (`speaker:name-mr-speaker`, no member ID, photo or party invented).
+3. **Extraction** (structured output). The model gets:
    - the chunk text;
    - the speaker's name and party;
-   - the session's **current taxonomy** (topic and subtopic IDs and labels);
-   - a **read-only** excerpt of the previous chunk, for references like "he" or "that policy".
+   - the **categories currently in use**, with up to 2 example excerpts each;
+   - **read-only context**: the 2 chunks immediately before this one in **debate order** (by `t_start`), 400 characters each, each with its `chunk_id`.
 
-   It returns contributions. Each has a topic (an existing ID or a new label), a subtopic (an existing ID or a new label), one neutral attributed point, and a **verbatim evidence excerpt**. One chunk can produce several contributions on different topics. Procedural speech produces none.
-2. **Validation in application code**
-   - Evidence must occur in the chunk text (case, spacing and punctuation ignored), with at least 3 words. Otherwise the contribution is dropped.
-   - A point that is too long, or that trips the neutrality heuristic, is replaced by the verbatim evidence (`Said: "…"`), so no source material is lost.
-   - At most 6 contributions per chunk, with duplicates removed.
-3. **Taxonomy** (application-owned)
-   - An existing ID is reused.
-   - A new label is cleaned and checked. If it matches an existing label (by slug or word overlap), that category is reused.
-   - Otherwise a new one is created, up to 12 topics (then "Other topics") and 8 subtopics per topic (then "Other discussion").
-   - An unknown or made-up ID is never trusted.
-   - **Canonical IDs are slugs created by the application.**
-4. **Graph update**
-   - Each contribution becomes an internal source record with ID `<chunk_id>@<chunk_version>#<n>`. It keeps `chunk_id`, `chunk_version`, the point and the evidence; these are listed in `snapshot()["contributions"]`.
-   - The record is placed directly in its topic and subtopic, and the card for **(session, topic, subtopic, MP)** is updated.
-   - A card with several contributions is re-summarized into 1–4 bullets.
-
-**Re-sent chunks**
-- **Same text, different speaker metadata** (a name resolved): the existing contributions move to the right person's cards. There's no new model call.
-- **Different text** (for example `pass: 2`): extract again, then replace **all** of that chunk's earlier contributions in one patch and refresh every affected card. Emptied cards, subtopics and topics are removed.
-- **Exact duplicate:** nothing happens.
-
-**Running the jobs**
-- Extraction runs one chunk at a time per session, because the taxonomy is shared. It is bounded (`max_queue_per_topic`) and has a timeout (`--timeout`).
-- A result for text that has since changed is discarded.
-- On failure or timeout, the deterministic fallback applies: one verbatim excerpt per substantive chunk, under an honestly labelled **"Unsorted speech"** topic. It skips very short chunks, courtesies and the procedural chair. Without a model, that is the whole output: the fallback does not guess topics.
+   It returns contributions, each with a topic (an existing ID, a new label, or empty if unclear), a subtopic, a neutral point and a verbatim evidence excerpt. It never returns IDs, patches or identities.
+4. **Validation in application code**
+   - **Evidence must occur verbatim in this chunk** (case, spacing and punctuation ignored, at least 3 words). So words from the context, or from other speakers, can never be attributed to the current speaker.
+   - **Character spans** are recorded. If an excerpt occurs more than once, all spans are kept, `evidence_ambiguous` is set, and the first occurrence is used.
+   - **One excerpt feeds at most 2 scopes.**
+   - A point that's too long or trips the neutrality heuristic is replaced by the verbatim evidence, so negation and wording are kept.
+   - **Diagnostics** list dropped proposals with the reason, and any substantive sentence no evidence covers (`unassigned`).
+5. **Registry** (`taxonomy.py`)
+   - An existing ID is valid only under its own parent.
+   - New labels are rejected if they're catch-alls ("Government policy"), name a party, the speaker or a position, or aren't neutral.
+   - **A missing or rejected topic goes to the holding group "Unsorted speech"**, never to a substantive category.
+   - A paraphrase (same slug, or at least 60 % word overlap within the same parent) reuses the existing entry and is recorded as an alias.
+   - Caps: 12 topics (then "Other topics") and 8 subtopics per topic (then "Other discussion"). Content is never dropped.
+   - Keys are the slug of the first accepted label. They never change and are never deleted. Accents are folded, and non-Latin labels get a hash key, so they can't collide.
+6. **Commit**
+   - Up to 2 extraction calls run at once per session.
+   - Each result commits **synchronously against the current registry**, and only if the chunk text is still the version it was computed from. Otherwise it is counted as `superseded_results`, and nothing it proposed is registered.
+   - A chunk's contributions (`<chunk_id>@<version>#<n>`) are replaced as a whole. Fewer or zero new ones remove the old material.
+   - Every affected (session, topic, subtopic, MP) card is refreshed.
+7. **Failures**
+   - One retry (`extract_retries`), then the deterministic fallback: one verbatim excerpt under "Unsorted speech", labelled `fallback: …` in the diagnostics.
+   - If the queue is full (`max_queue_per_topic`), chunks get the fallback immediately instead of piling up.
+   - Model-call errors are logged with any API key redacted.
+8. **Traceability**
+   - `snapshot()["pipeline"]` has the counters (`accepted_versions`, `duplicate_events`, `stale_pass1_ignored`, `superseded_results`, `extract_failures`, `queue_overflow_fallback`, …), the per-chunk diagnostics and the taxonomy with aliases.
+   - `LiveGraph.trace(session)` gives one row per contribution: chunk/version → evidence and spans → contribution → topic/subtopic → speaker → card → bullets citing it → patch numbers → context chunk IDs.
 
 **Contract gaps**
 - There's no chunk retraction event.
-- There's no revision field, so the latest delivery wins.
+- There's no revision field beyond `pass`.
+- There's no stream cursor.
 
 ### Legacy `claim` input (`--inputs claims`)
 This is the earlier path, unchanged:
@@ -71,7 +85,7 @@ This is the earlier path, unchanged:
 ### Nodes (implemented)
 | `kind` | `id` | Main fields |
 |---|---|---|
-| `topic` | `topic:<topic_id>` (as in the README) | `label`, `topic_id`, `depth: 0` |
+| `topic` | `topic:<topic_id>` (as in the README) | `label`, `topic_id`, `depth: 0`, `grouping`: `specific` / `unsorted` (holding group, not a classification) / `other` (cap overflow) |
 | `subtopic` | `subtopic:<topic_id>/<subtopic key>` | `label`, `topic_id`, `subtopic_id` (key), `parent` (topic node ID), `depth: 1`, `grouping`: `specific` / `general` / `other` |
 | `mp` | `mp:<topic_id>/<subtopic key>/<speaker key>` | listed below |
 
@@ -81,7 +95,7 @@ An `mp` node is **one person's card within one subtopic.** Its fields:
 - `bullets: [{text, source_claim_ids}]`, 1–4 and ordered;
 - `summary_source`: `model` or `fallback`;
 - `summary_status`: `pending`, `partial` (fewer than 3 bullets) or `ready` (3–4 bullets);
-- `statement_count`, the number of distinct active claims (repeat events don't count);
+- `statement_count`, the number of distinct active source records (contributions or claims), and `source_chunk_count`, the number of distinct interventions (turns) behind them. Repeat events and model re-splitting don't inflate `source_chunk_count`;
 - `source_claim_ids`, `turn_ids`, `t_audio_first`, `t_audio_last`;
 - `content_version`;
 - `audio: {status: "not_generated", url: null, content_version: null}`.
@@ -92,7 +106,7 @@ The same person in several subtopics has several cards, all with the same `speak
 
 **Speaker keys and escaping:** free-form parts (`topic_id`, `turn_id`, claim ID) are percent-encoded, so `/` and `:` can't collide. Subtopic and name keys are slugs. The speaker key is one of:
 - `<member_id>` for a known member;
-- `unknown-turn-<turn_id>` for an unknown speaker (one temporary identity per intervention, label "Unknown speaker");
+- `unknown-turn-<turn_id>` for an unknown speaker (one temporary identity per intervention, label "Unknown speaker"). The README now suggests `speaker:<slug of the name>` for unknowns. That would merge every `Unknown (speaker_4)` into one person, and the label isn't stable across backbenchers (TECH.md), so Block 3 deliberately keeps them separate;
 - `name-<slug>` for a named speaker without a member ID, such as `name-mr-speaker`.
 
 ### Grouping and summaries (legacy claim input; chunks are placed directly, see §1)
@@ -125,8 +139,8 @@ Further rules:
 - **Recovery:** `LiveGraph.snapshot(session)` returns sorted `nodes` and `edges` (equal to replaying every patch, `test_*` `check()`), plus `active_claims`, `pending_jobs` and `narration`. A dashboard that reloads should rebuild from the hub's `GET /state` graph. When the graph worker restarts against the hub, it rebuilds from the claims in `/state` and seeds the hub's current graph, so stale nodes are removed. There's no shared stream cursor, so events published during a disconnect are only recovered through `/state`.
 
 ### Delivery from the worker
-- **Offline:** `uv run python -m despatch.graph --in <file|-> [--inputs chunks|claims] [--out F] [--snapshot F] [--provider auto|mistral|fallback] [--timeout S] [--drain-timeout S]`. Patches are written to stdout in emission order.
-- **Hub:** `uv run python -m despatch.graph --hub [URL]` (default `$DESPATCH_HUB_URL`). It subscribes to `GET /stream?types=turn,chunk` (`types=claim` with `--inputs claims`), posts every patch to `POST /events` in order, and reconnects with backoff (1→30 s). It never reads `graph.patch`, so it can't loop on its own output. **It hasn't been tested against a real hub:** the SSE framing and the `/state` shape follow the README, and the parser accepts plain events or `{data: event}` envelopes. Alex, please confirm the framing.
+- **Offline:** `uv run --no-sync python -m despatch.graph --in <file|-> [--inputs chunks|claims] [--out F] [--snapshot F] [--provider auto|mistral|fallback] [--timeout S] [--drain-timeout S]`. Patches are written to stdout in emission order.
+- **Hub:** `uv run --no-sync python -m despatch.graph --hub [URL]` (default `$DESPATCH_HUB_URL`). It subscribes to `GET /stream?types=turn,chunk` (`types=claim` with `--inputs claims`), posts every patch to `POST /events` in order, and reconnects with backoff (1→30 s). It never reads `graph.patch`, so it can't loop on its own output. **It hasn't been tested against a real hub:** the SSE framing and the `/state` shape follow the README, and the parser accepts plain events or `{data: event}` envelopes. Alex, please confirm the framing.
 - **Python API:** `LiveGraph(summarizer, extractor=…, timeout=…, on_patch=callback)`, then `await ingest(event)`, `snapshot(session)`, `narration(session, node_id)`, `await drain()` and `await close()`. Without `on_patch`, publish `take_patches()` before each `ingest` result to keep the order. Chunk patches always arrive through `on_patch` or `take_patches()`; for chunks, `ingest` returns `[]`.
 
 ## 3. Narration and audio handoff
@@ -198,11 +212,32 @@ function applyLivePatch(cy, p) {
 
 ## 5. What remains / not verified
 - **The model path has never run against the API:** no `MISTRAL_API_KEY` in this checkout. On the 83-turn fixture every extraction and refresh call failed and fell back, and the run finished. The quality of real extraction, topics and subtopics, and the latency, are unmeasured. With `mistral-large-4` expect roughly one extraction call per chunk, plus summary refreshes.
-- **The chunk schema is assumed:** the README `turn` shape. Confirm the real upstream fields. `DESPATCH_GRAPH_MODEL=mistral-small-latest` is the faster option.
+- **The chunk schema is the README `turn`,** now confirmed by Alejandro's README update (one whole intervention, published in order). The fields still need checking against Block 1's real output once it exists.
+- **The e2e semantic checks are pending:** run `uv run --no-sync python -m despatch.graph.e2e --provider mistral` once a key is in `.env`. `DESPATCH_GRAPH_MODEL=mistral-small-latest` is the faster option.
 - **The hub adapter hasn't been tested against a real hub** (none on `main` yet).
 - **No post-debate analysis mode** (support/opposition, comparisons, argument relations). It's deliberately out of scope here.
 - **No TTS** and no Workflows, persistence or embeddings.
 - **The neutrality text check is a heuristic, not a guarantee.** The real guarantee is structural: no stance or relation data ever reaches the summarizer or the output (`test_10`).
+
+## 6a. Correctness pack (Graph_Correctness_Check_Prompts.md): status
+Each prompt was turned into no-network tests in `selftest.py`. Failures reproduced *before* fixing:
+- non-Latin labels all became `untitled` and collided;
+- a missing or catch-all topic ("Government policy") or a party-named topic was accepted;
+- a late `pass:1` overwrote an accepted `pass:2`;
+- context was the previous chunk in arrival order instead of debate order;
+- extraction was serialized per session.
+
+| Prompt | Covered by | Status |
+|---|---|---|
+| 00 Input boundary | `test_17`, `test_25` (raw chunks → 3 topics, 4 subtopics) | pass |
+| 01 Multi-topic extraction | `test_17`, `test_18`, `test_26`, `test_27` | plumbing pass; semantic splitting needs a real model |
+| 02 Registry | `test_19`, `test_28`, `test_29` | pass; paraphrases that share no words (e.g. "GP appointments" / "primary-care access") rely on the model choosing the existing ID. The canonical label depends on which arrives first. |
+| 03 Attribution and context | `test_30`, `test_31` | pass. Evidence from other speakers can't be attributed, structurally. Resolving a reference from context is a model judgment (pending). |
+| 04 Identities and invariants | `test_32` plus `Run.check()` after every test | pass |
+| 05 Revisions and races | `test_33`–`test_36` | pass |
+| 06 Summary scope | `test_37`, `test_22` | pass (selection policy and prompt bound); faithfulness of the model's paraphrases is pending |
+| 07 Boundaries and load | `test_38`, `test_39` | pass; no real-model latency was measured |
+| 08 End to end | `python -m despatch.graph.e2e`, report in `demo/e2e_report.json` | 12/12 plumbing pass; 7 semantic checks **pending (needs a real model)** |
 
 ## 6. Proposed README diff (for the team to agree; not applied)
 1. **§4 Bloque 3, "Qué hace":** replace with: *"Mantiene en directo un mapa neutral **tema → subtema → diputado** con 3–4 viñetas de resumen por diputado y subtema. No clasifica posturas ni dibuja relaciones entre argumentos durante el debate; eso va a un modo de análisis posterior, elegido explícitamente."*

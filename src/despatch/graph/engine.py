@@ -29,7 +29,7 @@ from typing import Awaitable, Callable, TypeVar
 from .chunks import ChunkPipeline
 from .extraction import Extractor
 from .models import (MAX_BULLETS, Bullet, Claim, Speaker, Statement, fingerprint,
-                     looks_neutral, mp_node_id, slug, speaker_of, subtopic_node_id,
+                     looks_neutral, mp_node_id, redact, slug, speaker_of, subtopic_node_id,
                      topic_node_id)
 from .summarizers import (GENERAL_LABEL, OTHER_LABEL, FallbackSummarizer, PlaceRequest,
                           PlaceResult, Summarizer, SummaryRequest, fallback_bullets)
@@ -39,6 +39,8 @@ GENERAL = slug(GENERAL_LABEL)   # "general-discussion"
 OTHER = slug(OTHER_LABEL)       # "other-discussion"
 MAX_BULLET_CHARS = 240
 NO_AUDIO = {"status": "not_generated", "url": None, "content_version": None}
+SUMMARY_INPUT_CHARS = 6000   # bound on statement text sent per summary call
+TOPIC_GROUPING = {"unsorted-speech": "unsorted", "other-topics": "other"}
 _STOP = {"and", "or", "of", "the", "a", "an", "on", "for", "in", "to", "with", "about"}
 
 
@@ -72,6 +74,8 @@ class _Session:
     sub_labels: dict[tuple[str, str], str] = field(default_factory=dict)
     summaries: dict[str, _Summary] = field(default_factory=dict)   # mp node id -> model summary
     nodes: dict[str, dict] = field(default_factory=dict)           # as emitted
+    patch_seq: int = 0                                             # patches emitted so far
+    node_patches: dict[str, list[int]] = field(default_factory=dict)  # node id -> patch numbers
     edges: dict[tuple, dict] = field(default_factory=dict)         # as emitted
     queues: dict[str, _TopicQueue] = field(default_factory=dict)
 
@@ -110,20 +114,22 @@ class LiveGraph:
                  max_subtopics_per_topic: int = 8, max_queue_per_topic: int = 200,
                  concurrency: int = 3, log: Callable[[str], None] | None = None,
                  on_patch: Callable[[dict], None] | None = None,
-                 extractor: Extractor | None = None, max_topics: int = 12):
+                 extractor: Extractor | None = None, max_topics: int = 12,
+                 extract_concurrency: int = 2, extract_retries: int = 1):
         self.summarizer: Summarizer = summarizer or FallbackSummarizer()
         self.refining = self.summarizer.name != "fallback"
         self.timeout = timeout
         self.max_subtopics = max_subtopics_per_topic
         self.max_queue = max_queue_per_topic
-        self.log = log or (lambda msg: print(f"[graph] {msg}", file=sys.stderr))
+        base_log = log or (lambda msg: print(f"[graph] {msg}", file=sys.stderr))
+        self.log = lambda msg: base_log(redact(msg))
         self._sem = asyncio.Semaphore(concurrency)
         self._on_patch = on_patch
         self._outbox: asyncio.Queue[dict] = asyncio.Queue()
         self._tasks: set[asyncio.Task] = set()
         self._sessions: dict[str, _Session] = {}
         self._chunks = ChunkPipeline(self, extractor, max_topics, max_subtopics_per_topic,
-                                     max_queue_per_topic)
+                                     max_queue_per_topic, extract_concurrency, extract_retries)
 
     # ================================================================== public API
 
@@ -247,7 +253,32 @@ class LiveGraph:
                               if c.type == "contribution"},
             "pending_jobs": sum(len(qd.place) + len(qd.refresh) for qd in s.queues.values()),
             "narration": {n["id"]: self.narration(session, n["id"]) for n in nodes},
+            "pipeline": self._chunks.report(session),
         }
+
+    def trace(self, session: str) -> list[dict]:
+        """One row per active source record: chunk/version -> evidence -> contribution ->
+        topic/subtopic -> canonical speaker -> MP card -> bullets citing it -> patches."""
+        s = self._sessions.get(session) or _Session(session)
+        rows = []
+        for cid, c in sorted(s.claims.items(), key=lambda kv: (kv[1].t_audio, kv[0])):
+            p = s.placement.get(cid)
+            if p is None:
+                continue
+            spk = speaker_of(c)
+            mid = mp_node_id(c.topic_id, p.sub_key, spk.key)
+            card = s.nodes.get(mid, {})
+            rows.append({
+                "chunk_id": getattr(c, "chunk_id", c.turn_id), "chunk_version": getattr(c, "chunk_version", None),
+                "evidence": c.quote, "evidence_spans": getattr(c, "evidence_spans", None),
+                "contribution_id": cid, "point": c.argument,
+                "topic_id": c.topic_id, "subtopic_id": p.sub_key, "speaker_id": spk.speaker_id,
+                "mp_node_id": mid,
+                "bullets": [i for i, b in enumerate(card.get("bullets", [])) if cid in b["source_claim_ids"]],
+                "patches": s.node_patches.get(mid, []),
+                "context_chunk_ids": getattr(c, "context_chunk_ids", []),
+            })
+        return rows
 
     def narration(self, session: str, node_id: str) -> dict:
         """Neutral narration text for a topic, subtopic or MP card (no audio is generated)."""
@@ -403,11 +434,11 @@ class LiveGraph:
             try:
                 return await asyncio.wait_for(coro, self.timeout)
             except asyncio.TimeoutError:
-                self.log(f"{what}: summarizer timed out after {self.timeout:g}s; keeping fallback")
+                self.log(f"{what}: model call timed out after {self.timeout:g}s")
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                self.log(f"{what}: summarizer failed ({type(exc).__name__}: {exc}); keeping fallback")
+                self.log(f"{what}: model call failed ({type(exc).__name__}: {exc})")
         return None
 
     async def _run_place(self, s: _Session, cid: str, key: str) -> float | None:
@@ -459,7 +490,7 @@ class LiveGraph:
         version = _version(claims)
         speaker = speaker_of(claims[-1])
         req = SummaryRequest(s.topic_labels.get(topic_id, topic_id), s.sub_label(topic_id, sub_key),
-                             speaker.label, speaker.party, [Statement.of(c) for c in claims])
+                             speaker.label, speaker.party, self._bounded(claims, f"{sub_key}/{spk}"))
         bullets = await self._call(self.summarizer.summarize(req), f"refresh {sub_key}/{spk}")
         now = self._claims_where(s, topic_id=topic_id, sub_key=sub_key, speaker_key=spk)
         if bullets is not None and now and _version(now) == version:
@@ -467,6 +498,22 @@ class LiveGraph:
             if valid:
                 s.summaries[mp_node_id(topic_id, sub_key, spk)] = _Summary(version, valid)
         return max(c.t_audio for c in claims)
+
+    def _bounded(self, claims: list[Claim], what: str) -> list[Statement]:
+        """Statements for one summary call within SUMMARY_INPUT_CHARS: the earliest two are
+        always kept (early distinct points are not forgotten), then the most recent ones.
+        Source records are never deleted; only the prompt is bounded."""
+        sts = [Statement.of(c) for c in claims]
+        size = lambda xs: sum(len(x.argument) + len(x.quote or "") for x in xs)
+        if size(sts) <= SUMMARY_INPUT_CHARS:
+            return sts
+        head, tail = sts[:2], []
+        for st in reversed(sts[2:]):
+            if size(head + tail + [st]) > SUMMARY_INPUT_CHARS:
+                break
+            tail.insert(0, st)
+        self.log(f"summary {what}: {len(sts) - len(head) - len(tail)} middle statement(s) left out of the prompt")
+        return head + tail
 
     def _resolve_subtopic(self, s: _Session, topic_id: str, result: PlaceResult,
                           used: set[str]) -> str:
@@ -548,7 +595,8 @@ class LiveGraph:
             mid = mp_node_id(topic_id, sub_key, spk)
             sub_label = s.sub_label(topic_id, sub_key)
             nodes[tid] = {"id": tid, "kind": "topic", "label": s.topic_labels.get(topic_id, topic_id),
-                          "topic_id": topic_id, "depth": 0}
+                          "topic_id": topic_id, "depth": 0,
+                          "grouping": TOPIC_GROUPING.get(topic_id, "specific")}
             nodes[sid] = {"id": sid, "kind": "subtopic", "label": sub_label, "topic_id": topic_id,
                           "subtopic_id": sub_key, "parent": tid, "depth": 1,
                           "grouping": {GENERAL: "general", OTHER: "other"}.get(sub_key, "specific")}
@@ -570,7 +618,10 @@ class LiveGraph:
                 "party": speaker.party, "photo": speaker.photo,
                 "topic_id": topic_id, "subtopic_id": sub_key, "parent": sid, "depth": 2,
                 "bullets": bullet_dicts, "summary_source": source, "summary_status": status,
+                # statement_count = distinct active source records (contributions or claims) in
+                # this card; source_chunk_count = distinct interventions (turns) behind them.
                 "statement_count": len(claims),
+                "source_chunk_count": len({c.turn_id or c.id for c in claims}),
                 "source_claim_ids": [c.id for c in claims],
                 "turn_ids": list(dict.fromkeys(c.turn_id for c in claims if c.turn_id)),
                 "t_audio_first": claims[0].t_audio, "t_audio_last": claims[-1].t_audio,
@@ -599,6 +650,11 @@ class LiveGraph:
             return []
         if t_hint is not None:
             times.append(t_hint)
+        s.patch_seq += 1
+        for n in add + update:
+            s.node_patches.setdefault(n["id"], []).append(s.patch_seq)
+        for nid in remove:
+            s.node_patches.setdefault(nid, []).append(s.patch_seq)
         return [{
             "type": "graph.patch", "session": s.id, "mode": "live",
             "t_audio": max(times) if times else 0.0,
