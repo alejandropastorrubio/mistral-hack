@@ -21,7 +21,8 @@ Todo pasa por el hub del equipo (`despatch.hub`, montado en `/hub`), con registr
 git lfs pull --include="hansard-uk/viewer-brexit/brexit_vote.mp4"
 mkdir -p _local/video
 cp hansard-uk/viewer-brexit/brexit_vote.mp4 _local/video/brexit_2019-01-15.mp4
-uv run --with fastapi --with pypdf python -m despatch.live
+uv sync --locked --no-install-package pyaudio
+uv run --no-sync --with fastapi --with pypdf python -m despatch.live
 ```
 
 Configura `MISTRAL_API_KEY` en `.env` antes de arrancar. Abre el [recorrido de Theresa May](http://localhost:8080/?session=2019-01-15-meaningful-vote&tour=record) para seguir la cita hasta el artículo 126. El botón **Tour** recorre las ocho funciones del dashboard. El [vídeo de un minuto en inglés](../demo/marx-hackathon-demo-en.mp4) se puede ver sin arrancar el servidor.
