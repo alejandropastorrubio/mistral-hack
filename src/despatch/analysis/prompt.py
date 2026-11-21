@@ -17,8 +17,15 @@ RULES
 - Skip ritual with no political content: tributes, condolences, thanks, greetings, "Mr Speaker", \
 jokes. An intervention that is only ritual returns "claims": [].
 - Do not merge different ideas and do not split one idea into several. Usually 0-4 claims.
-- argument: one neutral sentence in {lang} (max ~30 words) stating the idea as the speaker's \
-position. Resolve pronouns using the context ("he" -> "the Prime Minister").
+- argument: one neutral sentence in {lang} (max ~30 words) REPORTING what the speaker said. No \
+subject (the speaker's name is shown next to it): start with a NEUTRAL past-tense reporting verb \
+such as "Said", "Stated", "Asked", "Argued", "Announced", "Proposed", "Cited", "Described", \
+"Called for", "Committed to", "Agreed", "Warned" (or their equivalent in {lang}), e.g. "Said the \
+Government plans no welfare savings for 10 years." Never use verbs that cast doubt or judge: \
+"Claimed", "Alleged", "Admitted", "Accused", "Criticised", "Praised", "Attacked", "Defended", \
+"Rebutted", "Slammed" (stance is a separate field). Report only what was said: never state it \
+as fact and never add your interpretation ("implying...", "suggesting..."). Resolve pronouns \
+using the context ("he" -> "the Prime Minister").
 - quote: copy VERBATIM one contiguous fragment (8-30 words) of the intervention that best supports \
 the claim. Do not correct it.
 - topic_id: reuse one of the EXISTING TOPICS if it fits; otherwise create a short lowercase slug \
