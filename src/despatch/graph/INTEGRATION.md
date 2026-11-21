@@ -179,6 +179,35 @@ Further rules:
 - **No `remove_edges` field is needed**, because edges only disappear with their nodes. If a future feature needs to remove edges independently, `remove_edges: [{source, target, kind}]` would be proposed then.
 - **Recovery:** `LiveGraph.snapshot(session)` returns sorted `nodes` and `edges` (equal to replaying every patch, `test_*` `check()`), plus `active_claims`, `pending_jobs` and `narration`. A dashboard that reloads should rebuild from the hub's `GET /state` graph. When the graph worker restarts against the hub, it rebuilds from the claims in `/state` and seeds the hub's current graph, so stale nodes are removed. There's no shared stream cursor, so events published during a disconnect are only recovered through `/state`.
 
+### Running live before the hub exists (`live.py`)
+- **Flow per turn:** Block 1 appends a finished `turn` (one JSON line) to a file. `live.py --follow FILE` picks it up within about 0.4 s and passes it to Block 2's `TurnAnalyzer.analyse(turn)` (about 3–6 s with `mistral-medium-latest`, Block 2's measurement). The resulting `claim` / `claim.retract` events go into the graph. A claim appears at once under its topic, then the background step files it under a subtopic and rewrites the card (one more model call). The local page animates every patch.
+- **Ordering:** turns are analysed concurrently (`--concurrency 3`). A slow turn never holds up the next one. Corrections (`pass: 2`) are handled by Block 2 (re-attribution or `claim.retract`) and by the graph.
+- **What Block 1 has to do:** write each finished intervention as one README-shaped `turn` line (`id`, `session`, `speaker`, `member_id`, `party`, `t_start`, `t_end`, `text`, `pass`) to an append-only file, and flush after each line. When Block 4's hub exists, `--hub` replaces the file.
+- **Expected delay:** about 5–15 s from the end of an intervention to its card on the map (Block 2's call plus the graph's subtopic call). This is unmeasured, because there's no key here.
+
+### Connecting Alonso's live transcription (`beta/live.py` on the `alonso` branch)
+His service already sends its page two messages per turn: `{"type":"closed","turn":{…}}` when a turn closes, and `{"type":"analysis","id":…,"claims":[…]}` once Block 2's `TurnAnalyzer` has analysed it (claims plus `claim.retract`). To feed the graph without the hub, his `emit()` also appends each message to a JSONL file. That's a three-line change in his folder, proposed below and **not applied**:
+
+```python
+EVENTS = os.getenv("DESPATCH_LIVE_EVENTS")          # e.g. _local/beta/live_events.jsonl
+
+async def emit(kind, **fields):
+    async with write_lock:
+        msg = dict(type=kind, **fields)
+        await ws.send_json(msg)
+        if EVENTS:
+            with open(EVENTS, "a", encoding="utf-8") as f:
+                f.write(json.dumps(msg, ensure_ascii=False) + "\n")
+```
+
+Then run:
+
+```bash
+uv run --no-sync python -m despatch.graph.live --follow _local/beta/live_events.jsonl --via source
+```
+
+Open http://localhost:8765. His turns update the "Now" ticker, and his Block 2 claims drive the map, so nothing is analysed twice. His turns carry no `session`, so `--session` (default `live`) is used. This was tested with messages in exactly his format, built from the 18/11 welfare exchange.
+
 ### Delivery from the worker
 - **Offline:** `uv run --no-sync python -m despatch.graph --in <file|-> [--inputs claims|chunks] [--out F] [--snapshot F] [--provider auto|mistral|fallback] [--timeout S] [--drain-timeout S]`. Patches are written to stdout in emission order.
 - **Hub:** `uv run --no-sync python -m despatch.graph --hub [URL]` (default `$DESPATCH_HUB_URL`). It subscribes to `GET /stream?types=claim,claim.retract` (`types=turn,chunk` with `--inputs chunks`), posts every patch to `POST /events` in order, and reconnects with backoff (1→30 s). It never reads `graph.patch`, so it can't loop on its own output. **It hasn't been tested against a real hub:** the SSE framing and the `/state` shape follow the README, and the parser accepts plain events or `{data: event}` envelopes. Alex, please confirm the framing.

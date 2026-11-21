@@ -13,6 +13,22 @@ Topic ─► Subtopic ─► MP card (name, party, photo, 1–4 summary bullets)
 
 The output envelope (`graph.patch`) follows README §3. What changed in the output content, and everything Blocks 2 and 4 need, is in **[INTEGRATION.md](INTEGRATION.md)**.
 
+## Watch it live (all verified)
+```bash
+uv run --no-sync python -m despatch.graph.live
+```
+Then open http://localhost:8765. The map builds itself as turns arrive: topics, subtopics and MP cards slide in, cards pulse when they update, and a change feed on the right lists each step. With no arguments it replays the synthetic demo turns (scripted extractor, no model).
+
+```bash
+uv run --no-sync python -m despatch.graph.live --follow _local/turns_live.jsonl
+```
+Follows a file that Block 1's transcription appends one `turn` per line to, and keeps checking it every 0.4 s. With `MISTRAL_API_KEY` set, each turn goes through Block 2 (`TurnAnalyzer`, claims with context notes) and then the graph. Without a key, the graph splits the turns itself (`--via graph`).
+
+```bash
+uv run --no-sync python -m despatch.graph.live --replay fixtures/turns_pmqs_2026-11-18.jsonl --speed 10
+```
+Replays the real session at 10× its audio timing.
+
 ## Run (all commands verified)
 ```bash
 uv sync --no-install-package pyaudio
@@ -78,6 +94,7 @@ The sample output in [demo/](demo/) was generated from the fixtures with no mode
 | `fidelity.py` | Source-fidelity heuristics for figures (units, period, forecast, %/pp, scope, self-corrections) |
 | `live_demo.py` | Terminal replay showing the graph being built turn by turn |
 | `review.py` | Full-transcript replay and manual review sheet |
+| `live.py` + `viewer/index.html` | Live runner (follow a turns file or replay one, then Block 2, then the graph) and the animated local map (standard library only) |
 | `selftest.py` | 49 offline checks, including the correctness pack, context, membership, ledger and fidelity |
 | `e2e.py` | End-to-end trace over `demo/e2e_synthetic_turns.jsonl`, with plumbing and semantic results |
 | `INTEGRATION.md` | Contracts, renderer and design handoff, proposed README diff |
