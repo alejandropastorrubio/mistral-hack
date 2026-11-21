@@ -1,0 +1,2111 @@
+{
+  "type": "graph.snapshot",
+  "session": "2026-11-18-pmqs",
+  "mode": "live",
+  "nodes": [
+    {
+      "id": "mp:unsorted-speech/general-discussion/1427",
+      "kind": "mp",
+      "label": "Andy Burnham",
+      "speaker_id": "speaker:1427",
+      "member_id": 1427,
+      "party": "Labour (Co-op)",
+      "photo": "https://members-api.parliament.uk/api/Members/1427/Thumbnail",
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"as part of a generation of North West schoolchildren who went on trips to Jodrell Bank, I feel duty-bound to do everything within my power to save that critical infrastructure,\"",
+          "source_claim_ids": [
+            "t_0063@abe0f1c51ccc#0"
+          ]
+        },
+        {
+          "text": "Said: \"Well, can I join her in congratulating the whole of the England wheelchair rugby league team?\"",
+          "source_claim_ids": [
+            "t_0065@958ada05a5f1#0"
+          ]
+        },
+        {
+          "text": "Said: \"I know she's worked very closely with the First Secretary on these issues, and she speaks very highly of the very effective work that she's done.\"",
+          "source_claim_ids": [
+            "t_0067@cca235542019#0"
+          ]
+        },
+        {
+          "text": "Said: \"Well, can I say to my honourable friend, the Health Secretary will soon be meeting Beth to discuss her experiences, and we will make sure that she is kept updated,\"",
+          "source_claim_ids": [
+            "t_0069@4183b87af260#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "ready",
+      "statement_count": 31,
+      "source_claim_ids": [
+        "t_0002@fce55f9c94d4#0",
+        "t_0004@20804227f045#0",
+        "t_0006@15273e200230#0",
+        "t_0010@ea82fc55ed56#0",
+        "t_0012@97db6539d4bb#0",
+        "t_0015@e3fb8e3051e3#0",
+        "t_0017@c91a674974e3#0",
+        "t_0019@ad6fe022fe8d#0",
+        "t_0021@b4e359d1bd5d#0",
+        "t_0023@9206faba64bd#0",
+        "t_0026@c1cee2f94694#0",
+        "t_0028@4b116accca4f#0",
+        "t_0030@94c24e931dc7#0",
+        "t_0032@e6b444cb6547#0",
+        "t_0034@c38693692b06#0",
+        "t_0035@10321cd14510#0",
+        "t_0038@36defd2ee03b#0",
+        "t_0040@13f701620136#0",
+        "t_0042@f9a9df5032d4#0",
+        "t_0044@e27fe13e18d4#0",
+        "t_0047@59c38a0ee06b#0",
+        "t_0049@c22b54a5a6c2#0",
+        "t_0052@3e50292e9a00#0",
+        "t_0055@300cac1d8de1#0",
+        "t_0057@c24e2d9736dc#0",
+        "t_0059@8e1a649a965b#0",
+        "t_0061@785423c42f01#0",
+        "t_0063@abe0f1c51ccc#0",
+        "t_0065@958ada05a5f1#0",
+        "t_0067@cca235542019#0",
+        "t_0069@4183b87af260#0"
+      ],
+      "turn_ids": [
+        "t_0002",
+        "t_0004",
+        "t_0006",
+        "t_0010",
+        "t_0012",
+        "t_0015",
+        "t_0017",
+        "t_0019",
+        "t_0021",
+        "t_0023",
+        "t_0026",
+        "t_0028",
+        "t_0030",
+        "t_0032",
+        "t_0034",
+        "t_0035",
+        "t_0038",
+        "t_0040",
+        "t_0042",
+        "t_0044",
+        "t_0047",
+        "t_0049",
+        "t_0052",
+        "t_0055",
+        "t_0057",
+        "t_0059",
+        "t_0061",
+        "t_0063",
+        "t_0065",
+        "t_0067",
+        "t_0069"
+      ],
+      "t_audio_first": 174.7,
+      "t_audio_last": 2849.5,
+      "content_version": "affb9e057135",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/4597",
+      "kind": "mp",
+      "label": "Kemi Badenoch",
+      "speaker_id": "speaker:4597",
+      "member_id": 4597,
+      "party": "Conservative",
+      "photo": "https://members-api.parliament.uk/api/Members/4597/Thumbnail",
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\"",
+          "source_claim_ids": [
+            "t_0020@22322caf3d88#0"
+          ]
+        },
+        {
+          "text": "Said: \"It was a pleasure to welcome my right honourable friend to my constituency recently, where we sat down with the Single Homelessness Project, a wonderful and vital service.\"",
+          "source_claim_ids": [
+            "t_0051@bdd0866b62b5#0"
+          ]
+        },
+        {
+          "text": "Said: \"Merlin Network is UK's national radio astronomy facility, and its network of radio telescopes stretches from the Knockin Telescope in my constituency of North Shropshire all the way to South\"",
+          "source_claim_ids": [
+            "t_0062@6d8fa3daa27b#0"
+          ]
+        },
+        {
+          "text": "Said: \"Nearly 10 years ago, brave young women at Oxford University told me they'd been sexually assaulted in their colleges, only to then be silenced by gagging orders supposedly protecting them.\"",
+          "source_claim_ids": [
+            "t_0066@89740ccf31c5#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "ready",
+      "statement_count": 10,
+      "source_claim_ids": [
+        "t_0008@a7c90049c270#0",
+        "t_0011@4f7666f40c4e#0",
+        "t_0013@1bf8e5786248#0",
+        "t_0014@6827524207e2#0",
+        "t_0016@d858fa0c105a#0",
+        "t_0018@0da00d8b27a3#0",
+        "t_0020@22322caf3d88#0",
+        "t_0051@bdd0866b62b5#0",
+        "t_0062@6d8fa3daa27b#0",
+        "t_0066@89740ccf31c5#0"
+      ],
+      "turn_ids": [
+        "t_0008",
+        "t_0011",
+        "t_0013",
+        "t_0014",
+        "t_0016",
+        "t_0018",
+        "t_0020",
+        "t_0051",
+        "t_0062",
+        "t_0066"
+      ],
+      "t_audio_first": 406.3,
+      "t_audio_last": 2754.8,
+      "content_version": "baa109d40783",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0003",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0003",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\"",
+          "source_claim_ids": [
+            "t_0003@4b6afbfc867a#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0003@4b6afbfc867a#0"
+      ],
+      "turn_ids": [
+        "t_0003"
+      ],
+      "t_audio_first": 242.4,
+      "t_audio_last": 242.4,
+      "content_version": "d3d0fffe794f",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0005",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0005",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market.\"",
+          "source_claim_ids": [
+            "t_0005@e8542a922894#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0005@e8542a922894#0"
+      ],
+      "turn_ids": [
+        "t_0005"
+      ],
+      "t_audio_first": 326.6,
+      "t_audio_last": 326.6,
+      "content_version": "57a92bdd7463",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0022",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0022",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"As someone doing my rather small bit for Movember, does the Prime Minister agree with me that as three out of four suicides are by men, we must challenge the\"",
+          "source_claim_ids": [
+            "t_0022@4e4a53d9b5d8#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0022@4e4a53d9b5d8#0"
+      ],
+      "turn_ids": [
+        "t_0022"
+      ],
+      "t_audio_first": 1278.2,
+      "t_audio_last": 1278.2,
+      "content_version": "ab6e79daa224",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0025",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0025",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"can I join others in sending our condolences to the family of Sir David Evanet and the family of John Pardoe?\"",
+          "source_claim_ids": [
+            "t_0025@bb3819150c07#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0025@bb3819150c07#0"
+      ],
+      "turn_ids": [
+        "t_0025"
+      ],
+      "t_audio_first": 1375.4,
+      "t_audio_last": 1375.4,
+      "content_version": "d04c7bce67f5",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0027",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0027",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"Well, Mr Speaker, can I thank the Prime Minister for his answer, but I hope he will absolutely ditch the trade and cooperation agreement because it's bad from start to\"",
+          "source_claim_ids": [
+            "t_0027@b91dad43ca24#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0027@b91dad43ca24#0"
+      ],
+      "turn_ids": [
+        "t_0027"
+      ],
+      "t_audio_first": 1502.2,
+      "t_audio_last": 1502.2,
+      "content_version": "325af79e3ccb",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0029",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0029",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"there are currently 35 brain tumour drug trials in the UK.\"",
+          "source_claim_ids": [
+            "t_0029@23d92a6d763a#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0029@23d92a6d763a#0"
+      ],
+      "turn_ids": [
+        "t_0029"
+      ],
+      "t_audio_first": 1616.4,
+      "t_audio_last": 1616.4,
+      "content_version": "136447608a99",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0031",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0031",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"the Prime Minister has already acknowledged that Brexit has been an unbridled disaster for businesses and communities up and down these islands.\"",
+          "source_claim_ids": [
+            "t_0031@00c0af5ab7e2#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0031@00c0af5ab7e2#0"
+      ],
+      "turn_ids": [
+        "t_0031"
+      ],
+      "t_audio_first": 1724.8,
+      "t_audio_last": 1724.8,
+      "content_version": "0fe5cc1d9745",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0033",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0033",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"With new skilled jobs in manufacturing and aerospace to the left of us and new nuclear to the right, there are more opportunities within reach of our young people in\"",
+          "source_claim_ids": [
+            "t_0033@52118560929f#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0033@52118560929f#0"
+      ],
+      "turn_ids": [
+        "t_0033"
+      ],
+      "t_audio_first": 1791.7,
+      "t_audio_last": 1791.7,
+      "content_version": "3a10e2976526",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0037",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0037",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"It was the devastating cuts to youth provision by the coalition government that led me to joining the Labour Party.\"",
+          "source_claim_ids": [
+            "t_0037@34a196c60bee#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0037@34a196c60bee#0"
+      ],
+      "turn_ids": [
+        "t_0037"
+      ],
+      "t_audio_first": 1893.7,
+      "t_audio_last": 1893.7,
+      "content_version": "4822520ba7be",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0039",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0039",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"Brixham is the highest value fishing port in England, yet local fishers tell me they can hardly afford to go out to sea anymore because of the extraordinarily high cost\"",
+          "source_claim_ids": [
+            "t_0039@f915cbe10823#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0039@f915cbe10823#0"
+      ],
+      "turn_ids": [
+        "t_0039"
+      ],
+      "t_audio_first": 1975.8,
+      "t_audio_last": 1975.8,
+      "content_version": "2e47e24fc49e",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0041",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0041",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"I'd like to begin by asking the Prime Minister and indeed the whole House to join me in congratulating the Welsh rugby team for beating the All Blacks on Saturday\"",
+          "source_claim_ids": [
+            "t_0041@954cf37fffa8#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0041@954cf37fffa8#0"
+      ],
+      "turn_ids": [
+        "t_0041"
+      ],
+      "t_audio_first": 2057.9,
+      "t_audio_last": 2057.9,
+      "content_version": "ae6345b99d9a",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0043",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0043",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"The hundreds of my constituents who work at British Steel Scunthorpe greatly appreciate the support the Government are giving.\"",
+          "source_claim_ids": [
+            "t_0043@2e9d8fd89acd#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0043@2e9d8fd89acd#0"
+      ],
+      "turn_ids": [
+        "t_0043"
+      ],
+      "t_audio_first": 2123.9,
+      "t_audio_last": 2123.9,
+      "content_version": "e16db5832130",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0046",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0046",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"My constituent, Keaton Slater, was just 12 years old when he was killed by a dangerous driver who then fled to Latvia.\"",
+          "source_claim_ids": [
+            "t_0046@b4b32d22a3e3#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0046@b4b32d22a3e3#0"
+      ],
+      "turn_ids": [
+        "t_0046"
+      ],
+      "t_audio_first": 2178.8,
+      "t_audio_last": 2178.8,
+      "content_version": "fcf5b84beee9",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0048",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0048",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"in August it was reported that Leicestershire Police has been issuing dual identity warrant cards for gender fluid officers.\"",
+          "source_claim_ids": [
+            "t_0048@fc1265b434d6#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0048@fc1265b434d6#0"
+      ],
+      "turn_ids": [
+        "t_0048"
+      ],
+      "t_audio_first": 2241.2,
+      "t_audio_last": 2241.2,
+      "content_version": "2ad9ee400775",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0054",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0054",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"Although I was disappointed that my private member's bill, which puts first homes before second homes, was postponed last week, the campaign for housing justice will continue.\"",
+          "source_claim_ids": [
+            "t_0054@53e6960c6804#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0054@53e6960c6804#0"
+      ],
+      "turn_ids": [
+        "t_0054"
+      ],
+      "t_audio_first": 2375.1,
+      "t_audio_last": 2375.1,
+      "content_version": "d4da0d6768d7",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0056",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0056",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"Further to the very important points made by my colleague from High Peak, the last few weeks have shown us there is an important critical need not just to hold\"",
+          "source_claim_ids": [
+            "t_0056@a910302127bf#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0056@a910302127bf#0"
+      ],
+      "turn_ids": [
+        "t_0056"
+      ],
+      "t_audio_first": 2441.3,
+      "t_audio_last": 2441.3,
+      "content_version": "d21522892384",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0058",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0058",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"Habibi is the pseudonym used by a troll on the internet.\"",
+          "source_claim_ids": [
+            "t_0058@1f9c065e10b0#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0058@1f9c065e10b0#0"
+      ],
+      "turn_ids": [
+        "t_0058"
+      ],
+      "t_audio_first": 2518.4,
+      "t_audio_last": 2518.4,
+      "content_version": "4f4c1ae161a1",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0060",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0060",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"Since the Law Commission reforms introduced by the party opposite, licensing authorities no longer know who is driving cabs within their local area, putting passengers at risk, as identified by\"",
+          "source_claim_ids": [
+            "t_0060@6283a8270c93#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0060@6283a8270c93#0"
+      ],
+      "turn_ids": [
+        "t_0060"
+      ],
+      "t_audio_first": 2560.2,
+      "t_audio_last": 2560.2,
+      "content_version": "d93cd741c0d8",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0064",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0064",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"Will the Prime Minister join me in congratulating the England's wheelchair rugby league team, who this week became the first men's team to win the World Cup for the third\"",
+          "source_claim_ids": [
+            "t_0064@98ef13df1f6a#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0064@98ef13df1f6a#0"
+      ],
+      "turn_ids": [
+        "t_0064"
+      ],
+      "t_audio_first": 2681.3,
+      "t_audio_last": 2681.3,
+      "content_version": "323a786e82fd",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0072",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0072",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"On a point of order, Mr Speaker, yesterday the Prime Minister of Mauritius gave his National Assembly a lengthy and detailed account available online of recent discussions he's had with\"",
+          "source_claim_ids": [
+            "t_0072@e436fc817fce#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0072@e436fc817fce#0"
+      ],
+      "turn_ids": [
+        "t_0072"
+      ],
+      "t_audio_first": 2949.7,
+      "t_audio_last": 2949.7,
+      "content_version": "a4fb4afbc4b5",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0082",
+      "kind": "mp",
+      "label": "Unknown speaker",
+      "speaker_id": "speaker:unknown-turn-t_0082",
+      "member_id": null,
+      "party": null,
+      "photo": null,
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:unsorted-speech/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said: \"I beg to move that leave be given to bring in a bill to make provision about park homes.\"",
+          "source_claim_ids": [
+            "t_0082@f4a4abd9de8b#0"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 1,
+      "source_claim_ids": [
+        "t_0082@f4a4abd9de8b#0"
+      ],
+      "turn_ids": [
+        "t_0082"
+      ],
+      "t_audio_first": 3060.0,
+      "t_audio_last": 3060.0,
+      "content_version": "196062c413df",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "subtopic:unsorted-speech/general-discussion",
+      "kind": "subtopic",
+      "label": "General discussion",
+      "topic_id": "unsorted-speech",
+      "subtopic_id": "general-discussion",
+      "parent": "topic:unsorted-speech",
+      "depth": 1,
+      "grouping": "general"
+    },
+    {
+      "id": "topic:unsorted-speech",
+      "kind": "topic",
+      "label": "Unsorted speech",
+      "topic_id": "unsorted-speech",
+      "depth": 0
+    }
+  ],
+  "edges": [
+    {
+      "source": "mp:unsorted-speech/general-discussion/1427",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/4597",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0003",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0005",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0022",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0025",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0027",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0029",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0031",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0033",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0037",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0039",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0041",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0043",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0046",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0048",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0054",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0056",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0058",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0060",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0064",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0072",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:unsorted-speech/general-discussion/unknown-turn-t_0082",
+      "target": "subtopic:unsorted-speech/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "subtopic:unsorted-speech/general-discussion",
+      "target": "topic:unsorted-speech",
+      "kind": "subtopic_of"
+    }
+  ],
+  "active_claims": 62,
+  "active_chunks": 83,
+  "contributions": {
+    "t_0002@fce55f9c94d4#0": {
+      "chunk_id": "t_0002",
+      "chunk_version": "fce55f9c94d4",
+      "point": "Said: \"can I add my condolences to the family, friends and colleagues of Sir David Evanet?\"",
+      "evidence": "can I add my condolences to the family, friends and colleagues of Sir David Evanet?",
+      "t_audio": 174.7
+    },
+    "t_0003@4b6afbfc867a#0": {
+      "chunk_id": "t_0003",
+      "chunk_version": "4b6afbfc867a",
+      "point": "Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\"",
+      "evidence": "David Evanut was on the Education Select Committee with me when I first was elected.",
+      "t_audio": 242.4
+    },
+    "t_0004@20804227f045#0": {
+      "chunk_id": "t_0004",
+      "chunk_version": "20804227f045",
+      "point": "Said: \"can I say that I want to see the end of the postcode lottery in cancer care.\"",
+      "evidence": "can I say that I want to see the end of the postcode lottery in cancer care.",
+      "t_audio": 277.9
+    },
+    "t_0005@e8542a922894#0": {
+      "chunk_id": "t_0005",
+      "chunk_version": "e8542a922894",
+      "point": "Said: \"I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market.\"",
+      "evidence": "I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market.",
+      "t_audio": 326.6
+    },
+    "t_0006@15273e200230#0": {
+      "chunk_id": "t_0006",
+      "chunk_version": "15273e200230",
+      "point": "Said: \"I can say to my honourable friend that I do have an idea of how difficult this year has been for our farmers.\"",
+      "evidence": "I can say to my honourable friend that I do have an idea of how difficult this year has been for our farmers.",
+      "t_audio": 369.2
+    },
+    "t_0008@a7c90049c270#0": {
+      "chunk_id": "t_0008",
+      "chunk_version": "a7c90049c270",
+      "point": "Said: \"may I also start by paying tribute to Sir David Evanet.\"",
+      "evidence": "may I also start by paying tribute to Sir David Evanet.",
+      "t_audio": 406.3
+    },
+    "t_0010@ea82fc55ed56#0": {
+      "chunk_id": "t_0010",
+      "chunk_version": "ea82fc55ed56",
+      "point": "Said: \"I will do everything that I can as quickly as possible to get the welfare bill down.\"",
+      "evidence": "I will do everything that I can as quickly as possible to get the welfare bill down.",
+      "t_audio": 462.7
+    },
+    "t_0011@4f7666f40c4e#0": {
+      "chunk_id": "t_0011",
+      "chunk_version": "4f7666f40c4e",
+      "point": "Said: \"I asked him if he was going to cut the welfare bill this Parliament.\"",
+      "evidence": "I asked him if he was going to cut the welfare bill this Parliament.",
+      "t_audio": 538.8
+    },
+    "t_0012@97db6539d4bb#0": {
+      "chunk_id": "t_0012",
+      "chunk_version": "97db6539d4bb",
+      "point": "Said: \"Well, can I say to the right honourable lady, she reveals time and time again when she comes to that dispatch box why she doesn't understand this issue.\"",
+      "evidence": "Well, can I say to the right honourable lady, she reveals time and time again when she comes to that dispatch box why she doesn't understand this issue.",
+      "t_audio": 625.0
+    },
+    "t_0013@1bf8e5786248#0": {
+      "chunk_id": "t_0013",
+      "chunk_version": "1bf8e5786248",
+      "point": "Said: \"The only person who doesn't understand is him.\"",
+      "evidence": "The only person who doesn't understand is him.",
+      "t_audio": 667.1
+    },
+    "t_0014@6827524207e2#0": {
+      "chunk_id": "t_0014",
+      "chunk_version": "6827524207e2",
+      "point": "Said: \"he wants to pretend that he actually understands.\"",
+      "evidence": "he wants to pretend that he actually understands.",
+      "t_audio": 707.1
+    },
+    "t_0015@e3fb8e3051e3#0": {
+      "chunk_id": "t_0015",
+      "chunk_version": "e3fb8e3051e3",
+      "point": "Said: \"we are about helping young people into work.\"",
+      "evidence": "we are about helping young people into work.",
+      "t_audio": 774.3
+    },
+    "t_0016@d858fa0c105a#0": {
+      "chunk_id": "t_0016",
+      "chunk_version": "d858fa0c105a",
+      "point": "Said: \"I'm going to cut through all this waffle.\"",
+      "evidence": "I'm going to cut through all this waffle.",
+      "t_audio": 868.9
+    },
+    "t_0017@c91a674974e3#0": {
+      "chunk_id": "t_0017",
+      "chunk_version": "c91a674974e3",
+      "point": "Said: \"she comes to the dispatch box time and again with her selective facts.\"",
+      "evidence": "she comes to the dispatch box time and again with her selective facts.",
+      "t_audio": 941.6
+    },
+    "t_0018@0da00d8b27a3#0": {
+      "chunk_id": "t_0018",
+      "chunk_version": "0da00d8b27a3",
+      "point": "Said: \"I think he said the quiet part out loud when he said he'll consider it in the round.\"",
+      "evidence": "I think he said the quiet part out loud when he said he'll consider it in the round.",
+      "t_audio": 1012.3
+    },
+    "t_0019@ad6fe022fe8d#0": {
+      "chunk_id": "t_0019",
+      "chunk_version": "ad6fe022fe8d",
+      "point": "Said: \"We do need jobs now, Mr Speaker, and that requires growth in the economy.\"",
+      "evidence": "We do need jobs now, Mr Speaker, and that requires growth in the economy.",
+      "t_audio": 1092.9
+    },
+    "t_0020@22322caf3d88#0": {
+      "chunk_id": "t_0020",
+      "chunk_version": "22322caf3d88",
+      "point": "Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\"",
+      "evidence": "again, I'm just going to clear up some confusion for the Prime Minister.",
+      "t_audio": 1166.5
+    },
+    "t_0021@b4e359d1bd5d#0": {
+      "chunk_id": "t_0021",
+      "chunk_version": "b4e359d1bd5d",
+      "point": "Said: \"As I said, Mr Speaker, growth is up, unemployment is down.\"",
+      "evidence": "As I said, Mr Speaker, growth is up, unemployment is down.",
+      "t_audio": 1234.4
+    },
+    "t_0022@4e4a53d9b5d8#0": {
+      "chunk_id": "t_0022",
+      "chunk_version": "4e4a53d9b5d8",
+      "point": "Said: \"As someone doing my rather small bit for Movember, does the Prime Minister agree with me that as three out of four suicides are by men, we must challenge the\"",
+      "evidence": "As someone doing my rather small bit for Movember, does the Prime Minister agree with me that as three out of four suicides are by men, we must challenge the",
+      "t_audio": 1278.2
+    },
+    "t_0023@9206faba64bd#0": {
+      "chunk_id": "t_0023",
+      "chunk_version": "9206faba64bd",
+      "point": "Said: \"Well, I certainly pay tribute to all of those organisations, Mr Speaker, and look forward to welcoming Andy's Man Club into 10 Downing Street later today.\"",
+      "evidence": "Well, I certainly pay tribute to all of those organisations, Mr Speaker, and look forward to welcoming Andy's Man Club into 10 Downing Street later today.",
+      "t_audio": 1321.2
+    },
+    "t_0025@bb3819150c07#0": {
+      "chunk_id": "t_0025",
+      "chunk_version": "bb3819150c07",
+      "point": "Said: \"can I join others in sending our condolences to the family of Sir David Evanet and the family of John Pardoe?\"",
+      "evidence": "can I join others in sending our condolences to the family of Sir David Evanet and the family of John Pardoe?",
+      "t_audio": 1375.4
+    },
+    "t_0026@c1cee2f94694#0": {
+      "chunk_id": "t_0026",
+      "chunk_version": "c1cee2f94694",
+      "point": "Said: \"Well, I think we heard from some of those zombies just before, Mr Speaker.\"",
+      "evidence": "Well, I think we heard from some of those zombies just before, Mr Speaker.",
+      "t_audio": 1442.1
+    },
+    "t_0027@b91dad43ca24#0": {
+      "chunk_id": "t_0027",
+      "chunk_version": "b91dad43ca24",
+      "point": "Said: \"Well, Mr Speaker, can I thank the Prime Minister for his answer, but I hope he will absolutely ditch the trade and cooperation agreement because it's bad from start to\"",
+      "evidence": "Well, Mr Speaker, can I thank the Prime Minister for his answer, but I hope he will absolutely ditch the trade and cooperation agreement because it's bad from start to",
+      "t_audio": 1502.2
+    },
+    "t_0028@4b116accca4f#0": {
+      "chunk_id": "t_0028",
+      "chunk_version": "4b116accca4f",
+      "point": "Said: \"I think we have to have our eyes open to all of the threats that are out there, and particularly in relation to the issue he raises, in relation to\"",
+      "evidence": "I think we have to have our eyes open to all of the threats that are out there, and particularly in relation to the issue he raises, in relation to",
+      "t_audio": 1560.2
+    },
+    "t_0029@23d92a6d763a#0": {
+      "chunk_id": "t_0029",
+      "chunk_version": "23d92a6d763a",
+      "point": "Said: \"there are currently 35 brain tumour drug trials in the UK.\"",
+      "evidence": "there are currently 35 brain tumour drug trials in the UK.",
+      "t_audio": 1616.4
+    },
+    "t_0030@94c24e931dc7#0": {
+      "chunk_id": "t_0030",
+      "chunk_version": "94c24e931dc7",
+      "point": "Said: \"My honourable friend has been a formidable campaigner on this issue, and rightly so.\"",
+      "evidence": "My honourable friend has been a formidable campaigner on this issue, and rightly so.",
+      "t_audio": 1678.1
+    },
+    "t_0031@00c0af5ab7e2#0": {
+      "chunk_id": "t_0031",
+      "chunk_version": "00c0af5ab7e2",
+      "point": "Said: \"the Prime Minister has already acknowledged that Brexit has been an unbridled disaster for businesses and communities up and down these islands.\"",
+      "evidence": "the Prime Minister has already acknowledged that Brexit has been an unbridled disaster for businesses and communities up and down these islands.",
+      "t_audio": 1724.8
+    },
+    "t_0032@e6b444cb6547#0": {
+      "chunk_id": "t_0032",
+      "chunk_version": "e6b444cb6547",
+      "point": "Said: \"Well, I am leading on Europe, Mr Speaker, as I've said today, but I also will stick by what I said at the recent by-election, where I said I would\"",
+      "evidence": "Well, I am leading on Europe, Mr Speaker, as I've said today, but I also will stick by what I said at the recent by-election, where I said I would",
+      "t_audio": 1747.0
+    },
+    "t_0033@52118560929f#0": {
+      "chunk_id": "t_0033",
+      "chunk_version": "52118560929f",
+      "point": "Said: \"With new skilled jobs in manufacturing and aerospace to the left of us and new nuclear to the right, there are more opportunities within reach of our young people in\"",
+      "evidence": "With new skilled jobs in manufacturing and aerospace to the left of us and new nuclear to the right, there are more opportunities within reach of our young people in",
+      "t_audio": 1791.7
+    },
+    "t_0034@c38693692b06#0": {
+      "chunk_id": "t_0034",
+      "chunk_version": "c38693692b06",
+      "point": "Said: \"I completely agree, Mr Speaker, that North Wales needs better transport.\"",
+      "evidence": "I completely agree, Mr Speaker, that North Wales needs better transport.",
+      "t_audio": 1821.4
+    },
+    "t_0035@10321cd14510#0": {
+      "chunk_id": "t_0035",
+      "chunk_version": "10321cd14510",
+      "point": "Said: \"Now, the war in Ukraine has demonstrated that space is an increasingly critical domain and one where operational control is all important.\"",
+      "evidence": "Now, the war in Ukraine has demonstrated that space is an increasingly critical domain and one where operational control is all important.",
+      "t_audio": 1860.8
+    },
+    "t_0037@34a196c60bee#0": {
+      "chunk_id": "t_0037",
+      "chunk_version": "34a196c60bee",
+      "point": "Said: \"It was the devastating cuts to youth provision by the coalition government that led me to joining the Labour Party.\"",
+      "evidence": "It was the devastating cuts to youth provision by the coalition government that led me to joining the Labour Party.",
+      "t_audio": 1893.7
+    },
+    "t_0038@36defd2ee03b#0": {
+      "chunk_id": "t_0038",
+      "chunk_version": "36defd2ee03b",
+      "point": "Said: \"can I pay tribute to my honourable friend?\"",
+      "evidence": "can I pay tribute to my honourable friend?",
+      "t_audio": 1925.6
+    },
+    "t_0039@f915cbe10823#0": {
+      "chunk_id": "t_0039",
+      "chunk_version": "f915cbe10823",
+      "point": "Said: \"Brixham is the highest value fishing port in England, yet local fishers tell me they can hardly afford to go out to sea anymore because of the extraordinarily high cost\"",
+      "evidence": "Brixham is the highest value fishing port in England, yet local fishers tell me they can hardly afford to go out to sea anymore because of the extraordinarily high cost",
+      "t_audio": 1975.8
+    },
+    "t_0040@13f701620136#0": {
+      "chunk_id": "t_0040",
+      "chunk_version": "13f701620136",
+      "point": "Said: \"Well, Mr Speaker, I was talking about farming before, but I'm going to make the same commitment to the Honourable Lady.\"",
+      "evidence": "Well, Mr Speaker, I was talking about farming before, but I'm going to make the same commitment to the Honourable Lady.",
+      "t_audio": 2006.5
+    },
+    "t_0041@954cf37fffa8#0": {
+      "chunk_id": "t_0041",
+      "chunk_version": "954cf37fffa8",
+      "point": "Said: \"I'd like to begin by asking the Prime Minister and indeed the whole House to join me in congratulating the Welsh rugby team for beating the All Blacks on Saturday\"",
+      "evidence": "I'd like to begin by asking the Prime Minister and indeed the whole House to join me in congratulating the Welsh rugby team for beating the All Blacks on Saturday",
+      "t_audio": 2057.9
+    },
+    "t_0042@f9a9df5032d4#0": {
+      "chunk_id": "t_0042",
+      "chunk_version": "f9a9df5032d4",
+      "point": "Said: \"yes, certainly I will congratulate Wales on a genuinely historic victory, but perhaps in return that the Welsh PLP congratulates England on their fantastic victory in Spain as well.\"",
+      "evidence": "yes, certainly I will congratulate Wales on a genuinely historic victory, but perhaps in return that the Welsh PLP congratulates England on their fantastic victory in Spain as well.",
+      "t_audio": 2094.4
+    },
+    "t_0043@2e9d8fd89acd#0": {
+      "chunk_id": "t_0043",
+      "chunk_version": "2e9d8fd89acd",
+      "point": "Said: \"The hundreds of my constituents who work at British Steel Scunthorpe greatly appreciate the support the Government are giving.\"",
+      "evidence": "The hundreds of my constituents who work at British Steel Scunthorpe greatly appreciate the support the Government are giving.",
+      "t_audio": 2123.9
+    },
+    "t_0044@e27fe13e18d4#0": {
+      "chunk_id": "t_0044",
+      "chunk_version": "e27fe13e18d4",
+      "point": "Said: \"Well, I'm very keen to pay tribute to the Honourable Gentleman because I know he's done a really good job on this issue.\"",
+      "evidence": "Well, I'm very keen to pay tribute to the Honourable Gentleman because I know he's done a really good job on this issue.",
+      "t_audio": 2151.1
+    },
+    "t_0046@b4b32d22a3e3#0": {
+      "chunk_id": "t_0046",
+      "chunk_version": "b4b32d22a3e3",
+      "point": "Said: \"My constituent, Keaton Slater, was just 12 years old when he was killed by a dangerous driver who then fled to Latvia.\"",
+      "evidence": "My constituent, Keaton Slater, was just 12 years old when he was killed by a dangerous driver who then fled to Latvia.",
+      "t_audio": 2178.8
+    },
+    "t_0047@59c38a0ee06b#0": {
+      "chunk_id": "t_0047",
+      "chunk_version": "59c38a0ee06b",
+      "point": "Said: \"I understand, Mr Speaker, that this case has been referred to the Attorney General's office, and I will ask for an update on it myself.\"",
+      "evidence": "I understand, Mr Speaker, that this case has been referred to the Attorney General's office, and I will ask for an update on it myself.",
+      "t_audio": 2201.4
+    },
+    "t_0048@fc1265b434d6#0": {
+      "chunk_id": "t_0048",
+      "chunk_version": "fc1265b434d6",
+      "point": "Said: \"in August it was reported that Leicestershire Police has been issuing dual identity warrant cards for gender fluid officers.\"",
+      "evidence": "in August it was reported that Leicestershire Police has been issuing dual identity warrant cards for gender fluid officers.",
+      "t_audio": 2241.2
+    },
+    "t_0049@c22b54a5a6c2#0": {
+      "chunk_id": "t_0049",
+      "chunk_version": "c22b54a5a6c2",
+      "point": "Said: \"I've said repeatedly, Mr Speaker, the government I lead will be relentless in tackling violence against women and girls in every single respect, in the everyday harassment that people are\"",
+      "evidence": "I've said repeatedly, Mr Speaker, the government I lead will be relentless in tackling violence against women and girls in every single respect, in the everyday harassment that people are",
+      "t_audio": 2260.5
+    },
+    "t_0051@bdd0866b62b5#0": {
+      "chunk_id": "t_0051",
+      "chunk_version": "bdd0866b62b5",
+      "point": "Said: \"It was a pleasure to welcome my right honourable friend to my constituency recently, where we sat down with the Single Homelessness Project, a wonderful and vital service.\"",
+      "evidence": "It was a pleasure to welcome my right honourable friend to my constituency recently, where we sat down with the Single Homelessness Project, a wonderful and vital service.",
+      "t_audio": 2293.3
+    },
+    "t_0052@3e50292e9a00#0": {
+      "chunk_id": "t_0052",
+      "chunk_version": "3e50292e9a00",
+      "point": "Said: \"Credit to my honourable friend for raising this and the work she does on homelessness.\"",
+      "evidence": "Credit to my honourable friend for raising this and the work she does on homelessness.",
+      "t_audio": 2324.8
+    },
+    "t_0054@53e6960c6804#0": {
+      "chunk_id": "t_0054",
+      "chunk_version": "53e6960c6804",
+      "point": "Said: \"Although I was disappointed that my private member's bill, which puts first homes before second homes, was postponed last week, the campaign for housing justice will continue.\"",
+      "evidence": "Although I was disappointed that my private member's bill, which puts first homes before second homes, was postponed last week, the campaign for housing justice will continue.",
+      "t_audio": 2375.1
+    },
+    "t_0055@300cac1d8de1#0": {
+      "chunk_id": "t_0055",
+      "chunk_version": "300cac1d8de1",
+      "point": "Said: \"I did ask officials to look seriously at his private member's bill.\"",
+      "evidence": "I did ask officials to look seriously at his private member's bill.",
+      "t_audio": 2396.0
+    },
+    "t_0056@a910302127bf#0": {
+      "chunk_id": "t_0056",
+      "chunk_version": "a910302127bf",
+      "point": "Said: \"Further to the very important points made by my colleague from High Peak, the last few weeks have shown us there is an important critical need not just to hold\"",
+      "evidence": "Further to the very important points made by my colleague from High Peak, the last few weeks have shown us there is an important critical need not just to hold",
+      "t_audio": 2441.3
+    },
+    "t_0057@c24e2d9736dc#0": {
+      "chunk_id": "t_0057",
+      "chunk_version": "c24e2d9736dc",
+      "point": "Said: \"I'm more than happy to send that message to all of those brave people for standing forward.\"",
+      "evidence": "I'm more than happy to send that message to all of those brave people for standing forward.",
+      "t_audio": 2468.9
+    },
+    "t_0058@1f9c065e10b0#0": {
+      "chunk_id": "t_0058",
+      "chunk_version": "1f9c065e10b0",
+      "point": "Said: \"Habibi is the pseudonym used by a troll on the internet.\"",
+      "evidence": "Habibi is the pseudonym used by a troll on the internet.",
+      "t_audio": 2518.4
+    },
+    "t_0059@8e1a649a965b#0": {
+      "chunk_id": "t_0059",
+      "chunk_version": "8e1a649a965b",
+      "point": "Said: \"Well, it sounds like a serious case that the honourable member is raising.\"",
+      "evidence": "Well, it sounds like a serious case that the honourable member is raising.",
+      "t_audio": 2535.2
+    },
+    "t_0060@6283a8270c93#0": {
+      "chunk_id": "t_0060",
+      "chunk_version": "6283a8270c93",
+      "point": "Said: \"Since the Law Commission reforms introduced by the party opposite, licensing authorities no longer know who is driving cabs within their local area, putting passengers at risk, as identified by\"",
+      "evidence": "Since the Law Commission reforms introduced by the party opposite, licensing authorities no longer know who is driving cabs within their local area, putting passengers at risk, as identified by",
+      "t_audio": 2560.2
+    },
+    "t_0061@785423c42f01#0": {
+      "chunk_id": "t_0061",
+      "chunk_version": "785423c42f01",
+      "point": "Said: \"Yes, I will, Mr Speaker, if this is a matter of public safety and actually an issue of safety of women and girls.\"",
+      "evidence": "Yes, I will, Mr Speaker, if this is a matter of public safety and actually an issue of safety of women and girls.",
+      "t_audio": 2583.4
+    },
+    "t_0062@6d8fa3daa27b#0": {
+      "chunk_id": "t_0062",
+      "chunk_version": "6d8fa3daa27b",
+      "point": "Said: \"Merlin Network is UK's national radio astronomy facility, and its network of radio telescopes stretches from the Knockin Telescope in my constituency of North Shropshire all the way to South\"",
+      "evidence": "Merlin Network is UK's national radio astronomy facility, and its network of radio telescopes stretches from the Knockin Telescope in my constituency of North Shropshire all the way to South",
+      "t_audio": 2632.9
+    },
+    "t_0063@abe0f1c51ccc#0": {
+      "chunk_id": "t_0063",
+      "chunk_version": "abe0f1c51ccc",
+      "point": "Said: \"as part of a generation of North West schoolchildren who went on trips to Jodrell Bank, I feel duty-bound to do everything within my power to save that critical infrastructure,\"",
+      "evidence": "as part of a generation of North West schoolchildren who went on trips to Jodrell Bank, I feel duty-bound to do everything within my power to save that critical infrastructure,",
+      "t_audio": 2653.8
+    },
+    "t_0064@98ef13df1f6a#0": {
+      "chunk_id": "t_0064",
+      "chunk_version": "98ef13df1f6a",
+      "point": "Said: \"Will the Prime Minister join me in congratulating the England's wheelchair rugby league team, who this week became the first men's team to win the World Cup for the third\"",
+      "evidence": "Will the Prime Minister join me in congratulating the England's wheelchair rugby league team, who this week became the first men's team to win the World Cup for the third",
+      "t_audio": 2681.3
+    },
+    "t_0065@958ada05a5f1#0": {
+      "chunk_id": "t_0065",
+      "chunk_version": "958ada05a5f1",
+      "point": "Said: \"Well, can I join her in congratulating the whole of the England wheelchair rugby league team?\"",
+      "evidence": "Well, can I join her in congratulating the whole of the England wheelchair rugby league team?",
+      "t_audio": 2706.9
+    },
+    "t_0066@89740ccf31c5#0": {
+      "chunk_id": "t_0066",
+      "chunk_version": "89740ccf31c5",
+      "point": "Said: \"Nearly 10 years ago, brave young women at Oxford University told me they'd been sexually assaulted in their colleges, only to then be silenced by gagging orders supposedly protecting them.\"",
+      "evidence": "Nearly 10 years ago, brave young women at Oxford University told me they'd been sexually assaulted in their colleges, only to then be silenced by gagging orders supposedly protecting them.",
+      "t_audio": 2754.8
+    },
+    "t_0067@cca235542019#0": {
+      "chunk_id": "t_0067",
+      "chunk_version": "cca235542019",
+      "point": "Said: \"I know she's worked very closely with the First Secretary on these issues, and she speaks very highly of the very effective work that she's done.\"",
+      "evidence": "I know she's worked very closely with the First Secretary on these issues, and she speaks very highly of the very effective work that she's done.",
+      "t_audio": 2787.8
+    },
+    "t_0069@4183b87af260#0": {
+      "chunk_id": "t_0069",
+      "chunk_version": "4183b87af260",
+      "point": "Said: \"Well, can I say to my honourable friend, the Health Secretary will soon be meeting Beth to discuss her experiences, and we will make sure that she is kept updated,\"",
+      "evidence": "Well, can I say to my honourable friend, the Health Secretary will soon be meeting Beth to discuss her experiences, and we will make sure that she is kept updated,",
+      "t_audio": 2849.5
+    },
+    "t_0072@e436fc817fce#0": {
+      "chunk_id": "t_0072",
+      "chunk_version": "e436fc817fce",
+      "point": "Said: \"On a point of order, Mr Speaker, yesterday the Prime Minister of Mauritius gave his National Assembly a lengthy and detailed account available online of recent discussions he's had with\"",
+      "evidence": "On a point of order, Mr Speaker, yesterday the Prime Minister of Mauritius gave his National Assembly a lengthy and detailed account available online of recent discussions he's had with",
+      "t_audio": 2949.7
+    },
+    "t_0082@f4a4abd9de8b#0": {
+      "chunk_id": "t_0082",
+      "chunk_version": "f4a4abd9de8b",
+      "point": "Said: \"I beg to move that leave be given to bring in a bill to make provision about park homes.\"",
+      "evidence": "I beg to move that leave be given to bring in a bill to make provision about park homes.",
+      "t_audio": 3060.0
+    }
+  },
+  "pending_jobs": 0,
+  "narration": {
+    "mp:unsorted-speech/general-discussion/1427": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/1427",
+      "text": "Andy Burnham, Labour (Co-op), on General discussion: Said: \"as part of a generation of North West schoolchildren who went on trips to Jodrell Bank, I feel duty-bound to do everything within my power to save that critical infrastructure,\" Said: \"Well, can I join her in congratulating the whole of the England wheelchair rugby league team?\" Said: \"I know she's worked very closely with the First Secretary on these issues, and she speaks very highly of the very effective work that she's done.\" Said: \"Well, can I say to my honourable friend, the Health Secretary will soon be meeting Beth to discuss her experiences, and we will make sure that she is kept updated,\"",
+      "content_version": "bf63911422f5",
+      "source_claim_ids": [
+        "t_0002@fce55f9c94d4#0",
+        "t_0004@20804227f045#0",
+        "t_0006@15273e200230#0",
+        "t_0010@ea82fc55ed56#0",
+        "t_0012@97db6539d4bb#0",
+        "t_0015@e3fb8e3051e3#0",
+        "t_0017@c91a674974e3#0",
+        "t_0019@ad6fe022fe8d#0",
+        "t_0021@b4e359d1bd5d#0",
+        "t_0023@9206faba64bd#0",
+        "t_0026@c1cee2f94694#0",
+        "t_0028@4b116accca4f#0",
+        "t_0030@94c24e931dc7#0",
+        "t_0032@e6b444cb6547#0",
+        "t_0034@c38693692b06#0",
+        "t_0035@10321cd14510#0",
+        "t_0038@36defd2ee03b#0",
+        "t_0040@13f701620136#0",
+        "t_0042@f9a9df5032d4#0",
+        "t_0044@e27fe13e18d4#0",
+        "t_0047@59c38a0ee06b#0",
+        "t_0049@c22b54a5a6c2#0",
+        "t_0052@3e50292e9a00#0",
+        "t_0055@300cac1d8de1#0",
+        "t_0057@c24e2d9736dc#0",
+        "t_0059@8e1a649a965b#0",
+        "t_0061@785423c42f01#0",
+        "t_0063@abe0f1c51ccc#0",
+        "t_0065@958ada05a5f1#0",
+        "t_0067@cca235542019#0",
+        "t_0069@4183b87af260#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/4597": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/4597",
+      "text": "Kemi Badenoch, Conservative, on General discussion: Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\" Said: \"It was a pleasure to welcome my right honourable friend to my constituency recently, where we sat down with the Single Homelessness Project, a wonderful and vital service.\" Said: \"Merlin Network is UK's national radio astronomy facility, and its network of radio telescopes stretches from the Knockin Telescope in my constituency of North Shropshire all the way to South\" Said: \"Nearly 10 years ago, brave young women at Oxford University told me they'd been sexually assaulted in their colleges, only to then be silenced by gagging orders supposedly protecting them.\"",
+      "content_version": "df9c5ea5c8e1",
+      "source_claim_ids": [
+        "t_0008@a7c90049c270#0",
+        "t_0011@4f7666f40c4e#0",
+        "t_0013@1bf8e5786248#0",
+        "t_0014@6827524207e2#0",
+        "t_0016@d858fa0c105a#0",
+        "t_0018@0da00d8b27a3#0",
+        "t_0020@22322caf3d88#0",
+        "t_0051@bdd0866b62b5#0",
+        "t_0062@6d8fa3daa27b#0",
+        "t_0066@89740ccf31c5#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0003": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0003",
+      "text": "Unknown speaker, on General discussion: Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\"",
+      "content_version": "7a5fa2ebeb21",
+      "source_claim_ids": [
+        "t_0003@4b6afbfc867a#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0005": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0005",
+      "text": "Unknown speaker, on General discussion: Said: \"I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market.\"",
+      "content_version": "5239aaf74b33",
+      "source_claim_ids": [
+        "t_0005@e8542a922894#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0022": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0022",
+      "text": "Unknown speaker, on General discussion: Said: \"As someone doing my rather small bit for Movember, does the Prime Minister agree with me that as three out of four suicides are by men, we must challenge the\"",
+      "content_version": "66b159e12355",
+      "source_claim_ids": [
+        "t_0022@4e4a53d9b5d8#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0025": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0025",
+      "text": "Unknown speaker, on General discussion: Said: \"can I join others in sending our condolences to the family of Sir David Evanet and the family of John Pardoe?\"",
+      "content_version": "7de5955a11e5",
+      "source_claim_ids": [
+        "t_0025@bb3819150c07#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0027": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0027",
+      "text": "Unknown speaker, on General discussion: Said: \"Well, Mr Speaker, can I thank the Prime Minister for his answer, but I hope he will absolutely ditch the trade and cooperation agreement because it's bad from start to\"",
+      "content_version": "955bf8fe448c",
+      "source_claim_ids": [
+        "t_0027@b91dad43ca24#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0029": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0029",
+      "text": "Unknown speaker, on General discussion: Said: \"there are currently 35 brain tumour drug trials in the UK.\"",
+      "content_version": "c12184b31931",
+      "source_claim_ids": [
+        "t_0029@23d92a6d763a#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0031": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0031",
+      "text": "Unknown speaker, on General discussion: Said: \"the Prime Minister has already acknowledged that Brexit has been an unbridled disaster for businesses and communities up and down these islands.\"",
+      "content_version": "212b6d0399a3",
+      "source_claim_ids": [
+        "t_0031@00c0af5ab7e2#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0033": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0033",
+      "text": "Unknown speaker, on General discussion: Said: \"With new skilled jobs in manufacturing and aerospace to the left of us and new nuclear to the right, there are more opportunities within reach of our young people in\"",
+      "content_version": "90f0c638ad17",
+      "source_claim_ids": [
+        "t_0033@52118560929f#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0037": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0037",
+      "text": "Unknown speaker, on General discussion: Said: \"It was the devastating cuts to youth provision by the coalition government that led me to joining the Labour Party.\"",
+      "content_version": "338e0a9d3cdd",
+      "source_claim_ids": [
+        "t_0037@34a196c60bee#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0039": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0039",
+      "text": "Unknown speaker, on General discussion: Said: \"Brixham is the highest value fishing port in England, yet local fishers tell me they can hardly afford to go out to sea anymore because of the extraordinarily high cost\"",
+      "content_version": "50d44251fda9",
+      "source_claim_ids": [
+        "t_0039@f915cbe10823#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0041": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0041",
+      "text": "Unknown speaker, on General discussion: Said: \"I'd like to begin by asking the Prime Minister and indeed the whole House to join me in congratulating the Welsh rugby team for beating the All Blacks on Saturday\"",
+      "content_version": "99cd415c71dd",
+      "source_claim_ids": [
+        "t_0041@954cf37fffa8#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0043": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0043",
+      "text": "Unknown speaker, on General discussion: Said: \"The hundreds of my constituents who work at British Steel Scunthorpe greatly appreciate the support the Government are giving.\"",
+      "content_version": "b6ebd10f32be",
+      "source_claim_ids": [
+        "t_0043@2e9d8fd89acd#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0046": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0046",
+      "text": "Unknown speaker, on General discussion: Said: \"My constituent, Keaton Slater, was just 12 years old when he was killed by a dangerous driver who then fled to Latvia.\"",
+      "content_version": "d81a97f4da79",
+      "source_claim_ids": [
+        "t_0046@b4b32d22a3e3#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0048": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0048",
+      "text": "Unknown speaker, on General discussion: Said: \"in August it was reported that Leicestershire Police has been issuing dual identity warrant cards for gender fluid officers.\"",
+      "content_version": "05fd19647ab3",
+      "source_claim_ids": [
+        "t_0048@fc1265b434d6#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0054": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0054",
+      "text": "Unknown speaker, on General discussion: Said: \"Although I was disappointed that my private member's bill, which puts first homes before second homes, was postponed last week, the campaign for housing justice will continue.\"",
+      "content_version": "f9f2bf72cb46",
+      "source_claim_ids": [
+        "t_0054@53e6960c6804#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0056": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0056",
+      "text": "Unknown speaker, on General discussion: Said: \"Further to the very important points made by my colleague from High Peak, the last few weeks have shown us there is an important critical need not just to hold\"",
+      "content_version": "b2e36e5d17ef",
+      "source_claim_ids": [
+        "t_0056@a910302127bf#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0058": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0058",
+      "text": "Unknown speaker, on General discussion: Said: \"Habibi is the pseudonym used by a troll on the internet.\"",
+      "content_version": "01ec3265b4b2",
+      "source_claim_ids": [
+        "t_0058@1f9c065e10b0#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0060": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0060",
+      "text": "Unknown speaker, on General discussion: Said: \"Since the Law Commission reforms introduced by the party opposite, licensing authorities no longer know who is driving cabs within their local area, putting passengers at risk, as identified by\"",
+      "content_version": "a8f34e77a47c",
+      "source_claim_ids": [
+        "t_0060@6283a8270c93#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0064": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0064",
+      "text": "Unknown speaker, on General discussion: Said: \"Will the Prime Minister join me in congratulating the England's wheelchair rugby league team, who this week became the first men's team to win the World Cup for the third\"",
+      "content_version": "4d9860d21ad3",
+      "source_claim_ids": [
+        "t_0064@98ef13df1f6a#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0072": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0072",
+      "text": "Unknown speaker, on General discussion: Said: \"On a point of order, Mr Speaker, yesterday the Prime Minister of Mauritius gave his National Assembly a lengthy and detailed account available online of recent discussions he's had with\"",
+      "content_version": "3cf6b73d429e",
+      "source_claim_ids": [
+        "t_0072@e436fc817fce#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:unsorted-speech/general-discussion/unknown-turn-t_0082": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:unsorted-speech/general-discussion/unknown-turn-t_0082",
+      "text": "Unknown speaker, on General discussion: Said: \"I beg to move that leave be given to bring in a bill to make provision about park homes.\"",
+      "content_version": "a0413ce41150",
+      "source_claim_ids": [
+        "t_0082@f4a4abd9de8b#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "subtopic:unsorted-speech/general-discussion": {
+      "scope": "subtopic",
+      "session": "2026-11-18-pmqs",
+      "node_id": "subtopic:unsorted-speech/general-discussion",
+      "text": "On General discussion: Andy Burnham, Labour (Co-op): Said: \"as part of a generation of North West schoolchildren who went on trips to Jodrell Bank, I feel duty-bound to do everything within my power to save that critical infrastructure,\" Said: \"Well, can I join her in congratulating the whole of the England wheelchair rugby league team?\" Said: \"I know she's worked very closely with the First Secretary on these issues, and she speaks very highly of the very effective work that she's done.\" Said: \"Well, can I say to my honourable friend, the Health Secretary will soon be meeting Beth to discuss her experiences, and we will make sure that she is kept updated,\" Unknown speaker: Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\" Unknown speaker: Said: \"I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market.\" Kemi Badenoch, Conservative: Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\" Said: \"It was a pleasure to welcome my right honourable friend to my constituency recently, where we sat down with the Single Homelessness Project, a wonderful and vital service.\" Said: \"Merlin Network is UK's national radio astronomy facility, and its network of radio telescopes stretches from the Knockin Telescope in my constituency of North Shropshire all the way to South\" Said: \"Nearly 10 years ago, brave young women at Oxford University told me they'd been sexually assaulted in their colleges, only to then be silenced by gagging orders supposedly protecting them.\" Unknown speaker: Said: \"As someone doing my rather small bit for Movember, does the Prime Minister agree with me that as three out of four suicides are by men, we must challenge the\" Unknown speaker: Said: \"can I join others in sending our condolences to the family of Sir David Evanet and the family of John Pardoe?\" Unknown speaker: Said: \"Well, Mr Speaker, can I thank the Prime Minister for his answer, but I hope he will absolutely ditch the trade and cooperation agreement because it's bad from start to\" Unknown speaker: Said: \"there are currently 35 brain tumour drug trials in the UK.\" Unknown speaker: Said: \"the Prime Minister has already acknowledged that Brexit has been an unbridled disaster for businesses and communities up and down these islands.\" Unknown speaker: Said: \"With new skilled jobs in manufacturing and aerospace to the left of us and new nuclear to the right, there are more opportunities within reach of our young people in\" Unknown speaker: Said: \"It was the devastating cuts to youth provision by the coalition government that led me to joining the Labour Party.\" Unknown speaker: Said: \"Brixham is the highest value fishing port in England, yet local fishers tell me they can hardly afford to go out to sea anymore because of the extraordinarily high cost\" Unknown speaker: Said: \"I'd like to begin by asking the Prime Minister and indeed the whole House to join me in congratulating the Welsh rugby team for beating the All Blacks on Saturday\" Unknown speaker: Said: \"The hundreds of my constituents who work at British Steel Scunthorpe greatly appreciate the support the Government are giving.\" Unknown speaker: Said: \"My constituent, Keaton Slater, was just 12 years old when he was killed by a dangerous driver who then fled to Latvia.\" Unknown speaker: Said: \"in August it was reported that Leicestershire Police has been issuing dual identity warrant cards for gender fluid officers.\" Unknown speaker: Said: \"Although I was disappointed that my private member's bill, which puts first homes before second homes, was postponed last week, the campaign for housing justice will continue.\" Unknown speaker: Said: \"Further to the very important points made by my colleague from High Peak, the last few weeks have shown us there is an important critical need not just to hold\" Unknown speaker: Said: \"Habibi is the pseudonym used by a troll on the internet.\" Unknown speaker: Said: \"Since the Law Commission reforms introduced by the party opposite, licensing authorities no longer know who is driving cabs within their local area, putting passengers at risk, as identified by\" Unknown speaker: Said: \"Will the Prime Minister join me in congratulating the England's wheelchair rugby league team, who this week became the first men's team to win the World Cup for the third\" Unknown speaker: Said: \"On a point of order, Mr Speaker, yesterday the Prime Minister of Mauritius gave his National Assembly a lengthy and detailed account available online of recent discussions he's had with\" Unknown speaker: Said: \"I beg to move that leave be given to bring in a bill to make provision about park homes.\"",
+      "content_version": "0669211ac611",
+      "source_claim_ids": [
+        "t_0002@fce55f9c94d4#0",
+        "t_0004@20804227f045#0",
+        "t_0006@15273e200230#0",
+        "t_0010@ea82fc55ed56#0",
+        "t_0012@97db6539d4bb#0",
+        "t_0015@e3fb8e3051e3#0",
+        "t_0017@c91a674974e3#0",
+        "t_0019@ad6fe022fe8d#0",
+        "t_0021@b4e359d1bd5d#0",
+        "t_0023@9206faba64bd#0",
+        "t_0026@c1cee2f94694#0",
+        "t_0028@4b116accca4f#0",
+        "t_0030@94c24e931dc7#0",
+        "t_0032@e6b444cb6547#0",
+        "t_0034@c38693692b06#0",
+        "t_0035@10321cd14510#0",
+        "t_0038@36defd2ee03b#0",
+        "t_0040@13f701620136#0",
+        "t_0042@f9a9df5032d4#0",
+        "t_0044@e27fe13e18d4#0",
+        "t_0047@59c38a0ee06b#0",
+        "t_0049@c22b54a5a6c2#0",
+        "t_0052@3e50292e9a00#0",
+        "t_0055@300cac1d8de1#0",
+        "t_0057@c24e2d9736dc#0",
+        "t_0059@8e1a649a965b#0",
+        "t_0061@785423c42f01#0",
+        "t_0063@abe0f1c51ccc#0",
+        "t_0065@958ada05a5f1#0",
+        "t_0067@cca235542019#0",
+        "t_0069@4183b87af260#0",
+        "t_0003@4b6afbfc867a#0",
+        "t_0005@e8542a922894#0",
+        "t_0008@a7c90049c270#0",
+        "t_0011@4f7666f40c4e#0",
+        "t_0013@1bf8e5786248#0",
+        "t_0014@6827524207e2#0",
+        "t_0016@d858fa0c105a#0",
+        "t_0018@0da00d8b27a3#0",
+        "t_0020@22322caf3d88#0",
+        "t_0051@bdd0866b62b5#0",
+        "t_0062@6d8fa3daa27b#0",
+        "t_0066@89740ccf31c5#0",
+        "t_0022@4e4a53d9b5d8#0",
+        "t_0025@bb3819150c07#0",
+        "t_0027@b91dad43ca24#0",
+        "t_0029@23d92a6d763a#0",
+        "t_0031@00c0af5ab7e2#0",
+        "t_0033@52118560929f#0",
+        "t_0037@34a196c60bee#0",
+        "t_0039@f915cbe10823#0",
+        "t_0041@954cf37fffa8#0",
+        "t_0043@2e9d8fd89acd#0",
+        "t_0046@b4b32d22a3e3#0",
+        "t_0048@fc1265b434d6#0",
+        "t_0054@53e6960c6804#0",
+        "t_0056@a910302127bf#0",
+        "t_0058@1f9c065e10b0#0",
+        "t_0060@6283a8270c93#0",
+        "t_0064@98ef13df1f6a#0",
+        "t_0072@e436fc817fce#0",
+        "t_0082@f4a4abd9de8b#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "topic:unsorted-speech": {
+      "scope": "topic",
+      "session": "2026-11-18-pmqs",
+      "node_id": "topic:unsorted-speech",
+      "text": "Unsorted speech, so far in the debate. On General discussion: Andy Burnham, Labour (Co-op): Said: \"as part of a generation of North West schoolchildren who went on trips to Jodrell Bank, I feel duty-bound to do everything within my power to save that critical infrastructure,\" Said: \"Well, can I join her in congratulating the whole of the England wheelchair rugby league team?\" Said: \"I know she's worked very closely with the First Secretary on these issues, and she speaks very highly of the very effective work that she's done.\" Said: \"Well, can I say to my honourable friend, the Health Secretary will soon be meeting Beth to discuss her experiences, and we will make sure that she is kept updated,\" Unknown speaker: Said: \"David Evanut was on the Education Select Committee with me when I first was elected.\" Unknown speaker: Said: \"I was really proud recently to organise the first ever South West Norfolk Farming Conference, with more than 70 rural stakeholders meeting near to Downham Market.\" Kemi Badenoch, Conservative: Said: \"again, I'm just going to clear up some confusion for the Prime Minister.\" Said: \"It was a pleasure to welcome my right honourable friend to my constituency recently, where we sat down with the Single Homelessness Project, a wonderful and vital service.\" Said: \"Merlin Network is UK's national radio astronomy facility, and its network of radio telescopes stretches from the Knockin Telescope in my constituency of North Shropshire all the way to South\" Said: \"Nearly 10 years ago, brave young women at Oxford University told me they'd been sexually assaulted in their colleges, only to then be silenced by gagging orders supposedly protecting them.\" Unknown speaker: Said: \"As someone doing my rather small bit for Movember, does the Prime Minister agree with me that as three out of four suicides are by men, we must challenge the\" Unknown speaker: Said: \"can I join others in sending our condolences to the family of Sir David Evanet and the family of John Pardoe?\" Unknown speaker: Said: \"Well, Mr Speaker, can I thank the Prime Minister for his answer, but I hope he will absolutely ditch the trade and cooperation agreement because it's bad from start to\" Unknown speaker: Said: \"there are currently 35 brain tumour drug trials in the UK.\" Unknown speaker: Said: \"the Prime Minister has already acknowledged that Brexit has been an unbridled disaster for businesses and communities up and down these islands.\" Unknown speaker: Said: \"With new skilled jobs in manufacturing and aerospace to the left of us and new nuclear to the right, there are more opportunities within reach of our young people in\" Unknown speaker: Said: \"It was the devastating cuts to youth provision by the coalition government that led me to joining the Labour Party.\" Unknown speaker: Said: \"Brixham is the highest value fishing port in England, yet local fishers tell me they can hardly afford to go out to sea anymore because of the extraordinarily high cost\" Unknown speaker: Said: \"I'd like to begin by asking the Prime Minister and indeed the whole House to join me in congratulating the Welsh rugby team for beating the All Blacks on Saturday\" Unknown speaker: Said: \"The hundreds of my constituents who work at British Steel Scunthorpe greatly appreciate the support the Government are giving.\" Unknown speaker: Said: \"My constituent, Keaton Slater, was just 12 years old when he was killed by a dangerous driver who then fled to Latvia.\" Unknown speaker: Said: \"in August it was reported that Leicestershire Police has been issuing dual identity warrant cards for gender fluid officers.\" Unknown speaker: Said: \"Although I was disappointed that my private member's bill, which puts first homes before second homes, was postponed last week, the campaign for housing justice will continue.\" Unknown speaker: Said: \"Further to the very important points made by my colleague from High Peak, the last few weeks have shown us there is an important critical need not just to hold\" Unknown speaker: Said: \"Habibi is the pseudonym used by a troll on the internet.\" Unknown speaker: Said: \"Since the Law Commission reforms introduced by the party opposite, licensing authorities no longer know who is driving cabs within their local area, putting passengers at risk, as identified by\" Unknown speaker: Said: \"Will the Prime Minister join me in congratulating the England's wheelchair rugby league team, who this week became the first men's team to win the World Cup for the third\" Unknown speaker: Said: \"On a point of order, Mr Speaker, yesterday the Prime Minister of Mauritius gave his National Assembly a lengthy and detailed account available online of recent discussions he's had with\" Unknown speaker: Said: \"I beg to move that leave be given to bring in a bill to make provision about park homes.\"",
+      "content_version": "5fbd389fbfe8",
+      "source_claim_ids": [
+        "t_0002@fce55f9c94d4#0",
+        "t_0004@20804227f045#0",
+        "t_0006@15273e200230#0",
+        "t_0010@ea82fc55ed56#0",
+        "t_0012@97db6539d4bb#0",
+        "t_0015@e3fb8e3051e3#0",
+        "t_0017@c91a674974e3#0",
+        "t_0019@ad6fe022fe8d#0",
+        "t_0021@b4e359d1bd5d#0",
+        "t_0023@9206faba64bd#0",
+        "t_0026@c1cee2f94694#0",
+        "t_0028@4b116accca4f#0",
+        "t_0030@94c24e931dc7#0",
+        "t_0032@e6b444cb6547#0",
+        "t_0034@c38693692b06#0",
+        "t_0035@10321cd14510#0",
+        "t_0038@36defd2ee03b#0",
+        "t_0040@13f701620136#0",
+        "t_0042@f9a9df5032d4#0",
+        "t_0044@e27fe13e18d4#0",
+        "t_0047@59c38a0ee06b#0",
+        "t_0049@c22b54a5a6c2#0",
+        "t_0052@3e50292e9a00#0",
+        "t_0055@300cac1d8de1#0",
+        "t_0057@c24e2d9736dc#0",
+        "t_0059@8e1a649a965b#0",
+        "t_0061@785423c42f01#0",
+        "t_0063@abe0f1c51ccc#0",
+        "t_0065@958ada05a5f1#0",
+        "t_0067@cca235542019#0",
+        "t_0069@4183b87af260#0",
+        "t_0003@4b6afbfc867a#0",
+        "t_0005@e8542a922894#0",
+        "t_0008@a7c90049c270#0",
+        "t_0011@4f7666f40c4e#0",
+        "t_0013@1bf8e5786248#0",
+        "t_0014@6827524207e2#0",
+        "t_0016@d858fa0c105a#0",
+        "t_0018@0da00d8b27a3#0",
+        "t_0020@22322caf3d88#0",
+        "t_0051@bdd0866b62b5#0",
+        "t_0062@6d8fa3daa27b#0",
+        "t_0066@89740ccf31c5#0",
+        "t_0022@4e4a53d9b5d8#0",
+        "t_0025@bb3819150c07#0",
+        "t_0027@b91dad43ca24#0",
+        "t_0029@23d92a6d763a#0",
+        "t_0031@00c0af5ab7e2#0",
+        "t_0033@52118560929f#0",
+        "t_0037@34a196c60bee#0",
+        "t_0039@f915cbe10823#0",
+        "t_0041@954cf37fffa8#0",
+        "t_0043@2e9d8fd89acd#0",
+        "t_0046@b4b32d22a3e3#0",
+        "t_0048@fc1265b434d6#0",
+        "t_0054@53e6960c6804#0",
+        "t_0056@a910302127bf#0",
+        "t_0058@1f9c065e10b0#0",
+        "t_0060@6283a8270c93#0",
+        "t_0064@98ef13df1f6a#0",
+        "t_0072@e436fc817fce#0",
+        "t_0082@f4a4abd9de8b#0"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    }
+  }
+}
