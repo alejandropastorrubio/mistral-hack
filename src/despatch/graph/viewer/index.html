@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Despatch Live Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,650&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Same design language as the "Despatch Live Map" artifact; the map runs left to right:
+   TOPIC → SUBTOPIC → MP cards side by side. Live patches animate in. */
+:root {
+  --bg: #f4f6f3; --surface: #ffffff; --ink: #18211c; --muted: #5b6a61; --line: #d3dcd5;
+  --accent: #0e6847; --accent-soft: #e1efe8; --warn: #9a6a12; --warn-soft: #f7ecd6;
+  --t1: #4655a6; --t2: #a3712a; --t3: #874c8a; --t4: #23798a; --t5: #687726;
+  --font-display: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1512; --surface: #161f1a; --ink: #e5ece7; --muted: #98a99f; --line: #2b3832;
+  --accent: #55c493; --accent-soft: #1b2d25; --warn: #e2b45c; --warn-soft: #33291a;
+  --t1: #8f9cf0; --t2: #e0ad62; --t3: #cf8fd2; --t4: #6cc6d6; --t5: #b6c66a; color-scheme: dark; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body); min-height: 100vh; }
+.eyebrow { font: 500 11px/1.2 var(--font-body); text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+
+/* ---- header ---- */
+header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+         backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 14px 24px 12px; display: grid; gap: 10px; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 18px; }
+h1 { font: 650 26px/1.1 var(--font-display); margin: 0; letter-spacing: -.01em; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px;
+        border: 1px solid var(--line); background: var(--surface); white-space: nowrap; }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.pill.live i { animation: beat 1.6s infinite; }
+.pill.off i { background: var(--muted); animation: none; }
+.pill b { font-variant-numeric: tabular-nums; }
+@keyframes beat { 50% { opacity: .3; } }
+.now { display: flex; gap: 10px; align-items: baseline; min-width: 0; font-size: 13.5px; color: var(--muted); }
+.now .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now b { color: var(--ink); }
+.changes { display: flex; gap: 8px; overflow: hidden; font-size: 12px; color: var(--muted); min-height: 22px; }
+.changes span { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 1px 9px;
+                animation: enter 380ms cubic-bezier(.2,.8,.2,1); }
+.changes span b { color: var(--ink); font-weight: 600; }
+
+/* ---- the map: horizontal ---- */
+.map { padding: 24px 24px 60px; overflow-x: auto; display: grid; gap: 26px; align-content: start; }
+#empty { color: var(--muted); padding: 60px 0; font-size: 15px; }
+.trow { display: grid; grid-template-columns: 190px max-content; align-items: start; }
+.tnode { padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line);
+         border-top: 4px solid var(--tc); display: grid; gap: 4px; position: sticky; left: 0; z-index: 2; }
+.tnode b { font: 650 20px/1.15 var(--font-display); }
+.tnode small { color: var(--muted); font-size: 12px; }
+.tnode.holding b { font-style: italic; color: var(--muted); }
+.subs { display: grid; gap: 14px; margin-left: 18px; padding-left: 18px; border-left: 2px solid var(--tc); position: relative; }
+.subs::before { content: ""; position: absolute; left: -20px; top: 26px; width: 20px; border-top: 2px solid var(--tc); }
+.srow { display: grid; grid-template-columns: 180px max-content; gap: 0; align-items: start; position: relative; }
+.srow::before { content: ""; position: absolute; left: -18px; top: 22px; width: 18px; border-top: 2px solid var(--tc); }
+.snode { padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--tc); font-weight: 600; font-size: 13.5px;
+         line-height: 1.3; background: var(--bg); }
+.snode .eyebrow { display: block; margin-bottom: 2px; }
+.snode.holding { font-style: italic; color: var(--muted); }
+.cards { display: flex; gap: 12px; align-items: stretch; padding-left: 26px; position: relative; }
+.cards::before { content: ""; position: absolute; left: 0; top: 22px; width: 26px; border-top: 2px solid var(--tc); opacity: .7; }
+.card { width: 280px; flex: none; text-align: left; font: inherit; color: inherit; background: var(--surface);
+        border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; display: grid; gap: 8px; align-content: start;
+        cursor: pointer; transition: opacity .25s, border-color .2s, box-shadow .2s, transform .25s; }
+.card:hover { border-color: var(--tc); }
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.card.same { border-color: var(--accent); }
+.map.focus .card:not(.same) { opacity: .38; }
+.who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+      font: 600 11.5px var(--font-body); background: var(--accent-soft); color: var(--ink); }
+.av img { width: 100%; height: 100%; object-fit: cover; }
+.who div { min-width: 0; }
+.who b { display: block; font-size: 14px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.party { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); }
+.party i { width: 8px; height: 8px; border-radius: 2px; background: var(--pc, var(--muted)); }
+.party.unknown i { background: transparent; border: 1px dashed var(--muted); }
+.card ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 13px; line-height: 1.42; }
+.card li.fresh { animation: freshline 1.8s ease-out; border-radius: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.tag { border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
+.tag.updating { border-color: var(--warn); color: var(--warn); }
+
+/* ---- live transitions ---- */
+.enter { animation: enter 460ms cubic-bezier(.2,.8,.2,1); }
+.updated { animation: glow 1.4s ease-out; }
+.leave { opacity: 0 !important; transform: scale(.95); }
+@keyframes enter { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 var(--accent); background: var(--accent-soft); } 70% { box-shadow: 0 0 0 8px transparent; } 100% { background: var(--surface); } }
+@keyframes freshline { 0% { background: var(--accent-soft); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .enter, .updated, .card li.fresh, .changes span, .pill.live i { animation: none; } .card, .panel { transition: none; } }
+
+/* ---- selected card panel (slides in from the right) ---- */
+.panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 92vw); z-index: 20; background: var(--surface);
+         border-left: 1px solid var(--line); padding: 20px; display: grid; gap: 14px; align-content: start; overflow-y: auto;
+         transform: translateX(105%); transition: transform 280ms cubic-bezier(.2,.8,.2,1); box-shadow: -12px 0 30px rgba(0,0,0,.18); }
+.panel.open { transform: none; }
+.panel h3 { font: 650 22px/1.15 var(--font-display); margin: 0; }
+.panel .crumb { font-size: 12.5px; color: var(--muted); }
+.panel .close { justify-self: end; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 3px 9px; cursor: pointer; font: inherit; }
+.ev { display: grid; gap: 10px; }
+.ev div { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; font-size: 13px; }
+.ev q { display: block; font-family: var(--font-display); font-size: 15.5px; font-style: italic; margin-top: 3px; }
+.ev .mono { color: var(--muted); display: block; margin-top: 3px; font-size: 11.5px; overflow-wrap: anywhere; }
+.narr { font-size: 13px; background: var(--bg); border-radius: 8px; padding: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <span class="eyebrow">Despatch · Block 3 · Live map</span>
+    <h1>Who said what, on which subject</h1>
+  </div>
+  <div class="pills">
+    <span class="pill live" id="live"><i></i><span id="mode">connecting…</span></span>
+    <span class="pill"><b id="c-topics">0</b>&nbsp;topics</span>
+    <span class="pill"><b id="c-subs">0</b>&nbsp;subtopics</span>
+    <span class="pill"><b id="c-cards">0</b>&nbsp;MP cards</span>
+    <span class="pill"><b id="c-turns">0</b>&nbsp;turns</span>
+    <span class="pill"><b id="c-pending">0</b>&nbsp;in progress</span>
+  </div>
+  <div class="now"><span class="eyebrow">Now</span><span class="txt" id="now">Waiting for the first intervention…</span></div>
+  <div class="changes" id="changes" aria-live="polite"></div>
+</header>
+<main class="map" id="map"><div id="empty">The map builds itself as people speak: topics, then subtopics, then one card per MP.</div></main>
+<aside class="panel" id="panel" aria-live="polite"></aside>
+<script>
+const PARTY = {"labour": "#e4003b", "labour (co-op)": "#e4003b", "conservative": "#0087dc", "liberal democrat": "#faa61a",
+  "liberal democrats": "#faa61a", "snp": "#e6c800", "scottish national party": "#e6c800", "green": "#6ab023",
+  "green party": "#6ab023", "reform uk": "#12b6cf", "plaid cymru": "#005b54", "dup": "#d46a4c",
+  "democratic unionist party": "#d46a4c", "sinn féin": "#326760", "independent": "#999999", "speaker": "#777777"};
+const TOPIC_COLORS = ["--t1", "--t2", "--t3", "--t4", "--t5"];
+const nodes = new Map(), els = new Map();
+let session = null, topicIndex = 0, selected = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const initials = (n) => (n || "?").replace(/\(.*?\)/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+const clock = (t) => t == null ? "" : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+
+function change(kind, text) {
+  const s = document.createElement("span");
+  s.innerHTML = `<b>${esc(kind)}</b> ${esc(text)}`;
+  $("changes").prepend(s);
+  while ($("changes").children.length > 6) $("changes").lastChild.remove();
+}
+function animate(el, cls) {
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  el.addEventListener("animationend", () => el.classList.remove(cls), {once: true});
+}
+const label = (id) => nodes.get(id)?.label ?? "";
+
+function topicStats(tid) {
+  const subs = [...nodes.values()].filter(n => n.kind === "subtopic" && n.parent === tid).length;
+  const cards = [...nodes.values()].filter(n => n.kind === "mp" && nodes.get(n.parent)?.parent === tid).length;
+  return `${subs} subtopic${subs === 1 ? "" : "s"} · ${cards} card${cards === 1 ? "" : "s"}`;
+}
+
+function upsertTopic(n, anim) {
+  let el = els.get(n.id);
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "trow";
+    el.style.setProperty("--tc", `var(${TOPIC_COLORS[topicIndex++ % TOPIC_COLORS.length]})`);
+    el.innerHTML = `<div class="tnode"><span class="eyebrow">Topic</span><b></b><small></small></div><div class="subs"></div>`;
+    $("map").appendChild(el); els.set(n.id, el);
+    if (anim) { animate(el, "enter"); change("New topic", n.label); }
+  }
+  el.querySelector(".tnode").classList.toggle("holding", n.grouping && n.grouping !== "specific");
+  el.querySelector(".tnode b").textContent = n.label;
+}
+
+function upsertSub(n, anim) {
+  const parent = els.get(n.parent);
+  if (!parent) return;
+  let el = els.get(n.id);
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "srow";
+    el.innerHTML = `<div class="snode"><span class="eyebrow">Subtopic</span><span class="lbl"></span></div><div class="cards"></div>`;
+    parent.querySelector(".subs").appendChild(el); els.set(n.id, el);
+    if (anim) { animate(el, "enter"); change("New subtopic", `${label(n.parent)} › ${n.label}`); }
+  }
+  el.querySelector(".snode").classList.toggle("holding", n.grouping !== "specific");
+  el.querySelector(".lbl").textContent = n.label;
+}
+
+function cardHTML(n, before) {
+  const pc = n.party ? PARTY[n.party.toLowerCase()] : null;
+  const party = n.party ? `<span class="party" style="--pc:${pc ?? "var(--muted)"}"><i></i>${esc(n.party)}</span>`
+                        : `<span class="party unknown"><i></i>party unknown</span>`;
+  const av = n.photo ? `<span class="av"><img alt="" src="${esc(n.photo)}" onerror="this.parentNode.textContent='${initials(n.label)}'"></span>`
+                     : `<span class="av">${esc(initials(n.label))}</span>`;
+  const old = new Set((before?.bullets ?? []).map(b => b.text));
+  const bullets = n.bullets.map(b => `<li class="${before && !old.has(b.text) ? "fresh" : ""}">${esc(b.text)}</li>`).join("");
+  const status = {pending: '<span class="tag updating">updating…</span>', partial: '<span class="tag">early summary</span>', ready: ""}[n.summary_status] ?? "";
+  const src = n.summary_source === "fallback" ? '<span class="tag">from claim text</span>' : "";
+  return `<div class="who">${av}<div><b>${esc(n.label)}</b>${party}</div></div><ul>${bullets}</ul>
+          <div class="meta"><span class="tag">${n.statement_count} claim${n.statement_count === 1 ? "" : "s"}</span>${status}${src}</div>`;
+}
+
+function upsertCard(n, before, anim) {
+  const parent = els.get(n.parent);
+  if (!parent) return;
+  let el = els.get(n.id);
+  if (!el) {
+    el = document.createElement("button");
+    el.type = "button"; el.className = "card";
+    el.dataset.id = n.id; el.dataset.speaker = n.speaker_id;
+    el.addEventListener("click", () => select(n.id));
+    parent.querySelector(".cards").appendChild(el); els.set(n.id, el);
+    el.innerHTML = cardHTML(n, null);
+    if (anim) { animate(el, "enter"); change("New card", `${n.label} · ${label(n.parent)}`); }
+  } else {
+    const changed = JSON.stringify(before?.bullets) !== JSON.stringify(n.bullets);
+    el.innerHTML = cardHTML(n, before);
+    if (anim && changed) { animate(el, "updated"); change("Updated", `${n.label} · ${label(n.parent)}`); }
+    if (selected === n.id) loadDetail(n.id);
+  }
+  applySelection();
+}
+
+function removeNode(id, anim) {
+  const el = els.get(id), n = nodes.get(id);
+  nodes.delete(id); els.delete(id);
+  if (n?.kind === "mp" && anim) change("Moved", `${n.label} · ${label(n.parent)}`);
+  if (selected === id) closePanel();
+  if (!el) return;
+  if (!anim) { el.remove(); return; }
+  el.classList.add("leave");
+  setTimeout(() => el.remove(), 260);
+}
+
+function apply(p, anim) {
+  if (session === null) session = p.session;
+  if (p.session !== session) return;
+  p.remove_nodes.forEach(id => removeNode(id, anim));
+  const order = {topic: 0, subtopic: 1, mp: 2};
+  [...p.add_nodes, ...p.update_nodes].sort((a, b) => order[a.kind] - order[b.kind]).forEach(n => {
+    const before = nodes.get(n.id);
+    nodes.set(n.id, n);
+    if (n.kind === "topic") upsertTopic(n, anim);
+    else if (n.kind === "subtopic") upsertSub(n, anim);
+    else upsertCard(n, before, anim);
+  });
+  refreshCounts();
+}
+
+function refreshCounts() {
+  const k = (kind) => [...nodes.values()].filter(n => n.kind === kind);
+  $("c-topics").textContent = k("topic").length; $("c-subs").textContent = k("subtopic").length;
+  $("c-cards").textContent = k("mp").length;
+  k("topic").forEach(t => { const el = els.get(t.id); if (el) el.querySelector(".tnode small").textContent = topicStats(t.id); });
+  $("empty").style.display = nodes.size ? "none" : "";
+}
+
+function select(id) {
+  selected = selected === id ? null : id;
+  applySelection();
+  if (selected) loadDetail(selected); else closePanel();
+}
+function applySelection() {
+  const speaker = selected && nodes.get(selected)?.speaker_id;
+  $("map").classList.toggle("focus", !!speaker);
+  document.querySelectorAll(".card").forEach(c => {
+    c.classList.toggle("sel", c.dataset.id === selected);
+    c.classList.toggle("same", !!speaker && c.dataset.speaker === speaker);
+  });
+}
+function closePanel() { selected = null; applySelection(); $("panel").classList.remove("open"); }
+
+async function loadDetail(id) {
+  const n = nodes.get(id);
+  if (!n) return;
+  let d = {};
+  try { d = await (await fetch(`/detail?session=${encodeURIComponent(session)}&id=${encodeURIComponent(id)}`)).json(); } catch (e) {}
+  const sub = nodes.get(n.parent), topic = sub && nodes.get(sub.parent);
+  const others = [...nodes.values()].filter(m => m.kind === "mp" && m.speaker_id === n.speaker_id && m.id !== id)
+                                    .map(m => label(m.parent));
+  const ev = (d.evidence || []).map(e => `<div>${esc(e.point)}${e.evidence ? `<q>${esc(e.evidence)}</q>` : ""}
+      <span class="mono">${esc(e.contribution_id)} · ${esc(e.chunk_id || "")}${e.basis ? " · " + esc(e.basis) : ""}</span></div>`).join("");
+  $("panel").innerHTML = `<button class="close" type="button" onclick="closePanel()">Close ✕</button>
+    <span class="eyebrow">Selected card</span><h3>${esc(n.label)}</h3>
+    <div class="crumb">${esc(topic?.label || "")} › ${esc(sub?.label || "")} · ${esc(n.party || "party unknown")}</div>
+    <div class="ev">${ev || '<div class="muted">Evidence appears here once the claim is processed.</div>'}</div>
+    ${others.length ? `<div class="crumb">Same person also spoke on: ${others.map(esc).join(", ")}</div>` : ""}
+    <span class="eyebrow">Narration text (for a future play button)</span>
+    <div class="narr">${esc(d.narration?.text || "")}</div>
+    <span class="mono">${esc(n.id)}</span>`;
+  $("panel").classList.add("open");
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
+
+function status(s) {
+  $("mode").textContent = `${s.mode}${s.source ? " · " + s.source : ""}`;
+  $("c-turns").textContent = s.turns; $("c-pending").textContent = s.pending;
+  $("live").classList.toggle("off", (s.source || "").includes("finished") && !s.pending);
+}
+
+function restore(state) {
+  const sid = state.sessions[session] ? session : Object.keys(state.sessions)[0];
+  closePanel();
+  nodes.clear(); els.clear(); topicIndex = 0; session = sid || null;
+  $("map").replaceChildren($("empty")); $("changes").replaceChildren();
+  const snap = state.sessions[sid];
+  apply({session, add_nodes: snap?.nodes || [], update_nodes: [], remove_nodes: []}, false);
+  status(state.status);
+  const last = state.recent[0];
+  $("now").textContent = last ? last.speaker + " · " + clock(last.t) + " — " + last.text : "";
+}
+function start() {
+  const es = new EventSource("/events");
+  es.onmessage = (m) => {
+    const e = JSON.parse(m.data);
+    if (e.type === "snapshot") restore(e);
+    else if (e.type === "patch") apply(e.patch, true);
+    else if (e.type === "status") status(e);
+    else if (e.type === "turn") $("now").innerHTML = `<b>${esc(e.speaker || "Unknown speaker")}</b>${e.party ? " (" + esc(e.party) + ")" : ""} · ${clock(e.t)} — ${esc(e.text)}`;
+  };
+  es.onerror = () => $("live").classList.add("off");
+  es.onopen = () => $("live").classList.remove("off");
+}
+start();
+</script>
+</body>
+</html>

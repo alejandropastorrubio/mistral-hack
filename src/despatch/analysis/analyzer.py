@@ -21,7 +21,7 @@ from difflib import SequenceMatcher
 from .briefing import briefing_for
 from .llm import DEFAULT_MODEL, DEFAULT_REASONING, extract
 from .models import Claim
-from .postprocess import estimate_t_audio, locate_quote, slugify
+from .postprocess import estimate_t_audio, locate_quote, neutral_argument, slugify
 from .prompt import SYSTEM_PROMPT, build_user_prompt
 
 MIN_WORDS = 8  # por debajo (y sin cifras) es protocolo: "Prime Minister.", "Order."
@@ -161,7 +161,7 @@ class TurnAnalyzer:
                 party=turn.get("party"),
                 topic=self.topics[topic_id],
                 topic_id=topic_id,
-                argument=idea.argument.strip(),
+                argument=neutral_argument(idea.argument),
                 quote=quote,
                 stance=idea.stance,
                 numbers=idea.numbers,
