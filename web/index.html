@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Despatch</title>
+<title>marx</title>
+<link rel="icon" type="image/svg+xml" href="brand/marx-icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap" rel="stylesheet">
@@ -11,7 +12,7 @@
 </head>
 <body>
 <header class="top">
-  <span class="mark">Despatch</span>
+  <span class="mark"><img src="brand/marx-logo.svg" alt="marx" width="80" height="20"></span>
   <button class="sitting" id="sitting-btn" type="button" aria-haspopup="dialog" title="Change sitting">
     <b id="s-title">Loading</b><span id="s-sub"></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
   </button>
@@ -163,7 +164,7 @@
       </div>
       <p class="hint">Each person says one or two sentences while their voice is recorded (12 seconds), so the system knows who is speaking.</p>
       <ul class="people" id="m-people"></ul>
-      <label class="field">Speaking order, if rehearsed (names separated by commas) <input id="m-script" placeholder="Alonso, Rodrigo, Ale Treni, Bernardo"></label>
+      <label class="field">Speaking order, if rehearsed (names separated by commas) <input id="m-script" placeholder="Alejandro, Rodrigo, Alonso"></label>
       <div class="finder"><button type="button" id="m-preset">Load the tax debate</button><button type="button" id="m-add">Add a participant</button><button type="button" class="primary" id="m-create">Create the debate</button></div>
       <p class="hint" id="m-status"></p>
     </section>

@@ -403,7 +403,7 @@
         ? `<span>Answers: <b class="ok">${r.ans.direct || 0} direct</b>, <b class="part">${r.ans.partial || 0} partial</b>, <b class="no">${r.ans.not_addressed || 0} dodged</b></span>` : "";
       const vs = ["supported", "contradicted", "misleading", "context"].filter((k) => r.v[k]).map((k) => `<span class="mini v-${k}">${r.v[k]} ${LABEL[k].toLowerCase()}</span>`).join(" ");
       return `<li>${avatar(p, "sm")}<div><b>${esc(p?.name || r.turn.speaker)}</b> <span class="muted">${r.speeches} speech${r.speeches > 1 ? "es" : ""}</span>${ans}${vs ? `<span>Fact-checks: ${vs}</span>` : ""}</div></li>`;
-    }).join("")}</ul><p class="q-note">Answers judged live against the question asked; facts checked against official sources.</p>`
+    }).join("")}</ul>`
       : '<p class="q-note">Who spoke, how they answered and whose facts held up appears here as the sitting goes on.</p>';
   }
   function renderQuestion() {
@@ -1187,9 +1187,9 @@
     $("m-question").value = "Should taxes go up to pay for public services?";
     $("m-for").value = "Raise taxes"; $("m-against").value = "Don't raise taxes";
     people.innerHTML = "";
-    [["Alonso", "for"], ["Rodrigo", "against"], ["Ale Treni", "for"], ["Bernardo", "against"]].forEach(([n, side]) => addPerson(n, side));
-    $("m-script").value = "Alonso, Rodrigo, Ale Treni, Bernardo, Alonso, Rodrigo, Ale Treni, Rodrigo, Alonso, Bernardo";
-    $("m-status").textContent = "Loaded. Recording each voice is optional: the rehearsed order already says who speaks.";
+    [["Alejandro", "for"], ["Rodrigo", "against"], ["Alonso", "neutral"]].forEach(([n, side]) => addPerson(n, side));
+    $("m-script").value = "";
+    $("m-status").textContent = "Loaded. Now each person presses Record voice and talks for 12 seconds, then Create the debate.";
   };
   addPerson("", "for"); addPerson("", "against");
   $("m-create").onclick = async () => {
@@ -1331,6 +1331,7 @@
     }).join("");
     $("mic-people").onclick = (ev) => { const el = ev.target.closest("[data-name]"); if (el) forceSpeaker(el.dataset.name); };
     if (CFG.script?.length) $("mic-note").textContent = "Speakers follow the rehearsed order. If one is missed, press N or click a name.";
+    camStart();
     micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
     if (micBase > 0) { $("mic-btn").textContent = "Resume the debate"; $("mic-brief").hidden = false; }
     requestAnimationFrame(drawWave);
@@ -1340,16 +1341,17 @@
   async function boot() {
     const res = await (await fetch("/live/sessions")).json();
     SESSIONS = res.sessions;
-    SESSION = params.get("session") || res.default;
+    SESSION = params.get("session") || "2026-11-18-pmqs";
+    if (!params.has("session") && !params.has("t")) params.set("t", "end");
     CFG = SESSIONS.find((s) => s.id === SESSION);
     if (!CFG) { $("s-title").textContent = "Choose a sitting"; openDrawer(); return; }
     $("s-title").textContent = CFG.title;
     const debates = SESSIONS.filter((x) => x.mic).sort((a, b) => (a.id < b.id ? 1 : -1));
     const jump = $("jump");
-    if (CFG.mic) { jump.textContent = "Back to Parliament"; jump.onclick = () => { location.search = "?session=2026-11-18-pmqs"; }; jump.hidden = false; }
-    else if (debates.length) { jump.textContent = "Our live debate"; jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}`; }; jump.hidden = false; }
+    if (CFG.mic) { jump.textContent = "Back to Parliament"; jump.onclick = () => { location.search = "?session=2026-11-18-pmqs&t=end"; }; jump.hidden = false; }
+    else if (debates.length) { jump.textContent = "Our live debate"; jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}&fresh`; }; jump.hidden = false; }
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    document.title = `${CFG.title}, Despatch`;
+    document.title = `${CFG.title}, marx`;
     if (params.has("fresh")) {
       await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
       params.delete("fresh");
@@ -1381,7 +1383,7 @@
       history.replaceState(null, "", `${location.pathname}?${params}`);
     }
     await hydrate();
-    if (start == null) { start = Math.max(CFG.start_at, ...(S.coverage || []).map(([, b]) => b - 4)); seekStart(); }
+    if (start == null) { start = Math.max(CFG.start_at, ...(S.coverage || []).map(([, b]) => b + 0.5)); seekStart(); }
     listen();
     fetch(`/live/chapters?session=${encodeURIComponent(SESSION)}`).then((r) => r.json()).then((d) => { CHAPTERS = d.chapters || []; drawChapters(); }).catch(() => {});
     fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
