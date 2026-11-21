@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Despatch live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400;1,7..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">Despatch</div>
+  <div class="session">
+    <strong id="s-title">Loading the sitting</strong>
+    <span id="s-sub"></span>
+    <span class="business" id="s-business" hidden></span>
+  </div>
+  <label class="pick"><span>Sitting</span><select id="s-pick" aria-label="Choose a sitting"></select></label>
+  <ol class="pipe" id="pipe" aria-label="Live pipeline">
+    <li data-stage="asr"><span class="dot"></span>Transcribing<b></b></li>
+    <li data-stage="analysis"><span class="dot"></span>Arguments<b></b></li>
+    <li data-stage="insight"><span class="dot"></span>Reading<b></b></li>
+    <li data-stage="checks"><span class="dot"></span>Fact-checks<b></b></li>
+  </ol>
+  <div class="live" id="live" data-state="idle">
+    <span class="pulse" aria-hidden="true"></span>
+    <span class="live-word" id="live-word">Ready</span>
+    <time id="clock">--:--:--</time>
+  </div>
+</header>
+
+<main class="room">
+  <section class="watch" aria-label="The chamber">
+    <div class="screen">
+      <video id="video" playsinline preload="auto" crossorigin="anonymous"></video>
+      <button class="start" id="start" type="button">Start live analysis</button>
+      <p class="screen-note" id="screen-note" hidden></p>
+    </div>
+
+    <div class="caption" aria-live="off">
+      <div class="caption-who"><span class="tick" id="cap-tick"></span><span id="cap-who">Live transcript</span><span class="prov">Voxtral Realtime</span></div>
+      <p class="caption-words" id="cap-words"><span class="hint">The words appear here as they are spoken.</span></p>
+    </div>
+
+    <article class="floorholder" id="holder" aria-live="polite">
+      <p class="empty">Who has the floor appears here, from Parliament's official Annunciator feed.</p>
+    </article>
+
+    <section class="agenda" aria-labelledby="agenda-title">
+      <div class="agenda-head">
+        <h2 id="agenda-title">What they are arguing about</h2>
+        <div class="axis" aria-hidden="true"><span>Government</span><span>Opposition</span></div>
+      </div>
+      <ol id="topics" class="topics"></ol>
+      <p class="empty" id="topics-empty">Topics appear with the first argument.</p>
+    </section>
+  </section>
+
+  <section class="stage" aria-label="The debate">
+    <div class="band">
+      <div class="now" id="now">
+        <h2>Right now</h2>
+        <p id="now-text">Press <b>Start live analysis</b>. Every speaker, argument and check is worked out live from the audio.</p>
+      </div>
+      <div class="question" id="question" hidden>
+        <h2 id="q-text"></h2>
+        <div class="sides" id="sides">
+          <div class="side for"><span class="side-label">For</span><span class="faces" data-pos="for"></span></div>
+          <div class="side against"><span class="side-label">Against</span><span class="faces" data-pos="against"></span></div>
+        </div>
+        <p class="q-note" id="q-note">Read live from what each speaker says. Not a vote count.</p>
+        <div class="result" id="result" hidden></div>
+      </div>
+    </div>
+
+    <div class="floor">
+      <div class="floor-head">
+        <span class="bench">Government benches</span>
+        <span class="tally" id="tally"></span>
+        <span class="bench opp">Opposition benches</span>
+      </div>
+      <div class="floor-scroll" id="floor-scroll">
+        <div class="floor-grid" id="floor">
+          <svg class="links" id="links" aria-hidden="true"></svg>
+          <div class="row live-row" id="live-row" hidden></div>
+        </div>
+        <p class="empty floor-empty" id="floor-empty">Each speech lands here when the speaker finishes: who they answered, what they argued, and what the sources say.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

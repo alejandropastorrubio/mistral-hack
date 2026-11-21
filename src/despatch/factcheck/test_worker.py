@@ -1,0 +1,199 @@
+import asyncio
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import httpx
+from mistralai import agents
+
+from despatch.factcheck.worker import Source, Verdict, deep_search, fetch_cached, fetch_source, guard_verdict, investigate, process, run_editor, run_fast_editor, search_results, trusted_url
+from despatch.factcheck.retrieval import gov_search, parliament_votes, query_terms, relevant_excerpt
+from despatch.factcheck.prechecked import fingerprint, load_prechecked
+
+
+class Response:
+    def model_dump(self, **kwargs):
+        return {"outputs": [{"type": "tool.execution", "name": "web_search", "info": {"result": json.dumps({"a": {"url": "https://www.gov.uk/example", "title": "Official"}, "b": {"url": "https://gov.uk.evil.test/", "title": "Fake"}})}}]}
+
+
+class GuardTests(unittest.TestCase):
+    def test_prechecked_requires_review_evidence_and_exact_claim(self):
+        claim = {"type": "claim", "id": "c_1", "session": "s", "argument": "Original", "checkable": True}
+        check = {"type": "check", "claim_id": "c_1", "session": "s", "status": "supported", "summary": "Supported", "sources": [{"label": "Official", "url": "https://www.gov.uk/example"}]}
+        record = {"reviewed": True, "claim": claim, "check": check}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "checks.jsonl"
+            path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            loaded = load_prechecked(str(path))
+            self.assertIn(fingerprint(claim), loaded)
+            self.assertNotIn(fingerprint({**claim, "argument": "Changed"}), loaded)
+            record["check"]["sources"] = []
+            path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            self.assertEqual(load_prechecked(str(path)), {})
+            record["reviewed"] = False
+            path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            self.assertEqual(load_prechecked(str(path)), {})
+
+    def test_duplicate_prechecked_claim_is_never_reused(self):
+        claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True}
+        check = {"type": "check", "claim_id": "c_1", "session": "s", "status": "unverified", "summary": "Pending", "sources": []}
+        record = {"reviewed": True, "claim": claim, "check": check}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "checks.jsonl"
+            path.write_text((json.dumps(record) + "\n") * 2, encoding="utf-8")
+            self.assertEqual(load_prechecked(str(path)), {})
+
+    def test_excerpt_selects_matching_passage(self):
+        passage = "The official amount was 180 billion pounds for working age welfare."
+        text = ("irrelevant text " * 500) + passage + ("unrelated content " * 500)
+        excerpt = relevant_excerpt(text, {"argument": "working age welfare cost 180 billion"})
+        self.assertIn(passage, excerpt)
+        self.assertLess(len(excerpt), len(text))
+
+    def test_context_terms_are_only_search_hints(self):
+        terms = query_terms({"argument": "A report was published", "context": [{"kind": "report", "term": "Milburn report", "explanation": "not evidence"}]})
+        self.assertIn("Milburn report", terms)
+        self.assertNotIn("not evidence", terms)
+
+    def test_domain_restrictions(self):
+        self.assertTrue(trusted_url("https://www.gov.uk/example"))
+        for url in ("http://gov.uk/", "https://gov.uk.evil.test/", "https://gov.uk@evil.test/", "https://gov.uk:8000/"):
+            self.assertFalse(trusted_url(url))
+
+    def test_search_uses_tool_results_only(self):
+        self.assertEqual(search_results(Response()), [{"url": "https://www.gov.uk/example", "label": "Official"}])
+
+    def test_verdict_requires_fetched_url(self):
+        verdict = Verdict(status="supported", summary="Yes", sources=[Source(label="Fake", url="https://gov.uk/missing", quote="Evidence explicitly confirms the figure")])
+        self.assertEqual(guard_verdict(verdict, []).status, "unverified")
+        evidence = [{"url": "https://gov.uk/missing", "label": "Official", "text": "Evidence explicitly confirms the figure"}]
+        self.assertEqual(guard_verdict(verdict, evidence).sources[0].label, "Official")
+        verdict.sources[0].quote = "A fabricated quotation with no match"
+        self.assertEqual(guard_verdict(verdict, evidence).status, "unverified")
+
+
+class AsyncTests(unittest.IsolatedAsyncioTestCase):
+    async def test_quick_decisive_claim_is_only_context_before_deep_review(self):
+        source = {"url": "https://gov.uk/quick", "label": "Official", "text": "Evidence explicitly confirms the figure"}
+        proposed = Verdict(status="supported", summary="Proposed", sources=[Source(url=source["url"], label=source["label"], quote=source["text"])])
+        with patch("despatch.factcheck.worker.gov_search", new_callable=AsyncMock, return_value=[source]), patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock, return_value=source), patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=proposed):
+            result = await investigate(None, None, {"id": "c_1"}, None, retriever="official")
+        self.assertEqual(result.status, "context")
+        self.assertIn("full review", result.summary)
+
+    async def test_deep_search_survives_one_failed_angle(self):
+        mistral = MagicMock()
+        mistral.beta.conversations.start_async = AsyncMock(side_effect=[Response(), RuntimeError("unavailable"), Response()])
+        result = await deep_search(mistral, {"argument": "test"})
+        self.assertEqual(len(result), 1)
+        self.assertEqual(mistral.beta.conversations.start_async.await_count, 3)
+
+    async def test_fetch_cache_deduplicates_concurrent_requests(self):
+        candidate = {"url": "https://www.gov.uk/a-cache-test", "label": "Official"}
+        source = {**candidate, "text": "Source text"}
+        async def slow_fetch(client, item):
+            await asyncio.sleep(0.01)
+            return source
+        with patch.dict("despatch.factcheck.worker.source_cache", {}, clear=True), patch.dict("despatch.factcheck.worker.source_inflight", {}, clear=True), patch("despatch.factcheck.worker.fetch_source", new_callable=AsyncMock, side_effect=slow_fetch) as fetch:
+            first, second = await asyncio.gather(fetch_cached(None, candidate), fetch_cached(None, candidate))
+            third = await fetch_cached(None, candidate)
+        self.assertEqual(first, second)
+        self.assertEqual(second, third)
+        self.assertEqual(fetch.await_count, 1)
+
+    async def test_fast_editor_validates_json_output(self):
+        mistral = MagicMock()
+        mistral.chat.complete_async = AsyncMock(return_value=MagicMock(choices=[MagicMock(message=MagicMock(content='{"status":"unverified","summary":"Insufficient evidence","sources":[]}'))]))
+        result = await run_fast_editor(mistral, "test")
+        self.assertEqual(result.status, "unverified")
+        self.assertEqual(mistral.chat.complete_async.await_args.kwargs["max_tokens"], 500)
+
+    async def test_running_agent_is_cancelled_not_treated_as_a_verdict(self):
+        agent = MagicMock()
+        agent.run = AsyncMock(return_value=agents.Running(session_id="session", turn_id="turn", cursor="cursor", text=None))
+        agent.session.return_value.cancel = AsyncMock()
+        with self.assertRaises(TimeoutError):
+            await run_editor(agent, "test", 1)
+        agent.session.return_value.cancel.assert_awaited_once()
+
+    async def test_gov_search_excludes_future_and_non_government_results(self):
+        payload = {"results": [
+            {"link": "/government/news/old", "title": "Old", "public_timestamp": "2026-11-17T00:00:00Z"},
+            {"link": "/government/news/future", "title": "Future", "public_timestamp": "2026-11-19T00:00:00Z"},
+            {"link": "//evil.test/", "title": "Bad", "public_timestamp": "2026-11-17T00:00:00Z"},
+        ]}
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+        async with httpx.AsyncClient(transport=transport) as client:
+            result = await gov_search(client, {"topic": "welfare", "argument": "welfare spending", "session": "2026-11-18-pmqs"})
+        self.assertEqual([entry["url"] for entry in result], ["https://www.gov.uk/government/news/old"])
+
+    async def test_vote_lookup_never_assumes_speaker_is_target(self):
+        client = AsyncMock()
+        result = await parliament_votes(client, {"argument": "Opposition voted against welfare", "quote": "she voted against it", "member_id": 1427})
+        self.assertIsNone(result)
+        client.get.assert_not_awaited()
+
+    async def test_vote_lookup_requires_matching_member_and_date(self):
+        records = [{"MemberId": 4597, "MemberVotedAye": False, "MemberVotedNo": True, "PublishedDivision": {"DivisionId": 1, "Date": "2026-11-11T15:59:00", "Title": "Welfare amendment"}}]
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, json=records))
+        async with httpx.AsyncClient(transport=transport) as client:
+            source = await parliament_votes(client, {"argument": "I voted against welfare", "quote": "I voted against it", "member_id": 4597, "topic": "welfare", "session": "2026-11-18-pmqs"})
+        self.assertIn('"MemberVotedNo": true', source["text"])
+        self.assertTrue(trusted_url(source["url"]))
+
+    async def test_decisive_verdict_is_independently_reviewed(self):
+        source = {"url": "https://gov.uk/example", "label": "Official", "text": "Evidence explicitly confirms the figure"}
+        proposed = Verdict(status="supported", summary="Yes", sources=[Source(**{key: source[key] for key in ("url", "label")}, quote=source["text"])])
+        reviewed = Verdict(status="unverified", summary="Insufficient evidence")
+        reviewer = MagicMock()
+        reviewer.run = AsyncMock(return_value=MagicMock(output=reviewed))
+        with patch("despatch.factcheck.worker.deep_search", new_callable=AsyncMock, return_value=[source]), patch("despatch.factcheck.worker.fetch_source", new_callable=AsyncMock, return_value=source), patch("despatch.factcheck.worker.run_deep_editor", new_callable=AsyncMock, return_value=proposed), patch("despatch.factcheck.worker.agents.Agent", return_value=reviewer):
+            result = await investigate(None, None, {"id": "c_1"}, None, retriever="web")
+        self.assertEqual(result.status, "unverified")
+        reviewer.run.assert_awaited_once()
+
+    async def test_redirect_cannot_escape_trusted_domains(self):
+        transport = httpx.MockTransport(lambda request: httpx.Response(302, headers={"location": "https://evil.test/"}))
+        async with httpx.AsyncClient(transport=transport) as client:
+            self.assertIsNone(await fetch_source(client, {"url": "https://gov.uk/start", "label": "Test"}))
+
+    async def test_noncheckable_is_ignored(self):
+        with patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish:
+            await process(None, None, {"checkable": False}, None)
+            publish.assert_not_awaited()
+
+    async def test_prechecked_hit_skips_live_research(self):
+        claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True}
+        ready = {"status": "unverified", "summary": "Precomputed, marked as human-reviewed: insufficient evidence", "sources": []}
+        with patch.dict("despatch.factcheck.worker.prechecked", {fingerprint(claim): ready}, clear=True), patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock) as investigate_mock:
+            await process(None, None, claim, None)
+        self.assertEqual(publish.await_count, 2)
+        investigate_mock.assert_not_awaited()
+
+    async def test_initial_and_final_event(self):
+        claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True, "t_audio": 1}
+        response = httpx.Response(200, json={"turns": []}, request=httpx.Request("GET", "http://test/state"))
+        client = AsyncMock()
+        client.get.return_value = response
+        with patch("despatch.factcheck.worker.DEEP_FALLBACK", False), patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock, return_value=Verdict(status="context", summary="Context")):
+            await process(client, None, claim, __import__("asyncio").Semaphore(1))
+            self.assertEqual(publish.await_count, 2)
+            self.assertEqual(publish.await_args_list[0].args[1]["status"], "unverified")
+
+    async def test_progressive_official_then_web_checks(self):
+        claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True}
+        response = httpx.Response(200, json={"turns": []}, request=httpx.Request("GET", "http://test/state"))
+        client = AsyncMock()
+        client.get.return_value = response
+        results = [Verdict(status="context", summary="Early context"), Verdict(status="unverified", summary="Final result")]
+        with patch("despatch.factcheck.worker.RETRIEVER", "official"), patch("despatch.factcheck.worker.DEEP_FALLBACK", True), patch("despatch.factcheck.worker.SPECULATIVE_SEARCH", False), patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock, side_effect=results) as investigate_mock:
+            await process(client, None, claim, __import__("asyncio").Semaphore(1))
+        self.assertEqual(publish.await_count, 3)
+        self.assertIn("Further web search in progress.", publish.await_args_list[1].args[1]["summary"])
+        self.assertEqual(investigate_mock.await_args_list[1].kwargs["retriever"], "web")
+
+
+if __name__ == "__main__":
+    unittest.main()
