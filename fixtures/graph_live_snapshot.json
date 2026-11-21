@@ -1,0 +1,200 @@
+{
+ "session": "2026-11-18-pmqs",
+ "nodes": [
+  {
+   "id": "mp:welfare/opposition-welfare-proposals/1427",
+   "kind": "mp",
+   "label": "Andy Burnham",
+   "speaker_id": "speaker:1427",
+   "member_id": 1427,
+   "party": "Labour (Co-op)",
+   "photo": "https://members-api.parliament.uk/api/Members/1427/Thumbnail",
+   "topic_id": "welfare",
+   "subtopic_id": "opposition-welfare-proposals",
+   "parent": "subtopic:welfare/opposition-welfare-proposals",
+   "depth": 2,
+   "bullets": [
+    {
+     "text": "Said the Opposition only asks for cuts and that its proposals would remove funding from hundreds of thousands of disabled children.",
+     "source_claim_ids": [
+      "c_0004"
+     ]
+    }
+   ],
+   "summary_source": "model",
+   "summary_status": "partial",
+   "statement_count": 1,
+   "source_chunk_count": 1,
+   "source_claim_ids": [
+    "c_0004"
+   ],
+   "turn_ids": [
+    "t_0012"
+   ],
+   "t_audio_first": 541.3,
+   "t_audio_last": 541.3,
+   "content_version": "4b09ece25bc0",
+   "audio": {
+    "status": "not_generated",
+    "url": null,
+    "content_version": null
+   }
+  },
+  {
+   "id": "mp:welfare/welfare-spending-cuts/4597",
+   "kind": "mp",
+   "label": "Kemi Badenoch",
+   "speaker_id": "speaker:4597",
+   "member_id": 4597,
+   "party": "Conservative",
+   "photo": "https://members-api.parliament.uk/api/Members/4597/Thumbnail",
+   "topic_id": "welfare",
+   "subtopic_id": "welfare-spending-cuts",
+   "parent": "subtopic:welfare/welfare-spending-cuts",
+   "depth": 2,
+   "bullets": [
+    {
+     "text": "Asked whether the Prime Minister will cut welfare spending in this Parliament.",
+     "source_claim_ids": [
+      "c_0001"
+     ]
+    },
+    {
+     "text": "Stated working-age welfare costs £180bn a year and will rise above £220bn, and that the Government plans no savings for 10 years.",
+     "source_claim_ids": [
+      "c_0003"
+     ]
+    }
+   ],
+   "summary_source": "model",
+   "summary_status": "partial",
+   "statement_count": 2,
+   "source_chunk_count": 2,
+   "source_claim_ids": [
+    "c_0001",
+    "c_0003"
+   ],
+   "turn_ids": [
+    "t_0008",
+    "t_0011"
+   ],
+   "t_audio_first": 400.9,
+   "t_audio_last": 502.4,
+   "content_version": "8a0fbff75884",
+   "audio": {
+    "status": "not_generated",
+    "url": null,
+    "content_version": null
+   }
+  },
+  {
+   "id": "mp:welfare/youth-work-placements/1427",
+   "kind": "mp",
+   "label": "Andy Burnham",
+   "speaker_id": "speaker:1427",
+   "member_id": 1427,
+   "party": "Labour (Co-op)",
+   "photo": "https://members-api.parliament.uk/api/Members/1427/Thumbnail",
+   "topic_id": "welfare",
+   "subtopic_id": "youth-work-placements",
+   "parent": "subtopic:welfare/youth-work-placements",
+   "depth": 2,
+   "bullets": [
+    {
+     "text": "Said the Government will reduce the welfare bill through the Milburn report and a Youth Opportunity Service with 25,000 work placements.",
+     "source_claim_ids": [
+      "c_0002"
+     ]
+    }
+   ],
+   "summary_source": "model",
+   "summary_status": "partial",
+   "statement_count": 1,
+   "source_chunk_count": 1,
+   "source_claim_ids": [
+    "c_0002"
+   ],
+   "turn_ids": [
+    "t_0010"
+   ],
+   "t_audio_first": 439.1,
+   "t_audio_last": 439.1,
+   "content_version": "aeccf4dbfa0d",
+   "audio": {
+    "status": "not_generated",
+    "url": null,
+    "content_version": null
+   }
+  },
+  {
+   "id": "subtopic:welfare/opposition-welfare-proposals",
+   "kind": "subtopic",
+   "label": "Opposition welfare proposals",
+   "topic_id": "welfare",
+   "subtopic_id": "opposition-welfare-proposals",
+   "parent": "topic:welfare",
+   "depth": 1,
+   "grouping": "specific"
+  },
+  {
+   "id": "subtopic:welfare/welfare-spending-cuts",
+   "kind": "subtopic",
+   "label": "Welfare spending cuts",
+   "topic_id": "welfare",
+   "subtopic_id": "welfare-spending-cuts",
+   "parent": "topic:welfare",
+   "depth": 1,
+   "grouping": "specific"
+  },
+  {
+   "id": "subtopic:welfare/youth-work-placements",
+   "kind": "subtopic",
+   "label": "Youth work placements",
+   "topic_id": "welfare",
+   "subtopic_id": "youth-work-placements",
+   "parent": "topic:welfare",
+   "depth": 1,
+   "grouping": "specific"
+  },
+  {
+   "id": "topic:welfare",
+   "kind": "topic",
+   "label": "Welfare",
+   "topic_id": "welfare",
+   "depth": 0,
+   "grouping": "specific"
+  }
+ ],
+ "edges": [
+  {
+   "source": "mp:welfare/opposition-welfare-proposals/1427",
+   "target": "subtopic:welfare/opposition-welfare-proposals",
+   "kind": "spoke_on"
+  },
+  {
+   "source": "mp:welfare/welfare-spending-cuts/4597",
+   "target": "subtopic:welfare/welfare-spending-cuts",
+   "kind": "spoke_on"
+  },
+  {
+   "source": "mp:welfare/youth-work-placements/1427",
+   "target": "subtopic:welfare/youth-work-placements",
+   "kind": "spoke_on"
+  },
+  {
+   "source": "subtopic:welfare/opposition-welfare-proposals",
+   "target": "topic:welfare",
+   "kind": "subtopic_of"
+  },
+  {
+   "source": "subtopic:welfare/welfare-spending-cuts",
+   "target": "topic:welfare",
+   "kind": "subtopic_of"
+  },
+  {
+   "source": "subtopic:welfare/youth-work-placements",
+   "target": "topic:welfare",
+   "kind": "subtopic_of"
+  }
+ ]
+}
