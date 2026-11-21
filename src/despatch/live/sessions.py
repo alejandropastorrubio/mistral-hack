@@ -46,6 +46,7 @@ class SessionConfig:
     imported: bool = False
     mic: bool = False              # our own debate, from the microphone: voices enrolled at the start
     participants: tuple = ()       # ({"name", "side": for|against|neutral}, ...) for mic debates
+    script: tuple = ()             # rehearsed speaking order (names), if any
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
@@ -54,7 +55,7 @@ class SessionConfig:
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "start_at": self.start_at, "imported": self.imported,
                 "available": self.mic or (VIDEO_DIR / self.video).exists(),
-                "mic": self.mic, "participants": [dict(p) for p in self.participants],
+                "mic": self.mic, "participants": [dict(p) for p in self.participants], "script": list(self.script),
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
     def participant(self, name: str) -> dict | None:
@@ -183,6 +184,7 @@ def load_imported() -> dict[str, SessionConfig]:
                 raw[name] = tuple(raw.get(name) or ())
             raw["topics"] = tuple(tuple(t) for t in raw.get("topics") or ())
             raw["participants"] = tuple(raw.get("participants") or ())
+            raw["script"] = tuple(raw.get("script") or ())
             out[raw["id"]] = SessionConfig(**raw)
         except (ValueError, TypeError, KeyError):
             continue

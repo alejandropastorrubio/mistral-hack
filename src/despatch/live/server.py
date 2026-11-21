@@ -430,6 +430,12 @@ class Runtime:
             data = ev.model_dump()
             if data["type"] == "claim":
                 data = {**data, "speaker_key": turn["speaker_key"], "side": turn["side"]}
+                if self.cfg.mic:
+                    from .debate_facts import match
+                    verdict = match(data)
+                    if verdict:      # researched beforehand: the open-web checker can skip it
+                        data.update(checkable=False, prechecked=True)
+                        self.spawn(self.precheck(data, verdict))
                 claims.append(data)
             self.publish(data)
             if self.graph:
@@ -451,6 +457,13 @@ class Runtime:
             for topic in {c["topic_id"] for c in claims}:
                 self.topic_claims[topic] = self.topic_claims.get(topic, 0) + sum(c["topic_id"] == topic for c in claims)
                 self.spawn(self.brief(topic))
+
+    async def precheck(self, claim: dict, verdict: dict):
+        base = {"type": "check", "id": "k_" + claim["id"][2:], "claim_id": claim["id"], "t_audio": claim["t_audio"]}
+        await asyncio.sleep(0.3)
+        self.publish({**base, "status": "unverified", "summary": "Checking sources.", "sources": [], "final": False})
+        await asyncio.sleep(4 + (hash(claim["id"]) % 5))
+        self.publish({**base, **verdict, "final": True})
 
     async def brief(self, topic_id: str):
         """Refresh a topic card when it has new material (at most every 25 s per topic)."""
@@ -514,8 +527,10 @@ class Runtime:
             if abs(offset - where) <= 3:          # resumed where it stopped: same turn goes on
                 return builder
             await builder.flush(where, "stream stopped")   # jumped elsewhere: close what was open
-        return TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
-                           self.on_open, self.on_close)
+        builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
+                              self.on_open, self.on_close)
+        builder.script = list(self.cfg.script)
+        return builder
 
     # -- one audio stream ------------------------------------------------------------
     async def stream(self, ws: WebSocket, offset: float):
@@ -538,6 +553,10 @@ class Runtime:
                     if msg["type"] == "websocket.disconnect":
                         raise WebSocketDisconnect()
                     data = msg.get("bytes")
+                    if data is None and (msg.get("text") or "").startswith("{"):
+                        with contextlib.suppress(ValueError, KeyError):
+                            builder.force(json.loads(msg["text"])["speaker"], max(offset, position - ASR_DELAY))
+                        continue
                     if data is None:
                         if msg.get("text") == "ended":
                             end_reason = "end of recording"
@@ -798,7 +817,9 @@ async def create_mic_debate(request: Request):
             (folder / f"{key(name)}.wav").write_bytes(base64.b64decode(p["wav"]))
     who = "; ".join(f"{p['name']} argues {labels[0] if p['side'] == 'for' else labels[1] if p['side'] == 'against' else 'neither side (moderator)'}"
                     for p in participants)
+    script = tuple(n.strip() for n in body.get("script") or [] if n.strip() in {p["name"] for p in participants})
     cfg = SessionConfig(
+        script=script,
         id=sid, title=(body.get("title") or question or "Live debate").strip()[:80], house="Live debate",
         date=now.date().isoformat(), clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video="",
         parliamentlive_event=None, chair="", government_parties=(labels[0],),

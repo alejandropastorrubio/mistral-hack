@@ -16,6 +16,7 @@
     <b id="s-title">Loading</b><span id="s-sub"></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
   </button>
   <span class="business" id="s-business"></span>
+  <button type="button" class="jump" id="jump" hidden></button>
   <ol class="pipe" id="pipe" aria-label="Live pipeline">
     <li data-stage="asr" title="Speech to text (Voxtral Realtime)">Transcript<b></b></li>
     <li data-stage="analysis" title="Time to find the arguments in a speech">Arguments<b></b></li>
@@ -34,8 +35,12 @@
     </div>
 
     <div class="mic" id="mic" hidden>
-      <div class="mic-top"><span class="mic-dot" id="mic-dot"></span><b id="mic-state">Microphone off</b><time id="mic-time">0:00</time></div>
-      <canvas id="mic-wave" width="792" height="150" aria-hidden="true"></canvas>
+      <div class="cam">
+        <video id="cam" autoplay muted playsinline></video>
+        <canvas id="mic-wave" width="792" height="120" aria-hidden="true"></canvas>
+        <div class="cam-top"><span class="mic-dot" id="mic-dot"></span><b id="mic-state">Microphone off</b><time id="mic-time">0:00</time></div>
+        <div class="lower-third" id="lower-third" hidden><b id="lt-name"></b><span id="lt-side"></span></div>
+      </div>
       <div class="mic-people" id="mic-people"></div>
       <div class="mic-actions"><button type="button" class="primary" id="mic-btn">Start the debate</button><button type="button" id="mic-brief" hidden>End and write the briefing</button></div>
       <p class="hint" id="mic-note"></p>
@@ -156,9 +161,10 @@
         <label class="field">Side for <input id="m-for" value="For"></label>
         <label class="field">Side against <input id="m-against" value="Against"></label>
       </div>
-      <p class="hint">Each person says one or two sentences while their voice is recorded (6 seconds), so the system knows who is speaking.</p>
+      <p class="hint">Each person says one or two sentences while their voice is recorded (12 seconds), so the system knows who is speaking.</p>
       <ul class="people" id="m-people"></ul>
-      <div class="finder"><button type="button" id="m-add">Add a participant</button><button type="button" class="primary" id="m-create">Create the debate</button></div>
+      <label class="field">Speaking order, if rehearsed (names separated by commas) <input id="m-script" placeholder="Alonso, Rodrigo, Ale Treni, Bernardo"></label>
+      <div class="finder"><button type="button" id="m-preset">Load the tax debate</button><button type="button" id="m-add">Add a participant</button><button type="button" class="primary" id="m-create">Create the debate</button></div>
       <p class="hint" id="m-status"></p>
     </section>
     <section class="danger">
