@@ -52,10 +52,35 @@ Tema: WELFARE ──┴─ ...
 Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3, así que se puede desarrollar **en paralelo y sin esperar a nadie**: cada uno empieza con los fixtures de `fixtures/`.
 
 ### Hub de eventos (pieza compartida y pequeña; la monta el bloque 4)
-- `POST /events`: cualquier bloque publica un evento (`turn`, `claim`, `check`, `graph.patch`).
+- `POST /events`: cualquier bloque publica un evento (`turn`, `claim`, `claim.retract`, `check`, `graph.patch`) o una lista, que se publica entera y en orden. Cada evento necesita `type` y `session`; el hub lo guarda tal cual, sin añadirle nada.
 - `GET /stream?types=turn,claim`: flujo SSE de eventos, filtrado por tipo.
-- `GET /state`: foto completa de la sesión (turns, claims y grafo), por si el dashboard se recarga.
-- Mientras no exista, cada bloque **lee los JSONL de `fixtures/` y escribe su salida en JSONL**. Conectarse al hub luego es cambiar 2 líneas.
+  - `&session=…` filtra por sesión.
+  - Cada mensaje lleva `id: <seq>`, `event: <type>` y el evento en `data:`.
+  - Con `&since=<seq>` (o la cabecera `Last-Event-ID`) llega primero todo lo publicado desde ese punto, así que se reconecta sin perder nada.
+- `GET /state`: foto completa por sesión, por si el dashboard o un bloque se reinician. Con `?session=…` devuelve una sola:
+  - `turns`: la última pasada de cada turno;
+  - `claims`: los activos, sin los retirados;
+  - `checks`: el último de cada claim;
+  - `graph`: los `graph.patch` ya aplicados;
+  - `seq`: para engancharse al stream con `since=seq` sin huecos.
+- **Ya hay una versión mínima** en `src/despatch/hub/`. Guarda en memoria y, con `--log`, también en un JSONL que recarga al reiniciar. Para ver el directo con los fixtures, cada orden en su terminal:
+  ```bash
+  uv run python -m despatch.hub --log _local/hub/events.jsonl
+  ```
+  ```bash
+  uv run python -m despatch.analysis --hub
+  ```
+  ```bash
+  DESPATCH_HUB_URL=http://127.0.0.1:8000 uv run python -m despatch.graph --hub
+  ```
+  ```bash
+  uv run python scripts/replay_fixture.py fixtures/turns_pmqs_2026-11-18.jsonl --from 380 --to 560
+  ```
+  - `replay_fixture.py` publica cada turno en su `t_end`, como lo haría el bloque 1 en directo. `--speed 4` acelera y `--speed 0` lo manda todo de golpe.
+  - **`http://127.0.0.1:8000/live`** muestra el proceso según ocurre: cada turno, sus claims con el contexto y el grafo del bloque 3. Es una vista de depuración, no el dashboard. `uv run python -m despatch.hub.selftest` comprueba el hub sin red.
+  - Con `--host 0.0.0.0` entran otros portátiles: exportad `DESPATCH_HUB_URL=http://<ip>:8000`.
+  - Para conectar un bloque desde Python: `despatch.hub.HubClient` (`publish`, `stream` y `state`).
+- Sin hub, cada bloque puede seguir **leyendo los JSONL de `fixtures/` y escribiendo su salida en JSONL**.
 
 ---
 
@@ -164,6 +189,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
   4. **Resolver nombres** más allá de los 4 con referencia. El Speaker anuncia a cada diputado ("Tim Farron.") y el orden del día de PMQs se saca de la Oral Questions API. Partido y foto vienen de la Members API.
   5. Segunda pasada (`pass:2`) con `voxtral-small-transcribe-3` sobre el audio de cada turno cerrado.
 - **Hecho cuando:** emite `turn` en vivo del tramo 380–560 s con nombres correctos.
+- **Conectar al hub:** publicar cada turno al cerrarlo con `await HubClient(url).publish(turn)`, con todos los campos de la sección 3 (`type:"turn"` incluido). Una pasada posterior va con el mismo `id`; el bloque 2 decide si re-analiza, re-atribuye o retira.
 - **Mistral:** Voxtral Mini Transcribe Realtime 3, Voxtral Small Transcribe 3 (diarización + *speaker references* + *context bias*).
 
 ### Bloque 2 · Análisis del texto → `claim`
@@ -197,6 +223,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 - **Qué hace:** recibe los `claim`, los **contrasta con fuentes** y lo **plasma todo en pantalla**. También monta el hub de eventos que usa todo el equipo.
 - **Tareas, en este orden:**
   1. **Primero, el hub**, porque es lo que conecta los bloques en directo. FastAPI con `POST /events`, `GET /stream` (SSE) y `GET /state`, más `scripts/replay_fixture.py`, que publica un JSONL en el hub respetando `t_start` para simular el directo con los fixtures.
+     - **Versión mínima hecha** (`src/despatch/hub/`, Starlette, sección 2) para desbloquear el directo. Se puede pasar a FastAPI o ampliar, siempre que los endpoints y el formato de SSE y `/state` sigan igual.
   2. **Fact-checker** (`src/despatch/factcheck/`): por cada claim con `checkable:true`, un agente con subagentes:
      - historial: `uk-parliament-mcp` con votaciones y Hansard anterior ("dijo X, votó Y");
      - datos: `web_search` contra ONS, OBR, IFS o gov.uk;
