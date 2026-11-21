@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
@@ -32,8 +34,20 @@ def q(value: str) -> str:
 
 
 def slug(text: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return s or "untitled"
+    """ASCII slug. Accents are folded ("Santé" -> "sante"); a label with no ASCII letters
+    gets a stable hash-based key instead of colliding with every other such label."""
+    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    s = re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
+    if s:
+        return s
+    raw = " ".join(text.lower().split())
+    return f"u-{fingerprint(raw)[:10]}" if raw else "untitled"
+
+
+def redact(message: str) -> str:
+    """Remove the API key from a log line if an error message ever echoes it."""
+    key = os.getenv("MISTRAL_API_KEY") or ""
+    return message.replace(key, "***") if len(key) >= 8 else message
 
 
 def fingerprint(value) -> str:

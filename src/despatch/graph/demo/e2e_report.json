@@ -1,0 +1,606 @@
+{
+  "provider": "scripted",
+  "note": "scripted extractor: semantic checks show plumbing only; real-model verification pending",
+  "plumbing": {
+    "01 chair procedure creates no card": "pass",
+    "06 quoting the Minister creates no extra participant": "pass",
+    "08/09 same unstable label, separate people": "pass",
+    "10 identity fix moves only item 8 to Dana": "pass",
+    "11 quoted instructions create no relation edge": "pass",
+    "12 correction removes obsolete classroom content from item 4": "pass",
+    "13 transport duplicates change nothing": "pass",
+    "13 repeated speech at another id stays a distinct source": "pass",
+    "every bullet cites only its own card's sources": "pass",
+    "replaying all patches reproduces the snapshot": "pass",
+    "only topic/subtopic/mp nodes": "pass",
+    "no pending work after the run": "pass"
+  },
+  "semantic": {
+    "02 Alice: housing funding and construction skills": "pending (needs a real model)",
+    "03 Bob reuses the training subject and keeps rents separate": "pending (needs a real model)",
+    "04 Alice: health and education separable": "pending (needs a real model)",
+    "05 Cara reuses the health subject with her own card": "pending (needs a real model)",
+    "07 follow-up routed by context, not Alice's earlier topic": "pending (needs a real model)",
+    "12 health content survives the correction": "pending (needs a real model)",
+    "11 school-funding content kept": "pending (needs a real model)"
+  },
+  "counts": {
+    "events": 15,
+    "patches": 12,
+    "cards": 10,
+    "contributions": 13,
+    "stats": {
+      "accepted_versions": 13,
+      "model_extractions": 11,
+      "reattributed_chunks": 1,
+      "duplicate_events": 2
+    }
+  },
+  "trace": [
+    {
+      "chunk_id": "e2e_t02",
+      "chunk_version": "7b2a40de0b8f",
+      "evidence": "The housing programme needs a clear funding plan",
+      "evidence_spans": [
+        [
+          0,
+          48
+        ]
+      ],
+      "contribution_id": "e2e_t02@7b2a40de0b8f#0",
+      "point": "Said the housing programme needs a clear funding plan.",
+      "topic_id": "housing",
+      "subtopic_id": "programme-funding",
+      "speaker_id": "speaker:9001",
+      "mp_node_id": "mp:housing/programme-funding/9001",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        1,
+        6
+      ],
+      "context_chunk_ids": [
+        "e2e_t01"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t02",
+      "chunk_version": "7b2a40de0b8f",
+      "evidence": "We also need more construction apprenticeships",
+      "evidence_spans": [
+        [
+          50,
+          96
+        ]
+      ],
+      "contribution_id": "e2e_t02@7b2a40de0b8f#1",
+      "point": "Said more construction apprenticeships are needed.",
+      "topic_id": "housing",
+      "subtopic_id": "construction-skills",
+      "speaker_id": "speaker:9001",
+      "mp_node_id": "mp:housing/construction-skills/9001",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        1
+      ],
+      "context_chunk_ids": [
+        "e2e_t01"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t03",
+      "chunk_version": "1e80feaf6e37",
+      "evidence": "how much goes to construction training",
+      "evidence_spans": [
+        [
+          27,
+          65
+        ]
+      ],
+      "contribution_id": "e2e_t03@1e80feaf6e37#0",
+      "point": "Asked how much of the housing programme goes to construction training.",
+      "topic_id": "housing",
+      "subtopic_id": "construction-skills",
+      "speaker_id": "speaker:9002",
+      "mp_node_id": "mp:housing/construction-skills/9002",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        2
+      ],
+      "context_chunk_ids": [
+        "e2e_t01",
+        "e2e_t02"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t03",
+      "chunk_version": "1e80feaf6e37",
+      "evidence": "what happens to rents in the meantime",
+      "evidence_spans": [
+        [
+          71,
+          108
+        ]
+      ],
+      "contribution_id": "e2e_t03@1e80feaf6e37#1",
+      "point": "Asked what happens to rents in the meantime.",
+      "topic_id": "housing",
+      "subtopic_id": "rents-and-affordability",
+      "speaker_id": "speaker:9002",
+      "mp_node_id": "mp:housing/rents-and-affordability/9002",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        2
+      ],
+      "context_chunk_ids": [
+        "e2e_t01",
+        "e2e_t02"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t04",
+      "chunk_version": "f50e13c900e4",
+      "evidence": "GP appointments take too long",
+      "evidence_spans": [
+        [
+          0,
+          29
+        ]
+      ],
+      "contribution_id": "e2e_t04@f50e13c900e4#0",
+      "point": "Said GP appointments take too long.",
+      "topic_id": "health",
+      "subtopic_id": "gp-appointments",
+      "speaker_id": "speaker:9001",
+      "mp_node_id": "mp:health/gp-appointments/9001",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        3,
+        11
+      ],
+      "context_chunk_ids": [
+        "e2e_t02",
+        "e2e_t03"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t04",
+      "chunk_version": "f50e13c900e4",
+      "evidence": "Primary-care waiting times need attention",
+      "evidence_spans": [
+        [
+          31,
+          72
+        ]
+      ],
+      "contribution_id": "e2e_t04@f50e13c900e4#1",
+      "point": "Said primary-care waiting times need attention.",
+      "topic_id": "health",
+      "subtopic_id": "gp-appointments",
+      "speaker_id": "speaker:9001",
+      "mp_node_id": "mp:health/gp-appointments/9001",
+      "bullets": [
+        1
+      ],
+      "patches": [
+        3,
+        11
+      ],
+      "context_chunk_ids": [
+        "e2e_t02",
+        "e2e_t03"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t05",
+      "chunk_version": "9a546ba9301a",
+      "evidence": "Health services need more primary-care appointments",
+      "evidence_spans": [
+        [
+          0,
+          51
+        ]
+      ],
+      "contribution_id": "e2e_t05@9a546ba9301a#0",
+      "point": "Said health services need more primary-care appointments.",
+      "topic_id": "health",
+      "subtopic_id": "gp-appointments",
+      "speaker_id": "speaker:9003",
+      "mp_node_id": "mp:health/gp-appointments/9003",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        4,
+        12
+      ],
+      "context_chunk_ids": [
+        "e2e_t03",
+        "e2e_t04"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t06",
+      "chunk_version": "d5da5b08582a",
+      "evidence": "I asked when the housing funding plan will be published",
+      "evidence_spans": [
+        [
+          50,
+          105
+        ]
+      ],
+      "contribution_id": "e2e_t06@d5da5b08582a#0",
+      "point": "Quoted the Minister as saying 100,000 homes would be built and asked when the housing funding plan will be published.",
+      "topic_id": "housing",
+      "subtopic_id": "programme-funding",
+      "speaker_id": "speaker:9002",
+      "mp_node_id": "mp:housing/programme-funding/9002",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        5
+      ],
+      "context_chunk_ids": [
+        "e2e_t04",
+        "e2e_t05"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t07",
+      "chunk_version": "b7096071e741",
+      "evidence": "Can the Minister explain how that will be funded",
+      "evidence_spans": [
+        [
+          0,
+          48
+        ]
+      ],
+      "contribution_id": "e2e_t07@b7096071e741#0",
+      "point": "Asked the Minister to explain how that will be funded.",
+      "topic_id": "housing",
+      "subtopic_id": "programme-funding",
+      "speaker_id": "speaker:9001",
+      "mp_node_id": "mp:housing/programme-funding/9001",
+      "bullets": [
+        1
+      ],
+      "patches": [
+        1,
+        6
+      ],
+      "context_chunk_ids": [
+        "e2e_t05",
+        "e2e_t06"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t08",
+      "chunk_version": "0503745c7455",
+      "evidence": "The housing programme must include accessible homes",
+      "evidence_spans": [
+        [
+          0,
+          51
+        ]
+      ],
+      "contribution_id": "e2e_t08@0503745c7455#0",
+      "point": "Said the housing programme must include accessible homes.",
+      "topic_id": "housing",
+      "subtopic_id": "accessible-homes",
+      "speaker_id": "speaker:9004",
+      "mp_node_id": "mp:housing/accessible-homes/9004",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        9
+      ],
+      "context_chunk_ids": [
+        "e2e_t06",
+        "e2e_t07"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t09",
+      "chunk_version": "9be7bed3462e",
+      "evidence": "Rural rail services need a reliable timetable",
+      "evidence_spans": [
+        [
+          0,
+          45
+        ]
+      ],
+      "contribution_id": "e2e_t09@9be7bed3462e#0",
+      "point": "Said rural rail services need a reliable timetable.",
+      "topic_id": "transport",
+      "subtopic_id": "rural-rail",
+      "speaker_id": "speaker:unknown-turn-e2e_t09",
+      "mp_node_id": "mp:transport/rural-rail/unknown-turn-e2e_t09",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        8
+      ],
+      "context_chunk_ids": [
+        "e2e_t07",
+        "e2e_t08"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t11",
+      "chunk_version": "7fef9fd05da7",
+      "evidence": "My question concerns funding for local schools",
+      "evidence_spans": [
+        [
+          73,
+          119
+        ]
+      ],
+      "contribution_id": "e2e_t11@7fef9fd05da7#0",
+      "point": "Asked about funding for local schools.",
+      "topic_id": "education",
+      "subtopic_id": "school-funding",
+      "speaker_id": "speaker:9001",
+      "mp_node_id": "mp:education/school-funding/9001",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        10
+      ],
+      "context_chunk_ids": [
+        "e2e_t08",
+        "e2e_t09"
+      ]
+    },
+    {
+      "chunk_id": "e2e_t13",
+      "chunk_version": "9a546ba9301a",
+      "evidence": "Health services need more primary-care appointments",
+      "evidence_spans": [
+        [
+          0,
+          51
+        ]
+      ],
+      "contribution_id": "e2e_t13@9a546ba9301a#0",
+      "point": "Said health services need more primary-care appointments.",
+      "topic_id": "health",
+      "subtopic_id": "gp-appointments",
+      "speaker_id": "speaker:9003",
+      "mp_node_id": "mp:health/gp-appointments/9003",
+      "bullets": [
+        0
+      ],
+      "patches": [
+        4,
+        12
+      ],
+      "context_chunk_ids": [
+        "e2e_t09",
+        "e2e_t11"
+      ]
+    }
+  ],
+  "cards": {
+    "mp:education/school-funding/9001": {
+      "label": "Alice Example (synthetic)",
+      "bullets": [
+        "Asked about funding for local schools."
+      ],
+      "turn_ids": [
+        "e2e_t11"
+      ]
+    },
+    "mp:health/gp-appointments/9001": {
+      "label": "Alice Example (synthetic)",
+      "bullets": [
+        "Said GP appointments take too long.",
+        "Said primary-care waiting times need attention."
+      ],
+      "turn_ids": [
+        "e2e_t04"
+      ]
+    },
+    "mp:health/gp-appointments/9003": {
+      "label": "Cara Example (synthetic)",
+      "bullets": [
+        "Said health services need more primary-care appointments."
+      ],
+      "turn_ids": [
+        "e2e_t05",
+        "e2e_t13"
+      ]
+    },
+    "mp:housing/accessible-homes/9004": {
+      "label": "Dana Example (synthetic)",
+      "bullets": [
+        "Said the housing programme must include accessible homes."
+      ],
+      "turn_ids": [
+        "e2e_t08"
+      ]
+    },
+    "mp:housing/construction-skills/9001": {
+      "label": "Alice Example (synthetic)",
+      "bullets": [
+        "Said more construction apprenticeships are needed."
+      ],
+      "turn_ids": [
+        "e2e_t02"
+      ]
+    },
+    "mp:housing/construction-skills/9002": {
+      "label": "Bob Example (synthetic)",
+      "bullets": [
+        "Asked how much of the housing programme goes to construction training."
+      ],
+      "turn_ids": [
+        "e2e_t03"
+      ]
+    },
+    "mp:housing/programme-funding/9001": {
+      "label": "Alice Example (synthetic)",
+      "bullets": [
+        "Said the housing programme needs a clear funding plan.",
+        "Asked the Minister to explain how that will be funded."
+      ],
+      "turn_ids": [
+        "e2e_t02",
+        "e2e_t07"
+      ]
+    },
+    "mp:housing/programme-funding/9002": {
+      "label": "Bob Example (synthetic)",
+      "bullets": [
+        "Quoted the Minister as saying 100,000 homes would be built and asked when the housing funding plan will be published."
+      ],
+      "turn_ids": [
+        "e2e_t06"
+      ]
+    },
+    "mp:housing/rents-and-affordability/9002": {
+      "label": "Bob Example (synthetic)",
+      "bullets": [
+        "Asked what happens to rents in the meantime."
+      ],
+      "turn_ids": [
+        "e2e_t03"
+      ]
+    },
+    "mp:transport/rural-rail/unknown-turn-e2e_t09": {
+      "label": "Unknown speaker",
+      "bullets": [
+        "Said rural rail services need a reliable timetable."
+      ],
+      "turn_ids": [
+        "e2e_t09"
+      ]
+    }
+  },
+  "diagnostics": {
+    "e2e_t01": {
+      "version": "13d2a58432ad",
+      "pass": 1,
+      "source": "skipped: procedural: chair",
+      "contributions": [],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t02": {
+      "version": "7b2a40de0b8f",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t02@7b2a40de0b8f#0",
+        "e2e_t02@7b2a40de0b8f#1"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t03": {
+      "version": "1e80feaf6e37",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t03@1e80feaf6e37#0",
+        "e2e_t03@1e80feaf6e37#1"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t04": {
+      "version": "f50e13c900e4",
+      "pass": 2,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t04@f50e13c900e4#0",
+        "e2e_t04@f50e13c900e4#1"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t05": {
+      "version": "9a546ba9301a",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t05@9a546ba9301a#0"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t06": {
+      "version": "d5da5b08582a",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t06@d5da5b08582a#0"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t07": {
+      "version": "b7096071e741",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t07@b7096071e741#0"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t08": {
+      "version": "0503745c7455",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t08@0503745c7455#0"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t09": {
+      "version": "9be7bed3462e",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t09@9be7bed3462e#0"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t11": {
+      "version": "7fef9fd05da7",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t11@7fef9fd05da7#0"
+      ],
+      "dropped": [],
+      "unassigned": []
+    },
+    "e2e_t13": {
+      "version": "9a546ba9301a",
+      "pass": 1,
+      "source": "scripted",
+      "contributions": [
+        "e2e_t13@9a546ba9301a#0"
+      ],
+      "dropped": [],
+      "unassigned": []
+    }
+  },
+  "log": []
+}

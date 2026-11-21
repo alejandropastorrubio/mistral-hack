@@ -1,18 +1,41 @@
 """Session taxonomy: the application, not the model, owns topic and subtopic IDs.
 
-A proposal names an existing ID or a new label. New labels are cleaned, checked,
-matched against existing labels (so a paraphrase reuses a category) and capped;
-the canonical key is always the slug of the first accepted label.
+Policy
+- A proposal names an existing ID or a new label. Existing IDs are only trusted
+  if they exist (subtopic IDs only within the chosen topic: one parent, no cycles).
+- New labels are cleaned and rejected if they are catch-alls ("Government policy"),
+  name a party/person/position, or fail the neutrality heuristic. A missing or
+  rejected topic goes to the honest holding group "Unsorted speech" (unclassified),
+  never to a substantive category.
+- A new label matching an existing label or alias (slug or word overlap within the
+  same parent) reuses that entry and is recorded as an alias.
+- Caps: beyond `max_topics` new subjects go to "Other topics"; beyond `max_subtopics`
+  per topic to "Other discussion". Caps never drop source content.
+- Canonical key = slug of the first accepted label. Keys never change and are
+  never deleted, so a later relabel cannot move IDs.
+- Commits are synchronous (no await), so concurrent extraction results are
+  reconciled against the current registry, not against their stale snapshot.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .models import looks_neutral, slug
 from .summarizers import GENERAL_LABEL, OTHER_LABEL
 
+UNSORTED_LABEL = "Unsorted speech"
 OTHER_TOPICS_LABEL = "Other topics"
+UNSORTED, OTHER_TOPICS = slug(UNSORTED_LABEL), slug(OTHER_TOPICS_LABEL)
+GENERAL, OTHER_SUB = slug(GENERAL_LABEL), slug(OTHER_LABEL)
 _STOP = {"and", "or", "of", "the", "a", "an", "on", "for", "in", "to", "with", "about"}
+_BROAD = {"government policy", "government", "policy", "politics", "general", "general discussion",
+          "other", "misc", "miscellaneous", "various", "debate", "questions", "pmqs",
+          "prime minister's questions", "prime ministers questions", "parliament", "house of commons"}
+_PARTY = re.compile(r"\b(labour|conservatives?|tory|tories|lib ?dems?|liberal democrats?|snp|reform|"
+                    r"greens?|plaid|dup|sinn f[eé]in|opposition|independents?)\b", re.IGNORECASE)
+_TITLES = {"mr", "mrs", "ms", "miss", "dr", "sir", "dame", "lord", "lady", "rt", "hon", "the",
+           "unknown", "speaker", "madam", "deputy", "minister", "prime", "secretary"}
 
 
 def _tokens(label: str) -> set[str]:
@@ -24,11 +47,9 @@ def _similar(a: str, b: str) -> bool:
     return bool(ta and tb) and (ta == tb or len(ta & tb) / len(ta | tb) >= 0.6)
 
 
-def _clean(label: str | None, max_words: int) -> str | None:
-    label = " ".join((label or "").split()).strip(" .:;-")
-    if not label or len(label) > 60 or len(label.split()) > max_words or not looks_neutral(label):
-        return None
-    return label[0].upper() + label[1:]
+def name_tokens(*names: str | None) -> set[str]:
+    """Words of the speaker's name that must not appear in a category label."""
+    return {w for n in names if n for w in slug(n).split("-") if len(w) >= 3 and w not in _TITLES}
 
 
 @dataclass
@@ -36,42 +57,86 @@ class Taxonomy:
     max_topics: int = 12
     max_subtopics: int = 8
     topics: dict[str, str] = field(default_factory=dict)                    # key -> label
-    subtopics: dict[str, dict[str, str]] = field(default_factory=dict)      # topic key -> {key: label}
+    subtopics: dict[str, dict[str, str]] = field(default_factory=dict)      # topic -> {key: label}
+    aliases: dict[tuple[str, str], str] = field(default_factory=dict)       # (topic or "", alias slug) -> key
+    examples: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (topic, sub) -> evidence
 
-    def as_payload(self) -> list[dict]:
-        return [{"id": t, "label": label,
-                 "subtopics": [{"id": k, "label": v} for k, v in sorted(self.subtopics.get(t, {}).items())]}
-                for t, label in sorted(self.topics.items())]
+    # ------------------------------------------------------------------ for the model
 
-    def topic(self, topic_id: str | None, new_label: str | None) -> tuple[str, str]:
+    def as_payload(self, in_use: set[tuple[str, str]] | None = None) -> list[dict]:
+        """Candidate categories with representative excerpts (only those with active content)."""
+        out = []
+        for t, label in sorted(self.topics.items()):
+            subs = [{"id": k, "label": v, "examples": self.examples.get((t, k), [])[:2]}
+                    for k, v in sorted(self.subtopics.get(t, {}).items())
+                    if in_use is None or (t, k) in in_use]
+            if subs:
+                out.append({"id": t, "label": label, "subtopics": subs})
+        return out
+
+    def note_example(self, topic: str, sub: str, evidence: str) -> None:
+        ex = self.examples.setdefault((topic, sub), [])
+        if evidence not in ex and len(ex) < 2:
+            ex.append(evidence[:200])
+
+    # ------------------------------------------------------------------ reconciliation
+
+    def _clean(self, label: str | None, max_words: int, forbidden: set[str]) -> str | None:
+        label = " ".join((label or "").split()).strip(" .:;-")
+        if not label or len(label) > 60 or len(label.split()) > max_words:
+            return None
+        if label.lower() in _BROAD or _PARTY.search(label) or not looks_neutral(label):
+            return None
+        if forbidden & set(slug(label).split("-")):
+            return None  # names the speaker: labels describe subject matter, not people
+        return label[0].upper() + label[1:]
+
+    def topic(self, topic_id: str | None, new_label: str | None,
+              forbidden: set[str] = frozenset()) -> tuple[str, str]:
         if topic_id and topic_id in self.topics:
             return topic_id, self.topics[topic_id]
-        # An unknown ID is not a label: without a valid new label it goes to "Other topics".
-        label = _clean(new_label, 4) or OTHER_TOPICS_LABEL
+        label = self._clean(new_label, 4, forbidden)
+        if label is None:  # missing, unknown ID only, catch-all or not neutral
+            self.topics.setdefault(UNSORTED, UNSORTED_LABEL)
+            return UNSORTED, UNSORTED_LABEL
         key = slug(label)
         if key in self.topics:
             return key, self.topics[key]
+        if ("", key) in self.aliases:
+            k = self.aliases[("", key)]
+            return k, self.topics[k]
         for k, existing in sorted(self.topics.items()):
-            if _similar(label, existing):
+            if k not in (UNSORTED, OTHER_TOPICS) and _similar(label, existing):
+                self.aliases[("", key)] = k
                 return k, existing
-        if len([k for k in self.topics if k != slug(OTHER_TOPICS_LABEL)]) >= self.max_topics:
-            label, key = OTHER_TOPICS_LABEL, slug(OTHER_TOPICS_LABEL)
-        self.topics.setdefault(key, label)
-        return key, self.topics[key]
+        substantive = [k for k in self.topics if k not in (UNSORTED, OTHER_TOPICS)]
+        if len(substantive) >= self.max_topics:
+            self.topics.setdefault(OTHER_TOPICS, OTHER_TOPICS_LABEL)
+            return OTHER_TOPICS, OTHER_TOPICS_LABEL
+        self.topics[key] = label
+        return key, label
 
-    def subtopic(self, topic_key: str, sub_id: str | None, new_label: str | None) -> tuple[str, str]:
+    def subtopic(self, topic_key: str, sub_id: str | None, new_label: str | None,
+                 forbidden: set[str] = frozenset()) -> tuple[str, str]:
         subs = self.subtopics.setdefault(topic_key, {})
-        if sub_id and sub_id in subs:
+        if sub_id and sub_id in subs:   # only IDs under this parent are valid
             return sub_id, subs[sub_id]
-        label = _clean(new_label, 8) or GENERAL_LABEL
+        label = self._clean(new_label, 8, forbidden)
+        if label is None or topic_key == UNSORTED:
+            subs.setdefault(GENERAL, GENERAL_LABEL)
+            return GENERAL, subs[GENERAL]
         key = slug(label)
         if key in subs:
             return key, subs[key]
+        if (topic_key, key) in self.aliases:
+            k = self.aliases[(topic_key, key)]
+            return k, subs[k]
         for k, existing in sorted(subs.items()):
-            if _similar(label, existing):
+            if k not in (GENERAL, OTHER_SUB) and _similar(label, existing):
+                self.aliases[(topic_key, key)] = k
                 return k, existing
-        fixed = {slug(GENERAL_LABEL), slug(OTHER_LABEL)}
-        if key not in fixed and len([k for k in subs if k not in fixed]) >= self.max_subtopics:
-            label, key = OTHER_LABEL, slug(OTHER_LABEL)
-        subs.setdefault(key, label)
-        return key, subs[key]
+        if len([k for k in subs if k not in (GENERAL, OTHER_SUB)]) >= self.max_subtopics:
+            subs.setdefault(OTHER_SUB, OTHER_LABEL)
+            return OTHER_SUB, subs[OTHER_SUB]
+        subs[key] = label
+        return key, label
