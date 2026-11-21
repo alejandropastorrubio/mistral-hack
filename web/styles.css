@@ -319,6 +319,7 @@ button { cursor: pointer; }
 .sittings span, .events span { font-size: 14px; color: var(--muted); }
 .finder { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .finder button { border: 1px solid var(--line-2); background: var(--sunk); border-radius: 6px; padding: 6px 12px; font-weight: 600; font-size: 14.5px; }
+.finder button.primary { border-color: var(--ink); background: var(--ink); color: #fff; margin-top: 0; }
 .finder input { border: 1px solid var(--line-2); border-radius: 6px; padding: 5px 8px; font-size: 14.5px; }
 .or { color: var(--muted); font-size: 14.5px; }
 .agenda { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -418,6 +419,7 @@ button { cursor: pointer; }
 .cam-on { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; border: 0; border-radius: 8px;
   padding: 10px 16px; background: #fff; color: var(--ink); font-weight: 700; cursor: pointer; }
 .cam.live .cam-on { display: none; }
+.read-aloud { margin: 6px 0; padding: 10px 12px; border-left: 3px solid var(--live); background: #fff3f2; font-size: 16px; line-height: 1.45; }
 .mic { flex: none; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: #0f1214; color: #eef1f3; }
 .mic-top { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
 .mic-top time { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 700; }

@@ -102,6 +102,29 @@ def voice_library(cfg: SessionConfig) -> dict[str, str]:
     return out
 
 
+def speech_only(wav_b64: str, keep_gap: float = 0.3, cap: float = 10.0) -> bytes:
+    """16 kHz PCM of a voice sample with its silences squeezed out (at most `cap` seconds of speech)."""
+    import io
+    import wave
+    try:
+        with wave.open(io.BytesIO(base64.b64decode(wav_b64))) as w:
+            if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (RATE, 1, 2):
+                return b""
+            samples = array("h", w.readframes(w.getnframes()))
+    except (wave.Error, EOFError, ValueError):
+        return b""
+    frame, out, quiet = RATE // 10, array("h"), 0
+    for i in range(0, len(samples), frame):
+        chunk = samples[i:i + frame]
+        loud = bool(chunk) and sum(v * v for v in chunk[::4]) * 4 > len(chunk) * 180 ** 2
+        quiet = 0 if loud else quiet + 1
+        if loud or quiet <= keep_gap * 10:
+            out.extend(chunk)
+        if len(out) >= cap * RATE:
+            break
+    return out.tobytes()
+
+
 # ------------------------------------------------------------------------------------ the sitting's state
 def fold(events: list[dict]) -> dict:
     """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
@@ -517,6 +540,47 @@ class Runtime:
         return TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
                            self.on_open, self.on_close)
 
+    async def enrol(self, upstream, events: asyncio.Queue) -> dict[str, str]:
+        """Our own debates: play every participant's voice sample into the stream before the live audio, one
+        after the other with a pause between them. Voxtral's diarization keeps a voice's label for the whole
+        stream, so the n-th new label is the n-th participant (measured: a sample-only reference matched the
+        same speaker only on the sample itself; in-stream enrolment matched them 10 s later too).
+        Do not flush between samples: Voxtral then gives every voice the same label."""
+        people = [(name, pcm) for name, b64 in self.voices.items() if len(pcm := speech_only(b64)) >= 2 * RATE * 2]
+        if not people:
+            return {}
+        started = time.perf_counter()
+        gap, step = bytes(RATE * 2), RATE // 5 * 2           # 1 s of silence; 0.2 s chunks
+        for _, pcm in people:
+            for i in range(0, len(pcm), step):
+                await upstream.send_audio(pcm[i:i + step])
+            await upstream.send_audio(gap)
+        await upstream.send_audio(gap + gap)
+        order: list[str] = []
+        deadline = time.monotonic() + 10 + 4 * len(people)
+        while time.monotonic() < deadline:
+            try:
+                ev = await asyncio.wait_for(events.get(), 1.5 if len(order) >= len(people) else 5)
+            except TimeoutError:
+                break
+            if isinstance(ev, Exception):
+                raise ev
+            kind = getattr(ev, "type", "")
+            if "error" in kind:
+                raise RuntimeError(f"Voxtral: {ev}")
+            label = getattr(ev, "speaker_id", None)
+            if kind == "transcription.segment" and ev.text and isinstance(label, str) and label not in order:
+                order.append(label)
+        took = time.perf_counter() - started
+        if len(order) != len(people):
+            log.warning("%s: voice enrolment heard %d voices for %d people (%s); guessing from turns instead",
+                        self.cfg.id, len(order), len(people), order)
+            return {}
+        mapping = {label: key(name) for label, (name, _) in zip(order, people)}
+        log.info("%s: voices learnt in %.1f s: %s", self.cfg.id, took,
+                 ", ".join(f"{name}={label}" for label, (name, _) in zip(order, people)))
+        return mapping
+
     # -- one audio stream ------------------------------------------------------------
     async def stream(self, ws: WebSocket, offset: float):
         client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
@@ -525,11 +589,30 @@ class Runtime:
         builder = await self.resume_builder(offset)
         end_reason = "stream stopped"
         await self.reveal(position)
+        # Our own debates learn the voices inside the stream (see enrol); Parliament uses the voice library.
         async with await client.audio.realtime.connect(
                 model="voxtral-mini-transcribe-realtime-3", diarize=True, language="en",
-                speaker_references=self.voices or None, context_bias=list(self.cfg.context_bias) or None,
+                speaker_references=None if self.cfg.mic else self.voices or None,
+                context_bias=list(self.cfg.context_bias) or None,
                 audio_format=AudioFormat(encoding="pcm_s16le", sample_rate=RATE),
                 target_streaming_delay_ms=480) as upstream:
+            events: asyncio.Queue = asyncio.Queue()
+
+            async def pump():
+                try:
+                    async for ev in upstream:
+                        await events.put(ev)
+                        if getattr(ev, "type", "") == "transcription.done":
+                            return
+                except Exception as error:      # surfaces in words()
+                    await events.put(error)
+
+            pumping = asyncio.create_task(pump())
+            if self.cfg.mic:
+                if self.voices:
+                    await ws.send_json({"type": "enrolling", "people": len(self.voices)})
+                    builder.voice_map = await self.enrol(upstream, events)
+                await ws.send_json({"type": "ready"})
 
             async def send_audio():
                 nonlocal position, last_sound, end_reason
@@ -554,7 +637,10 @@ class Runtime:
                     await upstream.send_audio(data)
 
             async def words():
-                async for ev in upstream:
+                while True:
+                    ev = await events.get()
+                    if isinstance(ev, Exception):
+                        raise ev
                     kind = getattr(ev, "type", "")
                     if kind == "transcription.done":
                         break
@@ -597,6 +683,7 @@ class Runtime:
                     group.create_task(words())
             finally:
                 tick.cancel()
+                pumping.cancel()
                 if end_reason == "stream stopped":
                     self.park(builder, position)     # a pause: the turn continues if playback resumes here
                 else:
@@ -931,7 +1018,8 @@ async def audio(ws: WebSocket):
         rt = await runtime(session)
         if rt.stream_task and not rt.stream_task.done():
             rt.stream_task.cancel()                   # one audio source per sitting
-        await ws.send_json({"type": "ready"})
+        if not rt.cfg.mic:                            # mic debates say "ready" once the voices are learnt
+            await ws.send_json({"type": "ready"})
         rt.stream_task = asyncio.current_task()
         await rt.stream(ws, offset)
         await ws.send_json({"type": "done"})

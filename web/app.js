@@ -1146,6 +1146,7 @@
 
   // ------------------------------------------------------------------ our own debate, from the microphone
   const people = $("m-people");
+  const SAMPLE_S = 12;      // the debate starts by playing these into Voxtral so it learns who is who (server.enrol)
   function addPerson(name = "", side = "for") {
     const li = document.createElement("li");
     li.innerHTML = `<input placeholder="Name" value="${esc(name)}" aria-label="Name">
@@ -1155,11 +1156,12 @@
     li.querySelector(".x").onclick = () => li.remove();
     li.querySelector(".voice").onclick = async (ev) => {
       const b = ev.currentTarget;
-      b.classList.add("rec"); b.textContent = "Speak now… 6";
+      b.classList.add("rec"); b.textContent = `Read aloud… ${SAMPLE_S}`; $("m-read").hidden = false;
       try {
-        li.dataset.wav = await recordSample(6, (left) => { b.textContent = `Speak now… ${left}`; });
-        b.classList.remove("rec"); b.classList.add("done"); b.textContent = "Voice recorded";
+        li.dataset.wav = await recordSample(SAMPLE_S, (left) => { b.textContent = `Read aloud… ${left}`; });
+        b.classList.remove("rec"); b.classList.add("done"); b.textContent = "Voice recorded · again";
       } catch (err) { b.classList.remove("rec"); b.textContent = "Microphone blocked"; }
+      $("m-read").hidden = true;
     };
     people.append(li);
   }
@@ -1232,7 +1234,11 @@
     sock.onopen = () => sock.send(JSON.stringify({ session: SESSION, offset: micBase }));
     sock.onmessage = (m) => {
       const msg = JSON.parse(m.data);
-      if (msg.type === "ready" && ws === sock) {
+      if (msg.type === "enrolling" && ws === sock) {
+        $("mic-state").textContent = "Learning your voices…";
+        $("mic-note").textContent = `Listening to the ${msg.people} voice samples first (about ${Math.round(4 + msg.people * 2)} s). Start talking when it says Live.`;
+      } else if (msg.type === "ready" && ws === sock) {
+        $("mic-note").textContent = "";
         connecting = false; capturing = true; micSince = performance.now();
         mic.node.port.onmessage = (e) => { if (capturing && sock.readyState === 1) sock.send(e.data); };
         $("mic").classList.add("on"); $("mic-state").textContent = "Live";
@@ -1273,13 +1279,13 @@
   // /live/camera/locate, where a Mistral vision model finds the centre of their face: that is their seat.
   // From then on the zoom is instant (a CSS transform); seats are looked up again after a while, and the
   // crop of the face becomes their photo.
-  const CAM = { on: false, seats: new Map(), busy: new Set(), photos: new Set(), tries: new Map(), current: null, idle: null };
-  const SEAT_TTL = 60000, FACES_IN_SHOT = 4.2;
+  const CAM = { on: false, shot: 0, seats: new Map(), busy: new Set(), photos: new Set(), tries: new Map(), current: null, idle: null };
+  const SEAT_TTL = 60000, FACES_IN_SHOT = 2.6, MAX_ZOOM = 4.5, PUSH_IN = 1.08;   // shot height in faces; slow push-in
   const camVideo = $("cam-video");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function camStart() {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       camVideo.srcObject = stream;
       await camVideo.play();
       if (camVideo.videoWidth) $("cam").style.aspectRatio = `${camVideo.videoWidth} / ${camVideo.videoHeight}`;
@@ -1302,13 +1308,27 @@
     el.textContent = finding ? `Finding ${name}…` : name;
     el.classList.toggle("finding", finding); el.hidden = false;
   }
-  function camWide() { camVideo.style.transform = ""; }
-  function camZoom(seat) {
-    // head and shoulders: the shot is FACES_IN_SHOT faces tall, the face a bit above the centre
-    const s = Math.min(3.2, Math.max(1.3, 1 / (FACES_IN_SHOT * seat.h)));
+  function frame(seat, s) {
     const clamp = (v) => Math.min(0, Math.max(1 - s, v));
-    const a = clamp(0.5 - s * seat.x), b = clamp(0.42 - s * seat.y);
-    camVideo.style.transform = `translate(${a * 100}%, ${b * 100}%) scale(${s})`;
+    const a = clamp(0.5 - s * seat.x), b = clamp(0.4 - s * seat.y);       // face a bit above the centre
+    return `translate(${a * 100}%, ${b * 100}%) scale(${s})`;
+  }
+  function camWide() {
+    CAM.shot++;
+    camVideo.style.transition = "transform 1.1s cubic-bezier(.3, .7, .2, 1)";
+    camVideo.style.transform = "";
+  }
+  function camZoom(seat) {
+    // a close-up like a camera operator would frame it: head and shoulders, then a slow push-in on the face
+    const s = Math.min(MAX_ZOOM, Math.max(1.6, 1 / (FACES_IN_SHOT * seat.h)));
+    const shot = ++CAM.shot;
+    camVideo.style.transition = "transform .9s cubic-bezier(.3, .7, .2, 1)";
+    camVideo.style.transform = frame(seat, s);
+    camVideo.addEventListener("transitionend", () => {
+      if (shot !== CAM.shot) return;               // another shot started meanwhile
+      camVideo.style.transition = "transform 12s linear";
+      camVideo.style.transform = frame(seat, Math.min(MAX_ZOOM * PUSH_IN, s * PUSH_IN));
+    }, { once: true });
   }
   function camSpeaking(k, name) {
     if (!CAM.on || !k || k === "unknown") return;
