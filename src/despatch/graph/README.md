@@ -37,7 +37,7 @@ uv run --no-sync python -m despatch.graph.e2e
 (End-to-end trace over a synthetic 13-scenario fixture. Add `--provider mistral` to run the semantic checks on the real model.)
 
 - Patches go to stdout and diagnostics to stderr.
-- `--provider auto` uses Mistral (extraction and summaries) when `MISTRAL_API_KEY` is set. Otherwise it uses the no-model fallback: chunks go to "Unsorted speech" as verbatim excerpts, and claims go to "General discussion". Set the model with `DESPATCH_GRAPH_MODEL` (default `mistral-large-4`).
+- `--provider auto` uses Mistral (extraction and summaries) when `MISTRAL_API_KEY` is set. Otherwise it uses the no-model fallback: chunks go to "Unsorted speech" as verbatim excerpts, and claims go to "General discussion". Set the model with `DESPATCH_GRAPH_MODEL` (default `mistral-medium-latest`, which Block 2 measured at about 3–6 s per intervention; `mistral-large-4` took about 100 s, far over the 30 s timeout).
 - Hub mode is `--hub [URL]`. It is written but has **not been run against a real hub**.
 
 The sample output in [demo/](demo/) was generated from the fixtures with no model (`turns_*` from the 83 real turns, `claims_*` from the claim fixture).

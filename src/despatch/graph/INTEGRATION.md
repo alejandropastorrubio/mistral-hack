@@ -211,9 +211,9 @@ function applyLivePatch(cy, p) {
 3. turn them into concrete tokens here for Block 4.
 
 ## 5. What remains / not verified
-- **The model path has never run against the API:** no `MISTRAL_API_KEY` in this checkout. On the 83-turn fixture every extraction and refresh call failed and fell back, and the run finished. The quality of real extraction, topics and subtopics, and the latency, are unmeasured. With `mistral-large-4` expect roughly one extraction call per chunk, plus summary refreshes.
+- **The model path has never run against the API:** no `MISTRAL_API_KEY` in this checkout. On the 83-turn fixture every extraction and refresh call failed and fell back, and the run finished. The quality of real extraction, topics and subtopics, and the latency, are unmeasured. Expect one extraction call per chunk, plus summary refreshes. The default model is `mistral-medium-latest`, which Block 2 measured at about 3–6 s per intervention. Don't use `mistral-large-4` live: it took about 100 s per intervention, over the 30 s timeout.
 - **The chunk schema is the README `turn`,** now confirmed by Alejandro's README update (one whole intervention, published in order). The fields still need checking against Block 1's real output once it exists.
-- **The e2e semantic checks are pending:** run `uv run --no-sync python -m despatch.graph.e2e --provider mistral` once a key is in `.env`. `DESPATCH_GRAPH_MODEL=mistral-small-latest` is the faster option.
+- **The e2e semantic checks are pending:** run `uv run --no-sync python -m despatch.graph.e2e --provider mistral` once a key is in `.env`. `DESPATCH_GRAPH_MODEL=mistral-small-latest` is faster, but Block 2 found it drops ideas.
 - **The hub adapter hasn't been tested against a real hub** (none on `main` yet).
 - **No post-debate analysis mode** (support/opposition, comparisons, argument relations). It's deliberately out of scope here.
 - **No TTS** and no Workflows, persistence or embeddings.

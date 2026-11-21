@@ -23,6 +23,7 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import fingerprint, looks_neutral
+from .summarizers import DEFAULT_MODEL
 
 MAX_CONTRIBUTIONS = 6
 MAX_SCOPES_PER_EVIDENCE = 2
@@ -291,7 +292,7 @@ class MistralExtractor:
         from mistralai import agents
 
         self._agents = agents
-        self.model = model or os.getenv("DESPATCH_GRAPH_MODEL", "mistral-large-4")
+        self.model = model or os.getenv("DESPATCH_GRAPH_MODEL", DEFAULT_MODEL)
         self._agent = agents.Agent(
             model=self.model, name="despatch_live_extractor", instructions=EXTRACT_INSTRUCTIONS,
             temperature=0.1,
