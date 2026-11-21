@@ -54,6 +54,8 @@
   function partyColour(p) {
     if (p?.party_colour && p.party_colour !== "#000000") return p.party_colour;
     const name = (p?.party || "").toLowerCase();
+    if (name === "psoe") return "#da2330";
+    if (name === "pp") return "#1970aa";
     for (const [k, v] of Object.entries(PARTY)) if (name.includes(k)) return v;
     return "#9aa3ab";
   }
@@ -63,6 +65,7 @@
     return p.party.replace(" (Co-op)", "");
   }
   function roleOf(p, turn) {
+    if (CFG?.uk_commons === false && (p?.role || turn?.role)) return p?.role || turn.role;
     if (p?.kind === "chair" || turn?.side === "chair") return p?.holder ? `Speaker of the House, ${p.holder}` : "Speaker of the House";
     const feedRole = (p?.role || turn?.role || "").replace(/^The /, "");
     if (feedRole) return feedRole;
@@ -88,9 +91,10 @@
   }
   function ukTime(t) {
     if (!CFG) return "--:--:--";
+    if (!CFG.uk_commons) return new Date(Math.max(0, t) * 1000).toISOString().slice(11, 19);
     return UK.format(new Date(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000));
   }
-  const hhmm = (t) => ukTime(t).slice(0, 5);
+  const hhmm = (t) => CFG?.uk_commons === false ? ukTime(t).replace(/^00:/, "") : ukTime(t).slice(0, 5);
   const trim = (s, n) => { s = (s || "").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; };
   const ATTRIB = /^(stated|said|asked|argued|claimed|noted|described|warned|announced|cited|expressed|highlighted|suggested|emphasi[sz]ed|referred to|acknowledged|thanked|called|urged|asserted|confirmed|criticised|criticized|questioned|pointed out|insisted|explained|reiterated|committed|accused|praised|welcomed|rejected|defended|mentioned|added|observed|recalled|indicated)\s+(that\s+|whether\s+|if\s+|for\s+)?/i;
   function pointText(c) {
@@ -106,7 +110,7 @@
     return /^Checking sources\.?$/.test(k.summary || "") || /in progress/i.test(k.summary || "");
   }
   function verdictOf(c) {
-    if (!c.checkable) return null;
+    if (!c.checkable || CFG?.uk_commons === false) return null;
     const k = S.checks.get(c.id);
     return pending(k) ? "checking" : (LABEL[k.status] ? k.status : "unverified");
   }
@@ -222,6 +226,8 @@
         if (k.sources?.length) {
           proof += `<h4>Source</h4>` + k.sources.slice(0, 2).map((s) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}</p>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}`).join("");
         }
+      } else if (c.checkable && CFG?.uk_commons === false) {
+        proof += `<p class="summ">Spanish fact-check sources are not configured.</p>`;
       } else if (v === "checking") {
         proof += `<p class="concl">Checking against official sources…</p><p class="summ">GOV.UK, Parliament and official statistics are searched as soon as the point is made. The verdict appears here.</p>`;
       } else {
@@ -990,6 +996,15 @@
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     document.title = `${CFG.title}, Despatch`;
     if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
+    if (!CFG.uk_commons) {
+      document.querySelector(".benches").children[0].textContent = "PSOE";
+      document.querySelector(".benches").children[1].textContent = "PP";
+      $("clock").title = "Elapsed video time";
+      $("tab-checks").hidden = true;
+      document.querySelector('[data-stage="checks"]').hidden = true;
+      $("holder").textContent = "The current speaker appears here as the debate plays.";
+      $("now-text").textContent = "Press Start live analysis to transcribe the debate and follow the arguments.";
+    }
     video.src = CFG.video;
     const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
     video.addEventListener("loadedmetadata", () => { video.currentTime = start; drawPlayhead(); updateMode(); }, { once: true });

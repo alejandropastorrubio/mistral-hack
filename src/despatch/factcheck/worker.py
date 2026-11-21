@@ -471,6 +471,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
 
 
 async def main():
+    from despatch.live.sessions import BUILT_IN
     prechecked.update(load_prechecked(os.getenv("DESPATCH_PRECHECKED_FILE", "")))
     if not os.getenv("MISTRAL_API_KEY"):
         raise SystemExit("MISTRAL_API_KEY is missing")
@@ -497,6 +498,9 @@ async def main():
                             continue
                         try:
                             claim = json.loads(line[5:].strip())
+                            config = BUILT_IN.get(claim.get("session"))
+                            if config and not config.uk_commons:
+                                continue
                             if claim.get("type") != "claim" or claim.get("checkable") is not True:
                                 continue
                             key = (claim["session"], claim["id"])
