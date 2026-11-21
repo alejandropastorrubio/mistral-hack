@@ -17,7 +17,8 @@ from mistralai.client import Mistral
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
-from . import exa, library
+from . import exa, library, spain
+from despatch.live.sessions import SPAIN_DEBATE
 from .prechecked import fingerprint, load_prechecked
 
 load_dotenv()
@@ -57,9 +58,10 @@ PUBLISHERS = {"gov.uk": "GOV.UK", "legislation.gov.uk": "legislation.gov.uk", "p
 
 def publisher_for(url: str) -> str | None:
     host = (urlparse(url).hostname or "").lower()
-    for domain in sorted(PUBLISHERS, key=len, reverse=True):
+    publishers = PUBLISHERS | spain.PUBLISHERS
+    for domain in sorted(publishers, key=len, reverse=True):
         if host == domain or host.endswith("." + domain):
-            return PUBLISHERS[domain]
+            return publishers[domain]
     return None
 
 
@@ -96,16 +98,16 @@ class TextExtractor(HTMLParser):
             self.parts.append(data.strip())
 
 
-def trusted_url(url: str) -> bool:
+def trusted_url(url: str, domains=TRUSTED_DOMAINS) -> bool:
     try:
         parsed = urlparse(url)
         host = (parsed.hostname or "").lower().rstrip(".")
-        return parsed.scheme == "https" and not parsed.username and not parsed.password and parsed.port in (None, 443) and any(host == domain or host.endswith("." + domain) for domain in TRUSTED_DOMAINS)
+        return parsed.scheme == "https" and not parsed.username and not parsed.password and parsed.port in (None, 443) and any(host == domain or host.endswith("." + domain) for domain in domains)
     except ValueError:
         return False
 
 
-def search_results(response) -> list[dict]:
+def search_results(response, *, spanish_as_of=None) -> list[dict]:
     found = []
     for output in response.model_dump(mode="json").get("outputs", []):
         if output.get("type") != "tool.execution" or output.get("name") not in {"web_search", "web_search_premium"}:
@@ -117,6 +119,14 @@ def search_results(response) -> list[dict]:
         if not isinstance(data, dict):
             continue
         for entry in data.values():
+            if spanish_as_of:
+                if not isinstance(entry, dict) or not trusted_url(entry.get("url", ""), spain.PUBLISHERS):
+                    continue
+                url = entry["url"]
+                published = spain.publication_date(url, entry.get("date"))
+                if published and published <= spanish_as_of:
+                    found.append({"url": url, "label": str(entry.get("title") or url)[:300], "date": published})
+                continue
             if isinstance(entry, dict) and trusted_url(entry.get("url", "")) and "hansard.parliament.uk" not in entry.get("url", ""):
                 found.append({"url": entry["url"], "label": str(entry.get("title") or entry["url"])[:300]})
     return found
@@ -174,7 +184,7 @@ async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | Non
     url = candidate["url"]
     try:
         for _ in range(4):
-            if not trusted_url(url):
+            if not trusted_url(url, spain.PUBLISHERS if candidate.get("country") == "ES" else TRUSTED_DOMAINS):
                 return None
             async with client.stream("GET", url, follow_redirects=False, timeout=12) as response:
                 if response.is_redirect:
@@ -300,10 +310,10 @@ async def run_primary_editor(mistral, payload: str) -> Verdict:
     return Verdict.model_validate_json(response_text(response.choices[0].message.content))
 
 
-async def run_fast_editor(mistral, payload: str) -> Verdict:
+async def run_fast_editor(mistral, payload: str, rules: str = EDITOR_RULES) -> Verdict:
     response = await mistral.chat.complete_async(
         model=EDITOR_MODEL,
-        messages=[{"role": "system", "content": EDITOR_RULES + "Use unverified when evidence is insufficient. " + VERDICT_FORMAT}, {"role": "user", "content": payload}],
+        messages=[{"role": "system", "content": rules + "Use unverified when evidence is insufficient. " + VERDICT_FORMAT}, {"role": "user", "content": payload}],
         response_format={"type": "json_schema", "json_schema": {"name": "factcheck_verdict", "schema": Verdict.model_json_schema()}}, temperature=0, top_p=1, max_tokens=900, timeout_ms=25000,
     )
     return Verdict.model_validate_json(response_text(response.choices[0].message.content))
@@ -402,6 +412,40 @@ async def publish(client: httpx.AsyncClient, check: dict):
 quick_slots = asyncio.Semaphore(int(os.getenv("DESPATCH_QUICK_CONCURRENCY", "8")))
 
 
+async def check_spanish_claim(client, mistral, claim, turn, report_sources):
+    cutoff = SPAIN_DEBATE.date
+    candidates = spain.documents(claim, cutoff)
+    query = ("Busca en español registros o publicaciones oficiales fechados hasta " + cutoff +
+             " sobre esta afirmación electoral. Busca evidencia que la confirme o la contradiga, "
+             "según la cita y el período indicado. Prioriza " + ", ".join(spain.PUBLISHERS) +
+             ". Usa la búsqueda web. Afirmación y cita: " + json.dumps(
+                 {k: claim.get(k) for k in ("argument", "quote", "numbers", "topic")}, ensure_ascii=False))
+    try:
+        response = await mistral.beta.conversations.start_async(
+            model=SEARCH_MODEL, inputs=query, tools=[{"type": "web_search"}],
+            completion_args={"temperature": 0}, timeout_ms=45000)
+        candidates.extend(search_results(response, spanish_as_of=cutoff))
+    except Exception as error:
+        logger.warning("Spanish source search unavailable: %s", type(error).__name__)
+    unique = {item["url"]: item for item in candidates}
+    docs = list(unique.values())[:7]
+    fetched = await asyncio.gather(*(fetch_cached(client, {**item, "country": "ES"}) for item in docs))
+    evidence = [{**item, **doc, "publisher": publisher_for(doc["url"]),
+                 "text": relevant_excerpt(doc["text"], claim, width=2000, maximum=4)}
+                for item, doc in zip(docs, fetched) if doc]
+    if not evidence:
+        return Verdict(status="unverified", summary="No dated Spanish or EU primary source could be retrieved for this claim.")
+    await report_sources(evidence)
+    rules = (EDITOR_RULES.replace("UK parliamentary", "Spanish electoral") +
+             "Prefer the original Spanish quote to its paraphrase. If speech recognition is ambiguous, "
+             "return unverified. Distinguish statistics from perceptions and allegations from judicial findings. "
+             "Check the named place, unit and comparison period. Cite original Spanish verbatim; write the summary in English. ")
+    result = guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence), rules), evidence)
+    if result.status == "context" and not result.sources:
+        return Verdict(status="unverified", summary="No verified source passage establishes the context.")
+    return result
+
+
 async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: asyncio.Semaphore):
     if claim.get("checkable") is not True:
         return
@@ -416,7 +460,9 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
             await publish(client, check.copy())
             logger.info("%s: explicitly reviewed precomputed result", claim["id"])
             return
-        speculative = asyncio.create_task(exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim)) if DEEP_FALLBACK else None
+        spanish = claim["session"] == SPAIN_DEBATE.id
+        if DEEP_FALLBACK and not spanish:
+            speculative = asyncio.create_task(exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim))
         state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
         state.raise_for_status()
         turn = next((item for item in state.json().get("turns", []) if item.get("id") == claim.get("turn_id")), None)
@@ -424,6 +470,13 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         async def report_sources(sources):
             update = {**check, "summary": "Reading sources.", "sources": [{key: source[key] for key in ("label", "url", "publisher", "date") if source.get(key)} for source in sources[:6]]}
             await publish(client, update)
+
+        if spanish:
+            async with semaphore:
+                verdict = await check_spanish_claim(client, mistral, claim, turn, report_sources)
+            apply_verdict(check, verdict, final=True)
+            await publish(client, check.copy())
+            return
 
         # Stage 1: quick assessment over primary documents, votes and GOV.UK (seconds). Provisional.
         async with quick_slots:
@@ -471,6 +524,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
 
 
 async def main():
+    from despatch.live.sessions import BUILT_IN
     prechecked.update(load_prechecked(os.getenv("DESPATCH_PRECHECKED_FILE", "")))
     if not os.getenv("MISTRAL_API_KEY"):
         raise SystemExit("MISTRAL_API_KEY is missing")
@@ -497,6 +551,9 @@ async def main():
                             continue
                         try:
                             claim = json.loads(line[5:].strip())
+                            config = BUILT_IN.get(claim.get("session"))
+                            if config and not config.uk_commons and config.id != SPAIN_DEBATE.id:
+                                continue
                             if claim.get("type") != "claim" or claim.get("checkable") is not True:
                                 continue
                             key = (claim["session"], claim["id"])

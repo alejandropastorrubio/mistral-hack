@@ -43,18 +43,24 @@ class SessionConfig:
     context_bias: tuple[str, ...] = ()
     start_at: float = 0.0          # where the player opens
     live: bool = False             # a sitting happening now: re-read the speaker log as it grows
+    audio_language: str = "en"
+    uk_commons: bool = True
+    speaker_cues: tuple[tuple[float, float, str], ...] = ()  # time-limited handovers verified in the recording
+    portraits: dict[str, str] = field(default_factory=dict)
+    participant_parties: dict[str, str] = field(default_factory=dict)
     imported: bool = False
     mic: bool = False              # our own debate, from the microphone: voices enrolled at the start
     participants: tuple = ()       # ({"name", "side": for|against|neutral}, ...) for mic debates
+    script: tuple = ()             # rehearsed speaking order (names), if any
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
                 "chair": self.chair, "government_parties": list(self.government_parties),
                 "question": self.question, "stance_labels": list(self.stance_labels),
-                "start_at": self.start_at, "imported": self.imported,
+                "uk_commons": self.uk_commons, "start_at": self.start_at, "imported": self.imported,
                 "available": self.mic or (VIDEO_DIR / self.video).exists(),
-                "mic": self.mic, "participants": [dict(p) for p in self.participants],
+                "mic": self.mic, "participants": [dict(p) for p in self.participants], "script": list(self.script),
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
     def participant(self, name: str) -> dict | None:
@@ -169,7 +175,28 @@ PMQS = SessionConfig(
     start_at=368.0,    # demo: the Leader of the Opposition's welfare questions
 )
 
-BUILT_IN = {s.id: s for s in (CAMERON, BREXIT, PMQS)}
+SPAIN_VIDEO = "sanchez-feijoo-2026-11-19.mp4"
+SPAIN_DEBATE = SessionConfig(
+    id="2026-11-19-sanchez-feijoo", title="Pedro Sánchez and Alberto Núñez Feijóo",
+    house="Academia de Televisión · Electoral debate", date="2026-11-19",
+    clip_start_utc="2026-11-19T21:00:00Z", video=SPAIN_VIDEO,
+    parliamentlive_event=None, chair="María Casado", government_parties=("PSOE",),
+    audio_language="es", uk_commons=False,
+    portraits={"Pedro Sánchez": "/portraits/sanchez.jpg", "Alberto Núñez Feijóo": "/portraits/feijoo.jpg"},
+    participant_parties={"Pedro Sánchez": "PSOE", "Alberto Núñez Feijóo": "PP"},
+    speaker_cues=((149.7, 180.2, "María Casado"), (181.5, 264.0, "Alberto Núñez Feijóo"),
+                  (265.2, 268.1, "María Casado"), (268.2, 355.2, "Pedro Sánchez"),
+                  (356.2, 407.8, "María Casado")),
+    voice_refs={"María Casado": (SPAIN_VIDEO, 24, 9), "Alberto Núñez Feijóo": (SPAIN_VIDEO, 186, 10), "Pedro Sánchez": (SPAIN_VIDEO, 289, 9)},
+    context_bias=("Sánchez", "Feijóo", "María Casado", "PP", "PSOE", "Puigdemont"),
+    briefing="Spanish electoral debate, moderated by María Casado. Pedro Sánchez represents PSOE "
+             "and Alberto Núñez Feijóo represents PP. They discuss several questions. Preserve quotations in Spanish.",
+    topics=(("housing", "Housing"), ("economy", "Economy and taxation"), ("public-services", "Public services"),
+            ("corruption", "Corruption and democratic reform"), ("migration", "Migration and foreign policy")),
+    start_at=0,
+)
+
+BUILT_IN = {s.id: s for s in (CAMERON, BREXIT, PMQS, SPAIN_DEBATE)}
 DEFAULT = CAMERON.id
 
 
@@ -183,6 +210,7 @@ def load_imported() -> dict[str, SessionConfig]:
                 raw[name] = tuple(raw.get(name) or ())
             raw["topics"] = tuple(tuple(t) for t in raw.get("topics") or ())
             raw["participants"] = tuple(raw.get("participants") or ())
+            raw["script"] = tuple(raw.get("script") or ())
             out[raw["id"]] = SessionConfig(**raw)
         except (ValueError, TypeError, KeyError):
             continue

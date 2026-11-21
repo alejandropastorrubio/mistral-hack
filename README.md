@@ -1,4 +1,10 @@
-# Despatch
+# marx
+
+[Watch the one-minute English hackathon demo (v2)](demo/marx-hackathon-demo-en-v2.mp4) · [Run the Marx dashboard and guided tour](web/README.md#arrancar)
+
+English narration by Alice from ElevenLabs. [Original video](demo/marx-hackathon-demo-en.mp4).
+
+[Architecture diagram and integration risks](docs/architecture.md)
 
 [Run the live Commons transcription and argument-analysis demo](beta/README.md#live-audio-demo)
 
@@ -15,7 +21,7 @@ flowchart TD
     V["🎥 Debate video<br/>(parliamentlive.tv)"] -->|"live audio"| ASR["🎙️ Voxtral Realtime<br/>live transcription, ~0.5 s behind"]
     ASR --> WHO["🪪 Who is speaking<br/>official speaker log + voice library"]
     WHO -->|"one turn per speech"| ARG["🧠 Mistral Medium<br/>split into arguments + add context<br/>(ritual such as thanks or 'Order' dropped)"]
-    ARG --> FC["✅ Fact-checker<br/>official sources + Mistral web search<br/>Mistral Large reviews every verdict"]
+    ARG --> FC["✅ Fact-checker<br/>official sources + Mistral web search<br/>Mistral Large reviews UK checks"]
     ARG --> RD["📰 Reader<br/>did they answer? headline, 'Right now'"]
     ARG --> TM["🗺️ Topic map<br/>arguments grouped by subject"]
     FC --> HUB[("📡 Live event hub<br/>one shared, ordered log")]

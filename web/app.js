@@ -1,4 +1,4 @@
-/* Despatch dashboard.
+/* Marx dashboard.
  *
  * Plays a sitting and shows what the live pipeline works out, as it happens:
  *   /live/stream  every event of the sitting (turns, points, checks, speakers, topics...) + captions/status
@@ -36,6 +36,7 @@
   // ------------------------------------------------------------------ state
   let CFG = null, SESSION = null, SESSIONS = [];
   const S = {};
+  let tour = null;
   function blank() {
     Object.assign(S, {
       speakers: new Map(), turns: new Map(), claims: new Map(), checks: new Map(), points: new Map(),
@@ -55,6 +56,8 @@
   function partyColour(p) {
     if (p?.party_colour && p.party_colour !== "#000000") return p.party_colour;
     const name = (p?.party || "").toLowerCase();
+    if (name === "psoe") return "#da2330";
+    if (name === "pp") return "#1970aa";
     for (const [k, v] of Object.entries(PARTY)) if (name.includes(k)) return v;
     return "#9aa3ab";
   }
@@ -64,6 +67,7 @@
     return p.party.replace(" (Co-op)", "");
   }
   function roleOf(p, turn) {
+    if (CFG?.uk_commons === false && (p?.role || turn?.role)) return p?.role || turn.role;
     if (p?.kind === "chair" || turn?.side === "chair") return p?.holder ? `Speaker of the House, ${p.holder}` : "Speaker of the House";
     const feedRole = (p?.role || turn?.role || "").replace(/^The /, "");
     if (feedRole) return feedRole;
@@ -89,9 +93,10 @@
   }
   function ukTime(t) {
     if (!CFG) return "--:--:--";
+    if (!CFG.uk_commons) return new Date(Math.max(0, t) * 1000).toISOString().slice(11, 19);
     return UK.format(new Date(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000));
   }
-  const hhmm = (t) => ukTime(t).slice(0, 5);
+  const hhmm = (t) => CFG?.uk_commons === false ? ukTime(t).replace(/^00:/, "") : ukTime(t).slice(0, 5);
   const trim = (s, n) => { s = (s || "").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; };
   const ATTRIB = /^(stated|said|asked|argued|claimed|noted|described|warned|announced|cited|expressed|highlighted|suggested|emphasi[sz]ed|referred to|acknowledged|thanked|called|urged|asserted|confirmed|criticised|criticized|questioned|pointed out|insisted|explained|reiterated|committed|accused|praised|welcomed|rejected|defended|mentioned|added|observed|recalled|indicated)\s+(that\s+|whether\s+|if\s+|for\s+)?/i;
   function pointText(c) {
@@ -106,15 +111,16 @@
     if (k.final === true) return false;
     return /^Checking sources\.?$/.test(k.summary || "") || /in progress/i.test(k.summary || "");
   }
+  const checkable = (c) => c.checkable || c.prechecked;
   function verdictOf(c) {
-    if (!c.checkable) return null;
+    if (!checkable(c)) return null;
     const k = S.checks.get(c.id);
     return pending(k) ? "checking" : (LABEL[k.status] ? k.status : "unverified");
   }
-  function badge(status) {
+  function badge(status, label = LABEL[status]) {
     if (!status) return "";
     const cls = status === "checking" ? "checking" : `v-${status}`;
-    return `<span class="verdict ${cls}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[status]}</svg>${LABEL[status]}</span>`;
+    return `<span class="verdict ${cls}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[status]}</svg>${esc(label)}</span>`;
   }
   function stance(pos) {
     const [f, a] = CFG?.stance_labels || ["For", "Against"];
@@ -191,7 +197,7 @@
     if (claims.length) {
       const all = S.more.has(id) || S.topic || claims.length <= 4;
       const keep = all ? new Set(claims.map((c) => c.id))
-        : new Set([...claims].sort((a, b) => (b.checkable - a.checkable) || 0).slice(0, 4).map((c) => c.id));
+        : new Set([...claims].sort((a, b) => (checkable(b) - checkable(a)) || 0).slice(0, 4).map((c) => c.id));
       html += `<ul class="points">${claims.filter((c) => keep.has(c.id) || S.open.has(c.id)).map(pointHtml).join("")}</ul>`;
       const hidden = claims.length - keep.size;
       if (hidden > 0) foot += `<button class="more" type="button" data-more>Show ${hidden} more point${hidden > 1 ? "s" : ""}</button>`;
@@ -225,7 +231,7 @@
           proof += `<h4>Source</h4>` + k.sources.slice(0, 2).map((s) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}</p>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}`).join("");
         }
       } else if (v === "checking") {
-        proof += `<p class="concl">Checking against official sources…</p><p class="summ">GOV.UK, Parliament and official statistics are searched as soon as the point is made. The verdict appears here.</p>`;
+        proof += `<p class="concl">Checking against official sources…</p><p class="summ">Official documents and statistics are searched as soon as the point is made. The verdict appears here.</p>`;
       } else {
         proof += `<p class="summ">An opinion, question or commitment, not a factual claim, so it is not fact-checked.</p>`;
       }
@@ -507,7 +513,7 @@
 
   // ------------------------------------------------------------------ fact-checks view
   function renderChecks() {
-    const items = [...S.claims.values()].filter((c) => c.checkable).map((c) => ({ c, v: verdictOf(c) }));
+    const items = [...S.claims.values()].filter(checkable).map((c) => ({ c, v: verdictOf(c) }));
     const counts = Object.fromEntries(ORDER.map((s) => [s, 0]));
     items.forEach((i) => counts[i.v]++);
     renderCheckCount();
@@ -550,8 +556,14 @@
     const atBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 80;
     const rows = [...S.turns.values()].filter((e) => e.turn).sort((a, b) => a.turn.t_start - b.turn.t_start).map((e) => {
       const t = e.turn, p = profileFor(t.speaker_key, t);
+      let words = esc(t.text);
+      const quote = quoteRun?.c?.turn_id === t.id ? quoteRun.words : tour?.claim?.quote;
+      const at = quote ? t.text.toLowerCase().indexOf(quote.toLowerCase()) : -1;
+      if (at >= 0) {
+        words = esc(t.text.slice(0, at)) + "<mark>" + esc(t.text.slice(at, at + quote.length)) + "</mark>" + esc(t.text.slice(at + quote.length));
+      }
       return `<div class="tr" data-turn="${esc(t.id)}"><button class="when" type="button" data-seek="${t.t_start}" title="Play from here">${hhmm(t.t_start)}</button>
-        <div><p class="tr-who">${esc(displayName(p, t.speaker_key))} <span>${esc(roleLine(p, t))}</span></p><p class="tr-text">${esc(t.text)}</p></div></div>`;
+        <div><p class="tr-who">${esc(displayName(p, t.speaker_key))} <span>${esc(roleLine(p, t))}</span></p><p class="tr-text">${words}</p></div></div>`;
     });
     const c = S.caption;
     if (c.key && c.all.length && Date.now() - c.at < 8000) {
@@ -559,7 +571,7 @@
       rows.push(`<div class="tr live"><span class="when">now</span><div><p class="tr-who">${esc(displayName(p, c.key))}</p><p class="tr-text">${esc(c.all.join(" "))}</p></div></div>`);
     }
     $("transcript").innerHTML = rows.join("") || '<p class="empty center">The transcript builds up here as people speak.</p>';
-    if ($("follow").checked && (atBottom || capturing)) view.scrollTop = view.scrollHeight;
+    if (!tour && $("follow").checked && (atBottom || capturing)) view.scrollTop = view.scrollHeight;
   }
   $("transcript").addEventListener("click", (ev) => { const s = ev.target.closest("[data-seek]"); if (s) seekTo(Number(s.dataset.seek)); });
 
@@ -596,29 +608,45 @@
     const box = $("briefing");
     const b = S.briefing;
     if (!b) {
-      box.innerHTML = `<div class="b-empty"><h2>End-of-sitting briefing</h2>
-        <p>Everything analysed so far, written up for a team that could not watch: what happened, each side's case, questions dodged, claims that did not stand up, promises made, lines to quote and what to follow up.</p>
+      box.innerHTML = `<div class="b-empty"><h2>The briefing</h2>
+        <p>One page for the team: what happened, each side's case, the facts that did not hold up and the lines worth quoting.</p>
         <button type="button" class="primary" id="brief-btn">Write the briefing</button><p class="hint" id="brief-status"></p></div>`;
       $("brief-btn").onclick = () => writeBriefing();
       return;
     }
-    const by = (name) => profileFor([...S.speakers.values()].find((p) => surname(p.name) === surname(name))?.id) || { name };
-    const sec = (title, body) => body ? `<section><h3>${title}</h3>${body}</section>` : "";
+    // fact tally per side, straight from the live checks
+    const tally = {};
+    for (const c of S.claims.values()) {
+      const v = verdictOf(c);
+      if (!v || v === "checking" || v === "unverified") continue;
+      const side = c.side === "government" ? "gov" : "opp";
+      tally[side] = tally[side] || {}; tally[side][v] = (tally[side][v] || 0) + 1;
+    }
+    const sideName = (k) => CFG.mic ? (k === "gov" ? CFG.stance_labels[0] : CFG.stance_labels[1]) : (k === "gov" ? "Government" : "Opposition");
+    const tallyHtml = ["gov", "opp"].filter((k) => tally[k]).map((k) => `<div class="b-tally"><span>${esc(sideName(k))}</span>${
+      ["supported", "contradicted", "misleading", "context"].filter((v) => tally[k][v]).map((v) => `<b class="v-${v}">${tally[k][v]} ${LABEL[v].toLowerCase()}</b>`).join("")}</div>`).join("");
+    const colour = (i) => (i === 0 ? "var(--for)" : i === 1 ? "var(--against)" : "var(--muted)");
     box.innerHTML = `
-      <header class="b-head"><p class="b-kicker">Briefing, ${esc(CFG.title)}, up to ${hhmm(b.until)}</p><h2>${esc(b.headline)}</h2><p class="b-sum">${esc(b.summary)}</p>
-        <div class="b-actions"><button type="button" id="brief-copy">Copy as text</button><button type="button" id="brief-again">Write it again</button><span class="hint" id="brief-status">Written in ${b.seconds} s from ${b.turns} speeches.</span></div></header>
-      <div class="b-grid">
-        ${sec("Key moments", `<ol class="b-moments">${b.key_moments.map((m) => `<li><span class="b-time">${esc(m.time)}</span><b>${esc(m.speaker)}</b> ${esc(m.what)}</li>`).join("")}</ol>`)}
-        ${sec("Each side's case", b.sides.map((x) => `<div class="b-side"><h4>${esc(x.side)}</h4><p>${esc(x.case)}</p><p><span class="good">Strongest:</span> ${esc(x.strongest)}</p><p><span class="weak">Weakest:</span> ${esc(x.weakest)}</p></div>`).join(""))}
-        ${sec("Questions not answered", b.unanswered.length ? `<ul class="b-list">${b.unanswered.map((u) => `<li><b>${esc(u.asked_by)}</b> asked ${esc(surname(u.asked_to))}: ${esc(u.question)}</li>`).join("")}</ul>` : "")}
-        ${sec("Claims that did not stand up", b.flagged.length ? `<ul class="b-list">${b.flagged.map((f) => `<li><span class="verdict v-${/false|contradict/i.test(f.verdict) ? "contradicted" : /mislead/i.test(f.verdict) ? "misleading" : "context"}">${esc(f.verdict)}</span> <b>${esc(f.speaker)}:</b> ${esc(f.claim)} <span class="muted">${esc(f.why)}</span></li>`).join("")}</ul>` : "")}
-        ${sec("Commitments made", b.commitments.length ? `<ul class="b-list">${b.commitments.map((c) => `<li><b>${esc(c.speaker)}:</b> ${esc(c.commitment)}</li>`).join("")}</ul>` : "")}
-        ${sec("Lines to quote", b.quotes.length ? b.quotes.map((q) => `<blockquote class="b-quote">${avatar(by(q.speaker), "sm")}<span>“${esc(q.quote)}”<cite>${esc(q.speaker)}</cite></span></blockquote>`).join("") : "")}
-        ${sec("Follow up", b.watch_next.length ? `<ul class="b-list">${b.watch_next.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : "")}
-      </div>`;
+      <article class="b-page">
+        <p class="b-kicker">${esc(CFG.title)}, ${hhmm(Math.min(...[...S.turns.values()].map((e) => e.turn?.t_start ?? Infinity), b.until))}–${hhmm(b.until)}</p>
+        <h2>${esc(b.headline)}</h2>
+        <p class="b-sum">${esc(b.summary)}</p>
+        ${tallyHtml ? `<div class="b-tallies">${tallyHtml}</div>` : ""}
+        <div class="b-sides">${b.sides.slice(0, 2).map((x, i) => `<section style="--c:${colour(i)}"><h3>${esc(x.side)}</h3><p>${esc(x.case)}</p>
+          <p class="b-sw"><span>Best moment</span>${esc(x.strongest)}</p><p class="b-sw"><span>Weak spot</span>${esc(x.weakest)}</p></section>`).join("")}</div>
+        ${b.flagged.length ? `<h3 class="b-h">Facts that did not hold up</h3><ul class="b-facts">${b.flagged.map((f) => `<li><span class="verdict v-${/false|contradict/i.test(f.verdict) ? "contradicted" : /mislead/i.test(f.verdict) ? "misleading" : "context"}">${esc(/false|contradict/i.test(f.verdict) ? "False" : /mislead/i.test(f.verdict) ? "Misleading" : "Needs context")}</span><div><b>${esc(f.speaker)}</b> “${esc(f.claim)}”<span>${esc(f.why)}</span></div></li>`).join("")}</ul>` : ""}
+        ${b.quotes.length ? `<h3 class="b-h">Lines of the day</h3><div class="b-quotes">${b.quotes.slice(0, 3).map((q) => `<blockquote>“${esc(q.quote)}”<cite>${esc(q.speaker)}</cite></blockquote>`).join("")}</div>` : ""}
+        <details class="b-more"><summary>More detail: key moments, questions dodged, commitments, follow-ups</summary>
+          <ol class="b-moments">${b.key_moments.map((m) => `<li><span class="b-time">${esc(m.time)}</span><b>${esc(m.speaker)}</b> ${esc(m.what)}</li>`).join("")}</ol>
+          ${b.unanswered.length ? `<p class="b-h2">Questions not answered</p><ul>${b.unanswered.map((u) => `<li>${esc(u.asked_by)} to ${esc(u.asked_to)}: ${esc(u.question)}</li>`).join("")}</ul>` : ""}
+          ${b.commitments.length ? `<p class="b-h2">Commitments</p><ul>${b.commitments.map((c) => `<li>${esc(c.speaker)}: ${esc(c.commitment)}</li>`).join("")}</ul>` : ""}
+          ${b.watch_next.length ? `<p class="b-h2">Follow up</p><ul>${b.watch_next.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+        </details>
+        <div class="b-actions"><button type="button" id="brief-copy">Copy as text</button><button type="button" id="brief-again">Write it again</button><span class="hint" id="brief-status">Written live in ${b.seconds} s from ${b.turns} speeches.</span></div>
+      </article>`;
     $("brief-again").onclick = () => writeBriefing();
     $("brief-copy").onclick = async () => {
-      try { await navigator.clipboard.writeText(briefingText(b)); $("brief-status").textContent = "Copied. Paste it into an email or a document."; }
+      try { await navigator.clipboard.writeText(briefingText(b)); $("brief-status").textContent = "Copied."; }
       catch { $("brief-status").textContent = "Copy is blocked here; select the text instead."; }
     };
   }
@@ -637,13 +665,15 @@
 
   // ------------------------------------------------------------------ views
   function showView(name) {
+    if (quoteRun && name !== quoteSteps[quoteRun.step][1]) closeQuote(false);
+    if (tour && name !== tour.steps[tour.step].view) finishTour(false);
     for (const v of ["timeline", "topics", "checks", "transcript", "briefing"]) {
       $(`view-${v}`).hidden = v !== name;
       $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
     }
     if (name === "topics") renderTopics();
     if (name === "checks") renderChecks();
-    if (name === "transcript") { renderTranscript(); $("view-transcript").scrollTop = $("view-transcript").scrollHeight; }
+    if (name === "transcript") { renderTranscript(); $("view-transcript").scrollTop = tour ? 0 : $("view-transcript").scrollHeight; }
     if (name === "timeline") scheduleLinks();
   }
   document.querySelector(".tabs").addEventListener("click", (ev) => { const t = ev.target.closest("[role=tab]"); if (t) showView(t.dataset.view); });
@@ -659,7 +689,7 @@
     }, 250);
   }
   function renderCheckCount() {
-    const items = [...S.claims.values()].filter((c) => c.checkable);
+    const items = [...S.claims.values()].filter(checkable);
     const done = items.filter((c) => verdictOf(c) !== "checking").length;
     $("n-checks").textContent = items.length ? `${done}/${items.length}` : "";
     const running = items.length - done;
@@ -693,8 +723,11 @@
       S.holder = { key: ev.speaker_key, name: ev.speaker, kind: "member", t: ev.t };
       renderHolder();
     }
-    if (CFG?.mic) document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === ev.speaker_key));
-    if (CFG?.mic) camSpeaking(ev.speaker_key, ev.speaker);
+    if (CFG?.mic) {
+      document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === ev.speaker_key));
+      camSpeaking(ev.speaker_key, ev.speaker);
+      lowerThird(ev.speaker_key, ev.speaker);
+    }
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
     if (!$("view-transcript").hidden) refreshViews();
@@ -767,6 +800,7 @@
       }
       case "claim": {
         S.claims.set(ev.id, ev);
+        quoteAvailability();
         const e = S.turns.get(ev.turn_id) || { claims: [], insight: null };
         if (!e.claims.includes(ev.id)) e.claims.push(ev.id);
         S.turns.set(ev.turn_id, e);
@@ -778,6 +812,8 @@
       case "claim.retract": {
         const c = S.claims.get(ev.id);
         S.claims.delete(ev.id);
+        if (quoteRun?.c?.id === ev.id) closeQuote();
+        quoteAvailability();
         const e = c && S.turns.get(c.turn_id);
         if (e) { e.claims = e.claims.filter((x) => x !== ev.id); renderCard(c.turn_id); }
         refreshViews(); renderCheckCount();
@@ -786,6 +822,11 @@
       case "check": {
         const before = S.checks.get(ev.claim_id);
         S.checks.set(ev.claim_id, ev);
+        quoteAvailability();
+        if (quoteRun?.c?.id === ev.claim_id && quoteRun.step >= 3) {
+          focusQuote(false);
+          if (quoteRun.step === 3 && quoteRun.auto && pending(before) && !pending(ev)) scheduleQuote();
+        }
         const c = S.claims.get(ev.claim_id);
         if (c) {
           if (pending(before) && !pending(ev) && S.seenAt.has(c.id)) S.took.set(c.id, Math.round((Date.now() - S.seenAt.get(c.id)) / 1000));
@@ -808,7 +849,10 @@
   }
 
   function resetUi() {
+    if (quoteRun) closeQuote();
+    if (tour) finishTour();
     blank();
+    quoteAvailability();
     floor.querySelectorAll(":scope > .row:not(.live-row)").forEach((r) => r.remove());
     liveRow.hidden = true; links.innerHTML = "";
     $("holder").innerHTML = '<p class="empty">The person speaking appears here, from Parliament\'s official speaker log.</p>';
@@ -1047,6 +1091,23 @@
   setInterval(tick, 700);
 
   document.addEventListener("keydown", (ev) => {
+    if (quoteRun) {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.target.closest?.("input, textarea, select")) return;
+      if (ev.key === "Escape") closeQuote();
+      else if (ev.key === "ArrowRight") moveQuote(quoteRun.step + 1);
+      else if (ev.key === "ArrowLeft") moveQuote(quoteRun.step - 1);
+      else if (ev.key.toLowerCase() === "p") toggleQuote();
+      else return;
+      ev.preventDefault();
+      return;
+    }
+    if (tour) {
+      if (ev.key === "Escape") { ev.preventDefault(); finishTour(); return; }
+      if (ev.target.closest("#tour-guide") && ["ArrowRight", "ArrowLeft"].includes(ev.key)) {
+        ev.preventDefault(); manualStep(ev.key === "ArrowRight" ? 1 : -1);
+      }
+      return;
+    }
     if (ev.target.closest("input, textarea, select")) return;
     if (ev.key === "Escape" && !$("drawer").hidden) { closeDrawer(); return; }
     if (!$("drawer").hidden) return;
@@ -1054,13 +1115,400 @@
     if (ev.target === scrub || ev.target.closest("button")) return;
     if (ev.key === "ArrowLeft") { ev.preventDefault(); seekTo(video.currentTime - 10); }
     if (ev.key === "ArrowRight") { ev.preventDefault(); seekTo(video.currentTime + 10); }
-    if (ev.key === "n" || ev.key === "N") nextSpeaker();
+    if (ev.key === "n" || ev.key === "N") { if (CFG?.mic) nextInScript(); else nextSpeaker(); }
     const views = { 1: "timeline", 2: "topics", 3: "checks", 4: "transcript", 5: "briefing" };
     if (views[ev.key]) showView(views[ev.key]);
   });
 
+  // The recorded example comes from factcheck/demo_2019, claim c_2019_020.
+  const commonsExample = {"speaker": "Theresa May", "quote": "Let us remember what the withdrawal agreement delivers for the people of Northern Ireland: an implementation period—certainty for businesses;", "topic": "Northern Ireland backstop", "argument": "The withdrawal agreement delivers an implementation period, which provides certainty for businesses.", "status": "supported", "source": {"label": "November 2018 draft Withdrawal Agreement", "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/759019/25_November_Agreement_on_the_withdrawal_of_the_United_Kingdom_of_Great_Britain_and_Northern_Ireland_from_the_European_Union_and_the_European_Atomic_Energy_Community.pdf", "quote": "ARTICLE 126 Transition period There shall be a transition or implementation period, which shall start on the date of entry into force of this Agreement and end on 31 December 2020."}};
+  const guide = $("tour-guide");
+  const sample = document.createElement("article");
+  sample.className = "tour-sample";
+
+  function tourSteps() {
+    return [
+      { title: "Watch the Commons floor", target: ".screen", view: "timeline",
+        text: "Play the recording here. As you listen, the dashboard transcribes the debate and builds a record of each intervention." },
+      { title: "Meet the speaker", target: "#holder", view: "timeline",
+        text: "Follow the handover as the speaker changes. Their profile brings together their role, party and contributions to this sitting." },
+      { title: "Hear it in their own words", target: "#view-transcript", view: "transcript",
+        text: "Read each turn in order. Select its timestamp to hear the original words in the recording." },
+      { title: "Trace an argument", target: "#view-timeline", view: "timeline",
+        text: "When a turn ends, its card breaks the speech into points. Open a point to inspect its wording and supporting detail." },
+      { title: "Follow a topic across speakers", target: "#view-topics", view: "topics",
+        text: "See how different speakers address the same issue. Choose Show in timeline to follow that topic through the debate." },
+      { title: CFG.question ? "See where speakers stand" : "Compare the speakers", target: "#question", view: "timeline",
+        text: CFG.question ? "The motion anchors the comparison. Speakers are grouped by the position expressed in their remarks, including those whose stance is still unclear." : "The scorecard collects each speaker’s interventions, how directly they answered and their fact-check results." },
+      { title: "Check the evidence", target: "#view-checks", view: "checks",
+        text: "Compare the claim with the verdict, then open the cited source. A claim can remain unverified when the evidence is insufficient." },
+      { title: "Take away the briefing", target: "#view-briefing", view: "briefing",
+        text: "Choose Write the briefing to turn the analysed speeches into a report. Once ready, you can copy the key moments and follow-up questions." }
+    ];
+  }
+
+  function startTour() {
+    clearTimeout(recordStartTimer);
+    if (quoteRun) closeQuote();
+    if (tour) { finishTour(); return; }
+    const checked = [...S.claims.values()].filter(c => c.checkable && S.turns.get(c.turn_id)?.card);
+    const claim = checked.find(c => {
+      const k = S.checks.get(c.id);
+      return !pending(k) && k.sources?.some(s => s.url && s.quote);
+    }) || checked[0];
+    const steps = tourSteps();
+    if (!CFG.uk_commons) steps[0].title = "Watch the debate";
+    if ($("question").hidden) steps.splice(5, 1);
+    tour = { steps, step: 0, claim, auto: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+      previousView: document.querySelector(".tabs [aria-selected=true]").dataset.view,
+      pageY: window.scrollY, offsets: [...document.querySelectorAll(".view,.side")].map(el => [el, el.scrollTop]) };
+    document.body.classList.add("tour-active");
+    guide.hidden = false;
+    $("tour-start").setAttribute("aria-expanded", "true");
+    showTourStep(0);
+    $("tour-next").focus({ preventScroll: true });
+  }
+
+  function showExample(view, target) {
+    if (!["transcript", "timeline", "topics", "checks"].includes(view)) return;
+    if (tour.claim || SESSION !== "2019-01-15-meaningful-vote") return;
+    const e = commonsExample;
+    const details = {
+      transcript: [e.speaker, "“" + e.quote + "”"],
+      timeline: [e.speaker, e.argument],
+      topics: [e.topic, e.argument],
+      checks: [LABEL[e.status], "“" + e.source.quote + "”"]
+    };
+    const [title, body] = details[view];
+    sample.innerHTML = `<small>Recorded example · 15 January 2019</small><h3>${esc(title)}</h3><p>${esc(body)}</p>`;
+    if (view === "checks") sample.innerHTML += `<a href="${esc(e.source.url)}" target="_blank" rel="noopener">${esc(e.source.label)} ↗</a>`;
+    target.prepend(sample);
+  }
+
+  function showTourStep(index) {
+    tour.highlight?.classList.remove("tour-highlight");
+    sample.remove();
+    tour.step = index;
+    const step = tour.steps[index];
+    showView(step.view);
+    const target = document.querySelector(step.target);
+    tour.highlight = target;
+    target.classList.add("tour-highlight");
+    $("tour-title").textContent = step.title;
+    $("tour-copy").textContent = step.text;
+    const total = tour.steps.length;
+    $("tour-progress").textContent = "Guided tour  /  " + String(index + 1).padStart(2, "0") + " of " + total;
+    $("tour-meter").max = total;
+    $("tour-meter").value = index + 1;
+    $("tour-back").disabled = index === 0;
+    $("tour-next").textContent = index === total - 1 ? "Finish" : "Next";
+    if (target.matches(".view")) showExample(step.view, target);
+    if (target.matches(".view")) target.scrollTop = 0;
+    const c = tour.claim;
+    let anchor = target;
+    if (c && target.matches(".view")) {
+      const cid = CSS.escape(c.id), tid = CSS.escape(c.turn_id);
+      const byView = { transcript: `.tr[data-turn="${tid}"]`, timeline: `.card[data-turn="${tid}"]`,
+        checks: `.fc-go[data-claim="${cid}"]`, topics: `button[data-topic="${CSS.escape(c.topic_id)}"]` };
+      const item = byView[step.view] && target.querySelector(byView[step.view]);
+      if (item) anchor = item.closest(".fc,.topic,.card,.tr") || item;
+    }
+    anchor.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (matchMedia("(max-width: 1100px)").matches) {
+      const top = anchor.getBoundingClientRect().top + window.scrollY - 16;
+      window.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }
+    scheduleTour();
+  }
+
+  function scheduleTour() {
+    clearTimeout(tour.timer);
+    const last = tour.step === tour.steps.length - 1;
+    $("tour-auto").hidden = last;
+    $("tour-auto").textContent = tour.auto ? "Pause tour" : "Play tour";
+    if (tour.auto && !last) tour.timer = setTimeout(() => showTourStep(tour.step + 1), 9000);
+  }
+
+  function manualStep(direction) {
+    const next = tour.step + direction;
+    if (next === tour.steps.length) { finishTour(); return; }
+    if (next < 0) return;
+    tour.auto = false;
+    showTourStep(next);
+  }
+
+  function finishTour(restore = true) {
+    const previous = tour;
+    clearTimeout(previous.timer);
+    previous.highlight?.classList.remove("tour-highlight");
+    sample.remove();
+    tour = null;
+    guide.hidden = true;
+    document.body.classList.remove("tour-active");
+    $("tour-start").setAttribute("aria-expanded", "false");
+    if (restore) {
+      showView(previous.previousView);
+      for (const [el, offset] of previous.offsets) el.scrollTop = offset;
+      window.scrollTo({ top: previous.pageY, behavior: "instant" });
+      $("tour-start").focus({ preventScroll: true });
+    }
+  }
+
+  $("tour-start").onclick = startTour;
+  $("tour-exit").onclick = () => finishTour();
+  $("tour-back").onclick = () => manualStep(-1);
+  $("tour-next").onclick = () => manualStep(1);
+  $("tour-auto").onclick = () => { tour.auto = !tour.auto; scheduleTour(); };
+  new ResizeObserver(() => {
+    document.body.style.setProperty("--tour-height", guide.offsetHeight + "px");
+  }).observe(guide);
+
+  // Word offsets in viewer-brexit/asr.json place "An implementation period" at 747.2s.
+  const maySitting = "2019-01-15-meaningful-vote";
+  const quoteSteps = [
+    ["Voice", "timeline", "Listen to the original exchange.", 7000],
+    ["Words", "transcript", "Read the words in the speaker’s own voice.", 6000],
+    ["Argument", "timeline", "See the factual point extracted from the speech.", 7000],
+    ["Verdict", "checks", "See what the available evidence establishes.", 6000],
+    ["Source", "checks", "Compare the words with the passage used to check them.", 0],
+  ];
+  const quotePanel = $("quote-guide"), excerpt = $("quote-video");
+  new ResizeObserver(() => document.body.style.setProperty("--quote-guide-height", quotePanel.offsetHeight + "px")).observe(quotePanel);
+  const feature = document.createElement("article");
+  feature.className = "quote-feature";
+  let quoteRun = null, recordStartTimer;
+
+  function liveQuote(sourcedOnly = false) {
+    let waiting;
+    for (const c of S.claims.values()) {
+      if (!c.checkable || !c.quote || !S.turns.get(c.turn_id)?.turn) continue;
+      const k = S.checks.get(c.id);
+      if (!pending(k) && k.sources?.some(s => s.quote && /^https?:\/\//.test(s.url))) return c;
+      if (pending(k)) waiting ??= c;
+    }
+    return sourcedOnly ? null : waiting;
+  }
+
+  function quoteAvailability() {
+    const button = $("quote-start");
+    const live = liveQuote(true);
+    button.classList.toggle("quote-ready", !!live);
+    button.disabled = !CFG || !(live || SESSION === maySitting || liveQuote());
+    button.title = button.disabled ? "Available once a checkable quote is extracted" : "Follow a quote from speech to source";
+  }
+
+  function startQuote(record = false, recorded = false) {
+    clearTimeout(recordStartTimer);
+    if (quoteRun) closeQuote();
+    if (tour) finishTour();
+    const c = recorded || (record && SESSION === maySitting) ? null : liveQuote();
+    if (!c && SESSION !== maySitting) return;
+    const t = c && S.turns.get(c.turn_id).turn;
+    const saved = !c;
+    const prevView = document.querySelector(".tabs [aria-selected=true]").dataset.view;
+    const run = quoteRun = { c, saved, record, step: 0, prevView, scroll: window.scrollY,
+      offsets: [...document.querySelectorAll(".view,.side")].map(el => [el, el.scrollTop]),
+      resume: !video.paused || connecting, auto: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+      speaker: saved ? commonsExample.speaker : c.speaker,
+      words: saved ? "an implementation period—certainty for businesses" : c.quote,
+      argument: saved ? "The draft Withdrawal Agreement provides for an implementation period." : pointText(c),
+      start: saved ? 743 : t.t_start, end: saved ? 749.64 : t.t_end };
+    video.pause();
+    if (capturing || connecting) stop();
+    document.body.classList.add("quote-mode");
+    document.body.classList.toggle("quote-record", record);
+    $("quote-start").setAttribute("aria-expanded", "true");
+    quotePanel.hidden = false;
+    excerpt.src = CFG.video + "#t=" + run.start + "," + run.end;
+    $("quote-steps").innerHTML = quoteSteps.map(([label], i) => `<li><button type="button" data-index="${i}">${label}</button></li>`).join("");
+    showQuoteStep(0);
+    if (!record) $("quote-next").focus({preventScroll:true});
+  }
+
+  function quoteEvidence() {
+    if (quoteRun.saved) return {status:"supported", sources:[commonsExample.source], final:true};
+    return S.checks.get(quoteRun.c.id);
+  }
+
+  function quoteSource(check) {
+    return check?.sources?.find(s => s.quote && /^https?:\/\//.test(s.url));
+  }
+
+  function quoteMarkup(words) {
+    const safe = esc(words);
+    return quoteRun.saved ? safe.replace(/implementation period/i, "<mark>$&</mark>") : safe;
+  }
+
+  function quoteCard() {
+    const r = quoteRun, check = quoteEvidence(), source = quoteSource(check);
+    const tag = r.saved ? "Recorded example · 15 Jan 2019" : "From this session";
+    const heading = `<small>${esc(tag)}</small>`;
+    const verdict = badge(pending(check) ? "checking" : check.status, r.saved ? "Supported" : undefined);
+    const words = `<blockquote>${quoteMarkup(r.words)}</blockquote>`;
+    if (r.step === 1) return heading + `<h3>${esc(r.speaker)}</h3>` + words;
+    if (r.step === 2) return heading + `<h3>${esc(r.argument)}</h3><p>${esc(r.speaker)}</p>`;
+    if (r.step === 3) return heading + verdict + `<h3>${esc(r.argument)}</h3><p>${esc(r.saved ? "Article 126 provides for a transition period. Business certainty is May’s assessment of its effect." : check?.summary || "Searching for a source for this claim.")}</p>`;
+    return heading + `<h3>${esc(r.speaker)}</h3>` + words +
+      (source && !pending(check) ? verdict + `<h3>${r.saved ? "Withdrawal Agreement · Article 126" : esc(source.publisher || source.label)}</h3><blockquote>${quoteMarkup(source.quote)}</blockquote><a href="${esc(source.url)}${r.saved ? "#page=197" : ""}" target="_blank" rel="noopener">${r.saved ? "Read Article 126 · page 197" : "Read the original document"} ↗</a>` :
+      "<p>A source passage is not available for this claim yet.</p>");
+  }
+
+  function liveQuoteAnchor(view) {
+    const r = quoteRun;
+    if (!r.c || r.step === 4) return null;
+    const cid = CSS.escape(r.c.id), tid = CSS.escape(r.c.turn_id);
+    if (r.step === 1) return view.querySelector(`.tr[data-turn="${tid}"] .tr-text`);
+    if (r.step === 2) return view.querySelector(`.pt[data-claim="${cid}"]`);
+    return view.querySelector(`.fc-go[data-claim="${cid}"]`)?.closest(".fc");
+  }
+
+  function focusQuote(scroll) {
+    const r = quoteRun;
+    if (!r) return;
+    const view = $("view-" + quoteSteps[r.step][1]);
+    let target = r.step === 0 ? excerpt.parentElement : liveQuoteAnchor(view);
+    if (!target) {
+      if (feature.parentElement !== view) view.prepend(feature);
+      const html = quoteCard();
+      if (html !== r.lastHtml) { feature.innerHTML = html; r.lastHtml = html; }
+      target = feature;
+    } else if (feature.isConnected) feature.remove();
+    if (target !== r.anchor) {
+      r.anchor?.classList.remove("quote-highlight");
+      r.anchor = target;
+      target.classList.add("quote-highlight");
+    }
+    target.dataset.quoteStage = (r.step + 1) + " · " + quoteSteps[r.step][0];
+    if (scroll) {
+      target.scrollIntoView({block:"nearest"});
+      if (matchMedia("(max-width: 1100px)").matches) window.scrollTo({top:window.scrollY + target.getBoundingClientRect().top - 12, behavior:"instant"});
+    }
+  }
+
+  function showQuoteStep(index) {
+    const r = quoteRun;
+    clearTimeout(r.timer);
+    r.step = index;
+    const [name, view, copy] = quoteSteps[index];
+    excerpt.pause();
+    $("quote-caption").hidden = true;
+    showView(view);
+    $("quote-label").textContent = r.saved ? "Recorded example · 15 Jan 2019" : "From this session";
+    $("quote-title").textContent = ["Hear " + r.speaker, "Find the exact words", "Isolate the claim", "Read the verdict", "Read the evidence"][index];
+    $("quote-copy").textContent = index === 4 && r.saved ? "Article 126 establishes the period. The expectation of business certainty is May’s political judgment." : copy;
+    [...$("quote-steps").querySelectorAll("button")].forEach((b,i) => {
+      if (i === index) b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
+    });
+    $("quote-back").disabled = index === 0;
+    $("quote-next").textContent = index === 4 ? "Finish" : "Next";
+    $("quote-brief").hidden = index !== 4;
+    $("quote-restart").hidden = true;
+    $("quote-play").hidden = index !== 0 || !CFG.available;
+    focusQuote(true);
+    if (index === 0 && CFG.available && r.auto) playQuote();
+    else scheduleQuote();
+  }
+
+  function playQuote() {
+    const r = quoteRun;
+    if (!r || r.step !== 0) return;
+    if (excerpt.readyState && (excerpt.currentTime < r.start || excerpt.currentTime >= r.end - .2)) excerpt.currentTime = r.start;
+    excerpt.play().then(() => {
+      if (r !== quoteRun || r.step !== 0) return;
+      $("quote-play").hidden = true;
+      scheduleQuote();
+    }).catch(() => {
+      if (r !== quoteRun || r.step !== 0) return;
+      $("quote-play").hidden = false;
+      clearTimeout(r.timer);
+    });
+  }
+
+  function scheduleQuote() {
+    const r = quoteRun;
+    clearTimeout(r.timer);
+    $("quote-pause").textContent = r.auto ? "Pause" : "Play tour";
+    $("quote-pause").hidden = r.step === 4;
+    if (!r.auto || r.step === 4) return;
+    if (r.step === 3 && pending(quoteEvidence())) {
+      r.timer = setTimeout(() => {
+        if (!pending(quoteEvidence())) { showQuoteStep(4); return; }
+        r.auto = false; scheduleQuote();
+        $("quote-copy").textContent = "The check is still running. Continue to see its current evidence or return later.";
+        $("quote-restart").hidden = SESSION !== maySitting || r.saved;
+      }, 10000);
+      return;
+    }
+    if (r.step !== 0 || !CFG.available) r.timer = setTimeout(() => showQuoteStep(r.step + 1), quoteSteps[r.step][3]);
+    // Voice advances on the media clock so buffering cannot cut off the words.
+  }
+
+  function quoteClipEnded() {
+    const r = quoteRun;
+    if (!r || r.step !== 0) return;
+    $("quote-caption").hidden = !r.saved || excerpt.currentTime < 747.2 || excerpt.currentTime >= 749.64;
+    if (excerpt.ended || excerpt.currentTime >= r.end - .05) {
+      excerpt.pause();
+      if (r.auto) showQuoteStep(1); else $("quote-play").hidden = false;
+    }
+  }
+
+  function toggleQuote() {
+    const r = quoteRun;
+    if (r.step === 4) return;
+    r.auto = !r.auto;
+    if (r.step === 0 && r.auto && CFG.available) playQuote();
+    else {
+      if (!r.auto && r.step === 0) { excerpt.pause(); $("quote-play").hidden = false; }
+      scheduleQuote();
+    }
+  }
+
+  function moveQuote(index) {
+    if (index < 0) return;
+    if (index >= quoteSteps.length) { closeQuote(); return; }
+    quoteRun.auto = false;
+    showQuoteStep(index);
+  }
+
+  function closeQuote(restore = true) {
+    const r = quoteRun;
+    if (!r) return;
+    quoteRun = null;
+    clearTimeout(r.timer);
+    excerpt.pause(); excerpt.removeAttribute("src"); excerpt.load();
+    r.anchor?.classList.remove("quote-highlight");
+    $("quote-caption").hidden = true;
+    feature.remove(); quotePanel.hidden = true;
+    document.body.classList.remove("quote-mode","quote-record");
+    $("quote-start").setAttribute("aria-expanded","false");
+    if (restore) {
+      showView(r.prevView);
+      for (const [el, y] of r.offsets) el.scrollTop = y;
+      window.scrollTo({top:r.scroll,behavior:"instant"});
+      $("quote-start").focus({preventScroll:true});
+    }
+    if (r.resume && video.paused) video.play().catch(() => {});
+  }
+
+  // Ordinary live updates may rebuild the selected transcript row or fact-check card.
+  new MutationObserver(() => { if (quoteRun) focusQuote(false); }).observe(document.querySelector(".main"), {subtree:true,childList:true});
+  excerpt.addEventListener("timeupdate",quoteClipEnded);
+  excerpt.addEventListener("pause",quoteClipEnded);
+  excerpt.addEventListener("ended",quoteClipEnded);
+  $("quote-start").onclick = () => { if (quoteRun) closeQuote(); else startQuote(); };
+  $("quote-play").onclick = playQuote;
+  excerpt.addEventListener("error", () => { if (quoteRun?.step === 0) { $("quote-copy").textContent = "Audio unavailable. Choose Next to read the quote."; $("quote-play").hidden = true; } });
+  $("quote-next").onclick = () => moveQuote(quoteRun.step + 1);
+  $("quote-back").onclick = () => moveQuote(quoteRun.step - 1);
+  $("quote-exit").onclick = () => closeQuote();
+  $("quote-pause").onclick = toggleQuote;
+  $("quote-steps").onclick = ev => { const b = ev.target.closest("button"); if (b) moveQuote(Number(b.dataset.index)); };
+  $("quote-brief").onclick = () => { closeQuote(false); showView("briefing"); };
+  $("quote-restart").onclick = () => startQuote(false,true);
+
   // ------------------------------------------------------------------ sittings drawer
-  function openDrawer() { $("drawer").hidden = false; renderSittings(); $("drawer-close").focus(); }
+  function openDrawer() { clearTimeout(recordStartTimer); if (quoteRun) closeQuote(); if (tour) finishTour(); $("drawer").hidden = false; renderSittings(); $("drawer-close").focus(); }
   function closeDrawer() { $("drawer").hidden = true; $("sitting-btn").focus(); }
   $("sitting-btn").onclick = openDrawer;
   $("drawer-close").onclick = closeDrawer;
@@ -1166,12 +1614,21 @@
     people.append(li);
   }
   $("m-add").onclick = () => addPerson("", people.children.length % 2 ? "against" : "for");
+  $("m-preset").onclick = () => {
+    $("m-question").value = "Should taxes go up to pay for public services?";
+    $("m-for").value = "Raise taxes"; $("m-against").value = "Don't raise taxes";
+    people.innerHTML = "";
+    [["Alonso", "for"], ["Rodrigo", "against"], ["Ale Treni", "for"], ["Bernardo", "against"]].forEach(([n, side]) => addPerson(n, side));
+    $("m-script").value = "Alonso, Rodrigo, Ale Treni, Bernardo, Alonso, Rodrigo, Ale Treni, Rodrigo, Alonso, Bernardo";
+    $("m-status").textContent = "Loaded. Recording each voice is optional: the rehearsed order already says who speaks.";
+  };
   addPerson("", "for"); addPerson("", "against");
   $("m-create").onclick = async () => {
     const participants = [...people.children].map((li) => ({ name: li.querySelector("input").value, side: li.querySelector("select").value, wav: li.dataset.wav || null }));
     $("m-status").textContent = "Creating the debate…";
     const res = await fetch("/live/mic", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: $("m-question").value, for_label: $("m-for").value, against_label: $("m-against").value, participants }) });
+      body: JSON.stringify({ question: $("m-question").value, for_label: $("m-for").value, against_label: $("m-against").value, participants,
+        script: $("m-script").value.split(",").map((x) => x.trim()).filter(Boolean) }) });
     const data = await res.json();
     if (!res.ok) { $("m-status").textContent = data.error || "Could not create it."; return; }
     location.search = `?session=${encodeURIComponent(data.session)}`;
@@ -1225,8 +1682,37 @@
     $("clock").textContent = ukTime(t);
     requestAnimationFrame(drawWave);
   }
+  function lowerThird(key, name) {
+    const p = (CFG.participants || []).find((x) => keyOf(x.name) === key);
+    if (!p) return;
+    const side = p.side === "for" ? CFG.stance_labels[0] : p.side === "against" ? CFG.stance_labels[1] : "Moderator";
+    const c = p.side === "for" ? "#2160a8" : p.side === "against" ? "#c0531c" : "#646d76";
+    const lt = $("lower-third");
+    if (lt.dataset.key === key) return;
+    lt.dataset.key = key; lt.hidden = false; lt.style.setProperty("--c", c);
+    trackScript(key);
+    $("lt-name").textContent = p.name; $("lt-side").textContent = side;
+    lt.style.animation = "none"; void lt.offsetWidth; lt.style.animation = "";
+  }
+  function forceSpeaker(name) {
+    if (ws?.readyState === 1 && capturing) ws.send(JSON.stringify({ speaker: name }));
+    lowerThird(keyOf(name), name);
+    document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === keyOf(name)));
+  }
+  let scriptPos = -1;
+  function trackScript(key) {
+    const script = CFG.script || [];
+    const i = script.findIndex((n, j) => j >= Math.max(0, scriptPos) && keyOf(n) === key);
+    if (i >= 0) scriptPos = i;
+  }
+  function nextInScript() {
+    const script = CFG.script || [];
+    if (!script.length) return;
+    forceSpeaker(script[Math.min(script.length - 1, scriptPos + 1)]);
+  }
   async function micStart() {
     $("mic-btn").disabled = true; $("mic-note").textContent = "";
+    camStart();
     try { mic = await micGraph(); } catch { $("mic-note").textContent = "The browser did not allow the microphone. Allow it and try again."; $("mic-btn").disabled = false; return; }
     connecting = true; updateMode();
     const sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/audio`);
@@ -1248,9 +1734,9 @@
     };
     sock.onclose = () => { if (ws === sock) { ws = null; if (capturing) micStop(); connecting = false; updateMode(); } };
   }
-  function micStop() {
+  function micStop(final = false) {
     micBase = micElapsed(); capturing = false; micSince = 0;
-    if (ws?.readyState === 1) ws.send("finish");
+    if (ws?.readyState === 1) ws.send(final ? "ended" : "finish");   // "ended" closes the last speech now
     ws = null;
     if (mic) { mic.stream.getTracks().forEach((t) => t.stop()); mic.ac.close(); mic = null; }
     $("mic").classList.remove("on"); $("mic-state").textContent = "Paused";
@@ -1259,15 +1745,22 @@
     updateMode();
   }
   $("mic-btn").onclick = () => (capturing ? micStop() : micStart());
-  $("mic-brief").onclick = () => { if (capturing) micStop(); setTimeout(() => writeBriefing(true), 3500); showView("briefing"); };
+  $("mic-brief").onclick = () => {
+    if (capturing) micStop(true);
+    $("brief-status") && ($("brief-status").textContent = "Closing the last speech, then writing…");
+    showView("briefing");
+    setTimeout(() => writeBriefing(false), 9000);    // let the last speech be analysed first
+  };
   function setupMic() {
     $("mic").hidden = false;
     document.querySelector(".screen").hidden = true;
     $("player").hidden = true;
     $("mic-people").innerHTML = (CFG.participants || []).map((p) => {
       const c = p.side === "for" ? "#2160a8" : p.side === "against" ? "#c0531c" : "#646d76";
-      return `<span data-key="${esc(keyOf(p.name))}" style="--c:${c}"><i></i>${esc(p.name)}</span>`;
+      return `<span data-key="${esc(keyOf(p.name))}" data-name="${esc(p.name)}" style="--c:${c}" title="Click when ${esc(p.name)} starts speaking"><i></i>${esc(p.name)}</span>`;
     }).join("");
+    $("mic-people").onclick = (ev) => { const el = ev.target.closest("[data-name]"); if (el) forceSpeaker(el.dataset.name); };
+    if (CFG.script?.length) $("mic-note").textContent = "Speakers follow the rehearsed order. If one is missed, press N or click a name.";
     micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
     if (micBase > 0) { $("mic-btn").textContent = "Resume the debate"; $("mic-brief").hidden = false; }
     $("cam").hidden = false;
@@ -1284,6 +1777,8 @@
   const camVideo = $("cam-video");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function camStart() {
+    if (CAM.on || CAM.starting) return;
+    CAM.starting = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       camVideo.srcObject = stream;
@@ -1292,6 +1787,7 @@
       CAM.on = true; $("cam").classList.add("live");
       if (S.caption.key && Date.now() - S.caption.at < 4000) camSpeaking(S.caption.key, S.caption.name);
     } catch { $("cam-on").textContent = "Camera blocked: allow it and click again"; }
+    finally { CAM.starting = false; }
   }
   $("cam-on").onclick = camStart;
   function grab(width = 1024) {
@@ -1388,8 +1884,12 @@
     CFG = SESSIONS.find((s) => s.id === SESSION);
     if (!CFG) { $("s-title").textContent = "Choose a sitting"; openDrawer(); return; }
     $("s-title").textContent = CFG.title;
+    const debates = SESSIONS.filter((x) => x.mic).sort((a, b) => (a.id < b.id ? 1 : -1));
+    const jump = $("jump");
+    if (CFG.mic) { jump.textContent = "Back to Parliament"; jump.onclick = () => { location.search = "?session=2026-11-18-pmqs"; }; jump.hidden = false; }
+    else if (debates.length) { jump.textContent = "Our live debate"; jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}`; }; jump.hidden = false; }
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    document.title = `${CFG.title}, Despatch`;
+    document.title = `Marx · ${CFG.title}`;
     if (params.has("fresh")) {
       await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
       params.delete("fresh");
@@ -1408,17 +1908,27 @@
       return;
     }
     if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
+    if (!CFG.uk_commons) {
+      document.querySelector(".benches").children[0].textContent = "PSOE";
+      document.querySelector(".benches").children[1].textContent = "PP";
+      $("clock").title = "Elapsed video time";
+      $("holder").textContent = "The current speaker appears here as the debate plays.";
+      $("now-text").textContent = "Press Start live analysis to transcribe the debate and follow the arguments.";
+    }
     video.src = CFG.video;
-    const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
-    video.addEventListener("loadedmetadata", () => { video.currentTime = start; drawPlayhead(); updateMode(); }, { once: true });
+    // ?t=end opens where the analysis stopped: pressing play carries on live from there
+    let start = params.get("t") === "end" ? null : params.has("t") ? Number(params.get("t")) : CFG.start_at;
+    const seekStart = () => { if (start != null && video.readyState >= 1) { video.currentTime = start; drawPlayhead(); updateMode(); } };
+    video.addEventListener("loadedmetadata", seekStart, { once: true });
     if (observer) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
     renderQuestion();
-    if (params.has("fresh")) {
-      await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
-      params.delete("fresh");
-      history.replaceState(null, "", `${location.pathname}?${params}`);
-    }
     await hydrate();
+    if (start == null) { start = Math.max(CFG.start_at, ...(S.coverage || []).map(([, b]) => b - 4)); seekStart(); }
+    $("tour-start").disabled = false;
+    quoteAvailability();
+    if (params.get("tour") === "record") recordStartTimer = setTimeout(() => startQuote(true), 1500);
+    else if (params.get("tour") === "quote") startQuote();
+    else if (params.has("tour")) startTour();
     listen();
     fetch(`/live/chapters?session=${encodeURIComponent(SESSION)}`).then((r) => r.json()).then((d) => { CHAPTERS = d.chapters || []; drawChapters(); }).catch(() => {});
     fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});

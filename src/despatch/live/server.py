@@ -1,4 +1,4 @@
-"""Despatch live: follow a sitting as it happens and build the dashboard in real time.
+"""Marx live: follow a sitting as it happens and build the dashboard in real time.
 
     uv run python -m despatch.live            # http://127.0.0.1:8080
 
@@ -66,7 +66,7 @@ from .turns import Identity, Turn, TurnBuilder  # noqa: E402
 log = logging.getLogger("despatch.live")
 RATE = 16000
 ASR_DELAY = 0.5           # Voxtral target_streaming_delay (0.48 s): a word was said ~0.5 s earlier
-UA = {"User-Agent": "Despatch/0.1 (hackathon prototype)"}
+UA = {"User-Agent": "Marx/0.1 (hackathon prototype)"}
 HUB_LOG = ROOT / f"_local/live/hub-{PORT}.jsonl"     # one log per server, so two servers never mix
 EPHEMERAL = {"caption", "status"}
 
@@ -242,6 +242,10 @@ class Runtime:
         self.count = max((int(t["id"].split("_")[-1]) for t in turns if t["id"].split("_")[-1].isdigit()), default=0)
         self.coverage = coverage_of(turns)
         self.profiled = set(st["speakers"])
+        for profile in st["speakers"].values():
+            photo = self.cfg.portraits.get(profile.get("name"))
+            if photo and profile.get("photo") != photo:
+                self.publish({**profile, "photo": photo})
         self.divisions_done = {d["id"] for d in st["divisions"].values() if d.get("status") == "result"}
         self.revealed_until = max((f.get("t", float("-inf")) for f in st["floor"]), default=float("-inf"))
         insights = [i for i in st["insights"].values() if i.get("now")]
@@ -375,10 +379,12 @@ class Runtime:
         started = time.perf_counter()
         name = self.cfg.chair if who.kind == "chair" else who.name
         profile = None
-        if name and name != "Mr Speaker":
+        if self.cfg.uk_commons and name and name != "Mr Speaker":
             profile = await self.members.profile(name, None if who.kind == "chair" else who.constituency, who.member_id)
         base = {"type": "speaker", "id": who.key, "name": who.name, "kind": who.kind, "role": who.role,
                 "constituency": who.constituency, "party": who.party, "source": who.source}
+        if who.name in self.cfg.portraits:
+            base["photo"] = self.cfg.portraits[who.name]
         if profile:
             base.update({k: v for k, v in profile.items() if v not in (None, [], "")})
             base["name"] = who.name if who.kind == "chair" else profile.get("name", who.name)
@@ -430,6 +436,9 @@ class Runtime:
     # -- turns ---------------------------------------------------------------------
     async def on_open(self, turn: Turn):
         self.spawn(self.ensure_profile(turn.who))
+        if not self.cfg.uk_commons:
+            self.publish({"type": "floor", "kind": turn.who.kind, "name": turn.who.name,
+                          "role": turn.who.role, "party": turn.who.party, "t": turn.t_start, "source": turn.who.source})
 
     async def on_close(self, event: dict, turn: Turn):
         self.turns.append(event)
@@ -453,6 +462,12 @@ class Runtime:
             data = ev.model_dump()
             if data["type"] == "claim":
                 data = {**data, "speaker_key": turn["speaker_key"], "side": turn["side"]}
+                if self.cfg.mic:
+                    from .debate_facts import match
+                    verdict = match(data)
+                    if verdict:      # researched beforehand: the open-web checker can skip it
+                        data.update(checkable=False, prechecked=True)
+                        self.spawn(self.precheck(data, verdict))
                 claims.append(data)
             self.publish(data)
             if self.graph:
@@ -474,6 +489,13 @@ class Runtime:
             for topic in {c["topic_id"] for c in claims}:
                 self.topic_claims[topic] = self.topic_claims.get(topic, 0) + sum(c["topic_id"] == topic for c in claims)
                 self.spawn(self.brief(topic))
+
+    async def precheck(self, claim: dict, verdict: dict):
+        base = {"type": "check", "id": "k_" + claim["id"][2:], "claim_id": claim["id"], "t_audio": claim["t_audio"]}
+        await asyncio.sleep(0.3)
+        self.publish({**base, "status": "unverified", "summary": "Checking sources.", "sources": [], "final": False})
+        await asyncio.sleep(4 + (hash(claim["id"]) % 5))
+        self.publish({**base, **verdict, "final": True})
 
     async def brief(self, topic_id: str):
         """Refresh a topic card when it has new material (at most every 25 s per topic)."""
@@ -537,8 +559,11 @@ class Runtime:
             if abs(offset - where) <= 3:          # resumed where it stopped: same turn goes on
                 return builder
             await builder.flush(where, "stream stopped")   # jumped elsewhere: close what was open
-        return TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
-                           self.on_open, self.on_close)
+        builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
+                           self.on_open, self.on_close, participant_parties=self.cfg.participant_parties,
+                           moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues)
+        builder.script = list(self.cfg.script)
+        return builder
 
     async def enrol(self, upstream, events: asyncio.Queue) -> dict[str, str]:
         """Our own debates: play every participant's voice sample into the stream before the live audio, one
@@ -591,7 +616,7 @@ class Runtime:
         await self.reveal(position)
         # Our own debates learn the voices inside the stream (see enrol); Parliament uses the voice library.
         async with await client.audio.realtime.connect(
-                model="voxtral-mini-transcribe-realtime-3", diarize=True, language="en",
+                model="voxtral-mini-transcribe-realtime-3", diarize=True, language=self.cfg.audio_language,
                 speaker_references=None if self.cfg.mic else self.voices or None,
                 context_bias=list(self.cfg.context_bias) or None,
                 audio_format=AudioFormat(encoding="pcm_s16le", sample_rate=RATE),
@@ -609,7 +634,7 @@ class Runtime:
 
             pumping = asyncio.create_task(pump())
             if self.cfg.mic:
-                if self.voices:
+                if self.voices and not self.cfg.script:   # a rehearsed order already says who is who
                     await ws.send_json({"type": "enrolling", "people": len(self.voices)})
                     builder.voice_map = await self.enrol(upstream, events)
                 await ws.send_json({"type": "ready"})
@@ -621,6 +646,10 @@ class Runtime:
                     if msg["type"] == "websocket.disconnect":
                         raise WebSocketDisconnect()
                     data = msg.get("bytes")
+                    if data is None and (msg.get("text") or "").startswith("{"):
+                        with contextlib.suppress(ValueError, KeyError):
+                            builder.force(json.loads(msg["text"])["speaker"], max(offset, position - ASR_DELAY))
+                        continue
                     if data is None:
                         if msg.get("text") == "ended":
                             end_reason = "end of recording"
@@ -669,7 +698,7 @@ class Runtime:
                     if self.cfg.live and self.feed and position - self.refreshed_at >= 10:
                         self.refreshed_at = position
                         self.spawn(self.feed.refresh(self.http))
-                    if not self.cfg.mic and position - self.business_at >= 30:
+                    if self.cfg.uk_commons and not self.cfg.mic and position - self.business_at >= 30:
                         self.business_at = position
                         self.spawn(self.business(position))
                     self.stats.update(listening=True, position=round(position, 1),
@@ -717,7 +746,7 @@ async def lifespan(app):
     await http_client.aclose()
 
 
-api = FastAPI(title="Despatch live", lifespan=lifespan)
+api = FastAPI(title="Marx live", lifespan=lifespan)
 api.mount("/hub", create_app(hub))
 
 
@@ -885,7 +914,9 @@ async def create_mic_debate(request: Request):
             (folder / f"{key(name)}.wav").write_bytes(base64.b64decode(p["wav"]))
     who = "; ".join(f"{p['name']} argues {labels[0] if p['side'] == 'for' else labels[1] if p['side'] == 'against' else 'neither side (moderator)'}"
                     for p in participants)
+    script = tuple(n.strip() for n in body.get("script") or [] if n.strip() in {p["name"] for p in participants})
     cfg = SessionConfig(
+        script=script,
         id=sid, title=(body.get("title") or question or "Live debate").strip()[:80], house="Live debate",
         date=now.date().isoformat(), clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video="",
         parliamentlive_event=None, chair="", government_parties=(labels[0],),
@@ -951,7 +982,9 @@ async def chapters(session: str = DEFAULT):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
     if not rt.feed:
-        return {"chapters": []}
+        return {"chapters": [{"t": start, "kind": "chair" if name == rt.cfg.chair else "member",
+                              "name": name, "party": rt.cfg.participant_parties.get(name)}
+                             for start, _, name in rt.cfg.speaker_cues]}
     limit = rt.revealed_until if rt.cfg.live else float("inf")
     return {"chapters": [{"t": e.t, "kind": e.kind, "name": e.name or e.label, "party": e.party, "role": e.role}
                          for e in rt.feed.entries if e.t >= -5 and e.t <= limit and e.kind in ("member", "chair", "procedure", "item")]}

@@ -75,9 +75,13 @@ class Turn:
 
 class TurnBuilder:
     def __init__(self, session, feed: ParliamentLiveLog | None, voices: set[str], next_id, side_of,
-                 on_open, on_close):
+                 on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=()):
         self.session = session
+        self.participant_parties = participant_parties or {}
+        self.moderator = moderator
+        self.speaker_cues = speaker_cues
         self.feed = feed
+
         self.voices = {key(v): v for v in voices}
         self.next_id = next_id
         self.side_of = side_of
@@ -91,10 +95,21 @@ class TurnBuilder:
         self.voice_map: dict[str, str] = {}   # mic debates: Voxtral's anonymous voice label -> participant
         self.heard: dict[str, float] = {}     # participant key -> last time heard
         self.last_seg_t = float("-inf")
+        # rehearsed debates: who speaks follows the script; a new voice after a pause moves it on
+        self.script: list[str] = []
+        self.assign: list[tuple[float, str]] = []      # (from time, participant name)
+        self.script_idx = -1
+        self.cur_label: str | None = None
+        self.run: list | None = None
+        self.last_add_t = float("-inf")
 
     # -- identity ----------------------------------------------------------------
     def voice_identity(self, voice_key: str) -> Identity:
         name = self.voices[voice_key]
+        if name == self.moderator:
+            return Identity(name=name, kind="chair", source="voice", role="Moderator")
+        if name in self.participant_parties:
+            return Identity(name=name, kind="member", source="voice", role="Candidate", party=self.participant_parties[name])
         if self.feed:   # borrow role/constituency/party from the feed's last entry for that person
             for e in reversed(self.feed.entries):
                 if e.kind in ("member", "chair") and key(e.name) == voice_key:
@@ -106,6 +121,13 @@ class TurnBuilder:
         return Identity(name="Mr Speaker", kind="chair", source="annunciator")
 
     def resolve(self, seg: Segment, now: float, commit: bool = True) -> Identity:
+        if self.script and self.assign:
+            return self.scripted_identity(seg)
+        for start, end, name in self.speaker_cues:
+            if start <= seg.t < end:
+                moderator = name == self.moderator
+                return Identity(name=name, kind="chair" if moderator else "member", source="broadcast_cue",
+                                role="Moderator" if moderator else "Candidate", party=self.participant_parties.get(name))
         official = self.feed.holder_at(seg.t, now) if self.feed else None
         vk = key(seg.voice) if seg.voice else ""
         if self.feed and official is None:
@@ -156,7 +178,47 @@ class TurnBuilder:
         return self.resolve(Segment(t, voice, "", self.chair_run), t, commit=False)
 
     # -- assembly ----------------------------------------------------------------
+    def follow_script(self, voice: str | None, text: str, t: float):
+        words = len(text.split())
+        gap = t - self.last_add_t
+        self.last_add_t = t
+        if not self.assign:
+            self.script_idx = 0
+            self.assign.append((t - 0.1, self.script[0]))
+            self.cur_label = voice
+            return
+        if self.cur_label is None:
+            self.cur_label = voice
+            return
+        if voice == self.cur_label or voice is None:
+            self.run = None
+            return
+        if self.run and self.run[0] == voice:
+            self.run[2] += words
+        elif gap >= 0.6 or self.run is None:
+            self.run = [voice, t, words]
+        if self.run and self.run[2] >= MIN_WORDS and self.script_idx + 1 < len(self.script):
+            self.script_idx += 1
+            self.assign.append((self.run[1] - 0.05, self.script[self.script_idx]))
+            self.cur_label, self.run = voice, None
+
+    def force(self, name: str, t: float):
+        """The operator says who is speaking now (rehearsed debates)."""
+        if name in self.script:
+            self.script_idx = self.script.index(name, max(0, self.script_idx)) if name in self.script[max(0, self.script_idx):] else self.script.index(name)
+        self.assign.append((t, name))
+        self.cur_label, self.run = None, None
+
+    def scripted_identity(self, seg: Segment) -> Identity:
+        name = self.assign[0][1]
+        for t, who in self.assign:
+            if t <= seg.t:
+                name = who
+        return Identity(name=name, kind="member", source="script")
+
     def add(self, voice: str | None, text: str, t: float):
+        if self.script:
+            self.follow_script(voice, text, t)
         self.chair_run = self.chair_run + len(text.split()) if key(voice or "") == "speaker" else 0
         self.buffer.append(Segment(t, voice, text, self.chair_run))
 
@@ -167,6 +229,8 @@ class TurnBuilder:
     def _confirmed(self, who: Identity, now: float) -> bool:
         held = [s for w, s in self.pending if w.key == who.key]
         words = sum(len(s.text.split()) for s in held)
+        if who.source == "broadcast_cue":
+            return True
         if who.kind == "chair":
             # Voxtral often files a few words of the speaker under the Speaker's voice. Cutting a speech
             # is worse than missing a two-word call, so the chair needs "Order" or a real run of words.
@@ -280,8 +344,8 @@ class TurnBuilder:
     def event(self, turn: Turn, reason: str = "") -> dict:
         who = turn.who
         return {"type": "turn", "id": turn.id, "session": self.session, "speaker": who.name,
-                "party": "Speaker" if who.kind == "chair" else who.party, "member_id": who.member_id,
-                "name_source": {"annunciator": "annunciator", "voice": "voice_reference"}.get(who.source, "unknown"),
+                "party": "Speaker" if who.kind == "chair" and not self.moderator else who.party, "member_id": who.member_id,
+                "name_source": {"annunciator": "annunciator", "voice": "voice_reference", "broadcast_cue": "broadcast_cue"}.get(who.source, "unknown"),
                 "t_start": round(turn.t_start, 1), "t_end": round(turn.t_end, 1), "text": turn.text.strip(),
                 "pass": 1, "role": who.role, "constituency": who.constituency, "side": self.side_of(who),
                 "speaker_key": who.key, "continues": turn.continues, "closed_by": reason}

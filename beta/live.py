@@ -1,4 +1,5 @@
 """Serve the Commons recording with live Voxtral diarization and turn analysis."""
+import argparse
 import asyncio
 import base64
 import json
@@ -8,6 +9,7 @@ import subprocess
 from array import array
 from contextlib import suppress
 from pathlib import Path
+from uuid import uuid4
 
 import uvicorn
 from dotenv import load_dotenv
@@ -22,6 +24,7 @@ from despatch.analysis import TurnAnalyzer
 
 HERE = Path(__file__).resolve().parent
 VIDEO = HERE.parent / "_local/beta/brexit_vote.mp4"
+EVENTS = VIDEO.parent / "live_events.jsonl"
 RATE = 16000
 DELAY = 0.48
 load_dotenv(HERE.parent / ".env")
@@ -40,6 +43,13 @@ def voice_references():
     return refs
 
 
+def new_turn(session, raw_speaker, start):
+    label = raw_speaker if isinstance(raw_speaker, str) else ""
+    speaker = f"Unknown ({label})" if label.lower().startswith("speaker_") else label or "Unknown speaker"
+    return dict(id=f"t_{uuid4().hex}", session=session, speaker=speaker,
+                raw_speaker=label, t_start=start, text="")
+
+
 async def stream(ws):
     if ws.headers.get("origin") != f"http://127.0.0.1:{PORT}":
         return await ws.close(code=1008)
@@ -55,13 +65,16 @@ async def stream(ws):
         active = None
         provisional = False
         stream_end = "Partial turn · playback stopped"
-        count = 0
         position = last_sound = last_caption = offset
         write_lock = asyncio.Lock()
 
         async def emit(kind, **fields):
             async with write_lock:
-                await ws.send_json(dict(type=kind, **fields))
+                event = dict(type=kind, **fields)
+                if kind in ("closed", "analysis"):
+                    with EVENTS.open("a", encoding="utf-8") as journal:
+                        journal.write(json.dumps(event, ensure_ascii=False) + "\n")
+                await ws.send_json(event)
 
         async def analyse(turn):
             try:
@@ -115,7 +128,7 @@ async def stream(ws):
                         await emit("provisional", speaker=active["speaker"])
 
             async def captions():
-                nonlocal active, count, last_caption, provisional
+                nonlocal active, last_caption, provisional
                 async for ev in upstream:
                     kind = getattr(ev, "type", "")
                     if kind == "transcription.done":
@@ -124,19 +137,17 @@ async def stream(ws):
                         raise RuntimeError("Voxtral stream error")
                     if kind != "transcription.segment" or not ev.text:
                         continue
-                    speaker = ev.speaker_id if isinstance(ev.speaker_id, str) else "Unknown speaker"
+                    raw_speaker = ev.speaker_id if isinstance(ev.speaker_id, str) else ""
                     last_caption = position
                     time = max(offset, position-DELAY)
-                    if active and active["speaker"] != speaker:
+                    if active and active["raw_speaker"] != raw_speaker:
                         await finish("Speaker change")
                     if active is None:
-                        count += 1
-                        active = dict(id=f"t_{count:04d}", speaker=speaker, t_start=time,
-                                      session=analyzer.session, text="")
+                        active = new_turn(analyzer.session, raw_speaker, time)
                     provisional = False
                     active["text"] += ev.text
                     active["t_end"] = time
-                    await emit("caption", speaker=speaker, text=active["text"])
+                    await emit("caption", speaker=active["speaker"], text=active["text"])
                 await finish(stream_end)
 
             await emit("ready")
@@ -169,7 +180,9 @@ async def processor(request):
 
 
 if __name__ == "__main__":
-    PORT = 8877
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8877)
+    PORT = parser.parse_args().port
     REFS = voice_references()
     app = Starlette(routes=[Route("/", page), Route("/recording.mp4", video),
                             Route("/pcm.js", processor), WebSocketRoute("/stream", stream)])

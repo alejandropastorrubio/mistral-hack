@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Despatch Live Map</title>
+<title>Marx Live Map</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,650&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Same design language as the "Despatch Live Map" artifact; the map runs left to right:
+/* Same design language as the "Marx Live Map" artifact; the map runs left to right:
    TOPIC → SUBTOPIC → MP cards side by side. Live patches animate in. */
 :root {
   --bg: #f4f6f3; --surface: #ffffff; --ink: #18211c; --muted: #5b6a61; --line: #d3dcd5;
@@ -117,7 +117,7 @@ h1 { font: 650 26px/1.1 var(--font-display); margin: 0; letter-spacing: -.01em; 
 <body>
 <header>
   <div class="top">
-    <span class="eyebrow">Despatch · Block 3 · Live map</span>
+    <span class="eyebrow">Marx · Block 3 · Live map</span>
     <h1>Who said what, on which subject</h1>
   </div>
   <div class="pills">
@@ -305,22 +305,23 @@ function status(s) {
   $("live").classList.toggle("off", (s.source || "").includes("finished") && !s.pending);
 }
 
-async function start() {
-  try {
-    const state = await (await fetch("/state")).json();
-    const sid = Object.keys(state.sessions)[0];
-    if (sid) {
-      const snap = state.sessions[sid];
-      apply({session: sid, add_nodes: snap.nodes, update_nodes: [], remove_nodes: [], add_edges: []}, false);
-    }
-    if (state.status) status(state.status);
-    const last = (state.recent || [])[0];
-    if (last) $("now").innerHTML = `<b>${esc(last.speaker || "Unknown speaker")}</b>${last.party ? " (" + esc(last.party) + ")" : ""} · ${clock(last.t)} — ${esc(last.text)}`;
-  } catch (e) {}
+function restore(state) {
+  const sid = state.sessions[session] ? session : Object.keys(state.sessions)[0];
+  closePanel();
+  nodes.clear(); els.clear(); topicIndex = 0; session = sid || null;
+  $("map").replaceChildren($("empty")); $("changes").replaceChildren();
+  const snap = state.sessions[sid];
+  apply({session, add_nodes: snap?.nodes || [], update_nodes: [], remove_nodes: []}, false);
+  status(state.status);
+  const last = state.recent[0];
+  $("now").textContent = last ? last.speaker + " · " + clock(last.t) + " — " + last.text : "";
+}
+function start() {
   const es = new EventSource("/events");
   es.onmessage = (m) => {
     const e = JSON.parse(m.data);
-    if (e.type === "patch") apply(e.patch, true);
+    if (e.type === "snapshot") restore(e);
+    else if (e.type === "patch") apply(e.patch, true);
     else if (e.type === "status") status(e);
     else if (e.type === "turn") $("now").innerHTML = `<b>${esc(e.speaker || "Unknown speaker")}</b>${e.party ? " (" + esc(e.party) + ")" : ""} · ${clock(e.t)} — ${esc(e.text)}`;
   };

@@ -51,3 +51,18 @@ turns with the best single output turn. It reports word coverage in both
 directions and the speaker label. Use `--speed 8` for accelerated input;
 audio-clock estimates from an accelerated run are unsuitable for latency checks.
 Use `--score-only` to score the log again without new API calls.
+
+
+### Connect the live map
+
+In a second terminal run the graph worker from the same repository root:
+
+```sh
+uv run python -m despatch.graph.live --follow _local/beta/live_events.jsonl --via source --port 8878
+```
+
+Open **Open live map** in the player. The worker follows the player's append-only
+journal, reuses its claims, and reconstructs the map after a worker restart.
+Each viewer receives the current snapshot when its event stream connects or
+reconnects. New captures get new turn IDs, including when the same passage is
+played again. The journal is local and contains debate transcripts.

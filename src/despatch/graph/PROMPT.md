@@ -1,6 +1,6 @@
-# Despatch · Block 3: final implementation prompt
+# Marx · Block 3: final implementation prompt
 
-You are implementing **Block 3 of Despatch**, which turns a live UK parliamentary debate into a neutral, explorable topic map. Build working code. Do not stop at a plan.
+You are implementing **Block 3 of Marx**, which turns a live UK parliamentary debate into a neutral, explorable topic map. Build working code. Do not stop at a plan.
 
 Read the repository-root `README.md`, especially §2 (event hub), §3 (contracts), §4 (Blocks 3 and 4), §5 (calendar) and §8 (collaboration). The README is in Spanish; **all new code comments, generated summaries, UI text, documentation, handoff examples and your responses must be in English**. Preserve original source quotations and proper names.
 
@@ -74,7 +74,7 @@ I will supply the exact link to my **“Alpha Life”** project. The link is **p
 1. Inspect that actual repository and available screenshots.
 2. If its running interface is accessible, inspect relevant screens too.
 3. Identify observed colors, typography, surfaces, borders, spacing, density and interaction patterns.
-4. Briefly explain which concrete qualities suit Despatch.
+4. Briefly explain which concrete qualities suit Marx.
 5. Apply that evidence to the next visual refinement within your ownership boundary, or provide the precise implementation handoff to Block 4.
 
 Use only the exact project provided. Do not substitute AlphaLive, another project or an invented link. Do not claim to have inspected screenshots or running screens you have not seen. State what was accessible and distinguish observation from inference.
