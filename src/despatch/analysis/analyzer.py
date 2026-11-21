@@ -3,13 +3,14 @@
 Uso desde código (p. ej. Bernardo con los fixtures):
 
     from despatch.analysis import analyse_turns
-    claims = await analyse_turns(turns)          # list[Claim]
+    claims = await analyse_turns(turns)          # list[Claim] (+ ClaimRetract si un turno se repite)
 
 Uso en vivo (un turno cada vez, en orden):
 
     analyzer = TurnAnalyzer(session="2026-11-18-pmqs")
     analyzer.observe(turn)                        # en cuanto llega
-    claims = await analyzer.analyse(turn)         # list[Claim]
+    for event in await analyzer.analyse(turn):    # Claim y, si hace falta, ClaimRetract
+        publish(event.model_dump())               # POST /events, en este orden
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from difflib import SequenceMatcher
 
 from .briefing import briefing_for
 from .llm import DEFAULT_MODEL, DEFAULT_REASONING, extract
-from .models import Claim
+from .models import Claim, ClaimRetract, Event
 from .postprocess import estimate_t_audio, locate_quote, neutral_argument, slugify
 from .prompt import SYSTEM_PROMPT, build_user_prompt
 
@@ -89,7 +90,9 @@ class TurnAnalyzer:
         self.topics: dict[str, str] = dict(SEED_TOPICS)
         self._turns: list[dict] = []          # todos los turnos vistos, en orden
         self._index: dict[str, int] = {}
-        self._analysed_text: dict[str, str] = {}  # turn_id -> texto ya analizado
+        self._analysed: dict[str, tuple[str, list[Claim]]] = {}  # turn_id -> (texto, claims) del último análisis
+        self._published: dict[str, list[Claim]] = {}  # turn_id -> claims publicados ahora
+        self._locks: dict[str, asyncio.Lock] = {}  # una pasada de cada turno a la vez
 
     # -- estado de la sesión ------------------------------------------------
     def observe(self, turn: dict) -> None:
@@ -110,23 +113,48 @@ class TurnAnalyzer:
         return None
 
     # -- análisis -----------------------------------------------------------
-    async def analyse(self, turn: dict) -> list[Claim]:
-        """Claims nuevos que hay que publicar para este turno ([] si no hay nada nuevo).
+    async def analyse(self, turn: dict) -> list[Event]:
+        """Eventos que hay que publicar para este turno, en orden ([] si no hay nada nuevo).
 
-        Pasadas: se analiza la primera versión que llega. Si después llega otra (pass:2)
-        con el texto casi igual, devuelve [] (los claims ya publicados siguen valiendo).
-        Si el texto cambió de verdad, se re-analiza y los claims salen con los MISMOS ids,
-        así que reemplazan a los anteriores. Limitación: si la nueva versión tiene menos
-        ideas, los ids sobrantes de la anterior no se borran (el contrato no tiene borrado).
+        Pasadas: se analiza la primera versión que llega. Si después llega otra (pass:2):
+        - texto casi igual y mismo orador: devuelve [] (lo publicado sigue valiendo);
+        - texto casi igual y otro orador (p. ej. "Unknown (speaker_4)" ya identificado):
+          republica los mismos claims con la atribución corregida, sin llamar al LLM;
+        - texto distinto: re-analiza. Los claims salen con los MISMOS ids (reemplazan a
+          los anteriores).
+        En cualquier caso, al final va un `ClaimRetract` por cada id de antes que ya no
+        sale (menos ideas, o el turno ya no tiene contenido, p. ej. era la presidencia).
+        Dos pasadas del mismo turno no se analizan a la vez: la segunda espera.
         """
         self.observe(turn)
-        previous_text = self._analysed_text.get(turn["id"])
-        if previous_text is not None and \
-                SequenceMatcher(None, previous_text, turn["text"]).ratio() >= REANALYSE_BELOW:
-            return []
-        if not should_analyse(turn):
-            return []
-        self._analysed_text[turn["id"]] = turn["text"]
+        tid = turn["id"]
+        async with self._locks.setdefault(tid, asyncio.Lock()):
+            analysed = self._analysed.get(tid)
+            if analysed and SequenceMatcher(None, analysed[0], turn["text"]).ratio() >= REANALYSE_BELOW:
+                # mismo texto: se reutiliza el análisis, con el orador de esta pasada
+                who = {"speaker": turn["speaker"], "member_id": turn.get("member_id"),
+                       "party": turn.get("party")}
+                claims = [c.model_copy(update=who) for c in analysed[1]] if should_analyse(turn) else []
+                if claims == self._published.get(tid, []):
+                    return []  # nada ha cambiado
+            elif should_analyse(turn):
+                claims = await self._claims_for(turn)
+                self._analysed[tid] = (turn["text"], claims)  # solo si la llamada fue bien
+            else:
+                claims = []
+            return [*claims, *self._retractions(turn, claims)]
+
+    def _retractions(self, turn: dict, claims: list[Claim]) -> list[ClaimRetract]:
+        """Recuerda lo publicado y retira los ids de antes que ya no salen."""
+        before = self._published.get(turn["id"], [])
+        self._published[turn["id"]] = claims
+        keep = {c.id for c in claims}
+        session = turn.get("session", self.session)
+        return [ClaimRetract(id=c.id, session=session, turn_id=turn["id"])
+                for c in before if c.id not in keep]
+
+    async def _claims_for(self, turn: dict) -> list[Claim]:
+        """Una llamada al LLM -> claims del turno, ya limpios (ids c_<turno>_<n>)."""
         previous = self.previous_other(turn)
         user = build_user_prompt(turn, previous, self.topics, self.briefing)
         result = await extract(self.system, user, model=self.model, backend=self.backend,
@@ -174,11 +202,12 @@ class TurnAnalyzer:
 
 
 async def analyse_turns(turns: list[dict], session: str | None = None, concurrency: int = 1,
-                        on_claims=None, history: list[dict] | None = None, **kwargs) -> list[Claim]:
-    """Analiza una lista de turnos (p. ej. un fixture) y devuelve TODOS los claims, en orden.
+                        on_claims=None, history: list[dict] | None = None, **kwargs) -> list[Event]:
+    """Analiza una lista de turnos (p. ej. un fixture) y devuelve TODOS los eventos, en orden.
 
-    history: turnos anteriores que se registran (para responds_to_turn) pero no se analizan.
-    on_claims(turn, claims, seconds) se llama al terminar cada turno (útil para ir publicando).
+    Son claims, más un ClaimRetract si un mismo turno llega dos veces y la segunda tiene
+    menos ideas. history: turnos anteriores que se registran (para responds_to_turn) pero
+    no se analizan. on_claims(turn, events, seconds) se llama al terminar cada turno.
     """
     if not turns:
         return []
@@ -188,7 +217,7 @@ async def analyse_turns(turns: list[dict], session: str | None = None, concurren
     sem = asyncio.Semaphore(max(1, concurrency))
     loop = asyncio.get_running_loop()
 
-    async def one(turn: dict) -> list[Claim]:
+    async def one(turn: dict) -> list[Event]:
         async with sem:
             t0 = loop.time()
             claims = await analyzer.analyse(turn)
