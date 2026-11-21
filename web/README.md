@@ -58,6 +58,25 @@ Alternativas ya probadas:
 - **Saltar adelante**: conserva lo anterior y reanuda el directo.
 - Solo "Start this sitting from scratch" (en el menú de sesiones) o `&fresh` borran lo analizado.
 
+## Debate propio en directo (micrófono)
+
+1. Menú de sesiones → **Run your own debate, live from the microphone**.
+2. Escribid la moción o pregunta y el nombre de cada bando (por ejemplo "Rejoin" / "Stay out").
+3. Añadid a cada participante con su bando (o "Moderator"). Pulsad **Record voice** y que cada uno hable 6 s: así Voxtral reconoce quién habla.
+4. **Create the debate** → **Start the debate**. Todo sale en directo:
+   - turnos con nombre y bando;
+   - puntos en lenguaje llano;
+   - fact-checks contra fuentes oficiales;
+   - panel a favor / en contra;
+   - «Right now».
+5. **Pause** / **Resume**: el turno sigue en la misma tarjeta. **End and write the briefing** cierra con el resumen.
+
+Si la muestra de voz de alguien no coincide, una voz desconocida se asigna así:
+- sin pausa: es la misma persona que hablaba;
+- tras una pausa: es el participante que lleva más tiempo sin hablar.
+
+Esa asignación se mantiene durante todo el debate. Funciona mejor con un micrófono por mesa y turnos claros. Elegid un tema con datos oficiales del Reino Unido para que el fact-check tenga dónde buscar.
+
 ## Uso
 
 - **Start live analysis** (o espacio): reproduce y analiza.

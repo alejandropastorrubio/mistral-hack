@@ -336,7 +336,7 @@
     const pos = S.positions.get(h.key);
     const st = pos && stance(pos.position);
     const years = p?.mp_since ? `MP since ${p.mp_since.slice(0, 4)}` : "";
-    const meta = [shortParty(p) || (p?.party !== "Speaker" ? p?.party : ""), p?.constituency, years].filter(Boolean).join(" · ");
+    const meta = CFG?.mic ? "Recognised by voice" : [shortParty(p) || (p?.party !== "Speaker" ? p?.party : ""), p?.constituency, years].filter(Boolean).join(" · ");
     const rows = [];
     const e = p?.election;
     if (e && !chair) rows.push(["Seat", `${esc(e.result || "")}${e.title ? `, ${esc(e.title.replace(" General Election", ""))}` : ""}. Majority ${Number(e.majority).toLocaleString("en-GB")}${e.majority_pct ? ` (${e.majority_pct}%)` : ""}${e.majority_pct && e.majority_pct < 10 ? ' <span class="tag">marginal</span>' : ""}`]);
@@ -689,6 +689,11 @@
     if (c.words.length > 40) c.words.splice(0, c.words.length - 40);
     $("strip-words").innerHTML = `<bdi>${esc(c.words.join(" "))}</bdi>`;
     renderLiveRow();
+    if (CFG?.mic && ev.speaker_key !== "unknown" && S.holder?.key !== ev.speaker_key) {
+      S.holder = { key: ev.speaker_key, name: ev.speaker, kind: "member", t: ev.t };
+      renderHolder();
+    }
+    if (CFG?.mic) document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === ev.speaker_key));
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
     if (!$("view-transcript").hidden) refreshViews();
@@ -930,6 +935,7 @@
   video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
 
   async function togglePlay() {
+    if (CFG?.mic) { $("mic-btn").click(); return; }
     if (!wantLive) {
       wantLive = true;
       $("bigplay").hidden = true;
@@ -956,6 +962,12 @@
   }
   function setMode(mode, word) { $("mode").dataset.mode = mode; $("mode-word").textContent = word; }
   function updateMode() {
+    if (CFG?.mic) {
+      if (connecting) setMode("connecting", "Connecting");
+      else if (capturing) setMode("live", "Live from the microphone");
+      else setMode("idle", S.turns.size ? "Paused" : "Ready");
+      return;
+    }
     if (connecting) setMode("connecting", "Connecting");
     else if (capturing) setMode("live", "Live analysis");
     else if (!video.paused && wantLive) setMode("replay", observer ? "Watching" : "Replaying analysed part");
@@ -1130,6 +1142,130 @@
     closeDrawer();
   };
 
+
+  // ------------------------------------------------------------------ our own debate, from the microphone
+  const people = $("m-people");
+  function addPerson(name = "", side = "for") {
+    const li = document.createElement("li");
+    li.innerHTML = `<input placeholder="Name" value="${esc(name)}" aria-label="Name">
+      <select aria-label="Side"><option value="for">${esc($("m-for").value || "For")}</option><option value="against">${esc($("m-against").value || "Against")}</option><option value="neutral">Moderator</option></select>
+      <button type="button" class="voice">Record voice</button><button type="button" class="x" aria-label="Remove">×</button>`;
+    li.querySelector("select").value = side;
+    li.querySelector(".x").onclick = () => li.remove();
+    li.querySelector(".voice").onclick = async (ev) => {
+      const b = ev.currentTarget;
+      b.classList.add("rec"); b.textContent = "Speak now… 6";
+      try {
+        li.dataset.wav = await recordSample(6, (left) => { b.textContent = `Speak now… ${left}`; });
+        b.classList.remove("rec"); b.classList.add("done"); b.textContent = "Voice recorded";
+      } catch (err) { b.classList.remove("rec"); b.textContent = "Microphone blocked"; }
+    };
+    people.append(li);
+  }
+  $("m-add").onclick = () => addPerson("", people.children.length % 2 ? "against" : "for");
+  addPerson("", "for"); addPerson("", "against");
+  $("m-create").onclick = async () => {
+    const participants = [...people.children].map((li) => ({ name: li.querySelector("input").value, side: li.querySelector("select").value, wav: li.dataset.wav || null }));
+    $("m-status").textContent = "Creating the debate…";
+    const res = await fetch("/live/mic", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: $("m-question").value, for_label: $("m-for").value, against_label: $("m-against").value, participants }) });
+    const data = await res.json();
+    if (!res.ok) { $("m-status").textContent = data.error || "Could not create it."; return; }
+    location.search = `?session=${encodeURIComponent(data.session)}`;
+  };
+
+  async function micGraph() {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const ac = new AudioContext();                      // the device's own rate; the worklet makes it 16 kHz
+    await ac.audioWorklet.addModule("mic-pcm.js");
+    const src = ac.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ac, "mic-pcm", { channelCount: 1, channelCountMode: "explicit" });
+    const mute = ac.createGain(); mute.gain.value = 0;
+    const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+    src.connect(node); src.connect(analyser); node.connect(mute); mute.connect(ac.destination);
+    return { stream, ac, node, analyser };
+  }
+  async function recordSample(seconds, onTick) {
+    const g = await micGraph();
+    const parts = [];
+    g.node.port.onmessage = (e) => parts.push(new Int16Array(e.data));
+    for (let left = seconds; left > 0; left--) { onTick(left); await new Promise((r) => setTimeout(r, 1000)); }
+    g.stream.getTracks().forEach((t) => t.stop()); await g.ac.close();
+    const n = parts.reduce((a, p) => a + p.length, 0), pcm = new Int16Array(n);
+    let o = 0; for (const p of parts) { pcm.set(p, o); o += p.length; }
+    const buf = new ArrayBuffer(44 + pcm.byteLength), v = new DataView(buf);
+    const w = (off, str) => [...str].forEach((c, i) => v.setUint8(off + i, c.charCodeAt(0)));
+    w(0, "RIFF"); v.setUint32(4, 36 + pcm.byteLength, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, pcm.byteLength, true); new Int16Array(buf, 44).set(pcm);
+    let bin = ""; const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+
+  let mic = null, micBase = 0, micSince = 0;
+  const micElapsed = () => micBase + (capturing && micSince ? (performance.now() - micSince) / 1000 : 0);
+  function drawWave() {
+    const cv = $("mic-wave"), g = cv.getContext("2d"), w = cv.width, h = cv.height;
+    g.clearRect(0, 0, w, h);
+    if (mic && capturing) {
+      const data = new Uint8Array(mic.analyser.fftSize);
+      mic.analyser.getByteTimeDomainData(data);
+      g.strokeStyle = "#ff6b5e"; g.lineWidth = 3; g.beginPath();
+      data.forEach((v2, i) => { const x = (i / data.length) * w, y = (v2 / 255) * h; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.stroke();
+    } else {
+      g.strokeStyle = "#3a434a"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    }
+    const t = micElapsed();
+    $("mic-time").textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+    $("clock").textContent = ukTime(t);
+    requestAnimationFrame(drawWave);
+  }
+  async function micStart() {
+    $("mic-btn").disabled = true; $("mic-note").textContent = "";
+    try { mic = await micGraph(); } catch { $("mic-note").textContent = "The browser did not allow the microphone. Allow it and try again."; $("mic-btn").disabled = false; return; }
+    connecting = true; updateMode();
+    const sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/audio`);
+    ws = sock; sock.binaryType = "arraybuffer";
+    sock.onopen = () => sock.send(JSON.stringify({ session: SESSION, offset: micBase }));
+    sock.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.type === "ready" && ws === sock) {
+        connecting = false; capturing = true; micSince = performance.now();
+        mic.node.port.onmessage = (e) => { if (capturing && sock.readyState === 1) sock.send(e.data); };
+        $("mic").classList.add("on"); $("mic-state").textContent = "Live";
+        $("mic-btn").textContent = "Pause"; $("mic-btn").disabled = false; $("mic-brief").hidden = false;
+        updateMode();
+      } else if (msg.type === "error") $("mic-note").textContent = msg.message;
+    };
+    sock.onclose = () => { if (ws === sock) { ws = null; if (capturing) micStop(); connecting = false; updateMode(); } };
+  }
+  function micStop() {
+    micBase = micElapsed(); capturing = false; micSince = 0;
+    if (ws?.readyState === 1) ws.send("finish");
+    ws = null;
+    if (mic) { mic.stream.getTracks().forEach((t) => t.stop()); mic.ac.close(); mic = null; }
+    $("mic").classList.remove("on"); $("mic-state").textContent = "Paused";
+    $("mic-btn").textContent = "Resume"; $("mic-btn").disabled = false;
+    liveRow.hidden = true;
+    updateMode();
+  }
+  $("mic-btn").onclick = () => (capturing ? micStop() : micStart());
+  $("mic-brief").onclick = () => { if (capturing) micStop(); setTimeout(() => writeBriefing(true), 3500); showView("briefing"); };
+  function setupMic() {
+    $("mic").hidden = false;
+    document.querySelector(".screen").hidden = true;
+    $("player").hidden = true;
+    $("mic-people").innerHTML = (CFG.participants || []).map((p) => {
+      const c = p.side === "for" ? "#2160a8" : p.side === "against" ? "#c0531c" : "#646d76";
+      return `<span data-key="${esc(keyOf(p.name))}" style="--c:${c}"><i></i>${esc(p.name)}</span>`;
+    }).join("");
+    micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
+    if (micBase > 0) { $("mic-btn").textContent = "Resume the debate"; $("mic-brief").hidden = false; }
+    requestAnimationFrame(drawWave);
+  }
+
   // ------------------------------------------------------------------ boot
   async function boot() {
     const res = await (await fetch("/live/sessions")).json();
@@ -1140,6 +1276,23 @@
     $("s-title").textContent = CFG.title;
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     document.title = `${CFG.title}, Despatch`;
+    if (params.has("fresh")) {
+      await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
+      params.delete("fresh");
+      history.replaceState(null, "", `${location.pathname}?${params}`);
+    }
+    if (CFG.mic) {
+      $("holder").innerHTML = '<p class="empty">Whoever is speaking appears here, recognised by their voice.</p>';
+      $("s-sub").textContent = `Live debate, ${new Date(CFG.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+      $("s-business").textContent = CFG.question || "";
+      renderQuestion();
+      await hydrate();
+      setupMic();
+      listen();
+      fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
+      updateMode();
+      return;
+    }
     if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
     video.src = CFG.video;
     const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
