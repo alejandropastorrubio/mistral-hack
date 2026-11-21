@@ -103,6 +103,21 @@ class TurnAnalyzer:
             self._index[turn["id"]] = len(self._turns)
             self._turns.append(turn)
 
+    def remember(self, turn: dict, claims: list[dict | Claim]) -> None:
+        """Registra un turno que ya se analizó en otra ejecución (p. ej. al volver al hub).
+
+        Así, si llega otra pasada, se compara con lo ya publicado: no se duplica nada y
+        los ids sobrantes se retiran. También recupera los temas de la sesión.
+        """
+        self.observe(turn)
+        if not claims:
+            return
+        restored = [c if isinstance(c, Claim) else Claim.model_validate(c) for c in claims]
+        self._analysed[turn["id"]] = (turn["text"], restored)
+        self._published[turn["id"]] = restored
+        for c in restored:
+            self.topics.setdefault(c.topic_id, c.topic)
+
     def previous_other(self, turn: dict) -> dict | None:
         """Intervención anterior de OTRO orador (ignorando al Speaker)."""
         pos = self._index.get(turn["id"], len(self._turns))

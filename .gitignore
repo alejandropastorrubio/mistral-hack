@@ -4,3 +4,9 @@
 node_modules/
 __pycache__/
 .venv/
+
+# Local, never in git (README: no keys or audio): working data and audio
+_local/
+backend/output/
+backend/uploads/
+*.wav

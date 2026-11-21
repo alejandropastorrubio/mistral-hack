@@ -1,128 +1,94 @@
-"""Event hub: every block publishes and reads JSON events here (README §2).
+"""Hub de eventos (README §2): POST /events, GET /stream (SSE) y GET /state."""
 
-Contract types (README §3): turn, claim, check, graph.patch.
-Dashboard types (block 4, additive, other blocks can ignore them):
-  claim.retract  a claim a re-analysed turn no longer produces (block 2)
-  caption        live words of the turn in progress (broadcast only, never stored)
-  floor          who holds the floor, from the official Annunciator feed
-  speaker        a speaker's profile (Members API, Commons Votes)
-  insight        per-turn reading: headline, answer status, position, debate summary
-  division       a division result (Commons Votes)
-  status         pipeline health and latencies
-"""
+from __future__ import annotations
 
 import asyncio
 import json
-from collections import defaultdict
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.cors import CORSMiddleware
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse, StreamingResponse
+from starlette.routing import Route
 
-CONTRACT = {"turn", "claim", "check", "graph.patch"}
-DASHBOARD = {"claim.retract", "caption", "floor", "speaker", "insight", "division", "status"}
-STORED_BY_ID = {"speaker": "speakers", "insight": "insights", "division": "divisions"}
+from .store import Hub
 
-
-def new_state() -> dict:
-    return {"turns": {}, "claims": {}, "checks": {}, "nodes": {}, "edges": {}, "speakers": {},
-            "insights": {}, "divisions": {}, "floor": [], "status": None}
-
-
-app = FastAPI()
-sessions = defaultdict(new_state)
-subscribers = set()
+KEEPALIVE_S = 15.0
 
 
-def ingest(event: dict) -> bool:
-    """Validate, store and broadcast one event. Synchronous so callers keep emission order."""
-    kind = event.get("type")
-    session = event.get("session")
-    if kind not in CONTRACT | DASHBOARD or not isinstance(session, str) or not session:
-        raise HTTPException(400, "Invalid event type or session")
-    if kind in {"turn", "claim", "check", "claim.retract"} | set(STORED_BY_ID) and not event.get("id"):
-        raise HTTPException(400, "Event requires an id")
-    if kind == "check" and not event.get("claim_id"):
-        raise HTTPException(400, "Check requires claim_id")
-    state = sessions[session]
-    if kind == "turn":
-        old = state["turns"].get(event["id"])
-        if old and old.get("pass", 1) > event.get("pass", 1):
-            return False
-        state["turns"][event["id"]] = event
-    elif kind == "claim":
-        state["claims"][event["id"]] = event
-    elif kind == "claim.retract":
-        state["claims"].pop(event["id"], None)
-    elif kind == "check":
-        state["checks"][event["claim_id"]] = event
-    elif kind == "graph.patch":
-        for node in event.get("remove_nodes", []):
-            node_id = node if isinstance(node, str) else node["id"]
-            state["nodes"].pop(node_id, None)
-            state["edges"] = {key: edge for key, edge in state["edges"].items() if node_id not in key[:2]}
-        for node in event.get("add_nodes", []):
-            state["nodes"][node["id"]] = {**state["nodes"].get(node["id"], {}), **node}
-        for node in event.get("update_nodes", []):
-            state["nodes"][node["id"]] = node if node["id"] not in state["nodes"] else {**state["nodes"][node["id"]], **node}
-        for edge in event.get("add_edges", []):
-            state["edges"][(edge["source"], edge["target"], edge["kind"])] = edge
-    elif kind in STORED_BY_ID:
-        bucket = state[STORED_BY_ID[kind]]
-        bucket[event["id"]] = {**bucket.get(event["id"], {}), **event}
-    elif kind == "floor":
-        state["floor"].append(event)
-    elif kind == "status":
-        state["status"] = event
-    for queue in tuple(subscribers):
-        queue.put_nowait(event)
-    return True
+def _frame(seq: int, event: dict) -> str:
+    return f"id: {seq}\nevent: {event['type']}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
-def reset(session: str) -> None:
-    sessions[session] = new_state()
-    for queue in tuple(subscribers):
-        queue.put_nowait({"type": "reset", "session": session})
+def create_app(hub: Hub | None = None) -> Starlette:
+    hub = hub or Hub()
 
+    async def index(request: Request):
+        return JSONResponse({
+            "service": "despatch-hub", "events": hub.seq, "sessions": sorted(hub.sessions),
+            "endpoints": {"POST /events": "un evento o una lista, en orden",
+                          "GET /stream": "SSE; ?types=turn,claim &session=… &since=<seq>",
+                          "GET /state": "foto completa; ?session=… para una sola",
+                          "GET /live": "vista de depuración del directo"},
+        })
 
-@app.post("/events")
-async def publish(event: dict):
-    return {"accepted": ingest(event)}
-
-
-@app.post("/reset")
-async def reset_session(session: str):
-    reset(session)
-    return {"reset": session}
-
-
-@app.get("/state")
-async def snapshot(session: str):
-    state = sessions[session]
-    return {"session": session, "turns": list(state["turns"].values()), "claims": list(state["claims"].values()),
-            "checks": list(state["checks"].values()),
-            "graph": {"nodes": list(state["nodes"].values()), "edges": list(state["edges"].values())},
-            "speakers": list(state["speakers"].values()), "insights": list(state["insights"].values()),
-            "divisions": list(state["divisions"].values()), "floor": state["floor"], "status": state["status"]}
-
-
-@app.get("/stream")
-async def stream(types: str = "", session: str = ""):
-    selected = set(types.split(",")) if types else set()
-    queue = asyncio.Queue()
-    subscribers.add(queue)
-
-    async def events():
+    async def post_events(request: Request):
         try:
-            yield ": connected\n\n"
-            while True:
-                try:
-                    event = await asyncio.wait_for(queue.get(), 15)
-                except asyncio.TimeoutError:
-                    yield ": keepalive\n\n"
-                    continue
-                if (not selected or event["type"] in selected) and (not session or event["session"] == session):
-                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-        finally:
-            subscribers.discard(queue)
+            body = await request.json()
+        except json.JSONDecodeError:
+            return JSONResponse({"error": "el cuerpo no es JSON"}, status_code=400)
+        events = body if isinstance(body, list) else [body]
+        try:
+            seqs = hub.publish(events)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return JSONResponse({"seq": seqs})
 
-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    async def stream(request: Request):
+        q = request.query_params
+        types = {t for t in q.get("types", "").split(",") if t} or None
+        resume = q.get("since") or request.headers.get("last-event-id")
+        try:
+            since = int(resume) if resume else None
+        except ValueError:
+            return JSONResponse({"error": "since tiene que ser un número"}, status_code=400)
+        sub = hub.subscribe(types, q.get("session") or None)
+        # Primero lo pendiente desde `since`, luego en directo; `last` evita duplicados.
+        backlog, last = hub.resume(since, sub)
+
+        async def events():
+            try:
+                yield f": connected {last}\n\n"  # el cliente lo usa como cursor si se corta
+                for seq, event in backlog:
+                    yield _frame(seq, event)
+                while True:
+                    try:
+                        seq, event = await asyncio.wait_for(sub.queue.get(), KEEPALIVE_S)
+                    except asyncio.TimeoutError:
+                        yield ": ping\n\n"
+                        continue
+                    if seq > last:
+                        yield _frame(seq, event)
+            finally:
+                hub.unsubscribe(sub)
+
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    async def state(request: Request):
+        return JSONResponse(hub.state(request.query_params.get("session") or None))
+
+    async def live(request: Request):
+        """Vista de depuración: turnos, claims y grafo según llegan (no es el dashboard)."""
+        return FileResponse(Path(__file__).with_name("live.html"))
+
+    app = Starlette(
+        routes=[Route("/", index), Route("/events", post_events, methods=["POST"]),
+                Route("/stream", stream), Route("/state", state), Route("/live", live)],
+        middleware=[Middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
+                               allow_headers=["*"])],
+    )
+    app.state.hub = hub
+    return app
