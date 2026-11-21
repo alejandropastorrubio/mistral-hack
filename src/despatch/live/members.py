@@ -9,6 +9,7 @@ Everything is fetched live (about 1-2 s per new speaker) and cached for the sess
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 from datetime import date, timedelta
 
@@ -103,6 +104,10 @@ class Members:
         committees = [c["name"] for c in bio.get("value", {}).get("committeeMemberships", []) or []
                       if _covers(c.get("startDate"), c.get("endDate"), self.day)]
         years = (self.day - first).days // 365 if first else None
+        election = None
+        if seat:
+            with contextlib.suppress(httpx.HTTPError, KeyError, ValueError, TypeError):
+                election = await self.election(seat["membershipFromId"])
         return {
             "member_id": mid,
             "name": name,
@@ -116,7 +121,20 @@ class Members:
             "posts": posts[:4],
             "committees": committees[:3],
             "photo": f"{MEMBERS}/Members/{mid}/Thumbnail",
+            "election": election,
         }
+
+    async def election(self, constituency_id: int) -> dict | None:
+        """The last election in their seat before the sitting: result, majority, turnout."""
+        rows = (await self._get(f"{MEMBERS}/Location/Constituency/{constituency_id}/ElectionResults")).get("value", [])
+        past = [r for r in rows if _d(r.get("electionDate")) and _d(r["electionDate"]) <= self.day]
+        if not past:
+            return None
+        r = max(past, key=lambda r: r["electionDate"])
+        turnout = r.get("turnout") or 0
+        return {"title": r.get("electionTitle"), "result": r.get("result"), "majority": r.get("majority"),
+                "majority_pct": round(100 * r["majority"] / turnout, 1) if turnout and r.get("majority") else None,
+                "turnout_pct": round(100 * turnout / r["electorate"], 1) if r.get("electorate") else None}
 
     async def recent_votes(self, mid: int, keywords: tuple[str, ...], days: int = 60) -> list[dict]:
         """Their recorded votes on the subject of the sitting in the weeks before it."""
