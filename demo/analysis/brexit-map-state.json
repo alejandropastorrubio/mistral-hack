@@ -1,0 +1,579 @@
+{
+  "sessions": {
+    "2019-01-15-brexit": {
+      "session": "2019-01-15-brexit",
+      "nodes": [
+        {
+          "id": "mp:economy/eu-withdrawal-agreement-economic-relationship/name-theresa-may",
+          "kind": "mp",
+          "label": "Theresa May",
+          "speaker_id": "speaker:name-theresa-may",
+          "member_id": null,
+          "party": null,
+          "photo": null,
+          "topic_id": "economy",
+          "subtopic_id": "eu-withdrawal-agreement-economic-relationship",
+          "parent": "subtopic:economy/eu-withdrawal-agreement-economic-relationship",
+          "depth": 2,
+          "bullets": [
+            {
+              "text": "Stated the withdrawal agreement lays the foundations for an unprecedented economic relationship with the EU.",
+              "source_claim_ids": [
+                "c_0_472_0001_10"
+              ]
+            }
+          ],
+          "summary_source": "model",
+          "summary_status": "partial",
+          "statement_count": 1,
+          "source_chunk_count": 1,
+          "source_claim_ids": [
+            "c_0_472_0001_10"
+          ],
+          "turn_ids": [
+            "t_0_472_0001"
+          ],
+          "t_audio_first": 451.5,
+          "t_audio_last": 451.5,
+          "content_version": "8ab4981315d2",
+          "audio": {
+            "status": "not_generated",
+            "url": null,
+            "content_version": null
+          }
+        },
+        {
+          "id": "mp:europe/amendment-k-by-ian-blackford/unknown-turn-t_1040_1350_0004",
+          "kind": "mp",
+          "label": "Unknown speaker",
+          "speaker_id": "speaker:unknown-turn-t_1040_1350_0004",
+          "member_id": null,
+          "party": null,
+          "photo": null,
+          "topic_id": "europe",
+          "subtopic_id": "amendment-k-by-ian-blackford",
+          "parent": "subtopic:europe/amendment-k-by-ian-blackford",
+          "depth": 2,
+          "bullets": [
+            {
+              "text": "Described Amendment K as proposed by Ian Blackford, leader of the Scottish National Party.",
+              "source_claim_ids": [
+                "c_1040_1350_0004_1"
+              ]
+            }
+          ],
+          "summary_source": "model",
+          "summary_status": "partial",
+          "statement_count": 1,
+          "source_chunk_count": 1,
+          "source_claim_ids": [
+            "c_1040_1350_0004_1"
+          ],
+          "turn_ids": [
+            "t_1040_1350_0004"
+          ],
+          "t_audio_first": 1349.5,
+          "t_audio_last": 1349.5,
+          "content_version": "aa267b0ba5cc",
+          "audio": {
+            "status": "not_generated",
+            "url": null,
+            "content_version": null
+          }
+        },
+        {
+          "id": "mp:europe/eu-membership-referendum/name-nigel-dodds",
+          "kind": "mp",
+          "label": "Nigel Dodds",
+          "speaker_id": "speaker:name-nigel-dodds",
+          "member_id": null,
+          "party": null,
+          "photo": null,
+          "topic_id": "europe",
+          "subtopic_id": "eu-membership-referendum",
+          "parent": "subtopic:europe/eu-membership-referendum",
+          "depth": 2,
+          "bullets": [
+            {
+              "text": "Stated the peace process in Northern Ireland should not be used as an argument for or against the withdrawal agreement.",
+              "source_claim_ids": [
+                "c_472_1040_0006_1"
+              ]
+            },
+            {
+              "text": "Stated using the Northern Ireland peace process as a political argument in the withdrawal agreement debate is inappropriate.",
+              "source_claim_ids": [
+                "c_472_1040_0006_2"
+              ]
+            }
+          ],
+          "summary_source": "model",
+          "summary_status": "partial",
+          "statement_count": 2,
+          "source_chunk_count": 1,
+          "source_claim_ids": [
+            "c_472_1040_0006_1",
+            "c_472_1040_0006_2"
+          ],
+          "turn_ids": [
+            "t_472_1040_0006"
+          ],
+          "t_audio_first": 929.3,
+          "t_audio_last": 952.7,
+          "content_version": "0d3ef5c2413a",
+          "audio": {
+            "status": "not_generated",
+            "url": null,
+            "content_version": null
+          }
+        },
+        {
+          "id": "mp:europe/eu-membership-referendum/name-sir-edward-leigh",
+          "kind": "mp",
+          "label": "Sir Edward Leigh",
+          "speaker_id": "speaker:name-sir-edward-leigh",
+          "member_id": null,
+          "party": null,
+          "photo": null,
+          "topic_id": "europe",
+          "subtopic_id": "eu-membership-referendum",
+          "parent": "subtopic:europe/eu-membership-referendum",
+          "depth": 2,
+          "bullets": [
+            {
+              "text": "Stated that the Northern Ireland backstop could become permanent, which is a concern.",
+              "source_claim_ids": [
+                "c_472_1040_0001_1"
+              ]
+            }
+          ],
+          "summary_source": "model",
+          "summary_status": "partial",
+          "statement_count": 1,
+          "source_chunk_count": 1,
+          "source_claim_ids": [
+            "c_472_1040_0001_1"
+          ],
+          "turn_ids": [
+            "t_472_1040_0001"
+          ],
+          "t_audio_first": 484.7,
+          "t_audio_last": 484.7,
+          "content_version": "da51f10e9a83",
+          "audio": {
+            "status": "not_generated",
+            "url": null,
+            "content_version": null
+          }
+        },
+        {
+          "id": "mp:europe/eu-membership-referendum/name-theresa-may",
+          "kind": "mp",
+          "label": "Theresa May",
+          "speaker_id": "speaker:name-theresa-may",
+          "member_id": null,
+          "party": null,
+          "photo": null,
+          "topic_id": "europe",
+          "subtopic_id": "eu-membership-referendum",
+          "parent": "subtopic:europe/eu-membership-referendum",
+          "depth": 2,
+          "bullets": [
+            {
+              "text": "Stated the Conservative government was elected to implement the promise of an in-out referendum on EU membership.",
+              "source_claim_ids": [
+                "c_0_472_0001_1"
+              ]
+            },
+            {
+              "text": "Cited the House of Commons voted overwhelmingly to hold the EU referendum, with 470 MPs in favour and 32 against.",
+              "source_claim_ids": [
+                "c_0_472_0001_2"
+              ]
+            },
+            {
+              "text": "Cited the House of Commons voted overwhelmingly to trigger Article 50, with 436 MPs in favour and 85 against.",
+              "source_claim_ids": [
+                "c_0_472_0001_4"
+              ]
+            },
+            {
+              "text": "Stated the vote outcome does not indicate what alternative the House supports.",
+              "source_claim_ids": [
+                "c_3150_3600_0004_2"
+              ]
+            }
+          ],
+          "summary_source": "model",
+          "summary_status": "ready",
+          "statement_count": 46,
+          "source_chunk_count": 6,
+          "source_claim_ids": [
+            "c_0_472_0001_1",
+            "c_0_472_0001_2",
+            "c_0_472_0001_3",
+            "c_0_472_0001_4",
+            "c_0_472_0001_5",
+            "c_0_472_0001_6",
+            "c_0_472_0001_7",
+            "c_0_472_0001_9",
+            "c_0_472_0003_1",
+            "c_0_472_0003_10",
+            "c_0_472_0003_11",
+            "c_0_472_0003_12",
+            "c_0_472_0003_13",
+            "c_0_472_0003_2",
+            "c_0_472_0003_3",
+            "c_0_472_0003_4",
+            "c_0_472_0003_5",
+            "c_0_472_0003_6",
+            "c_0_472_0003_7",
+            "c_0_472_0003_8",
+            "c_0_472_0003_9",
+            "c_472_1040_0003_1",
+            "c_472_1040_0003_2",
+            "c_472_1040_0005_1",
+            "c_472_1040_0005_2",
+            "c_472_1040_0005_3",
+            "c_472_1040_0005_4",
+            "c_472_1040_0005_5",
+            "c_472_1040_0005_7",
+            "c_472_1040_0005_6",
+            "c_472_1040_0007_1",
+            "c_472_1040_0007_2",
+            "c_472_1040_0007_3",
+            "c_472_1040_0007_4",
+            "c_472_1040_0007_5",
+            "c_472_1040_0007_6",
+            "c_472_1040_0007_7",
+            "c_472_1040_0007_8",
+            "c_472_1040_0007_9",
+            "c_472_1040_0007_10",
+            "c_472_1040_0007_11",
+            "c_472_1040_0007_12",
+            "c_472_1040_0007_13",
+            "c_472_1040_0007_14",
+            "c_3150_3600_0004_1",
+            "c_3150_3600_0004_2"
+          ],
+          "turn_ids": [
+            "t_0_472_0001",
+            "t_0_472_0003",
+            "t_472_1040_0003",
+            "t_472_1040_0005",
+            "t_472_1040_0007",
+            "t_3150_3600_0004"
+          ],
+          "t_audio_first": 10.8,
+          "t_audio_last": 3599.5,
+          "content_version": "4f43e0aa6338",
+          "audio": {
+            "status": "not_generated",
+            "url": null,
+            "content_version": null
+          }
+        },
+        {
+          "id": "mp:europe/eu-membership-referendum/unknown-turn-t_1040_1350_0001",
+          "kind": "mp",
+          "label": "Unknown speaker",
+          "speaker_id": "speaker:unknown-turn-t_1040_1350_0001",
+          "member_id": null,
+          "party": null,
+          "photo": null,
+          "topic_id": "europe",
+          "subtopic_id": "eu-membership-referendum",
+          "parent": "subtopic:europe/eu-membership-referendum",
+          "depth": 2,
+          "bullets": [
+            {
+              "text": "Parliament and the government committed to respecting the outcome of the 2016 Brexit referendum.",
+              "source_claim_ids": [
+                "c_1040_1350_0001_1"
+              ]
+            },
+            {
+              "text": "Rejecting the withdrawal agreement risks uncertainty, division, no deal, or no Brexit.",
+              "source_claim_ids": [
+                "c_1040_1350_0001_3"
+              ]
+            },
+            {
+              "text": "MPs have a duty to serve the national interest and back the withdrawal agreement to restore trust in politics.",
+              "source_claim_ids": [
+                "c_1040_1350_0001_4"
+              ]
+            },
+            {
+              "text": "Backing the withdrawal agreement will allow the UK to build a future that works for everyone.",
+              "source_claim_ids": [
+                "c_1040_1350_0001_5"
+              ]
+            }
+          ],
+          "summary_source": "fallback",
+          "summary_status": "ready",
+          "statement_count": 5,
+          "source_chunk_count": 1,
+          "source_claim_ids": [
+            "c_1040_1350_0001_1",
+            "c_1040_1350_0001_2",
+            "c_1040_1350_0001_3",
+            "c_1040_1350_0001_4",
+            "c_1040_1350_0001_5"
+          ],
+          "turn_ids": [
+            "t_1040_1350_0001"
+          ],
+          "t_audio_first": 1053.1,
+          "t_audio_last": 1241.3,
+          "content_version": "456b220f4f5d",
+          "audio": {
+            "status": "not_generated",
+            "url": null,
+            "content_version": null
+          }
+        },
+        {
+          "id": "mp:europe/eu-membership-referendum/unknown-turn-t_472_1040_0008",
+          "kind": "mp",
+          "label": "Unknown speaker",
+          "speaker_id": "speaker:unknown-turn-t_472_1040_0008",
+          "member_id": null,
+          "party": null,
+          "photo": null,
+          "topic_id": "europe",
+          "subtopic_id": "eu-membership-referendum",
+          "parent": "subtopic:europe/eu-membership-referendum",
+          "depth": 2,
+          "bullets": [
+            {
+              "text": "Stated economic growth will be lower under any Brexit scenario than if the UK remained in the EU.",
+              "source_claim_ids": [
+                "c_472_1040_0008_1"
+              ]
+            },
+            {
+              "text": "Stated the Prime Minister has not acknowledged that Brexit will lead to lost opportunities for people.",
+              "source_claim_ids": [
+                "c_472_1040_0008_2"
+              ]
+            },
+            {
+              "text": "Said the UK should extend Article 50, return to negotiations, and hold a new referendum to let the people decide based on current information.",
+              "source_claim_ids": [
+                "c_472_1040_0008_3"
+              ]
+            }
+          ],
+          "summary_source": "model",
+          "summary_status": "ready",
+          "statement_count": 3,
+          "source_chunk_count": 1,
+          "source_claim_ids": [
+            "c_472_1040_0008_1",
+            "c_472_1040_0008_2",
+            "c_472_1040_0008_3"
+          ],
+          "turn_ids": [
+            "t_472_1040_0008"
+          ],
+          "t_audio_first": 1039.5,
+          "t_audio_last": 1039.5,
+          "content_version": "8f10ceeca203",
+          "audio": {
+            "status": "not_generated",
+            "url": null,
+            "content_version": null
+          }
+        },
+        {
+          "id": "mp:immigration/eu-citizens-rights-post-brexit/name-theresa-may",
+          "kind": "mp",
+          "label": "Theresa May",
+          "speaker_id": "speaker:name-theresa-may",
+          "member_id": null,
+          "party": null,
+          "photo": null,
+          "topic_id": "immigration",
+          "subtopic_id": "eu-citizens-rights-post-brexit",
+          "parent": "subtopic:immigration/eu-citizens-rights-post-brexit",
+          "depth": 2,
+          "bullets": [
+            {
+              "text": "Stated the withdrawal agreement protects the rights of EU citizens in the UK and UK citizens in the EU.",
+              "source_claim_ids": [
+                "c_0_472_0001_8"
+              ]
+            }
+          ],
+          "summary_source": "model",
+          "summary_status": "partial",
+          "statement_count": 1,
+          "source_chunk_count": 1,
+          "source_claim_ids": [
+            "c_0_472_0001_8"
+          ],
+          "turn_ids": [
+            "t_0_472_0001"
+          ],
+          "t_audio_first": 377.9,
+          "t_audio_last": 377.9,
+          "content_version": "57b4ca3687dc",
+          "audio": {
+            "status": "not_generated",
+            "url": null,
+            "content_version": null
+          }
+        },
+        {
+          "id": "subtopic:economy/eu-withdrawal-agreement-economic-relationship",
+          "kind": "subtopic",
+          "label": "EU withdrawal agreement economic relationship",
+          "topic_id": "economy",
+          "subtopic_id": "eu-withdrawal-agreement-economic-relationship",
+          "parent": "topic:economy",
+          "depth": 1,
+          "grouping": "specific"
+        },
+        {
+          "id": "subtopic:europe/amendment-k-by-ian-blackford",
+          "kind": "subtopic",
+          "label": "Amendment K by Ian Blackford",
+          "topic_id": "europe",
+          "subtopic_id": "amendment-k-by-ian-blackford",
+          "parent": "topic:europe",
+          "depth": 1,
+          "grouping": "specific"
+        },
+        {
+          "id": "subtopic:europe/eu-membership-referendum",
+          "kind": "subtopic",
+          "label": "EU membership referendum",
+          "topic_id": "europe",
+          "subtopic_id": "eu-membership-referendum",
+          "parent": "topic:europe",
+          "depth": 1,
+          "grouping": "specific"
+        },
+        {
+          "id": "subtopic:immigration/eu-citizens-rights-post-brexit",
+          "kind": "subtopic",
+          "label": "EU citizens' rights post-Brexit",
+          "topic_id": "immigration",
+          "subtopic_id": "eu-citizens-rights-post-brexit",
+          "parent": "topic:immigration",
+          "depth": 1,
+          "grouping": "specific"
+        },
+        {
+          "id": "topic:economy",
+          "kind": "topic",
+          "label": "Economy",
+          "topic_id": "economy",
+          "depth": 0,
+          "grouping": "specific"
+        },
+        {
+          "id": "topic:europe",
+          "kind": "topic",
+          "label": "Europe",
+          "topic_id": "europe",
+          "depth": 0,
+          "grouping": "specific"
+        },
+        {
+          "id": "topic:immigration",
+          "kind": "topic",
+          "label": "Immigration",
+          "topic_id": "immigration",
+          "depth": 0,
+          "grouping": "specific"
+        }
+      ],
+      "edges": [
+        {
+          "source": "mp:economy/eu-withdrawal-agreement-economic-relationship/name-theresa-may",
+          "target": "subtopic:economy/eu-withdrawal-agreement-economic-relationship",
+          "kind": "spoke_on"
+        },
+        {
+          "source": "mp:europe/amendment-k-by-ian-blackford/unknown-turn-t_1040_1350_0004",
+          "target": "subtopic:europe/amendment-k-by-ian-blackford",
+          "kind": "spoke_on"
+        },
+        {
+          "source": "mp:europe/eu-membership-referendum/name-nigel-dodds",
+          "target": "subtopic:europe/eu-membership-referendum",
+          "kind": "spoke_on"
+        },
+        {
+          "source": "mp:europe/eu-membership-referendum/name-sir-edward-leigh",
+          "target": "subtopic:europe/eu-membership-referendum",
+          "kind": "spoke_on"
+        },
+        {
+          "source": "mp:europe/eu-membership-referendum/name-theresa-may",
+          "target": "subtopic:europe/eu-membership-referendum",
+          "kind": "spoke_on"
+        },
+        {
+          "source": "mp:europe/eu-membership-referendum/unknown-turn-t_1040_1350_0001",
+          "target": "subtopic:europe/eu-membership-referendum",
+          "kind": "spoke_on"
+        },
+        {
+          "source": "mp:europe/eu-membership-referendum/unknown-turn-t_472_1040_0008",
+          "target": "subtopic:europe/eu-membership-referendum",
+          "kind": "spoke_on"
+        },
+        {
+          "source": "mp:immigration/eu-citizens-rights-post-brexit/name-theresa-may",
+          "target": "subtopic:immigration/eu-citizens-rights-post-brexit",
+          "kind": "spoke_on"
+        },
+        {
+          "source": "subtopic:economy/eu-withdrawal-agreement-economic-relationship",
+          "target": "topic:economy",
+          "kind": "subtopic_of"
+        },
+        {
+          "source": "subtopic:europe/amendment-k-by-ian-blackford",
+          "target": "topic:europe",
+          "kind": "subtopic_of"
+        },
+        {
+          "source": "subtopic:europe/eu-membership-referendum",
+          "target": "topic:europe",
+          "kind": "subtopic_of"
+        },
+        {
+          "source": "subtopic:immigration/eu-citizens-rights-post-brexit",
+          "target": "topic:immigration",
+          "kind": "subtopic_of"
+        }
+      ]
+    }
+  },
+  "recent": [
+    {
+      "type": "turn",
+      "id": "t_3150_3600_0004",
+      "speaker": "Theresa May",
+      "party": null,
+      "t": 3599.519999999591,
+      "text": " Thank you, Mr Speaker. Mr Speaker, the House has spoken and the government will listen. It is clear that the House does not support this deal, but tonight's vote tells us nothing about what it does support. Nothing about how..."
+    }
+  ],
+  "status": {
+    "type": "status",
+    "turns": 32,
+    "claims": 60,
+    "retracts": 0,
+    "errors": 0,
+    "source": "replay brexit-map.jsonl ×8 · finished",
+    "mode": "Block 2 claims from the live source · subtopics by model",
+    "pending": 0,
+    "uptime": 104
+  }
+}

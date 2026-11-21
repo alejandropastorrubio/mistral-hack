@@ -1,0 +1,604 @@
+{
+  "session": "2019-01-15-meaningful-vote",
+  "turns": [
+    {
+      "type": "turn",
+      "id": "t_0004",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Theresa May",
+      "party": "Conservative",
+      "member_id": null,
+      "name_source": "voice_reference",
+      "t_start": 1.2,
+      "t_end": 1.5,
+      "text": "As hard as a centrepiece.",
+      "pass": 1,
+      "role": "The Prime Minister",
+      "constituency": "Maidenhead",
+      "side": "government",
+      "speaker_key": "theresamay",
+      "continues": false,
+      "closed_by": "paused"
+    },
+    {
+      "type": "turn",
+      "id": "t_0002",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Theresa May",
+      "party": "Conservative",
+      "member_id": null,
+      "name_source": "voice_reference",
+      "t_start": 442.2,
+      "t_end": 442.2,
+      "text": "With us.",
+      "pass": 1,
+      "role": "The Prime Minister",
+      "constituency": "Maidenhead",
+      "side": "government",
+      "speaker_key": "theresamay",
+      "continues": false,
+      "closed_by": "paused"
+    },
+    {
+      "type": "turn",
+      "id": "t_0003",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Theresa May",
+      "party": "Conservative",
+      "member_id": null,
+      "name_source": "voice_reference",
+      "t_start": 443.3,
+      "t_end": 464.7,
+      "text": "And as we... Last week, as we move on to the next phase of negotiations, we will be looking to work with Parliament to seek that consensus. But, Mr Speaker, let me turn to the most contentious element of our deal, the Northern Ireland Protocol.",
+      "pass": 1,
+      "role": "The Prime Minister",
+      "constituency": "Maidenhead",
+      "side": "government",
+      "speaker_key": "theresamay",
+      "continues": false,
+      "closed_by": "paused"
+    },
+    {
+      "type": "turn",
+      "id": "t_0005",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Mr Speaker",
+      "party": "Speaker",
+      "member_id": null,
+      "name_source": "annunciator",
+      "t_start": 464.7,
+      "t_end": 465.6,
+      "text": "The Northern Ireland Protocol.",
+      "pass": 1,
+      "role": null,
+      "constituency": null,
+      "side": "chair",
+      "speaker_key": "speaker",
+      "continues": false,
+      "closed_by": "handover"
+    },
+    {
+      "type": "turn",
+      "id": "t_0007",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Sir Edward Leigh",
+      "party": "Conservative",
+      "member_id": null,
+      "name_source": "annunciator",
+      "t_start": 466.2,
+      "t_end": 496.3,
+      "text": "Well, my eyes are turned up. I wrote it. My right honourable friend the Prime Minister knows that what concerns many of us is the possibility of the permanent nature of the Northern Ireland backstop. May I refer her to my amendment B on the order paper which sets a deadline for that backstop and may I ask her what is the attitude of the government to my amendment?",
+      "pass": 1,
+      "role": null,
+      "constituency": "Gainsborough",
+      "side": "government",
+      "speaker_key": "edwardleigh",
+      "continues": false,
+      "closed_by": "handover"
+    },
+    {
+      "type": "turn",
+      "id": "t_0008",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Theresa May",
+      "party": "Conservative",
+      "member_id": null,
+      "name_source": "voice_reference",
+      "t_start": 497.6,
+      "t_end": 511.1,
+      "text": "Can I thank my right honourable friend for the question he's asked and for the work that he has been doing to try to find a way through on this particular issue. And I know he's spent a long time consulting with international lawyers on this issue.",
+      "pass": 1,
+      "role": "The Prime Minister",
+      "constituency": "Maidenhead",
+      "side": "government",
+      "speaker_key": "theresamay",
+      "continues": false,
+      "closed_by": "paused"
+    }
+  ],
+  "claims": [
+    {
+      "type": "claim",
+      "id": "c_0003_1",
+      "turn_id": "t_0003",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Theresa May",
+      "member_id": null,
+      "party": "Conservative",
+      "topic": "Future relationship with the EU",
+      "topic_id": "future-relationship",
+      "argument": "Stated the Government will work with Parliament to seek consensus in the next phase of negotiations.",
+      "quote": "we will be looking to work with Parliament to seek that consensus",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": null,
+      "t_audio": 449.7,
+      "context": [],
+      "speaker_key": "theresamay",
+      "side": "government",
+      "point": "We will work with Parliament to seek consensus in the next phase."
+    },
+    {
+      "type": "claim",
+      "id": "c_0003_2",
+      "turn_id": "t_0003",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Theresa May",
+      "member_id": null,
+      "party": "Conservative",
+      "topic": "Northern Ireland backstop",
+      "topic_id": "backstop",
+      "argument": "Described the Northern Ireland Protocol as the most contentious element of the deal.",
+      "quote": "the most contentious element of our deal, the Northern Ireland Protocol",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": null,
+      "t_audio": 458.4,
+      "context": [
+        {
+          "term": "Northern Ireland Protocol",
+          "kind": "concept",
+          "explanation": "The part of the Withdrawal Agreement that keeps the UK in a single customs territory with the EU, with Northern Ireland aligned to some single market rules, to avoid a hard border on the island of Ireland unless other arrangements are made.",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "theresamay",
+      "side": "government",
+      "point": "The Northern Ireland Protocol is the most contentious element of the deal."
+    },
+    {
+      "type": "claim",
+      "id": "c_0007_1",
+      "turn_id": "t_0007",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Sir Edward Leigh",
+      "member_id": null,
+      "party": "Conservative",
+      "topic": "Northern Ireland backstop",
+      "topic_id": "backstop",
+      "argument": "Expressed concern about the possibility of the Northern Ireland backstop being permanent.",
+      "quote": "what concerns many of us is the possibility of the permanent nature of the Northern Ireland backstop",
+      "stance": "attack",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0004",
+      "t_audio": 474.3,
+      "context": [
+        {
+          "term": "Northern Ireland backstop",
+          "kind": "concept",
+          "explanation": "The part of the Withdrawal Agreement that keeps the UK in a single customs territory with the EU, with Northern Ireland aligned to some single market rules, unless and until other arrangements avoid a hard border on the island of Ireland.",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "edwardleigh",
+      "side": "government",
+      "point": "The Northern Ireland backstop may be permanent."
+    },
+    {
+      "type": "claim",
+      "id": "c_0007_2",
+      "turn_id": "t_0007",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Sir Edward Leigh",
+      "member_id": null,
+      "party": "Conservative",
+      "topic": "Northern Ireland backstop",
+      "topic_id": "backstop",
+      "argument": "Referred to amendment B on the order paper which sets a deadline for the backstop.",
+      "quote": "my amendment B on the order paper which sets a deadline for that backstop",
+      "stance": "proposal",
+      "numbers": [],
+      "checkable": true,
+      "responds_to_turn": "t_0004",
+      "t_audio": 484.2,
+      "context": [
+        {
+          "term": "amendment B",
+          "kind": "policy",
+          "explanation": "A proposed modification to the motion under section 13 of the European Union (Withdrawal) Act 2018, listed on the order paper for debate.",
+          "confidence": "medium"
+        }
+      ],
+      "speaker_key": "edwardleigh",
+      "side": "government",
+      "point": "Amendment B sets a deadline for the backstop."
+    },
+    {
+      "type": "claim",
+      "id": "c_0007_3",
+      "turn_id": "t_0007",
+      "session": "2019-01-15-meaningful-vote",
+      "speaker": "Sir Edward Leigh",
+      "member_id": null,
+      "party": "Conservative",
+      "topic": "Parliament and procedure",
+      "topic_id": "parliament",
+      "argument": "Asked the government's attitude towards amendment B.",
+      "quote": "may I ask her what is the attitude of the government to my amendment",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0004",
+      "t_audio": 490.6,
+      "context": [],
+      "speaker_key": "edwardleigh",
+      "side": "government",
+      "point": "What is the government's attitude to amendment B?"
+    }
+  ],
+  "checks": [
+    {
+      "type": "check",
+      "id": "k_0007_2",
+      "claim_id": "c_0007_2",
+      "session": "2019-01-15-meaningful-vote",
+      "status": "misleading",
+      "summary": "Amendment (b) mentions end-2021 and 1 January 2022 but proposes the UK terminate the Withdrawal Treaty if the backstop is not removed; it does not set a deadline for the backstop itself to end.",
+      "conclusion": "The amendment calls for terminating the treaty by 1 January 2022 if the backstop remains, not a deadline for the…",
+      "sources": [
+        {
+          "label": "Business for Tuesday 15 January 2019",
+          "url": "https://publications.parliament.uk/pa/cm201719/cmagenda/ob190115.htm",
+          "quote": "if it becomes clear by the end of 2021 that the European Union will not agree to remove the Northern Ireland backstop, the United Kingdom will treat the indefinite continuation of the backstop as a fundamental change of circumstances and will accordingly give notice on 1 January 2022 to terminate the Withdrawal Treaty",
+          "publisher": "UK Parliament"
+        },
+        {
+          "label": "Government loses 'meaningful vote' in the Commons - UK Parliament",
+          "url": "https://www.parliament.uk/business/news/2019/parliamentary-news-2019/meaningful-vote-on-brexit-resumes-in-the-commons/",
+          "quote": "Amendment b: Sir Edward Leigh Called for an assurance from the Government that it will terminate the Withdrawal Agreement if the EU refuses to remove the backstop from the treaty at the end of 2021.",
+          "publisher": "UK Parliament"
+        }
+      ],
+      "final": true,
+      "t_audio": 484.2
+    }
+  ],
+  "speakers": [
+    {
+      "type": "speaker",
+      "id": "theresamay",
+      "name": "Theresa May",
+      "kind": "member",
+      "role": "The Prime Minister",
+      "constituency": "Maidenhead",
+      "party": "Conservative",
+      "source": "annunciator",
+      "member_id": 8,
+      "display": "Mrs Theresa May",
+      "party_abbr": "Con",
+      "party_colour": "#0063ba",
+      "mp_since": "1997-05-01",
+      "years_in_commons": 21,
+      "posts": [
+        {
+          "name": "Prime Minister, First Lord of the Treasury and Minister for the Civil Service",
+          "kind": "government",
+          "since": "2016-07-13"
+        },
+        {
+          "name": "Leader of the Conservative Party",
+          "kind": "other",
+          "since": "2016-07-11"
+        }
+      ],
+      "photo": "https://members-api.parliament.uk/api/Members/8/Thumbnail",
+      "election": {
+        "title": "2017 General Election",
+        "result": "Con Hold",
+        "majority": 26457,
+        "majority_pct": 45.4,
+        "turnout_pct": 76.6
+      },
+      "session": "2019-01-15-meaningful-vote",
+      "recent_votes": [
+        {
+          "date": "2019-01-09",
+          "title": "Grieve amendment to Business of the House (Section 13(1)(b) of the European Union (Withdrawal) Act 2018) (No. 2)",
+          "vote": "No",
+          "ayes": 308,
+          "noes": 297,
+          "division_id": 560
+        },
+        {
+          "date": "2018-12-04",
+          "title": "Business of the House (European Union (Withdrawal) Act) Amendment d",
+          "vote": "No",
+          "ayes": 321,
+          "noes": 299,
+          "division_id": 543
+        },
+        {
+          "date": "2018-12-04",
+          "title": "Privilege (Withdrawal Agreement legal advice)",
+          "vote": "No",
+          "ayes": 311,
+          "noes": 293,
+          "division_id": 542
+        }
+      ]
+    },
+    {
+      "type": "speaker",
+      "id": "speaker",
+      "name": "Mr Speaker",
+      "kind": "chair",
+      "role": null,
+      "constituency": "Buckingham",
+      "party": "Speaker",
+      "source": "annunciator",
+      "member_id": 17,
+      "display": "John Bercow",
+      "party_abbr": "Spk",
+      "mp_since": "1997-05-01",
+      "years_in_commons": 21,
+      "posts": [
+        {
+          "name": "Speaker of the House of Commons",
+          "kind": "other",
+          "since": "2009-06-22"
+        }
+      ],
+      "committees": [
+        "Speaker's Committee on the Electoral Commission",
+        "House of Commons Commission",
+        "Speaker's Committee for the Independent Parliamentary Standards Authority"
+      ],
+      "photo": "https://members-api.parliament.uk/api/Members/17/Thumbnail",
+      "election": {
+        "title": "2017 General Election",
+        "result": "Spk Hold",
+        "majority": 25725,
+        "majority_pct": 48.8,
+        "turnout_pct": 66.2
+      },
+      "holder": "John Bercow",
+      "session": "2019-01-15-meaningful-vote"
+    },
+    {
+      "type": "speaker",
+      "id": "edwardleigh",
+      "name": "Sir Edward Leigh",
+      "kind": "member",
+      "role": null,
+      "constituency": "Gainsborough",
+      "party": "Conservative",
+      "source": "annunciator",
+      "member_id": 345,
+      "display": "Sir Edward Leigh",
+      "party_abbr": "Con",
+      "party_colour": "#0063ba",
+      "mp_since": "1983-06-09",
+      "years_in_commons": 35,
+      "committees": [
+        "Panel of Chairs",
+        "Public Accounts Commission",
+        "Procedure Committee"
+      ],
+      "photo": "https://members-api.parliament.uk/api/Members/345/Thumbnail",
+      "election": {
+        "title": "2017 General Election",
+        "result": "Con Hold",
+        "majority": 17023,
+        "majority_pct": 33.1,
+        "turnout_pct": 67.8
+      },
+      "session": "2019-01-15-meaningful-vote",
+      "recent_votes": [
+        {
+          "date": "2019-01-09",
+          "title": "Grieve amendment to Business of the House (Section 13(1)(b) of the European Union (Withdrawal) Act 2018) (No. 2)",
+          "vote": "No",
+          "ayes": 308,
+          "noes": 297,
+          "division_id": 560
+        },
+        {
+          "date": "2018-12-04",
+          "title": "Business of the House (European Union (Withdrawal) Act) Amendment d",
+          "vote": "No",
+          "ayes": 321,
+          "noes": 299,
+          "division_id": 543
+        },
+        {
+          "date": "2018-12-04",
+          "title": "Privilege (Withdrawal Agreement legal advice)",
+          "vote": "No",
+          "ayes": 311,
+          "noes": 293,
+          "division_id": 542
+        }
+      ]
+    }
+  ],
+  "insights": [
+    {
+      "type": "insight",
+      "id": "t_0002",
+      "turn_id": "t_0002",
+      "analysis": "done",
+      "claims": 0,
+      "session": "2019-01-15-meaningful-vote",
+      "speaker_key": "theresamay",
+      "headline": "May begins speech on Brexit deal",
+      "kind": "speech",
+      "responds_to": null,
+      "answer": "not_applicable",
+      "answer_note": "",
+      "position": "for",
+      "position_reason": "Supports her own deal",
+      "position_quote": "With us.",
+      "now": "PM starts debate on her Brexit deal. Commons to vote tonight."
+    },
+    {
+      "type": "insight",
+      "id": "t_0003",
+      "turn_id": "t_0003",
+      "speaker_key": "theresamay",
+      "headline": "May turns to Northern Ireland Protocol",
+      "kind": "speech",
+      "responds_to": null,
+      "answer": "not_applicable",
+      "answer_note": "",
+      "position": "for",
+      "position_reason": "Backs her own deal",
+      "position_quote": "our deal",
+      "now": "PM defends her Brexit deal, now addressing the backstop. Vote tonight.",
+      "session": "2019-01-15-meaningful-vote",
+      "analysis": "done",
+      "claims": 2
+    },
+    {
+      "type": "insight",
+      "id": "t_0004",
+      "turn_id": "t_0004",
+      "analysis": "done",
+      "claims": 0,
+      "session": "2019-01-15-meaningful-vote",
+      "speaker_key": "theresamay",
+      "headline": "May calls backstop hard as centrepiece",
+      "kind": "speech",
+      "responds_to": null,
+      "answer": "not_applicable",
+      "answer_note": "",
+      "position": "for",
+      "position_reason": "defends her deal",
+      "position_quote": "As hard as a centrepiece",
+      "now": "PM defends her Brexit deal, now addressing the backstop. Vote tonight."
+    },
+    {
+      "type": "insight",
+      "id": "t_0005",
+      "turn_id": "t_0005",
+      "analysis": "done",
+      "claims": 0,
+      "session": "2019-01-15-meaningful-vote"
+    },
+    {
+      "type": "insight",
+      "id": "t_0007",
+      "turn_id": "t_0007",
+      "speaker_key": "edwardleigh",
+      "headline": "Leigh asks May about government stance on his backstop deadline amendment",
+      "kind": "question",
+      "responds_to": null,
+      "answer": "not_applicable",
+      "answer_note": "",
+      "position": "lean_against",
+      "position_reason": "concerned about permanent backstop",
+      "position_quote": "concerns many of us is the possibility of the permanent nature of the Northern Ireland backstop",
+      "now": "PM defends deal, now on backstop. Leigh asks about his amendment to set a backstop deadline.",
+      "session": "2019-01-15-meaningful-vote",
+      "analysis": "done",
+      "claims": 3
+    },
+    {
+      "type": "insight",
+      "id": "t_0008",
+      "turn_id": "t_0008",
+      "analysis": "done",
+      "claims": 0,
+      "session": "2019-01-15-meaningful-vote",
+      "speaker_key": "theresamay",
+      "headline": "May thanks Leigh for backstop deadline question",
+      "kind": "answer",
+      "responds_to": "t_0007",
+      "answer": "not_addressed",
+      "answer_note": "Government attitude to amendment B",
+      "position": "for",
+      "position_reason": "Defends deal",
+      "position_quote": "work with Parliament to seek that consensus",
+      "now": "PM defends deal, now on backstop. Leigh asks about his amendment to set a backstop deadline."
+    }
+  ],
+  "topics": [
+    {
+      "type": "topic",
+      "id": "backstop",
+      "label": "Northern Ireland backstop",
+      "claims": 3,
+      "t": 484.2,
+      "title": "Northern Ireland backstop",
+      "what_it_is": "Part of the Brexit deal to avoid a hard Irish border, keeps UK in EU customs territory unless other solutions are found",
+      "the_argument": "Could the UK be stuck in the backstop forever?",
+      "sides": [
+        {
+          "speaker": "Theresa May",
+          "stance": "neutral",
+          "says": "Backstop is the most contentious part of the deal"
+        },
+        {
+          "speaker": "Sir Edward Leigh",
+          "stance": "against",
+          "says": "Backstop may be permanent"
+        }
+      ],
+      "where_it_stands": "Debate ongoing, amendments proposed",
+      "session": "2019-01-15-meaningful-vote"
+    }
+  ],
+  "points": {
+    "t_0003": {
+      "c_0003_1": {
+        "point": "We will work with Parliament to seek consensus in the next phase.",
+        "kind": "promise"
+      },
+      "c_0003_2": {
+        "point": "The Northern Ireland Protocol is the most contentious element of the deal.",
+        "kind": "fact"
+      }
+    },
+    "t_0007": {
+      "c_0007_1": {
+        "point": "The Northern Ireland backstop may be permanent.",
+        "kind": "fact"
+      },
+      "c_0007_2": {
+        "point": "Amendment B sets a deadline for the backstop.",
+        "kind": "fact"
+      },
+      "c_0007_3": {
+        "point": "What is the government's attitude to amendment B?",
+        "kind": "question"
+      }
+    }
+  },
+  "divisions": [],
+  "graph": {
+    "nodes": [],
+    "edges": []
+  },
+  "coverage": [
+    [
+      0.0,
+      2.0000000000000004
+    ],
+    [
+      430.0,
+      511.5945540000109
+    ]
+  ]
+}

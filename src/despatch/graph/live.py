@@ -196,7 +196,7 @@ class Live:
             self.received[turn["id"]] = time.time()
         self.publish({"type": "turn", "id": turn.get("id"), "speaker": turn.get("speaker"),
                       "party": turn.get("party"), "t": turn.get("t_start"), "text": turn.get("text", "")[:400]})
-        if self.via == "source":
+        if self.via == "source" or (kind == "closed" and self.args.via == "auto"):
             return                      # the source's own Block 2 claims drive the graph
         if self.via == "graph":
             await self.graph.ingest(turn)
@@ -262,6 +262,14 @@ class Live:
                         print(f"[live] skipped a line: {type(exc).__name__}: {exc}", file=sys.stderr)
             await asyncio.sleep(0.4)
 
+    def snapshot(self) -> dict:
+        sessions = {}
+        for sid in self.graph.sessions():
+            state = self.graph.snapshot(sid)
+            sessions[sid] = {key: state[key] for key in ("session", "nodes", "edges")}
+        return {"sessions": sessions, "recent": [e for e in self.recent if e["type"] == "turn"][-1:],
+                "status": self.status()}
+
     # ------------------------------------------------------------------ http
     async def serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
@@ -287,12 +295,7 @@ class Live:
                     body = b"{}"
                 ctype = "application/json"
             elif path.startswith("/state"):
-                g = self.graph
-                body = json.dumps({"sessions": {sid: {k: v for k, v in g.snapshot(sid).items()
-                                                      if k in ("session", "nodes", "edges")}
-                                                for sid in g.sessions()},
-                                   "recent": [e for e in self.recent if e["type"] == "turn"][-1:],
-                                   "status": self.status()}).encode()
+                body = json.dumps(self.snapshot(), ensure_ascii=False).encode()
                 ctype = "application/json"
             elif path in ("/", "/index.html"):
                 body, ctype = VIEWER.read_bytes(), "text/html; charset=utf-8"
@@ -317,7 +320,8 @@ class Live:
         try:
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n"
                          b"Connection: keep-alive\r\n\r\n")
-            writer.write(f"data: {json.dumps(self.status())}\n\n".encode())
+            snapshot = {"type": "snapshot", **self.snapshot()}
+            writer.write(f"data: {json.dumps(snapshot)}\n\n".encode())
             await writer.drain()
             while True:
                 try:

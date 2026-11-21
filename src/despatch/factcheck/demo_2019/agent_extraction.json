@@ -1,0 +1,240 @@
+{
+  "model": "mistral-small-latest",
+  "status": "unreviewed_model_output",
+  "claims": [
+    {
+      "turn_id": "t_2019_341",
+      "quote": "what concerns many of us is the possibility of the permanent nature of the Northern Ireland backstop",
+      "argument": "The speaker asserts that the Northern Ireland backstop could be permanent.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the potential duration of the Northern Ireland backstop.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_341",
+      "quote": "May I refer her to my amendment (b) on the Order Paper, which sets a deadline for that backstop?",
+      "argument": "The speaker refers to their own amendment (b) on the Order Paper, which sets a deadline for the Northern Ireland backstop.",
+      "kind": "legal",
+      "checkable": true,
+      "explanation": "This is a factual claim about the existence and purpose of the speaker's amendment.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_341",
+      "quote": "What is the attitude of the Government towards my amendment?",
+      "argument": "The speaker asks for the Government's attitude towards their amendment.",
+      "kind": "opinion",
+      "checkable": false,
+      "explanation": "This is a request for information or opinion, not a factual claim.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_342",
+      "quote": "The Government are unable to accept my right hon. Friend’s amendment, which has been selected, because we have a different opinion and a different interpretation of the Vienna convention.",
+      "argument": "The Government are unable to accept the right hon. Friend’s amendment because they hold a different opinion and interpretation of the Vienna Convention.",
+      "kind": "legal",
+      "checkable": true,
+      "explanation": "This is a legal interpretation claim about the Government's position on the Vienna Convention, which can be checked against legal analyses and official statements.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_342",
+      "quote": "the Government are willing to look at creative solutions and will be happy to carry on working with my right hon. Friend.",
+      "argument": "The Government are willing to look at creative solutions and will be happy to carry on working with the right hon. Friend on the issue.",
+      "kind": "opinion",
+      "checkable": false,
+      "explanation": "This is a political objective or proposal rather than a factual or legal claim, as it expresses willingness to engage in future work.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "I set out the Government’s position in detail in my statement yesterday, so I am not going to go over it again.",
+      "argument": "The Government’s position on Brexit was set out in detail in a statement made the day before this turn (2019-01-14).",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the timing and content of a prior statement. It can be verified by checking the official record of statements made on 2019-01-14.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "The key thing to remember is that this is not a commitment we are making to the European Union; it is a commitment to the people of Northern Ireland and Ireland that they will be able to carry on living their lives as they do today.",
+      "argument": "The Government is making a commitment to the people of Northern Ireland and Ireland, not to the European Union.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the intended recipient of a commitment. It can be verified by examining the text of the statement referenced or subsequent policy documents.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "It is about saying that, whatever happens when we leave the EU, we will honour the Belfast agreement.",
+      "argument": "The Government will honour the Belfast Agreement regardless of the outcome of Brexit negotiations.",
+      "kind": "legal",
+      "checkable": true,
+      "explanation": "This is an empirical claim about a policy intention to uphold a legal agreement. It can be verified by checking the text of the Belfast Agreement and subsequent UK Government statements or actions.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "The Belfast agreement’s success has been built on allowing people from both communities in Northern Ireland to feel that their identities are respected under the principle of consent.",
+      "argument": "The Belfast Agreement’s success is built on allowing people from both communities in Northern Ireland to feel that their identities are respected under the principle of consent.",
+      "kind": "legal",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the foundational principles of the Belfast Agreement. It can be verified by examining the text of the Belfast Agreement itself.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "For many people in Northern Ireland that means having a seamless land border between the UK and Ireland, which is also essential for their economy.",
+      "argument": "For many people in Northern Ireland, having a seamless land border between the UK and Ireland is essential for their economy.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the perceived economic importance of a seamless land border. It can be verified by consulting economic studies or surveys of Northern Irish stakeholders.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "For others, it means fully respecting the fact that Northern Ireland is an intrinsic part of the United Kingdom.",
+      "argument": "For others in Northern Ireland, it means fully respecting the fact that Northern Ireland is an intrinsic part of the United Kingdom.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about a political or constitutional position held by some in Northern Ireland. It can be verified by examining political statements, polls, or party manifestos from Northern Irish stakeholders.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "No one wants to see the return of a hard border.",
+      "argument": "No one wants to see the return of a hard border.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about a shared political objective. It can be verified by examining statements from political leaders, parties, or public opinion polls in the UK, Ireland, and Northern Ireland.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "As Prime Minister for the whole UK, it is my duty to provide a solution that works for the people of Northern Ireland.",
+      "argument": "As Prime Minister for the whole UK, it is the speaker’s duty to provide a solution that works for the people of Northern Ireland.",
+      "kind": "opinion",
+      "checkable": false,
+      "explanation": "This is an opinion or political assertion about the role and duty of the Prime Minister. It is not a factual claim that can be independently verified.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_344",
+      "quote": "The answer lies in agreeing our future economic relationship, but we need an insurance policy to guarantee that there will be no hard border if that future relationship is not in place by the end of the implementation period.",
+      "argument": "The answer lies in agreeing our future economic relationship, but we need an insurance policy to guarantee that there will be no hard border if that future relationship is not in place by the end of the implementation period.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about a proposed policy solution (an insurance policy) and its intended outcome (no hard border). It can be verified by examining subsequent policy proposals or legal texts, such as the Withdrawal Agreement.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_346",
+      "quote": "Does the Prime Minister agree that, whatever one’s view of this withdrawal agreement and whatever arguments people deploy, we should not be using the peace or the political process in Northern Ireland as arguments for voting for this deal or for voting against it?",
+      "argument": "The Prime Minister is being asked whether she agrees that the peace process or political process in Northern Ireland should not be used as arguments either for or against the withdrawal agreement.",
+      "kind": "opinion",
+      "checkable": false,
+      "explanation": "This is a direct question to the Prime Minister, not a factual claim. It reflects a normative or procedural stance rather than an empirical, historical, legal, or attribution-based proposition.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_346",
+      "quote": "Does she agree that that is completely and utterly out of order, and will she make that clear to all her Cabinet colleagues as well?",
+      "argument": "The speaker asserts that using the peace or political process in Northern Ireland as arguments for or against the withdrawal agreement is 'completely and utterly out of order'.",
+      "kind": "opinion",
+      "checkable": false,
+      "explanation": "This is a normative judgment or opinion about the appropriateness of using the peace process in political arguments, not a factual or checkable claim.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "Everybody in this House is committed to ensuring that we maintain the arrangements of the Belfast/Good Friday agreement and that we maintain the many benefits that have come from the peace process in Northern Ireland. That should not be disrupted or affected in any sense.",
+      "argument": "The Belfast/Good Friday Agreement arrangements and the benefits of the peace process in Northern Ireland must be maintained and should not be disrupted or affected in any sense.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical and historical claim about the necessity of maintaining the Belfast/Good Friday Agreement and its associated peace process benefits. It asserts a normative and factual commitment to these arrangements.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "Whatever future relationship is negotiated, or that people want to see negotiated, the insurance policy is essential. All of the other proposals—Canada, Norway or any number of variations on those models—require the insurance policy, which is the so-called backstop.",
+      "argument": "The backstop (insurance policy) is essential for any future relationship model (e.g., Canada, Norway, or variations) negotiated between the UK and the EU.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical and legal claim asserting the necessity of the backstop as a safeguard in all proposed future relationship models. It frames the backstop as an 'insurance policy' critical to avoiding no deal.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "No backstop simply means no deal, now and for the foreseeable future.",
+      "argument": "No backstop means no deal, now and for the foreseeable future.",
+      "kind": "forecast",
+      "checkable": true,
+      "explanation": "This is a conditional empirical claim linking the absence of a backstop to the inevitability of a no-deal scenario in the short to medium term.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "Let us remember what the withdrawal agreement delivers for the people of Northern Ireland: an implementation period—certainty for businesses;",
+      "argument": "The withdrawal agreement delivers an implementation period, which provides certainty for businesses.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the withdrawal agreement's provisions, specifically the implementation period, and its effect on business certainty.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "protection of citizens’ rights—certainty for thousands of families;",
+      "argument": "The withdrawal agreement protects citizens’ rights, providing certainty for thousands of families.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the withdrawal agreement's provisions safeguarding citizens' rights and the resulting certainty for families.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "no hard border—unfettered access to British and EU markets;",
+      "argument": "The withdrawal agreement ensures no hard border and unfettered access to British and EU markets.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the withdrawal agreement's provisions preventing a hard border and maintaining market access.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "protection of the single electricity market across the island of Ireland, securing energy supply in Northern Ireland;",
+      "argument": "The withdrawal agreement protects the single electricity market across the island of Ireland, securing energy supply in Northern Ireland.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the withdrawal agreement's role in preserving the single electricity market and energy security in Northern Ireland.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "continued security co-operation with our European allies, which the Police Service of Northern Ireland says is essential;",
+      "argument": "The withdrawal agreement ensures continued security co-operation with European allies, which the Police Service of Northern Ireland says is essential.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical and attribution claim linking the withdrawal agreement to continued security co-operation and citing the PSNI's view on its essential nature.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "and, above all, the protection of the historic Belfast/Good Friday agreement.",
+      "argument": "The withdrawal agreement protects the historic Belfast/Good Friday Agreement.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical and historical claim asserting that the withdrawal agreement safeguards the Belfast/Good Friday Agreement.",
+      "quote_matches_hansard": true
+    },
+    {
+      "turn_id": "t_2019_347",
+      "quote": "The deal we have puts our Union first.",
+      "argument": "The deal puts the Union first.",
+      "kind": "empirical",
+      "checkable": true,
+      "explanation": "This is an empirical claim about the withdrawal agreement prioritizing the Union (likely referring to the UK as a whole).",
+      "quote_matches_hansard": true
+    }
+  ]
+}

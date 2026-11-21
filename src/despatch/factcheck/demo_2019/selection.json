@@ -1,0 +1,15 @@
+{
+  "session": "2019-01-15-brexit",
+  "window_seconds_in_clip": [
+    472.7,
+    780.0
+  ],
+  "clip_origin_utc": "2019-01-15T18:40:00Z",
+  "video_event": "https://parliamentlive.tv/Event/Index/27d512b5-9b1d-43a4-80dd-371b0c5c1a5e",
+  "hansard_url": "https://hansard.parliament.uk/commons/2019-01-15/debates/2504FA7B-45BE-423D-8971-E451EF0594A9/EuropeanUnion(Withdrawal)Act",
+  "source_git_commit": "eead5f9df8f1660ac6022612a378600d80352a70",
+  "source_path": "hansard-uk/brexit-2019-01-15/Commons/2019-01-15/020_European_Union_Withdrawal_Act.json",
+  "asr_source_path": "hansard-uk/viewer-brexit/asr.json",
+  "timing_note": "Offsets are approximate ASR segment starts from the existing clip and not independently audio-verified; Hansard timestamps differ. The final turn is intentionally clipped at the end of the backstop exchange.",
+  "selection": "Leigh amendment (b), May's response, the Speaker, the Good Friday Agreement and the May-Dodds backstop exchange."
+}
