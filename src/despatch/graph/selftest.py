@@ -900,6 +900,45 @@ async def test_39_p07_burst_is_bounded_and_converges():
     r.check()
 
 
+async def test_40_elided_quotes_are_accepted_only_when_every_fragment_is_verbatim():
+    from .extraction import evidence_spans
+    text = "He isn't planning any savings for 10 years. Those young people aren't going to be young in 10 years' time."
+    end = text.index("aren't going to be young") + len("aren't going to be young")
+    assert evidence_spans("He isn't planning any savings… aren't going to be young", text) == [(0, end)]
+    assert evidence_spans("planning any savings ... young people", text)
+    assert evidence_spans("young people ... planning any savings", text) == [], "fragments must be in order"
+    assert evidence_spans("planning any savings … invented words here", text) == [], "every fragment verbatim"
+    assert evidence_spans("savings … young", text) == [], "fragments need 2+ words"
+    ex = ScriptedExtractor({"savings for 10 years": [P("Welfare", "Welfare savings", "Said no savings are planned for 10 years.",
+                                                       "He isn't planning any savings… aren't going to be young")]})
+    r = Run(LiveGraph(Fake(), extractor=ex, log=quiet))
+    await r.feed(raw("t_1", text))
+    assert list(r.mps("pack")) == ["mp:welfare/welfare-savings/1001"]
+    r.check()
+
+
+async def test_41_block2_claims_default_and_retract():
+    # Real Block 2 shape (README §3 after Alejandro's update): c_<turn>_<n> IDs, context
+    # notes, possibly empty quote. Synthetic values.
+    base = {"type": "claim", "turn_id": "t_0011", "session": "demo", "speaker": "Example MP", "member_id": 1001,
+            "party": "Example Party", "topic": "Welfare", "topic_id": "welfare", "stance": "attack",
+            "numbers": [], "checkable": False, "responds_to_turn": "t_0010", "t_audio": 477.2,
+            "context": [{"term": "Chief Whip", "kind": "person", "confidence": "high", "explanation": "Synthetic."}]}
+    c1 = base | {"id": "c_0011_1", "argument": "Said savings would take 10 years.", "quote": ""}
+    c2 = base | {"id": "c_0011_2", "argument": "Said young people need jobs now.", "quote": "need jobs now"}
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(c1, c2)
+    card = r.mps("demo")["mp:welfare/general-discussion/1001"]
+    assert card["source_claim_ids"] == ["c_0011_1", "c_0011_2"], "Block 2 IDs flow through to the card"
+    await r.feed({"type": "claim.retract", "session": "demo", "id": "c_0011_2"})
+    card = r.mps("demo")["mp:welfare/general-discussion/1001"]
+    assert card["source_claim_ids"] == ["c_0011_1"] and len(card["bullets"]) == 1
+    await r.feed({"type": "claim.retract", "session": "demo", "id": "c_0011_1"})
+    assert not r.snap("demo")["nodes"], "last claim retracted: card, subtopic and topic removed"
+    await r.feed({"type": "claim.retract", "session": "demo", "id": "c_missing"})  # unknown: no-op
+    r.check()
+
+
 README_PATCH_KEYS = {"type", "session", "t_audio", "add_nodes", "add_edges", "update_nodes", "remove_nodes"}
 
 

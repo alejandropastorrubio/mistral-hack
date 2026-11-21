@@ -1,19 +1,19 @@
 # Block 3 · Integration notes (live graph)
 
-What Block 3 receives (per-person speech chunks), what Block 4 (hub + dashboard, Alex T.) receives, and the README change to agree as a team. "Implemented" means it's in this folder and covered by `selftest.py`. "Proposed" means it needs team agreement.
+What Block 3 receives (Block 2's `claim` events by default), what Block 4 (hub + dashboard, Alex T.) receives, and the README change to agree as a team. "Implemented" means it's in this folder and covered by `selftest.py`. "Proposed" means it needs team agreement.
 
 ## 0. Compatibility at a glance
 | Interface | Status |
 |---|---|
-| **Primary input: per-person speech chunks** | One event per person's intervention, in the README §3 **`turn`** shape (`type` `turn` or `chunk`). **No `topic_id`, subtopic or argument is needed upstream.** Block 3 derives topics, subtopics and points itself. Field mapping lives only in `extraction.py:Chunk`. **Open point:** confirm the real chunk schema and which block sends it (see §1). |
-| **Legacy input: `claim` from Block 2** | Still supported, unchanged (`--inputs claims`). Use **one** input kind per run, otherwise the same speech is counted twice. |
+| **Default input: `claim` from Block 2** | Unchanged README §3 contract, including `context`, `c_<turn>_<n>` IDs and possibly empty `quote`. **Team decision (21 Nov):** Block 2 splits each turn into ideas once, and every block shares the same claim IDs. That way a card's `source_claim_ids` link straight to the claim, its `context` and Block 4's `check`. All 214 real Block 2 claims from the session load without errors (checked by Block 2). Also accepts the proposed `claim.retract` (§1, §6 item 4). |
+| **Fallback input: per-person turns** (`--inputs chunks`) | README §3 `turn`. Block 3 then splits the turns into ideas itself (structured extraction with verbatim evidence). Use it only if Block 2 isn't running: its card IDs (`<turn>@<version>#<n>`) don't link to claims or checks. Use **one** input kind per run, otherwise the same speech is counted twice. |
 | **Input: `check` from Block 4** | Accepted and stored. It has **no effect** on the live graph. |
 | **Output: `graph.patch` to Block 4** | **Same envelope** as README §3: `type`, `session`, `t_audio`, `add_nodes`, `add_edges`, `update_nodes`, `remove_nodes`. There's one extra key, `"mode": "live"`, that consumers can ignore. Nodes keep `{id, kind, label, …}` and edges keep `{source, target, kind}` (`test_16`). Input events are never modified. |
 | **Output content** | **Different node and edge kinds** (implemented; README wording proposed in §6): `topic` / `subtopic` / `mp` nodes, and `subtopic_of` / `spoke_on` edges. There are no `argument` nodes, no `check_status` and no `argues` / `about` / `rebuts` / … edges. |
 
 ## 1. Input → Block 3
 
-### Per-person speech chunks (default)
+### Fallback: per-person turns (`--inputs chunks`)
 **Fields accepted:** the README §3 `turn`.
 - **Required:** `id`, `session`, `text`.
 - **Optional:** `speaker`, `member_id`, `party`, `name_source`, `t_start`, `t_end`, `pass`.
@@ -70,8 +70,8 @@ What Block 3 receives (per-person speech chunks), what Block 4 (hub + dashboard,
 - There's no revision field beyond `pass`.
 - There's no stream cursor.
 
-### Legacy `claim` input (`--inputs claims`)
-This is the earlier path, unchanged:
+### Default: Block 2 `claim` input
+Block 2 already splits each turn into claims with `topic_id`. Block 3 keeps them as the source records for its cards:
 - **Uses:** `session`, `id`, `turn_id`, `speaker`, `member_id`, `party`, `topic`, `topic_id`, `argument`, `quote`, `numbers`, `t_audio`.
 - **Ignores in live mode:** `stance`, `checkable`, `responds_to_turn`, `check`.
 - **Placement:** a new claim appears under "General discussion" and is then placed in a subtopic by the model. Without a model it stays under "General discussion".
@@ -79,6 +79,8 @@ This is the earlier path, unchanged:
   - an exact duplicate, or a change only to hidden fields, does nothing;
   - a content change means the claim is placed again;
   - a change to attribution only keeps the subtopic and moves the claim to the right card.
+- **Withdrawing:** `{"type":"claim.retract","session":…,"id":…}` (proposed, already implemented) removes the claim, refreshes its card, and removes any emptied card, subtopic or topic. It fixes Block 2's documented gap, where a re-analysed turn with fewer ideas leaves its old IDs behind. Until Block 2 emits it, those stale claims stay visible.
+- **Wording:** bullets come from Block 2's `argument` until our summary model rewrites them. Block 2 starting every `argument` with an attribution verb ("Said…", "Asked…") keeps even the no-model cards from reading like facts.
 
 ## 2. Block 3 → Block 4: live `graph.patch`
 
@@ -109,7 +111,7 @@ The same person in several subtopics has several cards, all with the same `speak
 - `unknown-turn-<turn_id>` for an unknown speaker (one temporary identity per intervention, label "Unknown speaker"). The README now suggests `speaker:<slug of the name>` for unknowns. That would merge every `Unknown (speaker_4)` into one person, and the label isn't stable across backbenchers (TECH.md), so Block 3 deliberately keeps them separate;
 - `name-<slug>` for a named speaker without a member ID, such as `name-mr-speaker`.
 
-### Grouping and summaries (legacy claim input; chunks are placed directly, see §1)
+### Grouping and summaries (claim input; turns in fallback mode are placed directly, see §1)
 **What the viewer sees**
 - A new claim appears **at once** under **"General discussion"** (`grouping: general`). Its bullets come straight from the claim's text, with `summary_status: pending`.
 - With a model configured, a background step then places it in a specific subtopic and rewrites that MP's bullets. That step moves the card: the old card ID is removed and the new one added.
@@ -139,8 +141,8 @@ Further rules:
 - **Recovery:** `LiveGraph.snapshot(session)` returns sorted `nodes` and `edges` (equal to replaying every patch, `test_*` `check()`), plus `active_claims`, `pending_jobs` and `narration`. A dashboard that reloads should rebuild from the hub's `GET /state` graph. When the graph worker restarts against the hub, it rebuilds from the claims in `/state` and seeds the hub's current graph, so stale nodes are removed. There's no shared stream cursor, so events published during a disconnect are only recovered through `/state`.
 
 ### Delivery from the worker
-- **Offline:** `uv run --no-sync python -m despatch.graph --in <file|-> [--inputs chunks|claims] [--out F] [--snapshot F] [--provider auto|mistral|fallback] [--timeout S] [--drain-timeout S]`. Patches are written to stdout in emission order.
-- **Hub:** `uv run --no-sync python -m despatch.graph --hub [URL]` (default `$DESPATCH_HUB_URL`). It subscribes to `GET /stream?types=turn,chunk` (`types=claim` with `--inputs claims`), posts every patch to `POST /events` in order, and reconnects with backoff (1→30 s). It never reads `graph.patch`, so it can't loop on its own output. **It hasn't been tested against a real hub:** the SSE framing and the `/state` shape follow the README, and the parser accepts plain events or `{data: event}` envelopes. Alex, please confirm the framing.
+- **Offline:** `uv run --no-sync python -m despatch.graph --in <file|-> [--inputs claims|chunks] [--out F] [--snapshot F] [--provider auto|mistral|fallback] [--timeout S] [--drain-timeout S]`. Patches are written to stdout in emission order.
+- **Hub:** `uv run --no-sync python -m despatch.graph --hub [URL]` (default `$DESPATCH_HUB_URL`). It subscribes to `GET /stream?types=claim,claim.retract` (`types=turn,chunk` with `--inputs chunks`), posts every patch to `POST /events` in order, and reconnects with backoff (1→30 s). It never reads `graph.patch`, so it can't loop on its own output. **It hasn't been tested against a real hub:** the SSE framing and the `/state` shape follow the README, and the parser accepts plain events or `{data: event}` envelopes. Alex, please confirm the framing.
 - **Python API:** `LiveGraph(summarizer, extractor=…, timeout=…, on_patch=callback)`, then `await ingest(event)`, `snapshot(session)`, `narration(session, node_id)`, `await drain()` and `await close()`. Without `on_patch`, publish `take_patches()` before each `ingest` result to keep the order. Chunk patches always arrive through `on_patch` or `take_patches()`; for chunks, `ingest` returns `[]`.
 
 ## 3. Narration and audio handoff
@@ -241,8 +243,7 @@ Each prompt was turned into no-network tests in `selftest.py`. Failures reproduc
 
 ## 6. Proposed README diff (for the team to agree; not applied)
 1. **§4 Bloque 3, "Qué hace":** replace with: *"Mantiene en directo un mapa neutral **tema → subtema → diputado** con 3–4 viñetas de resumen por diputado y subtema. No clasifica posturas ni dibuja relaciones entre argumentos durante el debate; eso va a un modo de análisis posterior, elegido explícitamente."*
-2. **§4 Bloque 3, tasks 2–3 and "Hecho cuando":** drop the live `check_status` and relations. New input: per-person chunks (`turn`), from which Block 3 derives topics and subtopics. New criterion: *"con `fixtures/turns_pmqs_2026-11-18.jsonl` genera nodos `topic`/`subtopic`/`mp` con viñetas respaldadas por citas literales y aristas de pertenencia, y `python -m despatch.graph.selftest` pasa."*
-2b. **§2 diagram:** Block 3 consumes `turn` (per-person chunks) instead of `claim` for the live graph.
+2. **§4 Bloque 3, tasks 2–3 and "Hecho cuando":** drop the live `check_status` and relations. The input stays `claim` (the subtopics are Block 3's). New criterion: *"con los claims del bloque 2 genera nodos `topic`/`subtopic`/`mp` con viñetas neutrales que citan los `id` de los claims y aristas de pertenencia, y `python -m despatch.graph.selftest` pasa."*
 3. **§3 `graph.patch`:** keep the envelope and add: *"En modo directo (`mode: "live"`) los nodos son `topic`, `subtopic` y `mp` (tarjeta de un diputado dentro de un subtema, con `bullets`), y las aristas solo `subtopic_of` y `spoke_on`. Borrar un nodo borra sus aristas. `update_nodes` lleva el nodo completo."* Remove the line about Block 3 publishing `check_status` when a `check` arrives.
-4. **§3 `claim` (optional, future):** a retraction event, for example `{"type":"claim.retract","id":…,"session":…}`, and an optional `revision` integer so late, stale replacements can be detected.
+4. **§3 `claim`:** a retraction event `{"type":"claim.retract","id":…,"session":…}`, which Block 2 emits for each ID a re-analysed turn no longer produces. **Block 3 already accepts it.** Optionally also a `revision` integer, so late, stale replacements can be detected.
 5. **§4 Bloque 4, dashboard:** in live mode, no stance or verdict badges and no argument cards with verdicts. The centre shows the left-to-right map (§4 above). Verdicts and comparisons go to the post-debate mode.
