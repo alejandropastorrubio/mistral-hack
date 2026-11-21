@@ -133,7 +133,7 @@ def speaker_of(claim: Claim) -> Speaker:
         return Speaker(str(claim.member_id), claim.speaker or f"Member {claim.member_id}",
                        claim.party, claim.member_id)
     name = (claim.speaker or "").strip()
-    if not name or name.lower().startswith("unknown"):
+    if not name or name.lower().startswith("unknown") or re.fullmatch(r"speaker_\d+", name, re.I):
         key = (f"unknown-turn-{q(claim.turn_id)}" if claim.turn_id
                else f"unknown-claim-{q(claim.id)}")
         return Speaker(key, "Unknown speaker", None, None)

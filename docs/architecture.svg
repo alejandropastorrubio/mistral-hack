@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="694" viewBox="0 0 850 694" role="img" aria-labelledby="title desc"><title id="title">Despatch system architecture</title><desc id="desc">Alonso's live browser talks to a local Python worker and Voxtral. Alejandro's analyser returns Mistral claims to the same browser. Bernardo's graph consumes file events. Alex's proposed hub, fact-check service and dashboard are the missing shared path.</desc>
+<defs><marker id="a" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse"><path d="M0 0 L9 4.5 L0 9Z" fill="#425a58"/></marker></defs>
+<rect width="850" height="694" rx="12" fill="#f6f6f0"/><g font-family="Arial, sans-serif" fill="#163633">
+<text x="22" y="35" fill="#163633" font-size="24" font-weight="700">Despatch · from debate audio to a shared dashboard</text>
+<text x="22" y="61" fill="#163633" font-size="14" font-weight="400">Solid arrows show implemented routes. Dashed arrows show intended live integrations.</text>
+<text x="22" y="103" fill="#163633" font-size="14" font-weight="700">LIVE BETA  /  alonso</text>
+<rect x="22" y="120" width="183" height="62" rx="7" fill="#e7f2ed" stroke="#387267"/>
+<text x="34" y="145" fill="#163633" font-size="17" font-weight="700">Browser player</text>
+<text x="34" y="167" fill="#163633" font-size="13" font-weight="400">Audio capture + cards</text>
+<rect x="321" y="120" width="207" height="62" rx="7" fill="#e7f2ed" stroke="#387267"/>
+<text x="333" y="145" fill="#163633" font-size="17" font-weight="700">Alonso · turn worker</text>
+<text x="333" y="167" fill="#163633" font-size="13" font-weight="400">Local Python / WebSocket</text>
+<rect x="637" y="120" width="190" height="62" rx="7" fill="#e7f2ed" stroke="#387267"/>
+<text x="649" y="145" fill="#163633" font-size="17" font-weight="700">Voxtral Realtime</text>
+<text x="649" y="167" fill="#163633" font-size="13" font-weight="400">Mistral cloud</text>
+<path d="M206 152 H319" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="222" y="140" fill="#163633" font-size="12" font-weight="400">PCM / captions</text>
+<path d="M530 152 H635" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="544" y="140" fill="#163633" font-size="12" font-weight="400">audio / labels</text>
+<rect x="321" y="240" width="207" height="62" rx="7" fill="#e7f2ed" stroke="#387267"/>
+<text x="333" y="265" fill="#163633" font-size="17" font-weight="700">Alejandro · analyser</text>
+<text x="333" y="287" fill="#163633" font-size="13" font-weight="400">TurnAnalyzer in Python</text>
+<rect x="637" y="240" width="190" height="62" rx="7" fill="#e7f2ed" stroke="#387267"/>
+<text x="649" y="265" fill="#163633" font-size="17" font-weight="700">Mistral text model</text>
+<text x="649" y="287" fill="#163633" font-size="13" font-weight="400">Structured extraction</text>
+<path d="M424 183 V238" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)"/>
+<text x="433" y="215" fill="#163633" font-size="13" font-weight="400">closed turn</text>
+<path d="M530 272 H635" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="538" y="261" fill="#163633" font-size="12" font-weight="400">text / claims</text>
+<path d="M320 270 H113 V184" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)"/>
+<text x="122" y="259" fill="#163633" font-size="12" font-weight="400">claims to browser via worker</text>
+<text x="22" y="350" fill="#163633" font-size="14" font-weight="700">FILE PIPELINE  /  main + ws3-graph</text>
+<rect x="22" y="367" width="238" height="62" rx="7" fill="#e7f2ed" stroke="#387267"/>
+<text x="34" y="392" fill="#163633" font-size="17" font-weight="700">Hansard / fixtures</text>
+<text x="34" y="414" fill="#163633" font-size="13" font-weight="400">Prepared turn events</text>
+<rect x="320" y="367" width="208" height="62" rx="7" fill="#e7f2ed" stroke="#387267"/>
+<text x="332" y="392" fill="#163633" font-size="17" font-weight="700">Analysis CLI</text>
+<text x="332" y="414" fill="#163633" font-size="13" font-weight="400">claim + claim.retract JSONL</text>
+<rect x="637" y="367" width="190" height="62" rx="7" fill="#e7f2ed" stroke="#387267"/>
+<text x="649" y="392" fill="#163633" font-size="17" font-weight="700">Bernardo · graph</text>
+<text x="649" y="414" fill="#163633" font-size="13" font-weight="400">Topics, subtopics, MPs</text>
+<path d="M261 398 H318" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)"/>
+<text x="269" y="387" fill="#163633" font-size="12" font-weight="400">turns</text>
+<path d="M529 398 H635" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)"/>
+<text x="551" y="387" fill="#163633" font-size="12" font-weight="400">events</text>
+<text x="22" y="486" fill="#163633" font-size="14" font-weight="700">SHARED LIVE SERVICES  /  Alex T. · planned</text>
+<rect x="320" y="508" width="208" height="62" rx="7" fill="#fff4df" stroke="#98723e"/>
+<text x="332" y="533" fill="#163633" font-size="17" font-weight="700">Session event hub</text>
+<text x="332" y="555" fill="#163633" font-size="13" font-weight="400">POST events / SSE / state</text>
+<rect x="22" y="609" width="212" height="62" rx="7" fill="#fff4df" stroke="#98723e"/>
+<text x="34" y="634" fill="#163633" font-size="17" font-weight="700">Fact-check worker</text>
+<text x="34" y="656" fill="#163633" font-size="13" font-weight="400">Sources and verdicts</text>
+<rect x="612" y="609" width="215" height="62" rx="7" fill="#fff4df" stroke="#98723e"/>
+<text x="624" y="634" fill="#163633" font-size="17" font-weight="700">Team dashboard</text>
+<text x="624" y="656" fill="#163633" font-size="13" font-weight="400">Transcript, cards and graph</text>
+<path d="M321 289 H282 V541 H318" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<text x="172" y="526" fill="#163633" font-size="12" font-weight="400">live claims</text>
+<path d="M528 537 H735 V431" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)" stroke-dasharray="6 5" marker-start="url(#a)"/>
+<text x="608" y="521" fill="#163633" font-size="12" font-weight="400">claims / graph.patch</text>
+<path d="M349 571 V640 H236" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)" stroke-dasharray="6 5" marker-start="url(#a)"/>
+<text x="247" y="625" fill="#163633" font-size="12" font-weight="400">claim / check</text>
+<path d="M498 571 V640 H610" fill="none" stroke="#425a58" stroke-width="2" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<text x="513" y="627" fill="#163633" font-size="12" font-weight="400">session events</text>
+</g></svg>

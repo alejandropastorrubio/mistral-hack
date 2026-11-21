@@ -1,5 +1,7 @@
 # Despatch
 
+[Architecture diagram and integration risks](docs/architecture.md)
+
 [Run the live Commons transcription and argument-analysis demo](beta/README.md#live-audio-demo)
 
 **Inteligencia parlamentaria en tiempo real para equipos políticos y consultoras.**

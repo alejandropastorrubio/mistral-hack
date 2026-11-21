@@ -305,22 +305,23 @@ function status(s) {
   $("live").classList.toggle("off", (s.source || "").includes("finished") && !s.pending);
 }
 
-async function start() {
-  try {
-    const state = await (await fetch("/state")).json();
-    const sid = Object.keys(state.sessions)[0];
-    if (sid) {
-      const snap = state.sessions[sid];
-      apply({session: sid, add_nodes: snap.nodes, update_nodes: [], remove_nodes: [], add_edges: []}, false);
-    }
-    if (state.status) status(state.status);
-    const last = (state.recent || [])[0];
-    if (last) $("now").innerHTML = `<b>${esc(last.speaker || "Unknown speaker")}</b>${last.party ? " (" + esc(last.party) + ")" : ""} · ${clock(last.t)} — ${esc(last.text)}`;
-  } catch (e) {}
+function restore(state) {
+  const sid = state.sessions[session] ? session : Object.keys(state.sessions)[0];
+  closePanel();
+  nodes.clear(); els.clear(); topicIndex = 0; session = sid || null;
+  $("map").replaceChildren($("empty")); $("changes").replaceChildren();
+  const snap = state.sessions[sid];
+  apply({session, add_nodes: snap?.nodes || [], update_nodes: [], remove_nodes: []}, false);
+  status(state.status);
+  const last = state.recent[0];
+  $("now").textContent = last ? last.speaker + " · " + clock(last.t) + " — " + last.text : "";
+}
+function start() {
   const es = new EventSource("/events");
   es.onmessage = (m) => {
     const e = JSON.parse(m.data);
-    if (e.type === "patch") apply(e.patch, true);
+    if (e.type === "snapshot") restore(e);
+    else if (e.type === "patch") apply(e.patch, true);
     else if (e.type === "status") status(e);
     else if (e.type === "turn") $("now").innerHTML = `<b>${esc(e.speaker || "Unknown speaker")}</b>${e.party ? " (" + esc(e.party) + ")" : ""} · ${clock(e.t)} — ${esc(e.text)}`;
   };
