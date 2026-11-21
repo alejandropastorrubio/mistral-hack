@@ -1,0 +1,176 @@
+"""Find sittings on parliamentlive.tv and bring one in to analyse live.
+
+- `recent()`: the latest events listed on parliamentlive.tv (Commons and Lords).
+- `search(day)`: events on a given day (chamber business by default).
+- `agenda(event)`: the order of business of an event, from its official speaker log, with how many
+  people spoke in each item.
+- `Importer`: downloads a window of an event (yt-dlp, a few seconds per minute of video) and registers
+  it as a sitting. The analysis itself still runs live when the video is played.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import html
+import re
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+
+from .feeds import ParliamentLiveLog
+from .sessions import BERCOW, IMPORTED, ROOT, VIDEO_DIR, SessionConfig
+
+BASE = "https://parliamentlive.tv"
+EVENT = re.compile(r"/Event/Index/([0-9a-f-]{36})")
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
+
+async def recent(client: httpx.AsyncClient) -> list[dict]:
+    """Latest events from the Commons and Lords landing pages."""
+    out, seen = [], set()
+    for house in ("Commons", "Lords"):
+        res = await client.get(f"{BASE}/{house}", timeout=20)
+        res.raise_for_status()
+        for m in re.finditer(r'<a[^>]+href="[^"]*?/Event/Index/([0-9a-f-]{36})"[^>]*>(.*?)</a>', res.text, re.S):
+            eid, text = m.group(1), _clean(m.group(2))
+            if eid in seen or not text:
+                continue
+            seen.add(eid)
+            m2 = re.match(r"^(\w+day (\d+ \w+ \d{4})) ([\d.]+ ?[ap]m) (.*?)(?: Play Event)?(?: \d+ of \d+)?$", text)
+            if not m2:
+                continue
+            day = datetime.strptime(m2.group(2), "%d %B %Y").date()
+            out.append({"id": eid, "house": house, "when": f"{m2.group(1)}, {m2.group(3).replace(' ', '')}",
+                        "title": m2.group(4), "upcoming": day > datetime.now(timezone.utc).date()})
+    out.sort(key=lambda e: e["upcoming"])
+    return out
+
+
+async def search(client: httpx.AsyncClient, day: str, house: str = "", business: str = "Chamber") -> list[dict]:
+    d = date.fromisoformat(day).strftime("%d/%m/%Y")
+    res = await client.get(f"{BASE}/Search", params={"Start": d, "End": d, "House": house, "Business": business},
+                           timeout=30)
+    res.raise_for_status()
+    out, seen = [], set()
+    for m in EVENT.finditer(res.text):
+        eid = m.group(1)
+        if eid in seen:
+            continue
+        seen.add(eid)
+        thumb = re.search(r"asset/" + eid + r"_[^\"]*time=([^\"&]+)\"[^>]*alt=\"([^\"]*)\"", res.text)
+        if thumb:
+            start = thumb.group(1)
+            out.append({"id": eid, "title": html.unescape(thumb.group(2)), "house": house or "",
+                        "when": start[11:16] + " UTC", "start": start})
+    return out
+
+
+async def video_start(event_id: str) -> datetime:
+    """UTC time of second 0 of the event's video (yt-dlp metadata)."""
+    proc = await asyncio.create_subprocess_exec(
+        str(ROOT / ".venv/bin/yt-dlp"), "--print", "timestamp", f"{BASE}/Event/Index/{event_id}",
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    out, _ = await proc.communicate()
+    return datetime.fromtimestamp(int(out.decode().strip().splitlines()[-1]), tz=timezone.utc)
+
+
+async def agenda(client: httpx.AsyncClient, event_id: str) -> dict:
+    start = await video_start(event_id)
+    log = await ParliamentLiveLog(event_id, start.isoformat()).load(client)
+    items, current = [], None
+    for e in log.entries:
+        if e.kind == "item" and re.match(r"^(Q\d+|T\d+)\.", e.label):
+            continue          # a numbered question belongs to the heading above it
+        if e.kind == "item" or (e.kind == "procedure" and e.label in ("Point of order", "Urgent question")):
+            current = {"label": e.label, "utc": e.utc, "t": e.t, "speakers": [], "end_t": None}
+            items.append(current)
+        elif e.kind == "member" and current is not None and e.name not in current["speakers"]:
+            current["speakers"].append(e.name)
+    for a, b in zip(items, items[1:]):
+        a["end_t"] = b["t"]
+    if items:
+        items[-1]["end_t"] = log.entries[-1].t + 60
+    # keep business items, drop numbered oral questions folded into their heading
+    shown = [i for i in items if i["speakers"]]
+    return {"event": event_id, "video_start": start.isoformat(), "items": shown}
+
+
+def speaker_on(day: str) -> tuple[str, tuple | None]:
+    d = date.fromisoformat(day)
+    if date(2009, 6, 22) <= d < date(2019, 11, 4):
+        return "John Bercow", BERCOW
+    if d >= date(2019, 11, 4):
+        return "Lindsay Hoyle", None
+    return "Mr Speaker", None
+
+
+def government_on(day: str) -> tuple[str, ...]:
+    d = date.fromisoformat(day)
+    if d >= date(2024, 7, 5):
+        return ("Labour", "Labour (Co-op)")
+    if d >= date(2010, 5, 11):
+        return ("Conservative",) + (("Liberal Democrat",) if d < date(2015, 5, 8) else ())
+    return ("Labour", "Labour (Co-op)")
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40]
+
+
+class Importer:
+    """One download at a time; progress is polled by the dashboard."""
+
+    def __init__(self):
+        self.jobs: dict[str, dict] = {}
+
+    def status(self, job_id: str) -> dict | None:
+        return self.jobs.get(job_id)
+
+    def start(self, event_id: str, title: str, house: str, video_start_utc: str, from_t: float, minutes: float) -> dict:
+        begin = datetime.fromisoformat(video_start_utc) + timedelta(seconds=from_t)
+        day = begin.date().isoformat()
+        sid = f"{day}-{slug(title)}-{begin:%H%M}"
+        job = {"id": sid, "state": "downloading", "progress": 0.0, "message": "Starting download", "session": None}
+        self.jobs[sid] = job
+        asyncio.create_task(self._run(job, event_id, title, house, begin, from_t, minutes))
+        return job
+
+    async def _run(self, job, event_id, title, house, begin, from_t, minutes):
+        sid = job["id"]
+        video = f"import_{sid}.mp4"
+        to_t = from_t + minutes * 60
+        hms = lambda s: f"{int(s // 3600):02d}:{int(s % 3600 // 60):02d}:{int(s % 60):02d}"
+        import static_ffmpeg
+        static_ffmpeg.add_paths()
+        cmd = [str(ROOT / ".venv/bin/yt-dlp"), "--newline", "-f", "bv*[height<=576]+ba/bv*+ba/b",
+               "--download-sections", f"*{hms(from_t)}-{hms(to_t)}", "--merge-output-format", "mp4",
+               "-o", str(VIDEO_DIR / video), "--force-overwrites", f"{BASE}/Event/Index/{event_id}"]
+        try:
+            VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+            proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
+                                                        stderr=asyncio.subprocess.STDOUT)
+            async for raw in proc.stdout:
+                line = raw.decode(errors="ignore")
+                m = re.search(r"time=(\d+):(\d+):(\d+)", line)   # ffmpeg progress while cutting the section
+                if m:
+                    done = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
+                    job["progress"] = min(0.99, done / (to_t - from_t))
+                    job["message"] = f"Downloading video: {int(job['progress'] * 100)}%"
+            await proc.wait()
+            if proc.returncode != 0 or not (VIDEO_DIR / video).exists():
+                raise RuntimeError("the download failed")
+            day = begin.date().isoformat()
+            chair, chair_voice = speaker_on(day)
+            cfg = SessionConfig(
+                id=sid, title=title, house=house or "House of Commons", date=day,
+                clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video,
+                parliamentlive_event=event_id, chair=chair, government_parties=government_on(day),
+                briefing=f"{house or 'House of Commons'}, {begin:%A %d %B %Y}. Business: {title}.",
+                voice_refs={"Mr Speaker": chair_voice} if chair_voice else {}, imported=True)
+            cfg.save()
+            job.update(state="ready", progress=1.0, message="Ready", session=sid)
+        except Exception as error:   # surface the reason in the dashboard
+            job.update(state="failed", message=f"Could not import: {error}")

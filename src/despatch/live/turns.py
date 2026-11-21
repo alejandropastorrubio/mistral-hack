@@ -13,6 +13,7 @@ so the analysis keeps pace with a monologue.
 
 from __future__ import annotations
 
+import re
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -22,6 +23,8 @@ SETTLE = 2.5          # seconds to wait for the feed before placing a word
 MIN_WORDS = 4         # words that confirm a handover without the feed
 PASSAGE = 70.0        # cut a monologue into passages of about this length
 FEED_WINDOW = 15.0    # how close a feed entry must be to vouch for a voice
+CHAIR_CONFIRM = 8     # words in the Speaker's voice before the chair takes over (unless "Order")
+CHAIR_MAX_WORDS = 12  # the chair speaks in short bursts; longer runs in "its voice" are someone else
 
 
 @dataclass
@@ -29,6 +32,7 @@ class Segment:
     t: float
     voice: str | None
     text: str
+    chair_run: int = 0     # words in the Speaker's voice in a row, up to and including this one
 
 
 @dataclass
@@ -82,6 +86,8 @@ class TurnBuilder:
         self.buffer: deque[Segment] = deque()
         self.active: Turn | None = None
         self.pending: list[tuple[Identity, Segment]] = []
+        self.last_key: str | None = None
+        self.chair_run = 0               # consecutive words heard in the Speaker's voice
 
     # -- identity ----------------------------------------------------------------
     def voice_identity(self, voice_key: str) -> Identity:
@@ -105,6 +111,13 @@ class TurnBuilder:
             if last is not None and last.kind == "procedure":
                 return self.chair()
         if vk in self.voices:
+            if vk == "speaker":
+                # The chair speaks in short bursts (calls, "Order!") that the log never records. A long run
+                # in the "Speaker's voice" while a member holds the floor is an unknown voice that Voxtral
+                # matched to the closest reference: the member speaking.
+                if seg.chair_run > CHAIR_MAX_WORDS and official and official.kind == "member":
+                    return Identity.from_entry(official)
+                return self.chair()
             if official and key(official.name) != vk and not self.feed.mentioned_near(vk, seg.t, now, FEED_WINDOW):
                 return Identity.from_entry(official)
             if self.feed and not official and not self.feed.mentioned_near(vk, seg.t, now, 900):
@@ -116,18 +129,24 @@ class TurnBuilder:
 
     def guess(self, voice: str | None, t: float) -> Identity:
         """Immediate best guess for captions (before SETTLE)."""
-        return self.resolve(Segment(t, voice, ""), t)
+        return self.resolve(Segment(t, voice, "", self.chair_run), t)
 
     # -- assembly ----------------------------------------------------------------
     def add(self, voice: str | None, text: str, t: float):
-        self.buffer.append(Segment(t, voice, text))
+        self.chair_run = self.chair_run + len(text.split()) if key(voice or "") == "speaker" else 0
+        self.buffer.append(Segment(t, voice, text, self.chair_run))
 
     async def advance(self, now: float, settle: float = SETTLE):
         while self.buffer and self.buffer[0].t <= now - settle:
             await self._place(self.buffer.popleft(), now)
 
     def _confirmed(self, who: Identity, now: float) -> bool:
-        words = sum(len(s.text.split()) for w, s in self.pending if w.key == who.key)
+        held = [s for w, s in self.pending if w.key == who.key]
+        words = sum(len(s.text.split()) for s in held)
+        if who.kind == "chair":
+            # Voxtral often files a few words of the speaker under the Speaker's voice. Cutting a speech
+            # is worse than missing a two-word call, so the chair needs "Order" or a real run of words.
+            return words >= CHAIR_CONFIRM or any(re.search(r"\border\b", s.text, re.I) for s in held)
         if words >= MIN_WORDS:
             return True
         if self.feed and who.kind != "unknown":
@@ -147,36 +166,89 @@ class TurnBuilder:
             self.pending.clear()
             self.active.add(seg)
             if self.active.t_end - self.active.t_start >= PASSAGE and seg.text.rstrip().endswith((".", "?", "!")):
-                await self.close("passage")
+                await self.close("passage", now)
                 await self._open(who, seg.t, continues=True)
             return
         self.pending = [(w, s) for w, s in self.pending if w.key == who.key] + [(who, seg)]
         if self._confirmed(who, now):
             held = [s for _, s in self.pending]
             self.pending.clear()
-            await self.close("handover")
-            await self._open(who, held[0].t)
-            for s in held:
+            carried = await self.close("handover", now, continue_as=who)
+            await self._open(who, (carried or held)[0].t)
+            for s in carried + held:
                 self.active.add(s)
 
     async def _open(self, who: Identity, t: float, continues: bool = False):
+        continues = continues or (self.last_key == who.key and who.kind != "chair")
         self.active = Turn(id=self.next_id(), who=who, t_start=t, t_end=t, continues=continues)
         await self.on_open(self.active)
 
-    async def close(self, reason: str):
+    async def close(self, reason: str, now: float = float("inf"), continue_as: Identity | None = None) -> list[Segment]:
+        """Emit the active turn. If its repair ends with words of `continue_as` (the person taking over),
+        those words are handed back so they open that person's turn instead of a separate fragment."""
         turn, self.active = self.active, None
         if turn is None:
-            return
+            return []
         for _, held in self.pending:
             turn.add(held)
         self.pending.clear()
         if not turn.text.strip():
-            return
-        await self.on_close(self.event(turn, reason), turn)
+            return []
+        was_chair = turn.who.kind == "chair"
+        parts = self._repair(turn, now)
+        carried: list[Segment] = []
+        if continue_as and was_chair and parts and parts[-1].who.key == continue_as.key:
+            carried = parts.pop().segments
+        for part in parts:
+            if not part.text.strip():
+                continue
+            part.continues = part.continues or (self.last_key == part.who.key and part.who.kind != "chair")
+            self.last_key = part.who.key
+            await self.on_close(self.event(part, reason), part)
+        return carried
+
+    def _repair(self, turn: Turn, now: float = float("inf")) -> list[Turn]:
+        """A long 'chair' turn is usually the chair calling someone, then that member speaking with a
+        voice Voxtral filed under the Speaker. Split it where the official log gives the member the floor;
+        if the log shows nobody new, give it to whoever held the floor in the middle of it."""
+        if turn.who.kind != "chair" or not self.feed or turn.words <= 6:
+            return [turn]
+        # the log usually lags the speech by a few seconds; never look past what was published by `now`
+        entry = next((e for e in self.feed.entries
+                      if e.kind == "member" and turn.t_start < e.t + 2 and e.t <= min(turn.t_end + 6, now)), None)
+        if entry:
+            cut = min(entry.t, turn.t_end) + 0.5
+            head = [x for x in turn.segments if x.t < cut and not self._lagged(x, entry)]
+            tail = [x for x in turn.segments if x not in head]
+            if sum(len(x.text.split()) for x in tail) >= 4:
+                parts = [self._turn(turn.id, turn.who, head)] if head else []
+                parts.append(self._turn(self.next_id() if head else turn.id, Identity.from_entry(entry), tail))
+                return parts
+        if turn.words < CHAIR_CONFIRM:
+            return [turn]
+        if re.match(r"^\W*(order|the ayes|the noes|division|i call|mr speaker)", turn.text.strip(), re.I) \
+                and turn.words <= 3 * CHAIR_MAX_WORDS:
+            return [turn]
+        holder = self.feed.holder_at((turn.t_start + turn.t_end) / 2, turn.t_end + SETTLE)
+        if holder and holder.kind == "member":
+            turn.who = Identity.from_entry(holder)
+        return [turn]
+
+    @staticmethod
+    def _lagged(seg: Segment, entry) -> bool:
+        """Words said before the log entry but clearly not a call: the log was late."""
+        return entry.t - seg.t < 6 and len(seg.text.split()) > 0 and seg.t > entry.t - 6 and seg.chair_run > 4
+
+    @staticmethod
+    def _turn(turn_id: str, who: Identity, segments: list[Segment]) -> Turn:
+        out = Turn(id=turn_id, who=who, t_start=segments[0].t, t_end=segments[0].t)
+        for x in segments:
+            out.add(x)
+        return out
 
     async def flush(self, now: float, reason: str):
         await self.advance(float("inf"))
-        await self.close(reason)
+        await self.close(reason, now + SETTLE)
 
     def event(self, turn: Turn, reason: str = "") -> dict:
         who = turn.who

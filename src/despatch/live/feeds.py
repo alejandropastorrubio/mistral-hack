@@ -56,6 +56,9 @@ def parse_label(label: str) -> dict:
     m = MEMBER.match(label)
     if m:
         name = HONORIFIC.sub("", m["name"]).replace(" KC", "").replace(" QC", "").strip()
+        if " MP," in name:      # "Jim McMahon MP, Parliamentary Under-Secretary" with no constituency
+            name, role = name.split(" MP,", 1)
+            return {"kind": "member", "name": name.strip(), "role": role.strip(), "constituency": None, "party": None}
         return {"kind": "member", "name": name, "role": m["role"], "constituency": m["constituency"],
                 "party": m["party"]}
     return {"kind": "item"}

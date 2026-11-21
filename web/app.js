@@ -1,111 +1,135 @@
-/* Despatch live dashboard.
+/* Despatch dashboard.
  *
- * Nothing here is precomputed. The page plays the sitting, streams its audio to the live
- * server (/live/audio) and draws whatever the pipeline publishes on the hub (/hub/stream):
- *   floor     who holds the floor (official Annunciator feed)
- *   speaker   who they are on that day (Members API, Commons Votes)
- *   caption   words as Voxtral hears them
- *   turn      a finished intervention
- *   claim     its arguments (block 2), check: their verdicts (fact-checker)
- *   insight   headline, answer status, stated position, "right now" summary
- *   graph.patch  topic map (block 3), division: results (Commons Votes)
+ * Plays a sitting and shows what the live pipeline works out, as it happens:
+ *   /live/stream  every event of the sitting (turns, points, checks, speakers, topics...) + captions/status
+ *   /live/state   the same, as a snapshot, on load
+ *   /live/audio   the page streams the audio of the parts that are not analysed yet
+ * Parts already analysed replay instantly: you can move freely through the recording.
  */
 (() => {
   "use strict";
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
   const params = new URLSearchParams(location.search);
   const observer = params.has("watch");
+  const UK = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
-  const VERDICT = {
-    supported: { label: "Supported", icon: '<path d="M2.5 6.5l2.3 2.3L9.5 3.8"/>' },
-    contradicted: { label: "Contradicted", icon: '<path d="M3 3l6 6M9 3l-6 6"/>' },
-    misleading: { label: "Misleading", icon: '<path d="M6 2.2v4.6M6 9.2v.4"/>' },
-    context: { label: "Needs context", icon: '<path d="M6 5.4v4M6 2.6v.4"/>' },
-    unverified: { label: "Unverified", icon: '<path d="M4.3 4.3a1.8 1.8 0 113 1.4c-.8.5-1.3.9-1.3 1.8M6 9.4v.3"/>' },
-    checking: { label: "Checking", icon: '<path d="M6 1.5a4.5 4.5 0 104.5 4.5"/>' },
+  const ICON = {
+    supported: '<path d="M2.5 6.5l2.3 2.3L9.5 3.8"/>',
+    contradicted: '<path d="M3 3l6 6M9 3l-6 6"/>',
+    misleading: '<path d="M6 2.2v4.6M6 9.2v.4"/>',
+    context: '<path d="M6 5.4v4M6 2.6v.4"/>',
+    unverified: '<path d="M4.3 4.3a1.8 1.8 0 113 1.4c-.8.5-1.3.9-1.3 1.8M6 9.4v.3"/>',
+    checking: '<path d="M6 1.5a4.5 4.5 0 104.5 4.5"/>',
   };
-  const ANSWER = {
-    direct: { label: "Answered the question", cls: "a-direct" },
-    partial: { label: "Partly answered", cls: "a-partial" },
-    not_addressed: { label: "Did not address the question", cls: "a-none" },
+  const LABEL = { supported: "True", contradicted: "False", misleading: "Misleading", context: "Needs context", unverified: "Can't verify", checking: "Checking" };
+  const MEANING = {
+    supported: "Official sources back this up.",
+    contradicted: "Official sources say otherwise.",
+    misleading: "Partly true, but leaves a false impression.",
+    context: "True as far as it goes, but the full picture is different.",
+    unverified: "No official source found that settles it yet.",
   };
+  const ORDER = ["contradicted", "misleading", "supported", "context", "unverified", "checking"];
 
-  // ---------------------------------------------------------------- state
-  let CFG = null, SESSION = null;
+  // ------------------------------------------------------------------ state
+  let CFG = null, SESSION = null, SESSIONS = [];
   const S = {};
   function blank() {
     Object.assign(S, {
-      speakers: new Map(), turns: new Map(), claims: new Map(), checks: new Map(),
-      positions: new Map(), nodes: new Map(), divisions: new Map(), holder: null,
-      caption: { key: null, name: "", side: null, words: [], t: 0, at: 0 },
-      expanded: new Set(), more: new Set(), topic: null, status: null, now: null,
+      speakers: new Map(), turns: new Map(), claims: new Map(), checks: new Map(), points: new Map(),
+      topics: new Map(), divisions: new Map(), holder: null, coverage: [], status: null, positions: new Map(),
+      caption: { key: null, name: "", side: null, words: [], all: [], started: 0, t: 0, at: 0 },
+      open: new Set(), more: new Set(), speech: new Set(), topic: null, checkFilter: null, nowTurn: -1, voting: false,
     });
   }
   blank();
+  let CHAPTERS = [];
 
-  // ---------------------------------------------------------------- helpers
-  const PARTY_FALLBACK = { conservative: "#0063ba", labour: "#d50032", "liberal democrat": "#faa61a", "scottish national party": "#e8c400",
-    "democratic unionist party": "#d46a4c", "plaid cymru": "#005b54", green: "#6ab023", independent: "#909090", speaker: "#2d3a33" };
+  // ------------------------------------------------------------------ helpers
+  const PARTY = { conservative: "#0063ba", labour: "#d50032", "liberal democrat": "#faa61a", "scottish national": "#e8c400",
+    "democratic unionist": "#d46a4c", "plaid cymru": "#005b54", green: "#6ab023", "uk independence": "#70147a",
+    "social democratic": "#2aa82c", independent: "#909090", speaker: "#384049" };
   function partyColour(p) {
-    if (p?.party_colour) return p.party_colour;
+    if (p?.party_colour && p.party_colour !== "#000000") return p.party_colour;
     const name = (p?.party || "").toLowerCase();
-    for (const [k, v] of Object.entries(PARTY_FALLBACK)) if (name.includes(k)) return v;
-    return "#9aa59f";
-  }
-  function partyPrefix(p, role) {
-    const sp = shortParty(p);
-    return sp && !(role || "").includes(sp) && !(role || "").includes(p?.party_abbr || "~") ? `${sp}, ` : "";
+    for (const [k, v] of Object.entries(PARTY)) if (name.includes(k)) return v;
+    return "#9aa3ab";
   }
   function shortParty(p) {
-    if (!p?.party) return "";
-    if (p.party.length > 16 && p.party_abbr) return p.party_abbr;
+    if (!p?.party || p.party === "Speaker") return "";
+    if (p.party.length > 18 && p.party_abbr) return p.party_abbr;
     return p.party.replace(" (Co-op)", "");
   }
   function roleOf(p, turn) {
-    if (!p && !turn) return "";
-    if (p?.kind === "chair" || turn?.side === "chair") return p?.holder ? `Speaker of the House (${p.holder})` : "Speaker of the House";
+    if (p?.kind === "chair" || turn?.side === "chair") return p?.holder ? `Speaker of the House, ${p.holder}` : "Speaker of the House";
     const feedRole = (p?.role || turn?.role || "").replace(/^The /, "");
     if (feedRole) return feedRole;
-    const posts = p?.posts || [];
-    const lead = posts.find((x) => /Leader|Prime Minister|Speaker|Chair/.test(x.name)) || posts[0];
+    const lead = (p?.posts || [])[0];
     if (lead) return lead.name.split(",")[0];
-    return p?.member_id ? "Backbench MP" : "";   // only say "backbench" once the profile has loaded
+    return p?.member_id ? "Backbench MP" : "";
   }
-  function profileFor(key, turn) {
-    const p = S.speakers.get(key);
-    if (p) return p;
-    return turn ? { name: turn.speaker, party: turn.party, role: turn.role, constituency: turn.constituency, kind: turn.side === "chair" ? "chair" : "member" } : null;
+  function roleLine(p, turn) {
+    const role = roleOf(p, turn), party = shortParty(p);
+    if (!party || role.includes(party) || (p?.party_abbr && role.includes(p.party_abbr))) return role;
+    return role ? `${party}, ${role}` : party;
   }
-  function initials(name) {
-    return (name || "?").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms) /, "").split(/\s+/).map((w) => w[0]).slice(0, 2).join("");
+  function profileFor(key, fallback) {
+    return S.speakers.get(key) || (fallback ? { name: fallback.speaker || fallback.name, party: fallback.party, role: fallback.role,
+      constituency: fallback.constituency, kind: fallback.side === "chair" ? "chair" : "member" } : null);
   }
+  const displayName = (p, key) => (key === "unknown" ? "Unidentified member" : p?.name || "Unknown");
+  const surname = (n) => (n || "").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms|Lord)\s+/, "").split(/\s+/).pop();
+  function initials(name) { return (name || "?").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms) /, "").split(/\s+/).map((w) => w[0]).slice(0, 2).join(""); }
   function avatar(p, size = "") {
-    const ring = partyColour(p);
     const img = p?.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<span class="ini">${esc(initials(p?.name))}</span>`;
-    return `<span class="ava ${size}" style="--ring:${ring}">${img}</span>`;
+    return `<span class="ava ${size}" style="--ring:${partyColour(p)}">${img}</span>`;
   }
-  function clockAt(t) {
+  function ukTime(t) {
     if (!CFG) return "--:--:--";
-    const d = new Date(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000);
-    return d.toISOString().slice(11, 19);
+    return UK.format(new Date(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000));
   }
-  const hhmm = (t) => clockAt(t).slice(0, 5);
-  function shortTitle(title) {
-    return (title || "").replace(/\(Section 13\(1\)\(b\) of the European Union \(Withdrawal\) Act 2018\)/, "").replace(/\s+/g, " ").trim();
+  const hhmm = (t) => ukTime(t).slice(0, 5);
+  const trim = (s, n) => { s = (s || "").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; };
+  const ATTRIB = /^(stated|said|asked|argued|claimed|noted|described|warned|announced|cited|expressed|highlighted|suggested|emphasi[sz]ed|referred to|acknowledged|thanked|called|urged|asserted|confirmed|criticised|criticized|questioned|pointed out|insisted|explained|reiterated|committed|accused|praised|welcomed|rejected|defended|mentioned|added|observed|recalled|indicated)\s+(that\s+|whether\s+|if\s+|for\s+)?/i;
+  function pointText(c) {
+    const p = S.points.get(c.id)?.point;
+    if (p) return p;
+    const s = (c.argument || "").replace(ATTRIB, "");
+    return s ? s[0].toUpperCase() + s.slice(1) : c.argument;
   }
-  function pending(check) {
-    return !check || /^Checking sources\.?$/.test(check.summary || "") || /in progress/i.test(check.summary || "");
+  function pending(k) {
+    if (!k) return true;
+    if (k.final === false) return true;
+    if (k.final === true) return false;
+    return /^Checking sources\.?$/.test(k.summary || "") || /in progress/i.test(k.summary || "");
   }
-  function stanceLabel(pos) {
+  function verdictOf(c) {
+    if (!c.checkable) return null;
+    const k = S.checks.get(c.id);
+    return pending(k) ? "checking" : (LABEL[k.status] ? k.status : "unverified");
+  }
+  function badge(status) {
+    if (!status) return "";
+    const cls = status === "checking" ? "checking" : `v-${status}`;
+    return `<span class="verdict ${cls}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[status]}</svg>${LABEL[status]}</span>`;
+  }
+  function stance(pos) {
     const [f, a] = CFG?.stance_labels || ["For", "Against"];
-    return pos === "for" ? f : pos === "against" ? a : pos === "undecided" ? "Undecided" : "";
+    switch (pos) {
+      case "for": return { group: "for", label: f, lean: false };
+      case "against": return { group: "against", label: a, lean: false };
+      case "lean_for": return { group: "for", label: `${f} (leaning)`, lean: true };
+      case "lean_against": return { group: "against", label: `${a} (leaning)`, lean: true };
+      case "undecided": return { group: "unclear", label: "Undecided", lean: false };
+      default: return null;
+    }
   }
+  const turnIndex = (id) => Number(String(id).split("_").pop()) || 0;
 
-  // ---------------------------------------------------------------- floor rows
-  const floor = $("floor"), links = $("links"), liveRow = $("live-row"), scroller = $("floor-scroll");
+  // ------------------------------------------------------------------ timeline
+  const floor = $("floor"), links = $("links"), liveRow = $("live-row"), timelineView = $("view-timeline");
   function insertRow(row, t) {
     row.dataset.t = t;
     const rows = [...floor.querySelectorAll(":scope > .row:not(.live-row)")];
@@ -113,302 +137,161 @@
     floor.insertBefore(row, after || null);
     $("floor-empty").hidden = true;
   }
-  function sideClass(side) { return side === "government" ? "gov" : "opp"; }
+  const lane = (side) => (side === "government" ? "gov" : "opp");
+  function whenBtn(t) { return `<button class="when" type="button" data-seek="${t}" title="Play from here">${hhmm(t)}</button>`; }
 
-  function ensureCard(turn) {
-    let entry = S.turns.get(turn.id);
-    if (entry?.row) { entry.turn = turn; return entry; }
-    entry = entry || { claims: [], insight: null };
-    entry.turn = turn;
+  function ensureTurn(turn) {
+    let e = S.turns.get(turn.id);
+    if (!e) { e = { claims: [], insight: null }; S.turns.set(turn.id, e); }
+    e.turn = turn;
+    if (e.row) return e;
     const row = document.createElement("div");
     row.className = "row";
     row.dataset.turn = turn.id;
     if (turn.side === "chair") {
-      row.innerHTML = `<p class="note chair-note"><span>${hhmm(turn.t_start)}</span> ${esc(turn.speaker)}: “${esc(trimText(turn.text, 160))}”</p>`;
+      row.innerHTML = `<p class="note"><b>${hhmm(turn.t_start)} ${esc(turn.speaker)}</b>“${esc(trim(turn.text, 150))}”</p>`;
     } else {
       const card = document.createElement("article");
-      card.className = `card ${sideClass(turn.side)} enter${turn.continues ? " cont" : ""}`;
-      const time = `<span class="stamp-time">${hhmm(turn.t_start)}</span>`;
-      if (turn.side === "government") { row.append(card); row.insertAdjacentHTML("beforeend", time + "<span></span>"); }
-      else { row.insertAdjacentHTML("beforeend", "<span></span>" + time); row.append(card); }
+      card.className = `card ${lane(turn.side)} enter`;
+      card.dataset.turn = turn.id;
       card.addEventListener("animationend", () => card.classList.remove("enter"), { once: true });
-      entry.card = card;
+      if (turn.side === "government") { row.append(card); row.insertAdjacentHTML("beforeend", whenBtn(turn.t_start) + "<span></span>"); }
+      else { row.insertAdjacentHTML("beforeend", "<span></span>" + whenBtn(turn.t_start)); row.append(card); }
+      e.card = card;
     }
-    entry.row = row;
-    S.turns.set(turn.id, entry);
+    e.row = row;
     insertRow(row, turn.t_start);
-    if (scroller.scrollTop < 160) scroller.scrollTop = 0;
-    return entry;
+    if (timelineView.scrollTop < 140) timelineView.scrollTop = 0;
+    return e;
   }
-  function trimText(s, n) { s = (s || "").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
 
   function renderCard(id) {
     const e = S.turns.get(id);
     if (!e?.card) return;
     const t = e.turn, ins = e.insight || {}, p = profileFor(t.speaker_key, t);
-    const name = t.speaker === "Unidentified member" ? "Unidentified member" : (p?.name || t.speaker);
-    const head = t.continues
-      ? `<div class="who small">${avatar(p, "xs")}<span class="who-name">${esc(name)}</span><span class="who-meta">continued</span></div>`
-      : `<div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(name)}</span>
-           <span class="who-meta"><span class="pdot" style="--c:${partyColour(p)}"></span>${esc(partyPrefix(p, roleOf(p, t)))}${esc(roleOf(p, t))}</span></div></div>`;
-    let body = "";
+    e.card.style.setProperty("--ring", partyColour(p));
+    let html = t.continues
+      ? `<div class="who">${avatar(p, "sm")}<div class="who-text"><span class="who-name">${esc(displayName(p, t.speaker_key))}</span><span class="who-role">continues</span></div></div>`
+      : `<div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, t.speaker_key))}</span><span class="who-role">${esc(roleLine(p, t))}</span></div></div>`;
+    if (ins.headline) html += `<p class="headline">${esc(ins.headline)}</p>`;
     const reply = ins.responds_to && S.turns.get(ins.responds_to);
-    if (ins.headline) body += `<p class="headline">${esc(ins.headline)}</p>`;
-    const chips = [];
-    if (reply && reply.turn.side !== "chair") chips.push(`<span class="chip reply">Replying to ${esc(reply.turn.speaker)}</span>`);
-    if (ins.answer && ANSWER[ins.answer]) chips.push(`<span class="chip ${ANSWER[ins.answer].cls}" title="${esc(ins.answer_note || "")}">${ANSWER[ins.answer].label}</span>`);
-    if (["for", "against", "undecided"].includes(ins.position)) chips.push(`<span class="chip pos-${ins.position}">${esc(stanceLabel(ins.position))}</span>`);
-    if (chips.length) body += `<div class="chips">${chips.join("")}</div>`;
-    if (ins.answer_note && ins.answer !== "direct") body += `<p class="answer-note">${esc(ins.answer_note)}</p>`;
-    const claims = e.claims.map((cid) => S.claims.get(cid)).filter(Boolean);
-    if (claims.length) {
-      const showAll = S.more.has(id) || S.topic || claims.length <= 3;
-      // keep the spoken order, but if we must hide some, keep the checkable ones
-      const keep = showAll ? new Set(claims.map((c) => c.id))
-        : new Set([...claims].sort((a, b) => (b.checkable - a.checkable) || (b.numbers?.length || 0) - (a.numbers?.length || 0)).slice(0, 3).map((c) => c.id));
-      const hidden = claims.length - keep.size;
-      body += `<ul class="claims">${claims.filter((c) => keep.has(c.id) || S.expanded.has(c.id)).map(claimHtml).join("")}</ul>`;
-      if (hidden > 0) body += `<button class="more" type="button" data-more>${hidden} more argument${hidden > 1 ? "s" : ""}</button>`;
-      else if (S.more.has(id) && claims.length > 3) body += `<button class="more" type="button" data-more>Show fewer</button>`;
-    } else if (ins.analysis === "done" || ins.analysis === "failed") {
-      if (!ins.headline) body += `<p class="status">${ins.analysis === "failed" ? "Analysis unavailable for this speech." : "No arguments to check."}</p>`;
-    } else {
-      body += `<p class="status">Finding the arguments</p><div class="shimmer"></div><div class="shimmer short"></div>`;
+    if (reply?.turn && reply.turn.side !== "chair") {
+      const who = esc(surname(reply.turn.speaker));
+      if (ins.answer === "direct") html += `<p class="context-line">Answering ${who}: <span class="ans direct">answered the question.</span></p>`;
+      else if (ins.answer === "partial") html += `<p class="context-line">Answering ${who}: <span class="ans partial">partly answered.</span> ${esc(ins.answer_note)}</p>`;
+      else if (ins.answer === "not_addressed") html += `<p class="context-line">Answering ${who}: <span class="ans none">did not answer.</span> ${esc(ins.answer_note)}</p>`;
+      else html += `<p class="context-line">Replying to ${who}.</p>`;
     }
-    e.card.style.setProperty("--party", partyColour(p));
-    e.card.classList.toggle("quiet", ins.analysis === "done" && !claims.length && !ins.headline);
-    e.card.innerHTML = head + `<div class="body">${body}</div>`;
-    e.card.querySelector("[data-more]")?.addEventListener("click", () => {
-      S.more.has(id) ? S.more.delete(id) : S.more.add(id);
-      renderCard(id);
-    });
-    e.card.querySelectorAll(".claim-row").forEach((btn) => {
-      btn.onclick = () => {
-        const cid = btn.closest(".claim").dataset.claim;
-        S.expanded.has(cid) ? S.expanded.delete(cid) : S.expanded.add(cid);
-        renderCard(id);
-      };
-    });
+    const st = stance(ins.position);
+    if (st && CFG?.question) html += `<p class="context-line"><span class="stance ${st.group}${st.lean ? " lean" : ""}">${esc(st.label)}</span> ${esc(ins.position_reason || "")}</p>`;
+
+    const claims = e.claims.map((c) => S.claims.get(c)).filter(Boolean);
+    let foot = "";
+    if (claims.length) {
+      const all = S.more.has(id) || S.topic || claims.length <= 4;
+      const keep = all ? new Set(claims.map((c) => c.id))
+        : new Set([...claims].sort((a, b) => (b.checkable - a.checkable) || 0).slice(0, 4).map((c) => c.id));
+      html += `<ul class="points">${claims.filter((c) => keep.has(c.id) || S.open.has(c.id)).map(pointHtml).join("")}</ul>`;
+      const hidden = claims.length - keep.size;
+      if (hidden > 0) foot += `<button class="more" type="button" data-more>Show ${hidden} more point${hidden > 1 ? "s" : ""}</button>`;
+      else if (S.more.has(id) && claims.length > 4) foot += `<button class="more" type="button" data-more>Show fewer</button>`;
+    } else if (ins.analysis === "done" || ins.analysis === "failed") {
+      if (!ins.headline) html += `<p class="status">${ins.analysis === "failed" ? "Could not analyse this speech." : "Nothing to note (a tribute or procedure)."}</p>`;
+    } else {
+      html += `<p class="status">Working out what they said</p><div class="shimmer"></div><div class="shimmer short"></div>`;
+    }
+    foot += `<button class="speech-toggle" type="button" data-speech>${S.speech.has(id) ? "Hide the full speech" : "Read the full speech"}</button>`;
+    html += `<div class="card-foot">${foot}</div>`;
+    if (S.speech.has(id)) html += `<p class="speech">${esc(t.text)}</p>`;
+    e.card.classList.toggle("quiet", !claims.length && !ins.headline && ins.analysis === "done");
+    e.card.innerHTML = html;
     applyFilter(e);
     scheduleLinks();
   }
 
-  function verdictPill(c) {
-    if (!c.checkable) return "";
-    const k = S.checks.get(c.id);
-    const status = pending(k) ? "checking" : k.status;
-    const v = VERDICT[status] || VERDICT.unverified;
-    const cls = status === "checking" ? "checking" : `v-${status}`;
-    return `<span class="verdict ${cls}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${v.icon}</svg>${v.label}</span>`;
-  }
-  function claimHtml(c) {
-    const open = S.expanded.has(c.id);
-    const k = S.checks.get(c.id);
-    let detail = "";
+  function pointHtml(c) {
+    const open = S.open.has(c.id);
+    const v = verdictOf(c);
+    let proof = "";
     if (open) {
-      if (c.quote) detail += `<blockquote class="quote">“${esc(c.quote)}”</blockquote>`;
-      if (c.checkable) {
-        if (pending(k)) detail += `<p class="finding">Checking against official sources (GOV.UK, Parliament, ONS, OBR)…</p>`;
-        else {
-          const v = VERDICT[k.status] || VERDICT.unverified;
-          detail += `<p class="finding v-${esc(k.status)}"><strong>${v.label}.</strong> ${esc(k.summary)}</p>`;
-          if (k.sources?.length) detail += `<ul class="sources">${k.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a></li>`).join("")}</ul>`;
-        }
-      } else detail += `<p class="finding">Opinion, question or procedure: nothing to check.</p>`;
-      if (c.context?.length) detail += `<dl class="notes">${c.context.map((n) => `<dt>${esc(n.term)}</dt><dd>${esc(n.explanation)}${n.confidence !== "high" ? ' <em>(unconfirmed)</em>' : ""}</dd>`).join("")}</dl>`;
-    }
-    const ctx = c.context?.length ? `<span class="ctx" title="Explained terms">${c.context.length} explained</span>` : "";
-    return `<li class="claim${c.checkable ? "" : " opinion"}${open ? " open" : ""}" data-claim="${esc(c.id)}" data-topic="${esc(c.topic_id)}">
-      <button class="claim-row" type="button" aria-expanded="${open}"><span class="claim-text">${esc(c.argument)}<span class="claim-topic">${esc(cap(c.topic))}</span>${ctx}</span>${verdictPill(c)}</button>
-      ${open ? `<div class="detail">${detail}</div>` : ""}</li>`;
-  }
-
-  // ---------------------------------------------------------------- live row + caption
-  let liveTimer = null;
-  function onCaption(ev) {
-    const c = S.caption;
-    if (c.key !== ev.speaker_key) { c.key = ev.speaker_key; c.words = []; c.started = ev.t; }
-    c.name = ev.speaker; c.side = ev.side; c.t = ev.t; c.at = performance.now();
-    c.words.push(...ev.text.trim().split(/\s+/));
-    if (c.words.length > 80) c.words.splice(0, c.words.length - 80);
-    const p = profileFor(ev.speaker_key, { speaker: ev.speaker, side: ev.side });
-    $("cap-who").textContent = ev.speaker_key === "unknown" ? "Unidentified voice" : (p?.name || ev.speaker);
-    $("cap-tick").style.background = partyColour(p);
-    $("cap-words").textContent = c.words.slice(-36).join(" ");
-    renderLiveRow();
-    clearTimeout(liveTimer);
-    liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
-  }
-  function renderLiveRow() {
-    const c = S.caption;
-    if (!c.key || c.side === "chair") { liveRow.hidden = true; return; }
-    const p = profileFor(c.key, { speaker: c.name, side: c.side });
-    const secs = Math.max(0, Math.round(c.t - (c.started ?? c.t)));
-    const card = `<article class="card ${sideClass(c.side)} speaking" style="--party:${partyColour(p)}">
-      <div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(p?.name || c.name)}</span>
-      <span class="who-meta"><span class="pdot" style="--c:${partyColour(p)}"></span>${esc(partyPrefix(p, roleOf(p, { side: c.side })))}${esc(roleOf(p, { side: c.side }))}</span></div></div>
-      <p class="status"><span class="wave"><i></i><i></i><i></i><i></i></span>Speaking now, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}. Analysed as soon as they finish.</p></article>`;
-    liveRow.innerHTML = c.side === "government" ? card + `<span class="stamp-time">now</span><span></span>` : `<span></span><span class="stamp-time">now</span>` + card;
-    liveRow.hidden = false;
-    $("floor-empty").hidden = true;
-  }
-
-  // ---------------------------------------------------------------- floor holder
-  function renderHolder() {
-    const h = S.holder;
-    if (!h) return;
-    const p = profileFor(h.key, { speaker: h.name, side: h.kind === "chair" ? "chair" : null, role: h.role, party: h.party, constituency: h.constituency });
-    const pos = S.positions.get(h.key);
-    const gov = CFG?.government_parties?.includes(p?.party);
-    const votes = (p?.recent_votes || []).map((v) => `<li><span class="vdate">${new Date(v.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span><span class="vtitle">${esc(trimText(shortTitle(v.title), 70))}</span><span class="vote ${v.vote === "Aye" ? "aye" : "no"}">${v.vote}</span></li>`).join("");
-    const since = p?.mp_since ? `MP since ${p.mp_since.slice(0, 4)}` : "";
-    const where = [p?.constituency, since].filter(Boolean).join(", ");
-    $("holder").innerHTML = `
-      <div class="h-top">${avatar(p, "lg")}
-        <div class="h-id"><span class="h-label">On the floor since ${hhmm(h.t)}</span>
-          <span class="h-name">${esc(p?.name || h.name)}</span>
-          <span class="h-role">${esc(roleOf(p, { role: h.role, side: h.kind === "chair" ? "chair" : null }))}</span>
-          <span class="h-meta"><span class="pdot" style="--c:${partyColour(p)}"></span>${esc(p?.party || "")}${where ? `. ${esc(where)}` : ""}</span>
-        </div></div>
-      ${pos && CFG?.question ? `<p class="h-pos">Today: <span class="chip pos-${pos.position}">${esc(stanceLabel(pos.position))}</span>${gov && pos.position === "against" ? '<span class="chip rebel">Breaks with own government</span>' : ""}${pos.quote ? ` <q>${esc(trimText(pos.quote, 110))}</q>` : ""}</p>` : ""}
-      ${votes ? `<div class="h-votes"><span class="h-sub">Recent votes on this subject</span><ul>${votes}</ul></div>` : ""}
-      <p class="prov">Annunciator feed, Members API${votes ? ", Commons Votes" : ""}</p>`;
-  }
-
-  // ---------------------------------------------------------------- question + now
-  function renderQuestion() {
-    if (!CFG?.question) { $("question").hidden = true; return; }
-    $("question").hidden = false;
-    $("q-text").textContent = CFG.question;
-    for (const pos of ["for", "against"]) {
-      const faces = [...S.positions.entries()].filter(([, v]) => v.position === pos);
-      $("sides").querySelector(`[data-pos="${pos}"]`).innerHTML = faces.length
-        ? faces.map(([k]) => { const p = profileFor(k); return `<span class="face" title="${esc(p?.name || k)}">${avatar(p, "sm")}<span>${esc(surname(p?.name || k))}</span></span>`; }).join("")
-        : `<span class="none">None yet</span>`;
-    }
-    const labels = CFG.stance_labels || ["For", "Against"];
-    document.querySelector(".side.for .side-label").textContent = labels[0];
-    document.querySelector(".side.against .side-label").textContent = labels[1];
-    const main = [...S.divisions.values()].filter((d) => d.status === "result" && /main Motion|Motion/i.test(d.title || "")).pop();
-    if (main) renderResult(main);
-  }
-  const surname = (n) => (n || "").split(/\s+/).pop();
-  function renderResult(d) {
-    const total = (d.ayes || 0) + (d.noes || 0);
-    const passed = d.ayes > d.noes;
-    let matched = 0, compared = 0;
-    const rows = Object.entries(d.votes || {}).filter(([k]) => S.positions.has(k)).map(([k, vote]) => {
-      const pos = S.positions.get(k).position;
-      const expected = pos === "for" ? "Aye" : pos === "against" ? "No" : null;
-      if (expected && vote !== "Did not vote") { compared++; if (expected === vote) matched++; }
-      const p = profileFor(k);
-      return `<li>${avatar(p, "xs")}<span>${esc(p?.name || k)}</span><span class="vote ${vote === "Aye" ? "aye" : "no"}">${vote}</span>${expected && vote !== "Did not vote" ? (expected === vote ? '<span class="match">as read</span>' : '<span class="miss">not as read</span>') : ""}</li>`;
-    }).join("");
-    $("result").hidden = false;
-    $("q-note").hidden = true;
-    $("result").innerHTML = `
-      <p class="r-head"><b>${passed ? "Approved" : "Rejected"}</b> by ${Math.abs(d.ayes - d.noes)} votes</p>
-      <div class="r-bar"><i class="ay" style="width:${(d.ayes / total) * 100}%"></i><i class="no" style="width:${(d.noes / total) * 100}%"></i></div>
-      <p class="r-nums"><span>Ayes ${d.ayes}</span><span>Noes ${d.noes}</span></p>
-      ${compared ? `<p class="r-match">Our live read matched ${matched} of ${compared} speakers' votes.</p><ul class="r-list">${rows}</ul>` : ""}
-      <p class="prov"><a href="${esc(d.source)}" target="_blank" rel="noopener">Division ${esc(d.number)}, Commons Votes</a></p>`;
-  }
-  function setNow(text, kind = "") {
-    const el = $("now-text");
-    if (el.textContent === text) return;
-    el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap");
-    el.textContent = text;
-    $("now").dataset.kind = kind;
-  }
-
-  // ---------------------------------------------------------------- topics
-  function renderTopics() {
-    const agg = new Map();
-    let latest = null;
-    for (const c of S.claims.values()) {
-      const a = agg.get(c.topic_id) || { id: c.topic_id, label: c.topic, gov: 0, opp: 0, flags: 0 };
-      if (c.side === "government") a.gov++; else a.opp++;
       const k = S.checks.get(c.id);
-      if (k && !pending(k) && (k.status === "contradicted" || k.status === "misleading")) a.flags++;
-      agg.set(c.topic_id, a);
-      if (!latest || c.t_audio > latest.t_audio) latest = c;
+      proof += `<div class="proof v-${v && v !== "checking" ? v : "none"}">`;
+      if (v && v !== "checking") {
+        proof += `<p class="concl">${LABEL[v]}. ${esc(k.conclusion || MEANING[v])}</p>`;
+        if (k.summary && k.summary !== k.conclusion) proof += `<p class="summ">${esc(k.summary)}</p>`;
+        if (k.sources?.length) {
+          proof += `<h4>Source</h4>` + k.sources.slice(0, 2).map((s) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}</p>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}`).join("");
+        }
+      } else if (v === "checking") {
+        proof += `<p class="concl">Checking against official sources…</p><p class="summ">GOV.UK, Parliament and official statistics are searched as soon as the point is made. The verdict appears here.</p>`;
+      } else {
+        proof += `<p class="summ">An opinion, question or commitment, not a factual claim, so it is not fact-checked.</p>`;
+      }
+      if (c.quote) proof += `<h4>What they said</h4><blockquote>“${esc(c.quote)}”</blockquote>`;
+      if (c.context?.length) proof += `<h4>Explained</h4><dl>${c.context.map((n) => `<dt>${esc(n.term)}:</dt> <dd>${esc(n.explanation)}</dd>`).join("")}</dl>`;
+      proof += `<h4>Topic</h4><p class="src">${esc(c.topic)}</p></div>`;
     }
-    const list = [...agg.values()].sort((a, b) => b.gov + b.opp - (a.gov + a.opp)).slice(0, 8);
-    $("topics-empty").hidden = list.length > 0;
-    const max = Math.max(1, ...list.map((a) => Math.max(a.gov, a.opp)));
-    $("topics").classList.toggle("filtering", !!S.topic);
-    $("topics").innerHTML = list.map((a) => `
-      <li class="topic${latest?.topic_id === a.id ? " now" : ""}" data-topic="${esc(a.id)}">
-        <button type="button" class="topic-row" aria-pressed="${S.topic === a.id}">
-          <span class="topic-name"><b>${esc(cap(a.label))}</b>${a.flags ? `<span class="flags">${a.flags} flagged</span>` : ""}</span>
-          <span class="split" title="${a.gov} government, ${a.opp} opposition"><i class="g" style="width:${(a.gov / max) * 100}%"></i><i class="o" style="width:${(a.opp / max) * 100}%"></i></span>
-          <span class="topic-count">${a.gov + a.opp}</span>
-        </button>
-        ${S.topic === a.id ? topicDetail(a.id) : ""}
-      </li>`).join("");
+    return `<li class="pt${open ? " open" : ""}" data-claim="${esc(c.id)}" data-topic="${esc(c.topic_id)}">
+      <button class="pt-row" type="button" aria-expanded="${open}"><span class="pt-text">${esc(pointText(c))}</span>${badge(v)}</button>${proof}</li>`;
   }
-  function topicDetail(topicId) {
-    // Block 3: subtopics and one card per MP, if the live graph has placed them.
-    const subs = [...S.nodes.values()].filter((n) => n.kind === "subtopic" && n.topic_id === topicId);
-    if (subs.length) {
-      return `<div class="subtopics">${subs.map((s) => {
-        const mps = [...S.nodes.values()].filter((n) => n.kind === "mp" && n.parent === s.id);
-        return `<div class="sub"><span class="sub-label">${esc(s.label)}</span>${mps.map((m) => `<p class="sub-mp"><b>${esc(surname(m.label))}</b> ${esc((m.bullets || []).map((b) => b.text).join(" "))}</p>`).join("")}</div>`;
-      }).join("")}<p class="prov">Topic map: live graph (block 3)</p></div>`;
+
+  floor.addEventListener("click", (ev) => {
+    const seek = ev.target.closest("[data-seek]");
+    if (seek) { seekTo(Number(seek.dataset.seek)); return; }
+    const card = ev.target.closest(".card[data-turn]");
+    if (!card) return;
+    const id = card.dataset.turn;
+    if (ev.target.closest("[data-more]")) { S.more.has(id) ? S.more.delete(id) : S.more.add(id); renderCard(id); return; }
+    if (ev.target.closest("[data-speech]")) { S.speech.has(id) ? S.speech.delete(id) : S.speech.add(id); renderCard(id); return; }
+    const pt = ev.target.closest(".pt-row");
+    if (pt) {
+      const cid = pt.closest(".pt").dataset.claim;
+      S.open.has(cid) ? S.open.delete(cid) : S.open.add(cid);
+      renderCard(id);
     }
-    return "";
-  }
-  $("topics").addEventListener("click", (e) => {
-    const li = e.target.closest(".topic");
-    if (!li) return;
-    S.topic = S.topic === li.dataset.topic ? null : li.dataset.topic;
-    renderTopics();
-    for (const entry of S.turns.values()) applyFilter(entry);
-    scheduleLinks();
   });
-  function applyFilter(entry) {
-    if (!entry.card) return;
+
+  function applyFilter(e) {
+    if (!e.card) return;
     let visible = 0;
-    entry.card.querySelectorAll(".claim").forEach((li) => {
+    e.card.querySelectorAll(".pt").forEach((li) => {
       const on = !S.topic || li.dataset.topic === S.topic;
       li.classList.toggle("off", !on);
       visible += on;
     });
-    entry.card.classList.toggle("dim", !!S.topic && visible === 0);
+    e.card.classList.toggle("dim", !!S.topic && visible === 0);
+  }
+  function setTopicFilter(topicId) {
+    S.topic = topicId;
+    const t = topicId && (S.topics.get(topicId)?.title || [...S.claims.values()].find((c) => c.topic_id === topicId)?.topic);
+    $("filter").hidden = !topicId;
+    $("filter-name").textContent = t || "";
+    for (const id of S.turns.keys()) renderCard(id);
+  }
+  $("filter-clear").onclick = () => setTopicFilter(null);
+
+  // live "speaking now" card on the floor
+  let liveTimer = null;
+  function renderLiveRow() {
+    const c = S.caption;
+    if (!c.key || c.side === "chair") { liveRow.hidden = true; return; }
+    const p = profileFor(c.key, { speaker: c.name, side: c.side });
+    const secs = Math.max(0, Math.round(c.t - c.started));
+    const card = `<article class="card ${lane(c.side)} speaking" style="--ring:${partyColour(p)}">
+      <div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, c.key))}</span><span class="who-role">${esc(roleLine(p, { side: c.side }))}</span></div></div>
+      <p class="status"><span class="wave"><i></i><i></i><i></i><i></i></span>Speaking, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}. Their points appear as soon as they finish.</p></article>`;
+    liveRow.innerHTML = c.side === "government" ? card + `<span class="when">now</span><span></span>` : `<span></span><span class="when">now</span>` + card;
+    liveRow.hidden = false;
+    $("floor-empty").hidden = true;
   }
 
-  // ---------------------------------------------------------------- tally + pipeline
-  function renderTally() {
-    let args = 0, checking = 0, done = 0, flagged = 0;
-    for (const c of S.claims.values()) {
-      args++;
-      if (!c.checkable) continue;
-      const k = S.checks.get(c.id);
-      if (pending(k)) checking++; else { done++; if (k.status === "contradicted" || k.status === "misleading") flagged++; }
-    }
-    $("tally").innerHTML = args ? `<span><b>${args}</b> arguments</span><span><b>${done}</b> checked</span>${checking ? `<span><b>${checking}</b> checking</span>` : ""}<span><b>${flagged}</b> flagged</span>` : "";
-    setStage("checks", checking ? "busy" : done ? "ok" : "", checking ? `${checking} running` : done ? `${done} done` : "");
-  }
-  function setStage(stage, state, text) {
-    const li = $("pipe").querySelector(`[data-stage="${stage}"]`);
-    li.dataset.state = state;
-    li.querySelector("b").textContent = text || "";
-  }
-  function renderStatus(st) {
-    S.status = st;
-    setStage("asr", st.listening ? "ok" : "", st.listening && st.asr_lag != null ? `${st.asr_lag.toFixed(1)} s behind` : "");
-    setStage("analysis", st.analysis_s != null ? "ok" : "", st.analysis_s != null ? `${st.analysis_s} s` : "");
-    setStage("insight", st.insight_s != null ? "ok" : "", st.insight_s != null ? `${st.insight_s} s` : "");
-  }
-
-  // ---------------------------------------------------------------- reply links
+  // reply links across the aisle
   let linksQueued = false;
   function scheduleLinks() { if (!linksQueued) { linksQueued = true; requestAnimationFrame(() => { linksQueued = false; drawLinks(); }); } }
   function drawLinks() {
-    const box = floor.getBoundingClientRect();
-    const mid = box.width / 2;
+    if (timelineView.hidden) return;
+    const box = floor.getBoundingClientRect(), mid = box.width / 2, paths = [];
     links.setAttribute("viewBox", `0 0 ${box.width} ${floor.scrollHeight}`);
-    const paths = [];
     for (const e of S.turns.values()) {
       const target = e.insight?.responds_to && S.turns.get(e.insight.responds_to);
       if (!e.card || !target?.card || e.card.classList.contains("dim")) continue;
@@ -416,63 +299,267 @@
       if (!a.height || !b.height) continue;
       const ax = e.card.classList.contains("gov") ? a.right - box.left : a.left - box.left;
       const bx = target.card.classList.contains("gov") ? b.right - box.left : b.left - box.left;
-      const ay = a.top - box.top + 28, by = b.top - box.top + 28;
+      const ay = a.top - box.top + 26, by = b.top - box.top + 26;
       paths.push(`<path d="M${ax},${ay} C${mid},${ay} ${mid},${by} ${bx},${by}"/>`);
     }
     links.innerHTML = paths.join("");
   }
   window.addEventListener("resize", scheduleLinks);
 
-  // ---------------------------------------------------------------- events
-  function handle(ev) {
-    switch (ev.type) {
-      case "reset": return resetUi();
-      case "caption": return onCaption(ev);
-      case "status": return renderStatus(ev);
-      case "floor": return onFloor(ev);
-      case "speaker": return onSpeaker(ev);
-      case "turn": {
-        const entry = ensureCard(ev);
-        if (ev.side !== "chair") renderCard(ev.id);
-        if (S.caption.key === ev.speaker_key && ev.side !== "chair") { /* the live card keeps showing the next words */ }
-        return entry;
-      }
-      case "claim": {
-        S.claims.set(ev.id, ev);
-        const e = S.turns.get(ev.turn_id) || { claims: [], insight: null };
-        if (!e.claims.includes(ev.id)) e.claims.push(ev.id);
-        S.turns.set(ev.turn_id, e);
-        if (e.card) renderCard(ev.turn_id);
-        renderTopics(); renderTally();
-        return;
-      }
-      case "claim.retract": {
-        const c = S.claims.get(ev.id);
-        S.claims.delete(ev.id);
-        const e = c && S.turns.get(c.turn_id);
-        if (e) { e.claims = e.claims.filter((x) => x !== ev.id); renderCard(c.turn_id); }
-        renderTopics(); renderTally();
-        return;
-      }
-      case "check": {
-        S.checks.set(ev.claim_id, ev);
-        const c = S.claims.get(ev.claim_id);
-        if (c) renderCard(c.turn_id);
-        renderTally(); renderTopics();
-        return;
-      }
-      case "insight": return onInsight(ev);
-      case "graph.patch": return onPatch(ev);
-      case "division": return onDivision(ev);
-    }
+  // ------------------------------------------------------------------ sidebar: who is speaking
+  function renderHolder() {
+    const h = S.holder;
+    if (!h) return;
+    const p = profileFor(h.key, { speaker: h.name, side: h.kind === "chair" ? "chair" : null, role: h.role, party: h.party, constituency: h.constituency });
+    const pos = S.positions.get(h.key);
+    const st = pos && stance(pos.position);
+    const years = p?.mp_since ? `MP since ${p.mp_since.slice(0, 4)}` : "";
+    const meta = [shortParty(p) || (p?.party !== "Speaker" ? p?.party : ""), p?.constituency, years].filter(Boolean).join(" · ");
+    const votes = (p?.recent_votes || []).slice(0, 3).map((v) => `<li><span class="d">${new Date(v.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span><span class="t" title="${esc(v.title)}">${esc(cleanTitle(v.title))}</span><span class="vote ${v.vote === "Aye" ? "aye" : "no"}">${v.vote === "Aye" ? "Voted aye" : "Voted no"}</span></li>`).join("");
+    $("holder").innerHTML = `
+      <div class="ns-top">${avatar(p, "lg")}
+        <div class="ns-id"><span class="ns-label">Speaking since ${hhmm(h.t)}</span>
+          <span class="ns-name">${esc(p?.name || h.name)}</span>
+          <span class="ns-role">${esc(roleOf(p, { role: h.role, side: h.kind === "chair" ? "chair" : null }))}</span>
+          <span class="ns-meta"><span class="dot" style="--c:${partyColour(p)}"></span>${esc(meta)}</span></div></div>
+      ${st && CFG?.question ? `<p class="ns-pos"><span class="stance ${st.group}${st.lean ? " lean" : ""}">${esc(st.label)}</span><span class="why">${esc(pos.reason || "")}</span></p>` : ""}
+      ${votes ? `<ul class="ns-votes">${votes}</ul>` : ""}`;
+  }
+  function cleanTitle(t) {
+    return (t || "").replace(/\(Section 13\(1\)\(b\) of the European Union \(Withdrawal\) Act 2018\)/, "").replace(/\s+/g, " ").trim();
   }
 
+  // the question before the House: every speaker, classified live
+  function positions() {
+    const out = new Map();
+    const ordered = [...S.turns.values()].filter((e) => e.insight && e.turn).sort((a, b) => turnIndex(a.turn.id) - turnIndex(b.turn.id));
+    for (const e of ordered) {
+      const ins = e.insight;
+      if (ins.position && !["unclear", "not_stated"].includes(ins.position)) {
+        out.set(e.turn.speaker_key, { position: ins.position, reason: ins.position_reason || "", quote: ins.position_quote || "" });
+      }
+    }
+    return out;
+  }
+  function renderQuestion() {
+    S.positions = positions();
+    if (!CFG?.question) { $("question").hidden = true; return; }
+    $("question").hidden = false;
+    $("q-text").textContent = CFG.question;
+    const speakers = new Map();
+    for (const e of S.turns.values()) {
+      const t = e.turn;
+      if (t && t.side !== "chair" && t.speaker_key !== "unknown") speakers.set(t.speaker_key, t);
+    }
+    const groups = { for: [], against: [], unclear: [] };
+    for (const [k, t] of speakers) {
+      const pos = S.positions.get(k), st = pos && stance(pos.position);
+      groups[st ? st.group : "unclear"].push({ k, t, pos, st });
+    }
+    const [fl, al] = CFG.stance_labels || ["For", "Against"];
+    const face = ({ k, t, pos, st }) => {
+      const p = profileFor(k, t);
+      const tip = pos ? `${pos.reason}${pos.quote ? ` “${pos.quote}”` : ""}` : "Has not said enough to tell yet";
+      return `<span class="face${st?.lean ? " lean" : ""}" title="${esc(tip)}">${avatar(p, "sm")}${esc(surname(p?.name || t.speaker))}${st?.lean ? " <em>leaning</em>" : ""}</span>`;
+    };
+    const block = (cls, label, list) => `<div class="group ${cls}"><span class="g-label">${esc(label)}</span><div class="faces">${list.length ? list.map(face).join("") : '<span class="none">Nobody yet</span>'}</div></div>`;
+    $("groups").innerHTML = block("for", fl, groups.for) + block("against", al, groups.against) +
+      (groups.unclear.length ? block("unclear", "Not clear yet", groups.unclear) : "") +
+      `<p class="q-note">Worked out live from what each speaker says, not from their party. Hover a name to see why.</p>`;
+    const results = [...S.divisions.values()].filter((d) => d.status === "result");
+    const main = results.filter((d) => /main motion/i.test(d.title || "")).pop() || (results.length === 1 ? results[0] : null);
+    if (main) renderResult(main);
+  }
+  function renderResult(d) {
+    const total = (d.ayes || 0) + (d.noes || 0) || 1;
+    let matched = 0, compared = 0;
+    const rows = Object.entries(d.votes || {}).filter(([k]) => S.positions.has(k)).map(([k, vote]) => {
+      const pos = S.positions.get(k).position;
+      const expected = pos.endsWith("for") ? "Aye" : pos.endsWith("against") ? "No" : null;
+      const counted = expected && vote !== "Did not vote";
+      if (counted) { compared++; if (expected === vote) matched++; }
+      const p = profileFor(k);
+      return `<li>${avatar(p, "sm")}<span>${esc(p?.name || k)}</span><span class="vote ${vote === "Aye" ? "aye" : vote === "No" ? "no" : "dnv"}">${esc(vote)}</span>${counted ? (expected === vote ? '<span class="ok">as read live</span>' : '<span class="miss">not as read</span>') : ""}</li>`;
+    }).join("");
+    $("result").hidden = false;
+    $("result").innerHTML = `
+      <p class="r-head">${d.ayes > d.noes ? "Approved" : "Rejected"} by ${Math.abs(d.ayes - d.noes)} votes</p>
+      <div class="r-bar"><i class="ay" style="width:${(d.ayes / total) * 100}%"></i><i class="no" style="width:${(d.noes / total) * 100}%"></i></div>
+      <p class="r-nums"><span>Ayes ${d.ayes}</span><span>Noes ${d.noes}</span></p>
+      ${compared ? `<p class="r-match">The live reading matched ${matched} of ${compared} speakers' votes.</p><ul class="r-list">${rows}</ul>` : ""}
+      <p class="r-src"><a href="${esc(d.source)}" target="_blank" rel="noopener">Division ${esc(d.number)} on Commons Votes</a></p>`;
+  }
+
+  // ------------------------------------------------------------------ right now
+  function setNow(text, kind = "") {
+    const el = $("now-text");
+    if (!text || el.textContent === text) return;
+    el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap");
+    el.textContent = text;
+    $("rightnow").dataset.kind = kind;
+  }
+
+  // ------------------------------------------------------------------ topics view
+  function renderTopics() {
+    const byTopic = new Map();
+    for (const c of S.claims.values()) {
+      const t = byTopic.get(c.topic_id) || { id: c.topic_id, label: c.topic, claims: [] };
+      t.claims.push(c);
+      byTopic.set(c.topic_id, t);
+    }
+    const list = [...byTopic.values()].sort((a, b) => b.claims.length - a.claims.length);
+    $("n-topics").textContent = list.length || "";
+    $("topics-empty").hidden = list.length > 0;
+    $("topics").innerHTML = list.map((t) => {
+      const brief = S.topics.get(t.id);
+      const flagged = t.claims.filter((c) => ["contradicted", "misleading"].includes(verdictOf(c))).length;
+      const foot = `<footer><span>${t.claims.length} point${t.claims.length > 1 ? "s" : ""}${flagged ? `, ${flagged} flagged by the fact-check` : ""}</span><button type="button" data-topic="${esc(t.id)}">Show in timeline</button></footer>`;
+      if (brief) {
+        const sides = (brief.sides || []).map((s) => {
+          const key = [...S.speakers.values()].find((p) => surname(p.name) === surname(s.speaker))?.id;
+          const p = key ? S.speakers.get(key) : { name: s.speaker };
+          const label = s.stance === "for" ? CFG?.stance_labels?.[0] : s.stance === "against" ? CFG?.stance_labels?.[1] : s.stance === "asking" ? "Asking" : "";
+          return `<li>${avatar(p, "sm")}<div><span class="nm">${esc(s.speaker)}${label ? ` <span class="stance ${s.stance === "for" ? "for" : s.stance === "against" ? "against" : "undecided"}">${esc(label)}</span>` : ""}</span><p>${esc(s.says)}</p></div></li>`;
+        }).join("");
+        return `<article class="topic"><h3>${esc(brief.title || t.label)}</h3><p class="what">${esc(brief.what_it_is)}</p>
+          <p class="arg">${esc(brief.the_argument)}</p><ul class="sides">${sides}</ul>
+          ${brief.where_it_stands ? `<p class="stand"><b>Where it stands:</b> ${esc(brief.where_it_stands)}</p>` : ""}${foot}</article>`;
+      }
+      const bySpeaker = new Map();
+      for (const c of t.claims) { const l = bySpeaker.get(c.speaker) || []; l.push(c); bySpeaker.set(c.speaker, l); }
+      const sides = [...bySpeaker].map(([name, cs]) => {
+        const p = S.speakers.get(cs[0].speaker_key) || { name };
+        return `<li>${avatar(p, "sm")}<div><span class="nm">${esc(name)}</span><p>${esc(pointText(cs[cs.length - 1]))}</p></div></li>`;
+      }).join("");
+      return `<article class="topic pending"><h3>${esc(t.label)}</h3><p class="what">The summary of this topic is written once a second point is made on it.</p><ul class="sides">${sides}</ul>${foot}</article>`;
+    }).join("");
+  }
+  $("topics").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-topic]");
+    if (!b) return;
+    setTopicFilter(b.dataset.topic);
+    showView("timeline");
+  });
+
+  // ------------------------------------------------------------------ fact-checks view
+  function renderChecks() {
+    const items = [...S.claims.values()].filter((c) => c.checkable).map((c) => ({ c, v: verdictOf(c) }));
+    const counts = Object.fromEntries(ORDER.map((s) => [s, 0]));
+    items.forEach((i) => counts[i.v]++);
+    renderCheckCount();
+    $("checks-empty").hidden = items.length > 0;
+    $("check-summary").innerHTML = items.length ? ORDER.filter((s) => counts[s]).map((s) =>
+      `<button type="button" data-filter="${s}" aria-pressed="${S.checkFilter === s}" class="v-${s}"><i></i>${counts[s]} ${LABEL[s]}</button>`).join("") : "";
+    const shown = items.filter((i) => !S.checkFilter || i.v === S.checkFilter)
+      .sort((a, b) => ORDER.indexOf(a.v) - ORDER.indexOf(b.v) || b.c.t_audio - a.c.t_audio);
+    $("checks").innerHTML = shown.map(({ c, v }) => {
+      const k = S.checks.get(c.id);
+      const src = v !== "checking" && k?.sources?.length ? k.sources.slice(0, 2).map((s) => `<p class="fc-src">Source: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}</p>`).join("") : "";
+      const concl = v === "checking" ? "Searching official sources…" : (k?.conclusion || MEANING[v]) + (k?.summary && k.summary !== k.conclusion ? ` ${k.summary}` : "");
+      return `<article class="fc">${badge(v)}<div><p class="fc-who">${esc(c.speaker)}, ${hhmm(c.t_audio)}</p>
+        <p class="fc-claim">${esc(pointText(c))}</p><p class="fc-concl">${esc(concl)}</p>
+        ${c.quote ? `<p class="fc-said">“${esc(trim(c.quote, 220))}”</p>` : ""}${src}
+        <button class="fc-go" type="button" data-claim="${esc(c.id)}">See it in the timeline</button></div></article>`;
+    }).join("");
+  }
+  $("check-summary").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-filter]");
+    if (!b) return;
+    S.checkFilter = S.checkFilter === b.dataset.filter ? null : b.dataset.filter;
+    renderChecks();
+  });
+  $("checks").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-claim]");
+    if (!b) return;
+    const c = S.claims.get(b.dataset.claim);
+    if (!c) return;
+    S.open.add(c.id);
+    setTopicFilter(null);
+    showView("timeline");
+    renderCard(c.turn_id);
+    S.turns.get(c.turn_id)?.card?.scrollIntoView({ block: "center", behavior: "smooth" });
+  });
+
+  // ------------------------------------------------------------------ transcript view
+  function renderTranscript() {
+    const view = $("view-transcript");
+    const atBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 80;
+    const rows = [...S.turns.values()].filter((e) => e.turn).sort((a, b) => a.turn.t_start - b.turn.t_start).map((e) => {
+      const t = e.turn, p = profileFor(t.speaker_key, t);
+      return `<div class="tr" data-turn="${esc(t.id)}"><button class="when" type="button" data-seek="${t.t_start}" title="Play from here">${hhmm(t.t_start)}</button>
+        <div><p class="tr-who">${esc(displayName(p, t.speaker_key))} <span>${esc(roleLine(p, t))}</span></p><p class="tr-text">${esc(t.text)}</p></div></div>`;
+    });
+    const c = S.caption;
+    if (c.key && c.all.length && Date.now() - c.at < 8000) {
+      const p = profileFor(c.key, { speaker: c.name, side: c.side });
+      rows.push(`<div class="tr live"><span class="when">now</span><div><p class="tr-who">${esc(displayName(p, c.key))}</p><p class="tr-text">${esc(c.all.join(" "))}</p></div></div>`);
+    }
+    $("transcript").innerHTML = rows.join("") || '<p class="empty center">The transcript builds up here as people speak.</p>';
+    if ($("follow").checked && (atBottom || capturing)) view.scrollTop = view.scrollHeight;
+  }
+  $("transcript").addEventListener("click", (ev) => { const s = ev.target.closest("[data-seek]"); if (s) seekTo(Number(s.dataset.seek)); });
+
+  // ------------------------------------------------------------------ views
+  function showView(name) {
+    for (const v of ["timeline", "topics", "checks", "transcript"]) {
+      $(`view-${v}`).hidden = v !== name;
+      $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
+    }
+    if (name === "topics") renderTopics();
+    if (name === "checks") renderChecks();
+    if (name === "transcript") { renderTranscript(); $("view-transcript").scrollTop = $("view-transcript").scrollHeight; }
+    if (name === "timeline") scheduleLinks();
+  }
+  document.querySelector(".tabs").addEventListener("click", (ev) => { const t = ev.target.closest("[role=tab]"); if (t) showView(t.dataset.view); });
+  $("strip").onclick = () => showView("transcript");
+  let rerender = null;
+  function refreshViews() {   // the side views are rebuilt at most a few times a second
+    if (rerender) return;
+    rerender = setTimeout(() => {
+      rerender = null;
+      if (!$("view-topics").hidden) renderTopics(); else $("n-topics").textContent = new Set([...S.claims.values()].map((c) => c.topic_id)).size || "";
+      if (!$("view-checks").hidden) renderChecks(); else renderCheckCount();
+      if (!$("view-transcript").hidden) renderTranscript();
+    }, 250);
+  }
+  function renderCheckCount() {
+    const items = [...S.claims.values()].filter((c) => c.checkable);
+    const done = items.filter((c) => verdictOf(c) !== "checking").length;
+    $("n-checks").textContent = items.length ? `${done}/${items.length}` : "";
+    const running = items.length - done;
+    setStage("checks", running ? "busy" : done ? "ok" : "", running ? `${running} running` : done ? `${done} done` : "");
+  }
+
+  // ------------------------------------------------------------------ pipeline status
+  function setStage(stage, state, text) {
+    const li = $("pipe").querySelector(`[data-stage="${stage}"]`);
+    li.dataset.state = state || "";
+    li.querySelector("b").textContent = text || "";
+  }
+  function onStatus(st) {
+    S.status = st;
+    if (st.coverage) { S.coverage = st.coverage; drawCoverage(); }
+    setStage("asr", st.listening ? "ok" : "", st.listening && st.asr_lag != null ? `${st.asr_lag.toFixed(1)} s behind` : "");
+    setStage("analysis", st.analysis_s != null ? "ok" : "", st.analysis_s != null ? `${st.analysis_s} s` : "");
+  }
+
+  // ------------------------------------------------------------------ events
+  function onCaption(ev) {
+    const c = S.caption;
+    if (c.key !== ev.speaker_key) { c.key = ev.speaker_key; c.words = []; c.all = []; c.started = ev.t; }
+    c.name = ev.speaker; c.side = ev.side; c.t = ev.t; c.at = Date.now();
+    const words = ev.text.trim().split(/\s+/).filter(Boolean);
+    c.words.push(...words); c.all.push(...words);
+    if (c.words.length > 40) c.words.splice(0, c.words.length - 40);
+    $("strip-words").innerHTML = `<bdi>${esc(c.words.join(" "))}</bdi>`;
+    renderLiveRow();
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
+    if (!$("view-transcript").hidden) refreshViews();
+  }
   function onFloor(ev) {
     if (ev.kind === "item" || ev.kind === "business") {
-      const b = $("s-business");
-      b.textContent = trimText(ev.label.replace(/^Debate - /, ""), 90);
-      b.title = ev.source === "parliament-now" ? "Annunciator screens (Parliament Now)" : "parliamentlive.tv order of business";
-      b.hidden = false;
+      $("s-business").textContent = (ev.label || "").replace(/^Debate - /, "");
       return;
     }
     if (ev.kind === "member" || ev.kind === "chair") {
@@ -487,85 +574,264 @@
     S.speakers.set(ev.id, { ...(S.speakers.get(ev.id) || {}), ...ev });
     if (S.holder?.key === ev.id) renderHolder();
     for (const [id, e] of S.turns) if (e.turn?.speaker_key === ev.id) renderCard(id);
-    renderQuestion();
     if (S.caption.key === ev.id) renderLiveRow();
+    renderQuestion();
   }
   function onInsight(ev) {
     const e = S.turns.get(ev.turn_id) || { claims: [], insight: null };
     e.insight = { ...(e.insight || {}), ...ev };
     S.turns.set(ev.turn_id, e);
-    if (["for", "against", "undecided"].includes(ev.position) && ev.speaker_key) {
-      S.positions.set(ev.speaker_key, { position: ev.position, quote: ev.position_quote, turn: ev.turn_id });
-      renderQuestion();
-      if (S.holder?.key === ev.speaker_key) renderHolder();
-    }
-    if (ev.now && !S.voting) setNow(ev.now);
+    if (ev.now && !S.voting && turnIndex(ev.turn_id) >= S.nowTurn) { S.nowTurn = turnIndex(ev.turn_id); setNow(ev.now); }
+    if (ev.position) { renderQuestion(); if (S.holder?.key === ev.speaker_key) renderHolder(); }
     if (e.card) renderCard(ev.turn_id);
-  }
-  function onPatch(p) {
-    for (const n of p.remove_nodes || []) S.nodes.delete(typeof n === "string" ? n : n.id);
-    for (const n of p.add_nodes || []) S.nodes.set(n.id, { ...(S.nodes.get(n.id) || {}), ...n });
-    for (const n of p.update_nodes || []) S.nodes.set(n.id, { ...(S.nodes.get(n.id) || {}), ...n });
-    if (S.topic) renderTopics();
+    refreshViews();
   }
   function onDivision(d) {
     S.divisions.set(d.id, { ...(S.divisions.get(d.id) || {}), ...d });
     const rowId = `${d.id}-${d.status}`;
-    if (floor.querySelector(`[data-division="${rowId}"]`)) return;
-    const row = document.createElement("div");
-    row.dataset.division = rowId;
-    row.className = "row";
+    if (!floor.querySelector(`[data-division="${rowId}"]`)) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.dataset.division = rowId;
+      row.innerHTML = d.status === "voting"
+        ? `<p class="note division">${hhmm(d.t)} Division: the House is voting</p>`
+        : `<p class="note division result">${hhmm(d.t)} Result: ${esc(trim(cleanTitle(d.title), 90))}. Ayes ${d.ayes}, Noes ${d.noes}</p>`;
+      insertRow(row, d.t + 0.01);
+    }
     if (d.status === "voting") {
       S.voting = true;
-      row.innerHTML = `<p class="note division-note"><span>${hhmm(d.t)}</span> Division: the House is voting</p>`;
       setNow("The House is dividing: MPs are walking through the voting lobbies. The result follows when the tellers report.", "division");
     } else {
       S.voting = false;
-      row.innerHTML = `<p class="note division-note result"><span>${hhmm(d.t)}</span> ${esc(trimText(d.title, 80))}: Ayes ${d.ayes}, Noes ${d.noes}</p>`;
-      setNow(`Result: ${shortTitle(d.title)}. Ayes ${d.ayes}, Noes ${d.noes}. The motion was ${d.ayes > d.noes ? "approved" : "rejected"}.`, "result");
+      setNow(`Result: ${cleanTitle(d.title)}. Ayes ${d.ayes}, Noes ${d.noes}. ${d.ayes > d.noes ? "Approved" : "Rejected"}.`, "result");
       renderQuestion();
     }
-    insertRow(row, d.t + 0.01);
+  }
+  function handle(ev) {
+    switch (ev.type) {
+      case "session.reset": return resetUi();
+      case "caption": return onCaption(ev);
+      case "status": return onStatus(ev);
+      case "floor": return onFloor(ev);
+      case "speaker": return onSpeaker(ev);
+      case "turn": {
+        ensureTurn(ev);
+        if (ev.side !== "chair") renderCard(ev.id);
+        if (S.caption.key === ev.speaker_key) S.caption.all = [];
+        renderQuestion(); refreshViews();
+        return;
+      }
+      case "claim": {
+        S.claims.set(ev.id, ev);
+        const e = S.turns.get(ev.turn_id) || { claims: [], insight: null };
+        if (!e.claims.includes(ev.id)) e.claims.push(ev.id);
+        S.turns.set(ev.turn_id, e);
+        if (e.card) renderCard(ev.turn_id);
+        refreshViews(); renderCheckCount();
+        return;
+      }
+      case "claim.retract": {
+        const c = S.claims.get(ev.id);
+        S.claims.delete(ev.id);
+        const e = c && S.turns.get(c.turn_id);
+        if (e) { e.claims = e.claims.filter((x) => x !== ev.id); renderCard(c.turn_id); }
+        refreshViews(); renderCheckCount();
+        return;
+      }
+      case "check": {
+        S.checks.set(ev.claim_id, ev);
+        const c = S.claims.get(ev.claim_id);
+        if (c) renderCard(c.turn_id);
+        refreshViews(); renderCheckCount();
+        return;
+      }
+      case "points": {
+        for (const [cid, p] of Object.entries(ev.points || {})) S.points.set(cid, p);
+        renderCard(ev.turn_id); refreshViews();
+        return;
+      }
+      case "topic": S.topics.set(ev.id, { ...(S.topics.get(ev.id) || {}), ...ev }); refreshViews(); return;
+      case "insight": return onInsight(ev);
+      case "division": return onDivision(ev);
+    }
   }
 
   function resetUi() {
     blank();
     floor.querySelectorAll(":scope > .row:not(.live-row)").forEach((r) => r.remove());
     liveRow.hidden = true; links.innerHTML = "";
-    $("holder").innerHTML = `<p class="empty">Who has the floor appears here, from Parliament's official Annunciator feed.</p>`;
-    $("cap-words").innerHTML = `<span class="hint">The words appear here as they are spoken.</span>`;
-    $("cap-who").textContent = "Live transcript";
+    $("holder").innerHTML = '<p class="empty">The person speaking appears here, from Parliament\'s official speaker log.</p>';
+    $("strip-words").innerHTML = "<bdi>Words appear here as they are spoken.</bdi>";
     $("floor-empty").hidden = false;
-    $("result").hidden = true; $("q-note").hidden = false;
-    setNow("Press Start live analysis. Every speaker, argument and check is worked out live from the audio.");
-    renderTopics(); renderTally(); renderQuestion();
+    $("result").hidden = true;
+    $("now-text").innerHTML = "Press <b>Start live analysis</b>. Speakers, arguments and fact-checks are worked out live from the audio.";
+    setTopicFilter(null);
+    renderQuestion(); refreshViews(); renderCheckCount(); drawCoverage(); updateMode();
   }
 
   async function hydrate() {
-    const st = await (await fetch(`/hub/state?session=${encodeURIComponent(SESSION)}`)).json();
+    const st = await (await fetch(`/live/state?session=${encodeURIComponent(SESSION)}`)).json();
     st.speakers.forEach((s) => S.speakers.set(s.id, s));
-    st.turns.sort((a, b) => a.t_start - b.t_start).forEach((t) => ensureCard(t));
+    st.turns.forEach((t) => ensureTurn(t));
     st.claims.forEach((c) => { S.claims.set(c.id, c); const e = S.turns.get(c.turn_id); if (e && !e.claims.includes(c.id)) e.claims.push(c.id); });
     st.checks.forEach((k) => S.checks.set(k.claim_id, k));
-    st.insights.sort((a, b) => (a.turn_id > b.turn_id ? 1 : -1)).forEach((i) => onInsight(i));
-    st.graph.nodes.forEach((n) => S.nodes.set(n.id, n));
+    Object.values(st.points || {}).forEach((pts) => Object.entries(pts).forEach(([cid, p]) => S.points.set(cid, p)));
+    (st.topics || []).forEach((t) => S.topics.set(t.id, t));
+    st.insights.sort((a, b) => turnIndex(a.turn_id) - turnIndex(b.turn_id)).forEach((i) => {
+      const e = S.turns.get(i.turn_id) || { claims: [], insight: null };
+      e.insight = { ...(e.insight || {}), ...i };
+      S.turns.set(i.turn_id, e);
+      if (i.now) { S.nowTurn = turnIndex(i.turn_id); setNow(i.now); }
+    });
     st.floor.forEach((f) => onFloor(f));
     st.divisions.forEach((d) => onDivision(d));
-    if (st.status) renderStatus(st.status);
+    S.coverage = st.coverage || [];
+    if (st.status) onStatus({ ...st.status, coverage: S.coverage });
     for (const id of S.turns.keys()) renderCard(id);
-    renderTopics(); renderTally(); renderQuestion();
+    if (S.turns.size) $("floor-empty").hidden = true;
+    renderQuestion(); renderHolder(); renderCheckCount(); refreshViews(); drawCoverage();
   }
 
   function listen() {
-    const es = new EventSource(`/hub/stream?session=${encodeURIComponent(SESSION)}`);
+    const es = new EventSource(`/live/stream?session=${encodeURIComponent(SESSION)}`);
     es.onmessage = (m) => { try { handle(JSON.parse(m.data)); } catch (err) { console.error(err); } };
-    es.onerror = () => { $("live-word").textContent = "Reconnecting"; };
-    es.onopen = () => { if (!capturing) $("live-word").textContent = observer ? "Watching" : "Ready"; };
+    es.onerror = () => { if (!capturing) setMode("idle", "Reconnecting"); };
+    es.onopen = () => updateMode();
   }
 
-  // ---------------------------------------------------------------- audio to the live server
+  // ------------------------------------------------------------------ player
   const video = $("video");
-  let ctx = null, worklet = null, ws = null, capturing = false, connecting = false, wantLive = false;
+  const scrub = $("scrub");
+  function duration() { return Number.isFinite(video.duration) ? video.duration : 0; }
+  function drawPlayhead() {
+    const d = duration(), t = video.currentTime || 0;
+    const pct = d ? (t / d) * 100 : 0;
+    $("played").style.width = `${pct}%`;
+    $("thumb").style.left = `${pct}%`;
+    $("ptime").textContent = d ? ukTime(t) : "";
+    $("clock").textContent = ukTime(t);
+    scrub.setAttribute("aria-valuemax", String(Math.round(d)));
+    scrub.setAttribute("aria-valuenow", String(Math.round(t)));
+    scrub.setAttribute("aria-valuetext", ukTime(t));
+    $("player").classList.toggle("playing", !video.paused);
+    $("p-play").setAttribute("aria-label", video.paused ? "Play" : "Pause");
+  }
+  function drawCoverage() {
+    const d = duration();
+    if (!d) return;
+    $("covered").innerHTML = (S.coverage || []).map(([a, b]) => `<i style="left:${Math.max(0, a / d) * 100}%;width:${Math.max(0, (Math.min(b, d) - Math.max(0, a)) / d) * 100}%"></i>`).join("");
+  }
+  function drawChapters() {
+    const d = duration();
+    if (!d) return;
+    $("chapters").innerHTML = CHAPTERS.filter((c) => (c.kind === "member" || c.kind === "procedure") && c.t >= 0 && c.t <= d)
+      .map((c) => `<i style="left:${(c.t / d) * 100}%;--c:${c.kind === "procedure" ? "#7a3e00" : partyColour({ party: c.party })}"></i>`).join("");
+  }
+  function chapterAt(t) {
+    let found = null;
+    for (const c of CHAPTERS) { if (c.t > t) break; if (c.kind === "member" || c.kind === "chair" || c.kind === "procedure") found = c; }
+    return found;
+  }
+  function fractionAt(ev) {
+    const r = scrub.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+  }
+  let dragging = false;
+  scrub.addEventListener("pointerdown", (ev) => { dragging = true; scrub.setPointerCapture(ev.pointerId); seekTo(fractionAt(ev) * duration()); });
+  scrub.addEventListener("pointermove", (ev) => {
+    const t = fractionAt(ev) * duration();
+    const tip = $("tip"), ch = chapterAt(t);
+    tip.textContent = `${ukTime(t)}${ch ? `  ${ch.name}` : ""}`;
+    const f = fractionAt(ev);
+    tip.style.left = `${f * 100}%`;
+    tip.style.transform = `translateX(${f > 0.6 ? -100 : f < 0.4 ? 0 : -50}%)`;
+    tip.hidden = false;
+    if (dragging) seekTo(t);
+  });
+  scrub.addEventListener("pointerup", () => { dragging = false; });
+  scrub.addEventListener("pointerleave", () => { $("tip").hidden = true; });
+  scrub.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowLeft") { ev.preventDefault(); seekTo(video.currentTime - 10); }
+    if (ev.key === "ArrowRight") { ev.preventDefault(); seekTo(video.currentTime + 10); }
+  });
+  function seekTo(t) {
+    const d = duration();
+    video.currentTime = Math.max(0, d ? Math.min(t, d - 0.5) : t);
+    drawPlayhead();
+  }
+  $("p-back").onclick = () => seekTo(video.currentTime - 15);
+  $("p-fwd").onclick = () => seekTo(video.currentTime + 15);
+  function nextSpeaker() {
+    const t = video.currentTime, here = chapterAt(t + 1);
+    const next = CHAPTERS.find((c) => c.kind === "member" && c.t > t + 3 && c.t < duration() - 5 && (!here || c.name !== here.name));
+    if (next) seekTo(Math.max(0, next.t - 4));   // a few seconds early: the Speaker's call
+  }
+  $("p-next").onclick = nextSpeaker;
+  $("p-play").onclick = () => togglePlay();
+  $("bigplay").onclick = () => togglePlay();
+  video.addEventListener("click", () => togglePlay());
+  video.addEventListener("timeupdate", () => { drawPlayhead(); tick(); markHere(); });
+  video.addEventListener("loadedmetadata", () => { drawPlayhead(); drawCoverage(); drawChapters(); });
+  video.addEventListener("play", () => { drawPlayhead(); tick(); });
+  video.addEventListener("pause", () => { drawPlayhead(); if (capturing) stop(); updateMode(); });
+  video.addEventListener("seeking", () => { if (capturing) stop(); });
+  video.addEventListener("ended", () => { stop(); updateMode(); });
+  video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
+
+  async function togglePlay() {
+    if (!wantLive) {
+      wantLive = true;
+      $("bigplay").hidden = true;
+      if (!observer) {
+        try { await ensureAudio(); } catch { note("Live analysis needs Chrome on this computer (localhost)."); }
+      }
+    }
+    if (video.paused) { try { await video.play(); } catch { /* the stream start plays it */ } }
+    else video.pause();
+  }
+
+  // ------------------------------------------------------------------ live vs replay
+  let ctx = null, ws = null, capturing = false, connecting = false, wantLive = false, nextCovered = null, failedAt = 0;
+  function inCoverage(t) { return (S.coverage || []).some(([a, b]) => a <= t + 0.5 && t < b - 1.5); }
+  function tick() {
+    if (observer || !wantLive || video.paused || video.seeking) { updateMode(); return; }
+    const t = video.currentTime;
+    if (capturing) {
+      if (nextCovered != null && t >= nextCovered - 0.3) stop();       // reached a part already analysed
+    } else if (!connecting && !inCoverage(t) && ctx && Date.now() - failedAt > 5000) {
+      connect();
+    }
+    updateMode();
+  }
+  function setMode(mode, word) { $("mode").dataset.mode = mode; $("mode-word").textContent = word; }
+  function updateMode() {
+    if (connecting) setMode("connecting", "Connecting");
+    else if (capturing) setMode("live", "Live analysis");
+    else if (!video.paused && wantLive) setMode("replay", observer ? "Watching" : "Replaying analysed part");
+    else setMode("idle", observer ? "Watching" : video.currentTime > 0 && wantLive ? "Paused" : "Ready");
+    $("bigplay").textContent = inCoverage(video.currentTime || 0) ? "Play" : "Start live analysis";
+  }
+  function syncHolder() {
+    if (capturing || !wantLive) return;
+    const c = chapterAt(video.currentTime);
+    if (!c || (c.kind !== "member" && c.kind !== "chair")) return;
+    const k = keyOf(c.name);
+    if (S.holder?.key === k) return;
+    S.holder = { key: k, name: c.name, kind: c.kind, role: c.role, party: c.party, constituency: null, t: c.t };
+    renderHolder();
+  }
+  function markHere() {
+    syncHolder();
+    if (capturing || video.paused) { floor.querySelectorAll(".card.here").forEach((c) => c.classList.remove("here")); return; }
+    const t = video.currentTime;
+    let here = null;
+    for (const e of S.turns.values()) if (e.card && e.turn.t_start <= t && t <= e.turn.t_end + 1) here = e;
+    floor.querySelectorAll(".card.here").forEach((c) => { if (c !== here?.card) c.classList.remove("here"); });
+    if (here && !here.card.classList.contains("here")) {
+      here.card.classList.add("here");
+      if (!timelineView.hidden) here.card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }
 
   async function ensureAudio() {
     if (ctx) { await ctx.resume(); return; }
@@ -573,100 +839,172 @@
     const source = ctx.createMediaElementSource(video);
     source.connect(ctx.destination);
     await ctx.audioWorklet.addModule("pcm.js");
-    worklet = new AudioWorkletNode(ctx, "pcm", { channelCount: 1, channelCountMode: "explicit" });
+    const worklet = new AudioWorkletNode(ctx, "pcm", { channelCount: 1, channelCountMode: "explicit" });
     source.connect(worklet);
     worklet.connect(ctx.destination);
-    worklet.port.onmessage = (e) => {
-      if (capturing && ws?.readyState === 1 && !video.paused && !video.seeking) ws.send(e.data);
-    };
+    worklet.port.onmessage = (e) => { if (capturing && ws?.readyState === 1 && !video.paused && !video.seeking) ws.send(e.data); };
     await ctx.resume();
   }
-  function setLive(state, word) { $("live").dataset.state = state; $("live-word").textContent = word; }
-
   function connect() {
-    if (connecting || capturing) return;
+    if (connecting || capturing || observer) return;
     connecting = true;
-    setLive("connecting", "Connecting");
+    video.pause();
+    updateMode();
     const sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/audio`);
     ws = sock;
     sock.binaryType = "arraybuffer";
     sock.onopen = () => sock.send(JSON.stringify({ session: SESSION, offset: video.currentTime }));
     sock.onmessage = async (m) => {
       const msg = JSON.parse(m.data);
-      if (msg.type === "ready") {
-        connecting = false; capturing = true; setLive("on", "Live");
+      if (msg.type === "ready" && ws === sock) {
+        connecting = false; capturing = true;
+        const start = video.currentTime;
+        const ahead = (S.coverage || []).map(([a]) => a).filter((a) => a > start + 1);
+        nextCovered = ahead.length ? Math.min(...ahead) : null;
+        note("");
         try { await video.play(); } catch { stop(); }
-      } else if (msg.type === "error") {
-        note(msg.message);
-      }
+        updateMode();
+      } else if (msg.type === "error") note(msg.message);
     };
-    sock.onclose = () => {
-      if (ws === sock) { ws = null; capturing = false; connecting = false; setLive("idle", wantLive ? "Paused" : "Ready"); }
-    };
-    sock.onerror = () => note("Could not reach the live server. Is despatch.hub.live running?");
+    sock.onclose = () => { if (ws === sock) { ws = null; capturing = false; connecting = false; updateMode(); } };
+    sock.onerror = () => { if (ws === sock) { connecting = false; failedAt = Date.now(); note("Can't reach the live server. Is `python -m despatch.live` running?"); updateMode(); } };
   }
   function stop() {
+    liveRow.hidden = true;
     if (!ws) return;
-    capturing = false;
+    capturing = false; connecting = false;
     const sock = ws;
+    ws = null;
     if (sock.readyState === 1) sock.send(video.ended ? "ended" : "finish");
     else sock.close();
+    updateMode();
   }
   function note(text) { const n = $("screen-note"); n.textContent = text; n.hidden = !text; }
+  setInterval(tick, 700);
 
-  $("start").onclick = async () => {
-    $("start").hidden = true; note("");
-    wantLive = true;
-    try { await ensureAudio(); } catch (err) { note("Audio capture needs Chrome on localhost."); return; }
-    video.pause();
-    connect();
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target.closest("input, textarea, select")) return;
+    if (ev.key === "Escape" && !$("drawer").hidden) { closeDrawer(); return; }
+    if (!$("drawer").hidden) return;
+    if (ev.key === " " && !ev.target.closest("button, [role=slider]")) { ev.preventDefault(); togglePlay(); }
+    if (ev.target === scrub || ev.target.closest("button")) return;
+    if (ev.key === "ArrowLeft") { ev.preventDefault(); seekTo(video.currentTime - 10); }
+    if (ev.key === "ArrowRight") { ev.preventDefault(); seekTo(video.currentTime + 10); }
+    if (ev.key === "n" || ev.key === "N") nextSpeaker();
+    const views = { 1: "timeline", 2: "topics", 3: "checks", 4: "transcript" };
+    if (views[ev.key]) showView(views[ev.key]);
+  });
+
+  // ------------------------------------------------------------------ sittings drawer
+  function openDrawer() { $("drawer").hidden = false; renderSittings(); $("drawer-close").focus(); }
+  function closeDrawer() { $("drawer").hidden = true; $("sitting-btn").focus(); }
+  $("sitting-btn").onclick = openDrawer;
+  $("drawer-close").onclick = closeDrawer;
+  $("drawer").addEventListener("click", (ev) => { if (ev.target === $("drawer")) closeDrawer(); });
+  function renderSittings() {
+    $("sittings").innerHTML = SESSIONS.map((s) => `<li><button type="button" data-session="${esc(s.id)}" ${s.id === SESSION ? 'aria-current="true"' : ""} ${s.available ? "" : "disabled"}>
+      <b>${esc(s.title)}</b><span>${esc(s.house)}, ${new Date(s.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}${s.available ? "" : ". Video not downloaded yet"}${s.imported ? ". Imported from parliamentlive.tv" : ""}</span></button></li>`).join("");
+  }
+  $("sittings").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-session]");
+    if (b && !b.disabled) location.search = `?session=${encodeURIComponent(b.dataset.session)}`;
+  });
+  async function findEvents(url, label) {
+    $("find-status").textContent = `Looking up ${label}…`;
+    $("events").innerHTML = ""; $("agenda").hidden = true;
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      const events = data.events.filter((e) => !/^BSL/.test(e.title));
+      $("find-status").textContent = events.length ? "Choose a sitting to see its order of business." : "No sittings found.";
+      $("events").innerHTML = events.map((e) => `<li><button type="button" data-event="${esc(e.id)}" data-title="${esc(e.title)}" data-house="${esc(e.house)}" ${e.upcoming ? "disabled" : ""}><b>${esc(e.title)}</b><span>${esc(e.when || "")}${e.house ? `, ${esc(e.house)}` : ""}${e.upcoming ? ". Not started yet" : ""}</span></button></li>`).join("");
+    } catch (err) { $("find-status").textContent = `Could not reach parliamentlive.tv: ${err.message}`; }
+  }
+  $("find-latest").onclick = () => findEvents("/live/catalog/recent", "the latest sittings");
+  $("find-day-go").onclick = () => {
+    const d = $("find-day").value;
+    if (!d) { $("find-status").textContent = "Pick a day first."; return; }
+    findEvents(`/live/catalog/search?day=${d}`, `sittings on ${d}`);
   };
-  video.addEventListener("play", () => {
-    if (observer || !wantLive || capturing) return;
-    video.pause();
-    connect();
+  $("events").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("[data-event]");
+    if (!b) return;
+    const agenda = $("agenda");
+    agenda.hidden = false;
+    agenda.innerHTML = `<p class="hint">Reading the official log of “${esc(b.dataset.title)}”…</p>`;
+    agenda.scrollIntoView({ block: "start", behavior: "smooth" });
+    try {
+      const res = await fetch(`/live/catalog/agenda?event=${b.dataset.event}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      if (!data.items.length) { agenda.innerHTML = '<p class="hint">Nobody spoke in this event\'s log, so there is nothing to analyse.</p>'; return; }
+      const startMs = Date.parse(data.video_start);
+      const at = (t) => UK.format(new Date(startMs + t * 1000)).slice(0, 5);
+      const minsOf = (i) => Math.max(1, Math.round(((i.end_t ?? i.t + 1200) - i.t) / 60));
+      agenda.innerHTML = `<h4>${esc(b.dataset.title)}: order of business</h4><ul>${data.items.map((i, n) => `<li><b>${esc(i.label.replace(/^Debate - /, ""))}</b>
+          <p>${at(i.t)}, about ${minsOf(i)} min, ${i.speakers.length} speaker${i.speakers.length > 1 ? "s" : ""}: ${esc(i.speakers.slice(0, 5).join(", "))}${i.speakers.length > 5 ? "…" : ""}</p>
+          <button type="button" data-item="${n}">Analyse ${Math.min(20, minsOf(i))} minutes from here</button><div class="job" id="job-${n}"></div></li>`).join("")}</ul>`;
+      agenda.scrollIntoView({ block: "start", behavior: "smooth" });
+      agenda.onclick = (e2) => {
+        const btn = e2.target.closest("[data-item]");
+        if (!btn) return;
+        const item = data.items[Number(btn.dataset.item)];
+        startImport({ event: b.dataset.event, title: item.label.replace(/^Debate - /, ""), house: b.dataset.house === "Lords" ? "House of Lords" : "House of Commons",
+          video_start: data.video_start, from_t: Math.max(0, item.t - 5), minutes: Math.min(20, minsOf(item)) }, btn, $(`job-${btn.dataset.item}`));
+      };
+    } catch (err) { agenda.innerHTML = `<p class="hint">Could not read that sitting: ${esc(err.message)}</p>`; }
   });
-  video.addEventListener("pause", () => { if (capturing) stop(); });
-  video.addEventListener("seeking", () => { if (capturing) stop(); });
-  video.addEventListener("seeked", () => {
-    // jumping to another moment: reconnect from there (the audio clock restarts at the new offset)
-    if (observer || !wantLive || capturing || connecting || video.paused) return;
-    video.pause();
-    connect();
-  });
-  video.addEventListener("ended", () => stop());
-  video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
-  video.addEventListener("timeupdate", () => { $("clock").textContent = clockAt(video.currentTime); });
-  video.addEventListener("click", () => { if (wantLive) (video.paused ? video.play() : video.pause()); });
+  async function startImport(body, btn, box) {
+    btn.disabled = true;
+    box.innerHTML = '<div class="progress"><i style="width:2%"></i></div><p class="hint">Downloading the video…</p>';
+    try {
+      const res = await fetch("/live/catalog/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const job = await res.json();
+      if (!res.ok) throw new Error(job.error || res.statusText);
+      const poll = async () => {
+        const j = await (await fetch(`/live/catalog/job?id=${encodeURIComponent(job.id)}`)).json();
+        box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
+        if (j.state === "ready") { box.innerHTML = '<p class="hint">Ready. Opening it…</p>'; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
+        if (j.state === "failed") { btn.disabled = false; return; }
+        setTimeout(poll, 1500);
+      };
+      poll();
+    } catch (err) { box.innerHTML = `<p class="hint">Could not import: ${esc(err.message)}</p>`; btn.disabled = false; }
+  }
+  $("reset-btn").onclick = async () => {
+    if (!confirm("Start this sitting from scratch? Everything analysed so far is cleared.")) return;
+    stop();
+    await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
+    closeDrawer();
+  };
 
-  document.addEventListener("keydown", (e) => {
-    if (e.target.closest("input, textarea")) return;
-    if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); if (wantLive) (video.paused ? video.play() : video.pause()); }
-    if (e.key === "R" && e.shiftKey && confirm("Start this sitting from scratch? Everything on screen is cleared.")) {
-      stop(); fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
-    }
-  });
-
-  // ---------------------------------------------------------------- boot
+  // ------------------------------------------------------------------ boot
   async function boot() {
     const res = await (await fetch("/live/sessions")).json();
+    SESSIONS = res.sessions;
     SESSION = params.get("session") || res.default;
-    CFG = res.sessions.find((s) => s.id === SESSION);
-    if (!CFG) { $("s-title").textContent = "Unknown sitting"; return; }
+    CFG = SESSIONS.find((s) => s.id === SESSION);
+    if (!CFG) { $("s-title").textContent = "Choose a sitting"; openDrawer(); return; }
     $("s-title").textContent = CFG.title;
-    const pick = $("s-pick");
-    pick.innerHTML = res.sessions.map((x) => `<option value="${esc(x.id)}"${x.id === SESSION ? " selected" : ""}>${esc(x.title)}, ${esc(x.date)}</option>`).join("");
-    pick.onchange = () => { location.search = `?session=${encodeURIComponent(pick.value)}`; };
-    $("s-sub").textContent = `${CFG.house}, ${new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`;
-    document.title = `Despatch: ${CFG.title}`;
+    $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    document.title = `${CFG.title}, Despatch`;
+    if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
     video.src = CFG.video;
     const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
-    video.addEventListener("loadedmetadata", () => { video.currentTime = start; $("clock").textContent = clockAt(start); }, { once: true });
-    if (observer) { $("start").hidden = true; video.muted = true; }
+    video.addEventListener("loadedmetadata", () => { video.currentTime = start; drawPlayhead(); updateMode(); }, { once: true });
+    if (observer) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
     renderQuestion();
+    if (params.has("fresh")) {
+      await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
+      params.delete("fresh");
+      history.replaceState(null, "", `${location.pathname}?${params}`);
+    }
     await hydrate();
     listen();
-    fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
+    fetch(`/live/chapters?session=${encodeURIComponent(SESSION)}`).then((r) => r.json()).then((d) => { CHAPTERS = d.chapters || []; drawChapters(); }).catch(() => {});
+    fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
+    updateMode();
   }
   boot().catch((err) => { $("s-title").textContent = "Could not load"; note(String(err)); });
 })();

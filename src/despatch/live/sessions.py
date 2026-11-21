@@ -1,19 +1,22 @@
-"""Sessions the live dashboard can follow.
+"""Sittings the live dashboard can follow.
 
-A session is a sitting of the House plus where its audio, video and official speaker feed
-come from. Everything here is known before the sitting starts (order paper, who chairs it,
-the motion); nothing is taken from the transcript or from later results.
+A sitting is a recording (or live stream) of the House plus what is known before it starts:
+who chairs it, the question before the House, a short neutral briefing. Nothing here comes from
+the transcript or from later results.
 
-To follow another sitting, add an entry: the parliamentlive.tv event id gives the official
-speaker log (archived sittings) and the Parliament Now feed covers sittings that are live now.
+Built-in sittings are below. Sittings imported from parliamentlive.tv (see catalog.py) are saved
+as JSON under _local/sessions/ and loaded with the same fields.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+VIDEO_DIR = ROOT / "_local/video"
+IMPORTED = ROOT / "_local/sessions"
 
 
 @dataclass(frozen=True)
@@ -23,33 +26,44 @@ class SessionConfig:
     house: str
     date: str                      # ISO date of the sitting
     clip_start_utc: str            # UTC time of second 0 of the video
-    video: str                     # served under /media/
+    video: str                     # file name under _local/video/
     parliamentlive_event: str | None
     chair: str                     # who "Mr Speaker" is that day
     government_parties: tuple[str, ...]
     briefing: str                  # neutral context known before the sitting
     question: str | None = None    # the decision before the House, in plain English
-    motion: str | None = None      # the formal motion, if there is one
-    stance_labels: tuple[str, str] = ("For", "Against")   # how to name each side of the question
-    topics: tuple[tuple[str, str], ...] = ()   # topic list for block 2 (slug, label); empty = its defaults
-    vote_keywords: tuple[str, ...] = ()   # recent divisions worth showing on a speaker card
-    voice_refs: dict[str, tuple[float, float]] = field(default_factory=dict)  # name -> (start, seconds)
+    stance_labels: tuple[str, str] = ("For", "Against")
+    topics: tuple[tuple[str, str], ...] = ()      # (slug, label) for block 2; empty = its defaults
+    vote_keywords: tuple[str, ...] = ()           # recent divisions worth showing on a speaker card
+    vote_window_days: int = 60
+    # Voice library: name -> (video file, start s, length s). A clip can come from another sitting:
+    # the same Speaker chairs many sittings. In production the library is built from earlier
+    # sittings, using the official log to label each clip.
+    voice_refs: dict[str, tuple[str, float, float]] = field(default_factory=dict)
     context_bias: tuple[str, ...] = ()
     start_at: float = 0.0          # where the player opens
     live: bool = False             # a sitting happening now: re-read the speaker log as it grows
+    imported: bool = False
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
                 "chair": self.chair, "government_parties": list(self.government_parties),
-                "question": self.question, "motion": self.motion, "start_at": self.start_at,
-                "stance_labels": list(self.stance_labels),
+                "question": self.question, "stance_labels": list(self.stance_labels),
+                "start_at": self.start_at, "imported": self.imported,
+                "available": (VIDEO_DIR / self.video).exists(),
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
     @property
     def video_path(self) -> Path:
-        return ROOT / "_local/video" / self.video
+        return VIDEO_DIR / self.video
 
+    def save(self):
+        IMPORTED.mkdir(parents=True, exist_ok=True)
+        (IMPORTED / f"{self.id}.json").write_text(json.dumps(asdict(self), indent=2))
+
+
+BERCOW = ("brexit_2019-01-15.mp4", 549.8, 7.7)     # John Bercow, Speaker 2009-2019
 
 BREXIT = SessionConfig(
     id="2019-01-15-meaningful-vote",
@@ -68,8 +82,6 @@ BREXIT = SessionConfig(
             ("economy", "Economy, jobs and trade"), ("future-relationship", "Future relationship with the EU"),
             ("union", "Scotland and the Union"), ("parliament", "Parliament and procedure"),
             ("security", "Security"), ("general-election", "General election")),
-    motion=("That this House approves the negotiated withdrawal agreement and the framework "
-            "for the future relationship between the United Kingdom and the European Union."),
     briefing="""House of Commons, Tuesday 15 January 2019. Final day of the debate on the motion under
 section 13 of the European Union (Withdrawal) Act 2018 to approve the Withdrawal Agreement and the
 Political Declaration agreed with the EU (the "meaningful vote"). The vote was first due on 11 December
@@ -85,15 +97,48 @@ other arrangements avoid a hard border on the island of Ireland. Critics object 
 it unilaterally. Several amendments were selected for tonight, including ones about the backstop.""",
     vote_keywords=("Withdrawal", "Brexit", "European Union (Withdrawal)", "Exiting the European Union",
                    "Business of the House"),
-    # Voice library: short clips of the regular voices. In production this is built
-    # automatically from earlier sittings, using the official log to label each clip.
-    voice_refs={"Theresa May": (430.6, 11.8), "Sir Edward Leigh": (472.7, 11.2),
-                "Mr Speaker": (549.8, 7.7), "Nigel Dodds": (650.7, 9.3),
-                "Ian Blackford": (1012.8, 7.2)},
+    voice_refs={"Theresa May": ("brexit_2019-01-15.mp4", 430.6, 11.8),
+                "Sir Edward Leigh": ("brexit_2019-01-15.mp4", 472.7, 11.2),
+                "Mr Speaker": BERCOW,
+                "Nigel Dodds": ("brexit_2019-01-15.mp4", 650.7, 9.3),
+                "Ian Blackford": ("brexit_2019-01-15.mp4", 1012.8, 7.2)},
     context_bias=("backstop", "Withdrawal Agreement", "Political Declaration", "Northern Ireland",
                   "Article 50", "DUP", "Belfast Agreement", "Brexit", "Theresa May", "Bercow",
                   "Leigh", "Dodds", "Blackford", "Corbyn", "Vienna Convention", "customs union"),
-    start_at=0.0,
+)
+
+CAMERON = SessionConfig(
+    id="2016-02-22-european-council",
+    title="Cameron's statement on the EU deal",
+    house="House of Commons",
+    date="2016-02-22",
+    clip_start_utc="2016-02-22T16:03:40Z",
+    video="cameron_2016-02-22.mp4",
+    parliamentlive_event="0efcd00b-79dd-4536-8eef-cfe29ccb6dab",
+    chair="John Bercow",
+    government_parties=("Conservative",),
+    question="Should the United Kingdom remain a member of the European Union?",
+    stance_labels=("Remain", "Leave"),
+    topics=(("sovereignty", "Sovereignty and Parliament"), ("the-deal", "The renegotiated deal"),
+            ("economy", "Economy, trade and the City"), ("security", "Security and influence in the world"),
+            ("scotland", "Scotland and the Union"), ("immigration", "Immigration and welfare"),
+            ("referendum", "The referendum campaign"), ("leaving", "What leaving would mean")),
+    briefing="""House of Commons, Monday 22 February 2016. The Prime Minister, David Cameron (Conservative,
+Witney), reports on the European Council of 18-19 February 2016, where EU leaders agreed a settlement on
+the UK's membership after his renegotiation. On 20 February he announced a referendum on 23 June 2016 on
+whether the UK should remain in or leave the European Union. Cabinet ministers may campaign on either side.
+Conservative majority government. Leader of the Opposition: Jeremy Corbyn (Labour). SNP Westminster
+leader: Angus Robertson. Speaker: John Bercow. Boris Johnson is Mayor of London and MP for Uxbridge and
+South Ruislip. Nick Clegg (Liberal Democrat) was Deputy Prime Minister until 2015. Ed Miliband led the
+Labour Party until 2015.""",
+    vote_keywords=("European Union", "Referendum", "European"),
+    vote_window_days=150,
+    voice_refs={"Mr Speaker": BERCOW,
+                "David Cameron": ("cameron_2016-02-22.mp4", 121.0, 9.0)},
+    context_bias=("Cameron", "Bercow", "referendum", "European Union", "sovereignty", "Brussels",
+                  "ever closer union", "Robertson", "Cash", "Clegg", "Boris Johnson", "Miliband",
+                  "Project Fear", "Bloomberg speech", "European Communities Act"),
+    start_at=95.0,     # demo: Robertson's closing question, then Cameron, Cash, Clegg, Johnson, Miliband
 )
 
 PMQS = SessionConfig(
@@ -113,5 +158,24 @@ PMQS = SessionConfig(
     start_at=130.0,
 )
 
-SESSIONS = {s.id: s for s in (BREXIT, PMQS)}
-DEFAULT = BREXIT.id
+BUILT_IN = {s.id: s for s in (CAMERON, BREXIT, PMQS)}
+DEFAULT = CAMERON.id
+
+
+def load_imported() -> dict[str, SessionConfig]:
+    out = {}
+    for path in sorted(IMPORTED.glob("*.json")) if IMPORTED.exists() else []:
+        try:
+            raw = json.loads(path.read_text())
+            raw["voice_refs"] = {k: tuple(v) for k, v in raw.get("voice_refs", {}).items()}
+            for name in ("government_parties", "stance_labels", "vote_keywords", "context_bias"):
+                raw[name] = tuple(raw.get(name) or ())
+            raw["topics"] = tuple(tuple(t) for t in raw.get("topics") or ())
+            out[raw["id"]] = SessionConfig(**raw)
+        except (ValueError, TypeError, KeyError):
+            continue
+    return out
+
+
+def all_sessions() -> dict[str, SessionConfig]:
+    return {**BUILT_IN, **load_imported()}
