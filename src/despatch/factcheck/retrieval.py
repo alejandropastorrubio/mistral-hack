@@ -84,7 +84,7 @@ async def gov_search(client: httpx.AsyncClient, claim: dict) -> list[dict]:
                 title = str(item.get("title") or path)
                 description = str(item.get("description") or "")
                 matched = words & set(re.findall(r"[a-z]{4,}", (title + " " + description).lower()))
-                results.append({"url": "https://www.gov.uk" + quote(path, safe="/%-._~"), "label": title[:300], "score": len(matched)})
+                results.append({"url": "https://www.gov.uk" + quote(path, safe="/%-._~"), "label": title[:300], "score": len(matched), "date": updated.isoformat()})
             return results
         except (httpx.HTTPError, ValueError, TypeError) as error:
             logger.info("GOV.UK search failed: %s", type(error).__name__)
@@ -99,7 +99,7 @@ async def gov_search(client: httpx.AsyncClient, claim: dict) -> list[dict]:
             candidate = group[rank]
             unique.setdefault(candidate["url"], candidate)
     ranked = sorted(unique.values(), key=lambda candidate: -candidate["score"])
-    return [{"url": candidate["url"], "label": candidate["label"]} for candidate in ranked]
+    return [{"url": candidate["url"], "label": candidate["label"], "publisher": "GOV.UK", "date": candidate["date"]} for candidate in ranked]
 
 
 async def parliament_votes(client: httpx.AsyncClient, claim: dict) -> dict | None:

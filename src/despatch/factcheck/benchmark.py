@@ -44,7 +44,7 @@ async def main():
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
-    hub = await asyncio.create_subprocess_exec(sys.executable, "-m", "uvicorn", "despatch.hub.app:app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning", stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+    hub = await asyncio.create_subprocess_exec(sys.executable, "-m", "uvicorn", "--factory", "despatch.hub.app:create_app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning", stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
     worker = None
     arrivals = {}
     observed = {}
@@ -81,9 +81,9 @@ async def main():
                         event = json.loads(line[6:])
                         claim_id = event["claim_id"]
                         latency = time.monotonic() - arrivals[claim_id] if claim_id in arrivals else None
-                        observed.setdefault(claim_id, []).append({"latency_seconds": round(latency, 3) if latency is not None else None, "status": event["status"], "summary": event["summary"], "sources": event.get("sources", [])})
+                        observed.setdefault(claim_id, []).append({"latency_seconds": round(latency, 3) if latency is not None else None, "status": event["status"], "summary": event["summary"], "conclusion": event.get("conclusion"), "final": event.get("final"), "sources": event.get("sources", [])})
                         print(f"CHECK {claim_id} {event['status']} {latency:.3f}s sources={len(event.get('sources', []))}", flush=True)
-                        if expected and all(len(observed.get(identifier, [])) >= 2 and "Further web search in progress." not in observed[identifier][-1]["summary"] and "Potential sources retrieved;" not in observed[identifier][-1]["summary"] for identifier in expected):
+                        if expected and all(observed.get(identifier) and observed[identifier][-1].get("final") for identifier in expected):
                             done.set()
 
             listener = asyncio.create_task(receive())
@@ -104,7 +104,7 @@ async def main():
                 print("TIMEOUT: unfinished claims are censored, not zero-latency", flush=True)
             listener.cancel()
             await asyncio.gather(listener, return_exceptions=True)
-            print("RESULT " + json.dumps({"speed": args.speed, "analysis_delay": args.analysis_delay, "retriever": args.retriever, "audio_origin_seconds": base, "observed": observed, "missing": sorted(identifier for identifier in expected if len(observed.get(identifier, [])) < 2 or "Further web search in progress." in observed[identifier][-1]["summary"] or "Potential sources retrieved;" in observed[identifier][-1]["summary"])}, ensure_ascii=False), flush=True)
+            print("RESULT " + json.dumps({"speed": args.speed, "analysis_delay": args.analysis_delay, "retriever": args.retriever, "audio_origin_seconds": base, "observed": observed, "missing": sorted(identifier for identifier in expected if not observed.get(identifier) or not observed[identifier][-1].get("final"))}, ensure_ascii=False), flush=True)
     finally:
         for process in (worker, hub):
             if process and process.returncode is None:

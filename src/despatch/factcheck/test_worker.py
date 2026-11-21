@@ -75,13 +75,24 @@ class GuardTests(unittest.TestCase):
 
 
 class AsyncTests(unittest.IsolatedAsyncioTestCase):
-    async def test_quick_decisive_claim_is_only_context_before_deep_review(self):
-        source = {"url": "https://gov.uk/quick", "label": "Official", "text": "Evidence explicitly confirms the figure"}
-        proposed = Verdict(status="supported", summary="Proposed", sources=[Source(url=source["url"], label=source["label"], quote=source["text"])])
-        with patch("despatch.factcheck.worker.gov_search", new_callable=AsyncMock, return_value=[source]), patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock, return_value=source), patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=proposed):
-            result = await investigate(None, None, {"id": "c_1"}, None, retriever="official")
-        self.assertEqual(result.status, "context")
-        self.assertIn("full review", result.summary)
+    def setUp(self):
+        # Tests exercise the Mistral search path; Exa is used only when a key is configured.
+        patcher = patch("despatch.factcheck.exa.enabled", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    async def test_primary_source_verdict_is_decisive_and_keeps_metadata(self):
+        source = {"url": "https://www.gov.uk/quick", "label": "Official", "publisher": "GOV.UK", "date": "2018-11-25", "text": "Evidence explicitly confirms the figure"}
+        proposed = Verdict(status="supported", summary="Proposed", conclusion="The figure is confirmed.", sources=[Source(url=source["url"], label=source["label"], quote=source["text"])])
+        with patch("despatch.factcheck.worker.gov_search", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.library.library_evidence", new_callable=AsyncMock, return_value=[source]), \
+             patch("despatch.factcheck.worker.library.divisions", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.parliament_votes", new_callable=AsyncMock, return_value=None), \
+             patch("despatch.factcheck.worker.run_primary_editor", new_callable=AsyncMock, return_value=proposed):
+            result = await investigate(None, None, {"id": "c_1", "session": "2019-01-15-x"}, None, retriever="official")
+        self.assertEqual(result.status, "supported")
+        self.assertEqual(result.conclusion, "The figure is confirmed.")
+        self.assertEqual((result.sources[0].publisher, result.sources[0].date), ("GOV.UK", "2018-11-25"))
 
     async def test_deep_search_survives_one_failed_angle(self):
         mistral = MagicMock()
@@ -108,7 +119,7 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         mistral.chat.complete_async = AsyncMock(return_value=MagicMock(choices=[MagicMock(message=MagicMock(content='{"status":"unverified","summary":"Insufficient evidence","sources":[]}'))]))
         result = await run_fast_editor(mistral, "test")
         self.assertEqual(result.status, "unverified")
-        self.assertEqual(mistral.chat.complete_async.await_args.kwargs["max_tokens"], 500)
+        self.assertEqual(mistral.chat.complete_async.await_args.kwargs["max_tokens"], 900)
 
     async def test_running_agent_is_cancelled_not_treated_as_a_verdict(self):
         agent = MagicMock()
@@ -179,8 +190,9 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         client.get.return_value = response
         with patch("despatch.factcheck.worker.DEEP_FALLBACK", False), patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock, return_value=Verdict(status="context", summary="Context")):
             await process(client, None, claim, __import__("asyncio").Semaphore(1))
-            self.assertEqual(publish.await_count, 2)
+            self.assertEqual(publish.await_count, 3)
             self.assertEqual(publish.await_args_list[0].args[1]["status"], "unverified")
+            self.assertEqual([call.args[1]["final"] for call in publish.await_args_list], [False, False, True])
 
     async def test_progressive_official_then_web_checks(self):
         claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True}
@@ -191,8 +203,11 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         with patch("despatch.factcheck.worker.RETRIEVER", "official"), patch("despatch.factcheck.worker.DEEP_FALLBACK", True), patch("despatch.factcheck.worker.SPECULATIVE_SEARCH", False), patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock, side_effect=results) as investigate_mock:
             await process(client, None, claim, __import__("asyncio").Semaphore(1))
         self.assertEqual(publish.await_count, 3)
-        self.assertIn("Further web search in progress.", publish.await_args_list[1].args[1]["summary"])
-        self.assertEqual(investigate_mock.await_args_list[1].kwargs["retriever"], "web")
+        self.assertEqual([call.args[1]["final"] for call in publish.await_args_list], [False, False, True])
+        self.assertTrue(investigate_mock.await_args_list[0].kwargs["quick"])
+        self.assertNotIn("quick", investigate_mock.await_args_list[1].kwargs)
+        # A final "unverified" does not erase the sourced quick assessment.
+        self.assertEqual(publish.await_args_list[2].args[1]["status"], "context")
 
 
 if __name__ == "__main__":
