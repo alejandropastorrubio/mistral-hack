@@ -113,43 +113,49 @@ async def run_hub(engine_factory: Callable[[Callable[[dict], None]], LiveGraph],
                 else:
                     log("dropping one patch after 3 failed attempts; reload from snapshot")
 
+        backoff, hydrated, cursor = 1.0, False, None
+
+        async def follow() -> None:
+            """One stream connection from `cursor`; the cursor advances as frames are handled."""
+            nonlocal backoff, cursor
+            params = {"types": ",".join(input_types)}
+            if cursor is not None:
+                params["since"] = str(cursor)
+            async with client.stream("GET", "/stream", params=params) as r:
+                r.raise_for_status()
+                log(f"connected to {base_url}/stream (since {cursor})")
+                backoff = 1.0
+                parser = SSEParser()
+                async for line in r.aiter_lines():
+                    if cursor is None and line.startswith(": connected"):
+                        cursor = _seq(line.split()[-1])
+                    msg = parser.feed(line)
+                    if not msg:
+                        continue
+                    event = unwrap(msg["data"])
+                    if event and event.get("type") in input_types:  # never consume our own graph.patch
+                        try:
+                            await engine.ingest(event)
+                        except (ValueError, ValidationError) as exc:
+                            log(f"invalid {event.get('type')} {event.get('id')!r} from hub: {exc}")
+                    if (seq := _seq(msg.get("id"))) is not None:
+                        cursor = seq  # after handling: a cut mid-event re-delivers it
+
         pub = asyncio.create_task(publisher())
+        stopping = asyncio.create_task(stop.wait())
         try:
-            cursor = await _hydrate(engine, client, log, input_types)
-            backoff = 1.0
             while not stop.is_set():
-                params = {"types": ",".join(input_types)}
-                if cursor is not None:
-                    params["since"] = str(cursor)
-                try:
-                    async with client.stream("GET", "/stream", params=params) as r:
-                        r.raise_for_status()
-                        log(f"connected to {base_url}/stream (since {cursor})")
-                        backoff = 1.0
-                        parser = SSEParser()
-                        async for line in r.aiter_lines():
-                            if stop.is_set():
-                                break
-                            if cursor is None and line.startswith(": connected"):
-                                try:
-                                    cursor = int(line.split()[-1])
-                                except ValueError:
-                                    pass
-                            msg = parser.feed(line)
-                            if msg and msg.get("id"):
-                                try:
-                                    cursor = int(msg["id"])
-                                except ValueError:
-                                    pass
-                            event = unwrap(msg["data"]) if msg else None
-                            if not event or event.get("type") not in input_types:
-                                continue  # never consume our own graph.patch output
-                            try:
-                                await engine.ingest(event)
-                            except (ValueError, ValidationError) as exc:
-                                log(f"invalid {event.get('type')} {event.get('id')!r} from hub: {exc}")
-                except (httpx.HTTPError, OSError) as exc:
-                    log(f"hub stream error: {exc}; reconnecting in {backoff:g}s")
+                if not hydrated:  # hub not up yet: keep trying, or its existing claims are never seen
+                    hydrated, cursor = await _hydrate(engine, client, log, input_types)
+                if hydrated:
+                    reading = asyncio.create_task(follow())
+                    await asyncio.wait({reading, stopping}, return_when=asyncio.FIRST_COMPLETED)
+                    reading.cancel()  # on stop, don't wait for the next line or 15 s keep-alive
+                    exc = (await asyncio.gather(reading, return_exceptions=True))[0]
+                    if isinstance(exc, (httpx.HTTPError, OSError)):
+                        log(f"hub stream error: {exc}; reconnecting in {backoff:g}s")
+                    elif isinstance(exc, BaseException) and not isinstance(exc, asyncio.CancelledError):
+                        raise exc
                 if stop.is_set():
                     break
                 try:
@@ -158,6 +164,7 @@ async def run_hub(engine_factory: Callable[[Callable[[dict], None]], LiveGraph],
                     pass
                 backoff = min(backoff * 2, 30.0)
         finally:
+            stopping.cancel()
             await engine.close()
             while not outq.empty():  # flush what is already queued, best effort
                 await asyncio.sleep(0.05)
@@ -167,15 +174,30 @@ async def run_hub(engine_factory: Callable[[Callable[[dict], None]], LiveGraph],
             await asyncio.gather(pub, return_exceptions=True)
 
 
-async def _hydrate(engine: LiveGraph, client: httpx.AsyncClient, log, input_types) -> int | None:
-    """Rebuild from `/state`; returns the hub's `seq` to stream from (None if unknown)."""
+def _seq(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+async def _hydrate(engine: LiveGraph, client: httpx.AsyncClient, log,
+                   input_types) -> tuple[bool, int | None]:
+    """Rebuild from `/state`. Returns (done, the hub's `seq` to stream from or None).
+
+    done=False: the hub didn't answer (not started yet), so the caller retries before
+    streaming; otherwise the claims already in a hub restarted from its log are never seen.
+    """
     try:
         r = await client.get("/state")
         r.raise_for_status()
         state = r.json()
+    except (httpx.TransportError, OSError) as exc:
+        log(f"hub not reachable at GET /state ({type(exc).__name__}); retrying")
+        return False, None
     except (httpx.HTTPError, ValueError) as exc:
         log(f"GET /state unavailable ({exc}); starting empty")
-        return None
+        return True, None
     claims, graphs = _events_and_graphs(state, input_types)
     for session, g in graphs.items():
         n = engine.seed_emitted(session, g["nodes"], g["edges"])
@@ -187,4 +209,4 @@ async def _hydrate(engine: LiveGraph, client: httpx.AsyncClient, log, input_type
             log(f"skipping invalid event from /state: {exc}")
     log(f"hydrated {len(claims)} input events from /state")
     seq = state.get("seq") if isinstance(state, dict) else None
-    return seq if isinstance(seq, int) else None
+    return True, seq if isinstance(seq, int) else None
