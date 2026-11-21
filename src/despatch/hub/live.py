@@ -48,7 +48,7 @@ from mistralai.client.models import AudioFormat  # noqa: E402
 from despatch.analysis import TurnAnalyzer  # noqa: E402
 from . import app as hub  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, key  # noqa: E402
-from .insight import Reader  # noqa: E402
+from .insight import Reader, contains_quote, opening_passage  # noqa: E402
 from .members import Members  # noqa: E402
 from .sessions import DEFAULT, SESSIONS, SessionConfig  # noqa: E402
 from .turns import Identity, Turn, TurnBuilder  # noqa: E402
@@ -95,6 +95,7 @@ class Runtime:
         if cfg.topics:
             self.analyzer.topics = dict(cfg.topics)
         self.reader = Reader(cfg.briefing, cfg.question)
+        self.reader.discovering = cfg.discover_question
         self.reader_lock = asyncio.Lock()
         self.graph = None
         self.turns: list[dict] = []
@@ -284,7 +285,26 @@ class Runtime:
             return
         async with self.reader_lock:     # in order, so the rolling summary stays coherent
             started = time.perf_counter()
-            previous = [t for t in self.turns if t["id"] != turn["id"]][-4:]
+            index = next(i for i, t in enumerate(self.turns) if t["id"] == turn["id"])
+            previous = self.turns[max(0, index - 4):index]
+            try:
+                if self.reader.discovering and not self.reader.choice:
+                    agenda = self.cfg.title
+                    if self.feed:
+                        agenda = next((e.label for e in reversed(self.feed.revealed(turn["t_start"]))
+                                       if e.kind == "item"), agenda)
+                    passage, source_start = opening_passage(turn, previous)
+                    choice = await self.reader.discover(agenda, passage)
+                    if choice:
+                        if contains_quote(turn["text"], choice.quote):
+                            source_start = turn["t_start"]
+                        self.reader.choice = choice
+                        self.reader.question = choice.question
+                        self.publish({"type": "debate.question", "id": turn["id"], "turn_id": turn["id"],
+                                      "agenda": agenda, "speaker": turn["speaker"], "t_start": source_start,
+                                      "t_end": turn["t_end"], **choice.model_dump()})
+            except Exception as error:
+                log.warning("question discovery unavailable for %s: %s", turn["id"], error)
             try:
                 reading = await self.reader.read(turn, previous)
             except Exception as error:

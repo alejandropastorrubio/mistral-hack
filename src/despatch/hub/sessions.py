@@ -36,13 +36,14 @@ class SessionConfig:
     voice_refs: dict[str, tuple[float, float]] = field(default_factory=dict)  # name -> (start, seconds)
     context_bias: tuple[str, ...] = ()
     start_at: float = 0.0          # where the player opens
+    discover_question: bool = False   # one agenda item covered by this recording
     live: bool = False             # a sitting happening now: re-read the speaker log as it grows
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
                 "chair": self.chair, "government_parties": list(self.government_parties),
-                "question": self.question, "motion": self.motion, "start_at": self.start_at,
+                "discover_question": self.discover_question, "question": self.question, "motion": self.motion, "start_at": self.start_at,
                 "stance_labels": list(self.stance_labels),
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
@@ -113,5 +114,13 @@ PMQS = SessionConfig(
     start_at=130.0,
 )
 
-SESSIONS = {s.id: s for s in (BREXIT, PMQS)}
+EUROPEAN_COUNCIL = SessionConfig(
+    id="2016-02-22-european-council", title="European Council statement",
+    house="House of Commons", date="2016-02-22", clip_start_utc="2016-02-22T15:30:23Z",
+    video="european-council-opening.mp4", parliamentlive_event="0efcd00b-79dd-4536-8eef-cfe29ccb6dab",
+    chair="John Bercow", government_parties=("Conservative",), discover_question=True,
+    briefing="David Cameron is Prime Minister. House of Commons, 22 February 2016.",
+)
+
+SESSIONS = {s.id: s for s in (BREXIT, PMQS, EUROPEAN_COUNCIL)}
 DEFAULT = BREXIT.id

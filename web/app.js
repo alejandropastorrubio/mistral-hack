@@ -18,6 +18,7 @@
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
   const params = new URLSearchParams(location.search);
   const observer = params.has("watch");
+  const trial = params.has("trial");
 
   const VERDICT = {
     supported: { label: "Supported", icon: '<path d="M2.5 6.5l2.3 2.3L9.5 3.8"/>' },
@@ -39,7 +40,7 @@
   function blank() {
     Object.assign(S, {
       speakers: new Map(), turns: new Map(), claims: new Map(), checks: new Map(),
-      positions: new Map(), nodes: new Map(), divisions: new Map(), holder: null,
+      question: null, positions: new Map(), nodes: new Map(), divisions: new Map(), holder: null,
       caption: { key: null, name: "", side: null, words: [], t: 0, at: 0 },
       expanded: new Set(), more: new Set(), topic: null, status: null, now: null,
     });
@@ -100,7 +101,7 @@
     return !check || /^Checking sources\.?$/.test(check.summary || "") || /in progress/i.test(check.summary || "");
   }
   function stanceLabel(pos) {
-    const [f, a] = CFG?.stance_labels || ["For", "Against"];
+    const [f, a] = S.question ? [S.question.first, S.question.second] : CFG?.stance_labels || ["For", "Against"];
     return pos === "for" ? f : pos === "against" ? a : pos === "undecided" ? "Undecided" : "";
   }
 
@@ -140,6 +141,11 @@
     if (scroller.scrollTop < 160) scroller.scrollTop = 0;
     return entry;
   }
+  function playEvidence(time) {
+    video.currentTime = time;
+    video.play().catch(() => note("Press play to hear this passage."));
+  }
+
   function trimText(s, n) { s = (s || "").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
 
   function renderCard(id) {
@@ -159,6 +165,11 @@
     if (ins.answer && ANSWER[ins.answer]) chips.push(`<span class="chip ${ANSWER[ins.answer].cls}" title="${esc(ins.answer_note || "")}">${ANSWER[ins.answer].label}</span>`);
     if (["for", "against", "undecided"].includes(ins.position)) chips.push(`<span class="chip pos-${ins.position}">${esc(stanceLabel(ins.position))}</span>`);
     if (chips.length) body += `<div class="chips">${chips.join("")}</div>`;
+    if (CFG.discover_question && ins.position_quote && ins.position !== "not_stated")
+      body += `<p class="answer-note">“${esc(ins.position_quote)}”</p>`;
+    if (CFG.discover_question && ins.position === "not_stated")
+      body += '<p class="answer-note">No position established in this turn.</p>';
+    if (trial) body += `<button class="more" type="button" data-replay>Play turn · ${clockAt(t.t_start)}</button>`;
     if (ins.answer_note && ins.answer !== "direct") body += `<p class="answer-note">${esc(ins.answer_note)}</p>`;
     const claims = e.claims.map((cid) => S.claims.get(cid)).filter(Boolean);
     if (claims.length) {
@@ -178,6 +189,7 @@
     e.card.style.setProperty("--party", partyColour(p));
     e.card.classList.toggle("quiet", ins.analysis === "done" && !claims.length && !ins.headline);
     e.card.innerHTML = head + `<div class="body">${body}</div>`;
+    e.card.querySelector("[data-replay]")?.addEventListener("click", () => playEvidence(t.t_start));
     e.card.querySelector("[data-more]")?.addEventListener("click", () => {
       S.more.has(id) ? S.more.delete(id) : S.more.add(id);
       renderCard(id);
@@ -199,7 +211,7 @@
     const status = pending(k) ? "checking" : k.status;
     const v = VERDICT[status] || VERDICT.unverified;
     const cls = status === "checking" ? "checking" : `v-${status}`;
-    return `<span class="verdict ${cls}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${v.icon}</svg>${v.label}</span>`;
+    return `<span class="verdict ${cls}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${v.icon}</svg>${trial && status === "checking" ? "Pending at capture" : v.label}</span>`;
   }
   function claimHtml(c) {
     const open = S.expanded.has(c.id);
@@ -208,7 +220,7 @@
     if (open) {
       if (c.quote) detail += `<blockquote class="quote">“${esc(c.quote)}”</blockquote>`;
       if (c.checkable) {
-        if (pending(k)) detail += `<p class="finding">Checking against official sources (GOV.UK, Parliament, ONS, OBR)…</p>`;
+        if (pending(k)) detail += `<p class="finding">${trial ? "This check was pending when the run was captured." : "Checking against official sources…"} </p>`;
         else {
           const v = VERDICT[k.status] || VERDICT.unverified;
           detail += `<p class="finding v-${esc(k.status)}"><strong>${v.label}.</strong> ${esc(k.summary)}</p>`;
@@ -270,23 +282,35 @@
           <span class="h-role">${esc(roleOf(p, { role: h.role, side: h.kind === "chair" ? "chair" : null }))}</span>
           <span class="h-meta"><span class="pdot" style="--c:${partyColour(p)}"></span>${esc(p?.party || "")}${where ? `. ${esc(where)}` : ""}</span>
         </div></div>
-      ${pos && CFG?.question ? `<p class="h-pos">Today: <span class="chip pos-${pos.position}">${esc(stanceLabel(pos.position))}</span>${gov && pos.position === "against" ? '<span class="chip rebel">Breaks with own government</span>' : ""}${pos.quote ? ` <q>${esc(trimText(pos.quote, 110))}</q>` : ""}</p>` : ""}
+      ${pos && (CFG?.question || S.question) ? `<p class="h-pos">Today: <span class="chip pos-${pos.position}">${esc(stanceLabel(pos.position))}</span>${gov && CFG?.motion && pos.position === "against" ? '<span class="chip rebel">Breaks with own government</span>' : ""}${pos.quote ? ` <q>${esc(trimText(pos.quote, 110))}</q>` : ""}</p>` : ""}
       ${votes ? `<div class="h-votes"><span class="h-sub">Recent votes on this subject</span><ul>${votes}</ul></div>` : ""}
       <p class="prov">Annunciator feed, Members API${votes ? ", Commons Votes" : ""}</p>`;
   }
 
   // ---------------------------------------------------------------- question + now
   function renderQuestion() {
-    if (!CFG?.question) { $("question").hidden = true; return; }
+    if (CFG?.discover_question && !S.question) {
+      $("question").hidden = false;
+      $("sides").hidden = true;
+      $("q-text").textContent = "Listening for the debate question";
+      $("q-note").textContent = "The opening statement will establish the choice.";
+      return;
+    }
+    if (!CFG?.question && !S.question) { $("question").hidden = true; return; }
     $("question").hidden = false;
-    $("q-text").textContent = CFG.question;
+    $("q-text").textContent = S.question?.question || CFG.question;
+    $("sides").hidden = false;
+    if (S.question) {
+      const q = S.question;
+      $("q-note").textContent = q.agenda + " · " + q.speaker + " · " + clockAt(q.t_start) + " · Live transcript: “" + q.quote + "”";
+    }
     for (const pos of ["for", "against"]) {
       const faces = [...S.positions.entries()].filter(([, v]) => v.position === pos);
       $("sides").querySelector(`[data-pos="${pos}"]`).innerHTML = faces.length
         ? faces.map(([k]) => { const p = profileFor(k); return `<span class="face" title="${esc(p?.name || k)}">${avatar(p, "sm")}<span>${esc(surname(p?.name || k))}</span></span>`; }).join("")
         : `<span class="none">None yet</span>`;
     }
-    const labels = CFG.stance_labels || ["For", "Against"];
+    const labels = S.question ? [S.question.first, S.question.second] : CFG.stance_labels || ["For", "Against"];
     document.querySelector(".side.for .side-label").textContent = labels[0];
     document.querySelector(".side.against .side-label").textContent = labels[1];
     const main = [...S.divisions.values()].filter((d) => d.status === "result" && /main Motion|Motion/i.test(d.title || "")).pop();
@@ -426,6 +450,7 @@
   // ---------------------------------------------------------------- events
   function handle(ev) {
     switch (ev.type) {
+      case "debate.question": S.question = ev; renderQuestion(); return;
       case "reset": return resetUi();
       case "caption": return onCaption(ev);
       case "status": return renderStatus(ev);
@@ -542,7 +567,12 @@
   }
 
   async function hydrate() {
-    const st = await (await fetch(`/hub/state?session=${encodeURIComponent(SESSION)}`)).json();
+    const url = trial ? `/media/${encodeURIComponent(SESSION)}-trial.json` : `/hub/state?session=${encodeURIComponent(SESSION)}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("This run is unavailable.");
+    const st = await response.json();
+    S.question = st.question || null;
+    renderQuestion();
     st.speakers.forEach((s) => S.speakers.set(s.id, s));
     st.turns.sort((a, b) => a.t_start - b.t_start).forEach((t) => ensureCard(t));
     st.claims.forEach((c) => { S.claims.set(c.id, c); const e = S.turns.get(c.turn_id); if (e && !e.claims.includes(c.id)) e.claims.push(c.id); });
@@ -637,10 +667,10 @@
   video.addEventListener("ended", () => stop());
   video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
   video.addEventListener("timeupdate", () => { $("clock").textContent = clockAt(video.currentTime); });
-  video.addEventListener("click", () => { if (wantLive) (video.paused ? video.play() : video.pause()); });
+  video.addEventListener("click", () => { if (wantLive && !video.controls) (video.paused ? video.play() : video.pause()); });
 
   document.addEventListener("keydown", (e) => {
-    if (e.target.closest("input, textarea")) return;
+    if (trial || e.target.closest("input, textarea, video")) return;
     if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); if (wantLive) (video.paused ? video.play() : video.pause()); }
     if (e.key === "R" && e.shiftKey && confirm("Start this sitting from scratch? Everything on screen is cleared.")) {
       stop(); fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
@@ -659,12 +689,35 @@
     pick.onchange = () => { location.search = `?session=${encodeURIComponent(pick.value)}`; };
     $("s-sub").textContent = `${CFG.house}, ${new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`;
     document.title = `Despatch: ${CFG.title}`;
+    video.controls = CFG.discover_question && !observer;
     video.src = CFG.video;
     const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
     video.addEventListener("loadedmetadata", () => { video.currentTime = start; $("clock").textContent = clockAt(start); }, { once: true });
     if (observer) { $("start").hidden = true; video.muted = true; }
     renderQuestion();
     await hydrate();
+    if (trial) {
+      $("start").hidden = true;
+      $("trial-nav").hidden = false;
+      $("trial-live").href = `?session=${encodeURIComponent(SESSION)}`;
+      const turns = $("trial-turn");
+      for (const [id, entry] of S.turns) {
+        if (!entry.card || !entry.insight?.headline) continue;
+        const label = stanceLabel(entry.insight.position) || "No position established";
+        turns.add(new Option(entry.turn.speaker + " · " + label, id));
+      }
+      turns.onchange = () => {
+        const entry = S.turns.get(turns.value);
+        if (!entry) return;
+        entry.row.scrollIntoView({ block: "nearest" });
+        playEvidence(entry.turn.t_start);
+      };
+      $("trial-opening").onclick = () => playEvidence(S.question?.t_start ?? 0);
+      $("live-word").textContent = "Recorded run";
+      const focus = S.turns.get(params.get("turn"));
+      if (focus?.row) focus.row.scrollIntoView({block: "nearest"});
+      return;
+    }
     listen();
     fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
   }

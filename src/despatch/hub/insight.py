@@ -19,6 +19,38 @@ from pydantic import BaseModel, Field
 MODEL = os.getenv("DESPATCH_INSIGHT_MODEL", "mistral-medium-latest")
 
 
+class ProposedChoice(BaseModel):
+    question: str
+    first: str = Field(description="Short label for answering yes to the question")
+    second: str = Field(description="Short label for answering no")
+
+
+class DebateChoice(ProposedChoice):
+    quote: str
+
+
+class DecisionEvidence(BaseModel):
+    status: Literal["pending_decision", "settled_or_hypothetical", "insufficient"]
+    sentence: int = Field(description="Number of the sentence establishing the pending choice. Use zero if absent.")
+
+
+def opening_passage(turn: dict, previous: list[dict]) -> tuple[str, float]:
+    # A live transcription boundary can land halfway through the sentence announcing the decision.
+    if previous:
+        prior = previous[-1]
+        if (prior["speaker"] == turn["speaker"] and
+                0 <= turn["t_start"] - prior["t_end"] <= 5):
+            return prior["text"] + " " + turn["text"], prior["t_start"]
+    return turn["text"], turn["t_start"]
+
+
+def contains_quote(text: str, quote: str) -> bool:
+    def words(value):
+        return " ".join(re.findall(r"[^\W_]+", value.casefold()))
+    phrase = words(quote)
+    return bool(phrase) and f" {phrase} " in f" {words(text)} "
+
+
 class TurnReading(BaseModel):
     headline: str = Field(description="One neutral line, max 18 words, present tense, starting with the "
                                       "speaker's surname: what they did in this turn. No adjectives that judge.")
@@ -80,6 +112,8 @@ class Reader:
     def __init__(self, briefing: str, question: str | None):
         self.briefing = briefing
         self.question = question
+        self.discovering = False
+        self.choice: DebateChoice | None = None
         self.summary = ""
         self.positions: dict[str, str] = {}
         self.events: list[str] = []      # official facts (division results) the summary must reflect
@@ -91,8 +125,54 @@ class Reader:
             self._client = Mistral(api_key=os.environ["MISTRAL_API_KEY"], timeout_ms=60_000)
         return self._client
 
+    async def discover(self, agenda: str, passage: str) -> DebateChoice | None:
+        response = await self.client().chat.complete_async(
+            model=MODEL, temperature=0, max_tokens=400,
+            messages=[{"role": "system", "content": (
+                "Identify the central public policy choice explicitly put before decision-makers or voters. "
+                "Use only the supplied agenda item and the words already spoken. A general subject, "
+                "report of an agreement or discussion of a detail is insufficient. When the choice is "
+                "clear, write a neutral yes/no question about the underlying policy, with concise "
+                "substantive outcome labels that name the two alternatives, avoiding Yes/No. For a choice about keeping or ending an arrangement, ask about keeping it. "
+                "When a vote has been announced, identify the decision voters will make. The announcement "
+                "alone does not put holding the vote up for decision. Wait if its subject or alternatives "
+                "are still missing. If insufficient, "
+                "return empty strings for all fields.")},
+                {"role": "user", "content": f"Agenda item: {agenda}\nThis passage: {passage}"}],
+            response_format=response_format_from_pydantic_model(ProposedChoice))
+        choice = ProposedChoice.model_validate_json(response.choices[0].message.content)
+        if (choice.question.strip() and choice.first.strip() and choice.second.strip()
+                and choice.first.casefold() != choice.second.casefold()):
+            sentences = re.split(r"(?<=[.!?])\s+", passage.strip())
+            numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(sentences, 1))
+            # The topic and a matching quote can both be real even when the proposed decision is invented.
+            review = await self.client().chat.complete_async(
+                model=MODEL, temperature=0, max_tokens=240,
+                messages=[{"role": "system", "content": (
+                    "Read this as of the time of the speech. What policy outcome do the voters or legislators "
+                    "still have to decide? A scheduled referendum is direct evidence that its outcome is "
+                    "pending. The procedure can be settled while the policy choice remains open. "
+                    "Return pending_decision if the proposed question captures that substantive choice, "
+                    "settled_or_hypothetical if it concerns an agreement already reached or hypothetical "
+                    "events, and insufficient if the actual choice cannot yet be identified. Select the "
+                    "number of the sentence announcing the choice. Use the rest of the passage for context.")},
+                    {"role": "user", "content": f"Proposed question: {choice.question}\nPassage: {numbered}"}],
+                response_format=response_format_from_pydantic_model(DecisionEvidence))
+            evidence = DecisionEvidence.model_validate_json(review.choices[0].message.content)
+            if evidence.status == "pending_decision" and 1 <= evidence.sentence <= len(sentences):
+                return DebateChoice(**choice.model_dump(), quote=sentences[evidence.sentence - 1])
+        return None
+
     async def read(self, turn: dict, previous: list[dict]) -> TurnReading:
         prompt = build_prompt(self.briefing, self.question, previous[-4:], turn, self.summary, self.positions)
+        if self.discovering:
+            prompt += ("\nClassify only the position endorsed in THIS turn on the central question. "
+                       "Classify stance independently of whether the turn is a question. A rhetorical question "
+                       "can advocate an outcome. A request for information, criticism of a detail, or reporting "
+                       "another person's view does not by itself endorse either outcome. Require a continuous "
+                       "verbatim quote for a position. Use not_stated when the question is pending.")
+            if self.choice:
+                prompt += f"\nfor = {self.choice.first}; against = {self.choice.second}"
         if self.events:
             prompt = "OFFICIAL RESULTS SO FAR (Commons Votes)\n" + "\n".join(self.events) + "\n\n" + prompt
         res = await self.client().chat.complete_async(
@@ -100,6 +180,9 @@ class Reader:
             messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
             response_format=response_format_from_pydantic_model(TurnReading))
         reading = TurnReading.model_validate_json(res.choices[0].message.content)
+        if self.discovering and (not self.choice or not contains_quote(turn["text"], reading.position_quote)):
+            reading.position = "not_stated"
+            reading.position_quote = ""
         reading.now = tidy(reading.now)
         if reading.now:
             self.summary = reading.now

@@ -292,3 +292,6 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.trial-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 14px; }
+.trial-nav a { color: var(--bench); }

@@ -19,12 +19,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 
 CONTRACT = {"turn", "claim", "check", "graph.patch"}
-DASHBOARD = {"claim.retract", "caption", "floor", "speaker", "insight", "division", "status"}
+DASHBOARD = {"debate.question", "claim.retract", "caption", "floor", "speaker", "insight", "division", "status"}
 STORED_BY_ID = {"speaker": "speakers", "insight": "insights", "division": "divisions"}
 
 
 def new_state() -> dict:
-    return {"turns": {}, "claims": {}, "checks": {}, "nodes": {}, "edges": {}, "speakers": {},
+    return {"question": None, "turns": {}, "claims": {}, "checks": {}, "nodes": {}, "edges": {}, "speakers": {},
             "insights": {}, "divisions": {}, "floor": [], "status": None}
 
 
@@ -69,6 +69,8 @@ def ingest(event: dict) -> bool:
     elif kind in STORED_BY_ID:
         bucket = state[STORED_BY_ID[kind]]
         bucket[event["id"]] = {**bucket.get(event["id"], {}), **event}
+    elif kind == "debate.question":
+        state["question"] = event
     elif kind == "floor":
         state["floor"].append(event)
     elif kind == "status":
@@ -98,7 +100,7 @@ async def reset_session(session: str):
 @app.get("/state")
 async def snapshot(session: str):
     state = sessions[session]
-    return {"session": session, "turns": list(state["turns"].values()), "claims": list(state["claims"].values()),
+    return {"session": session, "question": state["question"], "turns": list(state["turns"].values()), "claims": list(state["claims"].values()),
             "checks": list(state["checks"].values()),
             "graph": {"nodes": list(state["nodes"].values()), "edges": list(state["edges"].values())},
             "speakers": list(state["speakers"].values()), "insights": list(state["insights"].values()),

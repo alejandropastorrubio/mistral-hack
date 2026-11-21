@@ -106,3 +106,17 @@ Los tipos del README §3 (`turn`, `claim`, `check`, `graph.patch`) no cambian. E
 | `src/despatch/hub/push_audio.py` | fuente de audio sin navegador, para pruebas |
 | `web/index.html`, `app.js`, `styles.css` | dashboard |
 | `web/pcm.js` | worklet de audio (de `beta/pcm.js`, rama `alonso`) |
+
+## Cameron question-discovery demo
+
+The 22 February 2016 European Council statement has no preconfigured question, position labels or voice references. Enable this mode with `discover_question=True` for a recording of one agenda item. The reader receives the official item title and the current passage. When an adjacent passage by the same speaker is available it can use both sides of a transcription boundary. It proposes a question, verifies that the decision is pending, and attaches a sentence from the transcript. Each later stance requires evidence from that turn.
+
+The Cameron recording starts at 15:30:23 UTC and ends at 16:13:38 UTC. Place it at `_local/video/european-council-opening.mp4`. [Parliament recording](https://parliamentlive.tv/event/index/0efcd00b-79dd-4536-8eef-cfe29ccb6dab?in=15:30:23&out=16:13:38)
+
+Open `/?session=2016-02-22-european-council` to analyse the recording in real time. To capture a short demonstration, start a fresh local server and run:
+
+```sh
+python scripts/cameron_question_trial.py --url http://127.0.0.1:8080
+```
+
+The script sends four chronological audio excerpts at normal speed, covering the opening, referendum announcement, Cash and Johnson. It writes the recorded run under `_local/video/` and prints the review URL. The review plays evidence from the original recording. A separate live view can start with an empty session.
