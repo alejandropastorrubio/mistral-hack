@@ -83,6 +83,12 @@ def ffmpeg() -> str:
 def voice_library(cfg: SessionConfig) -> dict[str, str]:
     """name -> base64 WAV, cut once from its recording and cached under _local/voices/."""
     out = {}
+    if cfg.mic:
+        for person in cfg.participants:
+            wav = cfg.voice_dir / f"{key(person['name'])}.wav"
+            if wav.exists():
+                out[person["name"]] = base64.b64encode(wav.read_bytes()).decode()
+        return out
     for name, (video, start, length) in cfg.voice_refs.items():
         folder = ROOT / "_local/voices" / Path(video).stem
         folder.mkdir(parents=True, exist_ok=True)
@@ -278,6 +284,9 @@ class Runtime:
         log.info("%s: %d speaker profiles ready", self.cfg.id, len(people))
 
     def side_of(self, who: Identity) -> str:
+        if self.cfg.mic:
+            side = (self.cfg.participant(who.name) or {}).get("side")
+            return {"for": "government", "against": "opposition", "neutral": "chair"}.get(side, "unknown")
         if who.kind == "chair":
             return "chair"
         if who.kind == "unknown" or not who.party:
@@ -335,6 +344,15 @@ class Runtime:
         if who.kind == "unknown" or who.key in self.profiled:
             return
         self.profiled.add(who.key)
+        if self.cfg.mic:
+            person = self.cfg.participant(who.name) or {}
+            side = person.get("side", "neutral")
+            label = {"for": self.cfg.stance_labels[0], "against": self.cfg.stance_labels[1]}.get(side, "Chair")
+            self.publish({"type": "speaker", "id": who.key, "name": who.name, "kind": "member", "party": label,
+                          "party_colour": {"for": "#2160a8", "against": "#c0531c"}.get(side, "#646d76"),
+                          "role": f"Arguing {label}" if side in ("for", "against") else "Moderator",
+                          "constituency": None, "source": "voice"})
+            return
         started = time.perf_counter()
         name = self.cfg.chair if who.kind == "chair" else who.name
         profile = None
@@ -575,7 +593,7 @@ class Runtime:
                     if self.cfg.live and self.feed and position - self.refreshed_at >= 10:
                         self.refreshed_at = position
                         self.spawn(self.feed.refresh(self.http))
-                    if self.cfg.uk_commons and position - self.business_at >= 30:
+                    if self.cfg.uk_commons and not self.cfg.mic and position - self.business_at >= 30:
                         self.business_at = position
                         self.spawn(self.business(position))
                     self.stats.update(listening=True, position=round(position, 1),
@@ -715,7 +733,7 @@ async def prepare(session: str = DEFAULT):
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
-    if not rt.cfg.live and not getattr(rt, "warming", None):
+    if not rt.cfg.live and not rt.cfg.mic and not getattr(rt, "warming", None):
         rt.warming = asyncio.create_task(rt.warm(until=3600))
     return {"session": session, "voices": sorted(rt.voices), "feed": len(rt.feed.entries) if rt.feed else 0}
 
@@ -765,6 +783,87 @@ async def briefing(session: str = DEFAULT):
              "until": round(turns[-1]["t_end"], 1), "seconds": round(time.perf_counter() - started, 1), **out.model_dump()}
     rt.publish(event)
     return event
+
+
+@api.post("/live/mic")
+async def create_mic_debate(request: Request):
+    """Set up our own debate: motion, two sides, participants with a short voice sample each."""
+    from datetime import datetime, timezone
+    body = await request.json()
+    people = [p for p in body.get("participants", []) if p.get("name", "").strip()]
+    if not people:
+        return JSONResponse({"error": "Add at least one participant."}, status_code=400)
+    now = datetime.now(timezone.utc)
+    labels = (body.get("for_label") or "For").strip(), (body.get("against_label") or "Against").strip()
+    question = (body.get("question") or "").strip() or None
+    sid = f"{now:%Y-%m-%d}-debate-{now:%H%M%S}"
+    folder = ROOT / "_local/voices" / sid
+    folder.mkdir(parents=True, exist_ok=True)
+    participants = []
+    for p in people:
+        name = p["name"].strip()
+        side = p.get("side") if p.get("side") in ("for", "against", "neutral") else "neutral"
+        participants.append({"name": name, "side": side})
+        if p.get("wav"):
+            (folder / f"{key(name)}.wav").write_bytes(base64.b64decode(p["wav"]))
+    who = "; ".join(f"{p['name']} argues {labels[0] if p['side'] == 'for' else labels[1] if p['side'] == 'against' else 'neither side (moderator)'}"
+                    for p in participants)
+    cfg = SessionConfig(
+        id=sid, title=(body.get("title") or question or "Live debate").strip()[:80], house="Live debate",
+        date=now.date().isoformat(), clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video="",
+        parliamentlive_event=None, chair="", government_parties=(labels[0],),
+        briefing=f"A live debate recorded on {now:%d %B %Y}. Motion: {question or 'not set'}. Participants: {who}. "
+                 "Facts should be checked against UK official sources as of today.",
+        question=question, stance_labels=labels, mic=True, participants=tuple(participants), imported=True)
+    cfg.save()
+    return {"session": sid, "voices": sum(1 for p in people if p.get("wav"))}
+
+
+# -- camera (mic debates only): where each speaker sits, zoom and profile photo (see camera.py) --------
+FACES_DIR = ROOT / "_local/faces"
+FACES_DIR.mkdir(parents=True, exist_ok=True)
+
+
+async def is_mic_debate(session: str) -> bool:
+    """The camera never touches recorded Parliament sittings: only debates from our own microphone."""
+    return known(session) and (await runtime(session)).cfg.mic
+
+
+@api.post("/live/camera/locate")
+async def camera_locate(request: Request):
+    """Frames of the webcam while a participant speaks -> their seat in the shot (Mistral vision)."""
+    from . import camera
+    body = await request.json()
+    if not await is_mic_debate(body.get("session", "")):
+        return JSONResponse({"error": "the camera is only for our own live debates"}, status_code=400)
+    frames = [f for f in body.get("frames", []) if isinstance(f, str)][:4]
+    if not frames:
+        return JSONResponse({"error": "no frames"}, status_code=400)
+    others = {str(k): [float(v[0]), float(v[1])] for k, v in (body.get("others") or {}).items() if len(v) >= 2}
+    try:
+        found = await camera.locate(frames, who=body.get("name"), others=others)
+    except Exception as error:
+        log.warning("camera locate failed: %s", error)
+        return JSONResponse({"error": f"{type(error).__name__}: {error}"}, status_code=502)
+    log.info("camera: %s -> %s (%.1f s)", body.get("name"), found["seat"], found["seconds"])
+    return found
+
+
+@api.post("/live/camera/photo")
+async def camera_photo(request: Request):
+    """Crop of a participant's face from the webcam -> the photo on their speaker card."""
+    body = await request.json()
+    session, speaker, jpeg = body.get("session", ""), key(body.get("speaker", "")), body.get("jpeg", "")
+    if not await is_mic_debate(session) or not speaker or not jpeg.startswith("data:image/jpeg;base64,"):
+        return JSONResponse({"error": "bad photo"}, status_code=400)
+    sid = "".join(c for c in session if c.isalnum() or c == "-")
+    folder = FACES_DIR / sid
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{speaker}.jpg").write_bytes(base64.b64decode(jpeg.split(",", 1)[1]))
+    rt = await runtime(session)
+    photo = f"/faces/{sid}/{speaker}.jpg?v={int(time.time())}"
+    rt.publish({"type": "speaker", "id": speaker, "photo": photo, "photo_source": "camera"})
+    return {"photo": photo}
 
 
 @api.get("/live/chapters")
@@ -860,6 +959,7 @@ async def audio(ws: WebSocket):
 
 
 api.mount("/media", StaticFiles(directory=VIDEO_DIR, check_dir=False), name="media")
+api.mount("/faces", StaticFiles(directory=FACES_DIR), name="faces")
 api.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
 
 

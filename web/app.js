@@ -341,7 +341,7 @@
     const pos = S.positions.get(h.key);
     const st = pos && stance(pos.position);
     const years = p?.mp_since ? `MP since ${p.mp_since.slice(0, 4)}` : "";
-    const meta = [shortParty(p) || (p?.party !== "Speaker" ? p?.party : ""), p?.constituency, years].filter(Boolean).join(" · ");
+    const meta = CFG?.mic ? "Recognised by voice" : [shortParty(p) || (p?.party !== "Speaker" ? p?.party : ""), p?.constituency, years].filter(Boolean).join(" · ");
     const rows = [];
     const e = p?.election;
     if (e && !chair) rows.push(["Seat", `${esc(e.result || "")}${e.title ? `, ${esc(e.title.replace(" General Election", ""))}` : ""}. Majority ${Number(e.majority).toLocaleString("en-GB")}${e.majority_pct ? ` (${e.majority_pct}%)` : ""}${e.majority_pct && e.majority_pct < 10 ? ' <span class="tag">marginal</span>' : ""}`]);
@@ -702,6 +702,12 @@
     if (c.words.length > 40) c.words.splice(0, c.words.length - 40);
     $("strip-words").innerHTML = `<bdi>${esc(c.words.join(" "))}</bdi>`;
     renderLiveRow();
+    if (CFG?.mic && ev.speaker_key !== "unknown" && S.holder?.key !== ev.speaker_key) {
+      S.holder = { key: ev.speaker_key, name: ev.speaker, kind: "member", t: ev.t };
+      renderHolder();
+    }
+    if (CFG?.mic) document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === ev.speaker_key));
+    if (CFG?.mic) camSpeaking(ev.speaker_key, ev.speaker);
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
     if (!$("view-transcript").hidden) refreshViews();
@@ -954,6 +960,7 @@
   video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
 
   async function togglePlay() {
+    if (CFG?.mic) { $("mic-btn").click(); return; }
     if (!wantLive) {
       wantLive = true;
       $("bigplay").hidden = true;
@@ -980,6 +987,12 @@
   }
   function setMode(mode, word) { $("mode").dataset.mode = mode; $("mode-word").textContent = word; }
   function updateMode() {
+    if (CFG?.mic) {
+      if (connecting) setMode("connecting", "Connecting");
+      else if (capturing) setMode("live", "Live from the microphone");
+      else setMode("idle", S.turns.size ? "Paused" : "Ready");
+      return;
+    }
     if (connecting) setMode("connecting", "Connecting");
     else if (capturing) setMode("live", "Live analysis");
     else if (!video.paused && wantLive) setMode("replay", observer ? "Watching" : "Replaying analysed part");
@@ -1558,6 +1571,223 @@
     closeDrawer();
   };
 
+
+  // ------------------------------------------------------------------ our own debate, from the microphone
+  const people = $("m-people");
+  function addPerson(name = "", side = "for") {
+    const li = document.createElement("li");
+    li.innerHTML = `<input placeholder="Name" value="${esc(name)}" aria-label="Name">
+      <select aria-label="Side"><option value="for">${esc($("m-for").value || "For")}</option><option value="against">${esc($("m-against").value || "Against")}</option><option value="neutral">Moderator</option></select>
+      <button type="button" class="voice">Record voice</button><button type="button" class="x" aria-label="Remove">×</button>`;
+    li.querySelector("select").value = side;
+    li.querySelector(".x").onclick = () => li.remove();
+    li.querySelector(".voice").onclick = async (ev) => {
+      const b = ev.currentTarget;
+      b.classList.add("rec"); b.textContent = "Speak now… 6";
+      try {
+        li.dataset.wav = await recordSample(6, (left) => { b.textContent = `Speak now… ${left}`; });
+        b.classList.remove("rec"); b.classList.add("done"); b.textContent = "Voice recorded";
+      } catch (err) { b.classList.remove("rec"); b.textContent = "Microphone blocked"; }
+    };
+    people.append(li);
+  }
+  $("m-add").onclick = () => addPerson("", people.children.length % 2 ? "against" : "for");
+  addPerson("", "for"); addPerson("", "against");
+  $("m-create").onclick = async () => {
+    const participants = [...people.children].map((li) => ({ name: li.querySelector("input").value, side: li.querySelector("select").value, wav: li.dataset.wav || null }));
+    $("m-status").textContent = "Creating the debate…";
+    const res = await fetch("/live/mic", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: $("m-question").value, for_label: $("m-for").value, against_label: $("m-against").value, participants }) });
+    const data = await res.json();
+    if (!res.ok) { $("m-status").textContent = data.error || "Could not create it."; return; }
+    location.search = `?session=${encodeURIComponent(data.session)}`;
+  };
+
+  async function micGraph() {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const ac = new AudioContext();                      // the device's own rate; the worklet makes it 16 kHz
+    await ac.audioWorklet.addModule("mic-pcm.js");
+    const src = ac.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ac, "mic-pcm", { channelCount: 1, channelCountMode: "explicit" });
+    const mute = ac.createGain(); mute.gain.value = 0;
+    const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+    src.connect(node); src.connect(analyser); node.connect(mute); mute.connect(ac.destination);
+    return { stream, ac, node, analyser };
+  }
+  async function recordSample(seconds, onTick) {
+    const g = await micGraph();
+    const parts = [];
+    g.node.port.onmessage = (e) => parts.push(new Int16Array(e.data));
+    for (let left = seconds; left > 0; left--) { onTick(left); await new Promise((r) => setTimeout(r, 1000)); }
+    g.stream.getTracks().forEach((t) => t.stop()); await g.ac.close();
+    const n = parts.reduce((a, p) => a + p.length, 0), pcm = new Int16Array(n);
+    let o = 0; for (const p of parts) { pcm.set(p, o); o += p.length; }
+    const buf = new ArrayBuffer(44 + pcm.byteLength), v = new DataView(buf);
+    const w = (off, str) => [...str].forEach((c, i) => v.setUint8(off + i, c.charCodeAt(0)));
+    w(0, "RIFF"); v.setUint32(4, 36 + pcm.byteLength, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, pcm.byteLength, true); new Int16Array(buf, 44).set(pcm);
+    let bin = ""; const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+
+  let mic = null, micBase = 0, micSince = 0;
+  const micElapsed = () => micBase + (capturing && micSince ? (performance.now() - micSince) / 1000 : 0);
+  function drawWave() {
+    const cv = $("mic-wave"), g = cv.getContext("2d"), w = cv.width, h = cv.height;
+    g.clearRect(0, 0, w, h);
+    if (mic && capturing) {
+      const data = new Uint8Array(mic.analyser.fftSize);
+      mic.analyser.getByteTimeDomainData(data);
+      g.strokeStyle = "#ff6b5e"; g.lineWidth = 3; g.beginPath();
+      data.forEach((v2, i) => { const x = (i / data.length) * w, y = (v2 / 255) * h; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.stroke();
+    } else {
+      g.strokeStyle = "#3a434a"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    }
+    const t = micElapsed();
+    $("mic-time").textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+    $("clock").textContent = ukTime(t);
+    requestAnimationFrame(drawWave);
+  }
+  async function micStart() {
+    $("mic-btn").disabled = true; $("mic-note").textContent = "";
+    try { mic = await micGraph(); } catch { $("mic-note").textContent = "The browser did not allow the microphone. Allow it and try again."; $("mic-btn").disabled = false; return; }
+    connecting = true; updateMode();
+    const sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/audio`);
+    ws = sock; sock.binaryType = "arraybuffer";
+    sock.onopen = () => sock.send(JSON.stringify({ session: SESSION, offset: micBase }));
+    sock.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.type === "ready" && ws === sock) {
+        connecting = false; capturing = true; micSince = performance.now();
+        mic.node.port.onmessage = (e) => { if (capturing && sock.readyState === 1) sock.send(e.data); };
+        $("mic").classList.add("on"); $("mic-state").textContent = "Live";
+        $("mic-btn").textContent = "Pause"; $("mic-btn").disabled = false; $("mic-brief").hidden = false;
+        updateMode();
+      } else if (msg.type === "error") $("mic-note").textContent = msg.message;
+    };
+    sock.onclose = () => { if (ws === sock) { ws = null; if (capturing) micStop(); connecting = false; updateMode(); } };
+  }
+  function micStop() {
+    micBase = micElapsed(); capturing = false; micSince = 0;
+    if (ws?.readyState === 1) ws.send("finish");
+    ws = null;
+    if (mic) { mic.stream.getTracks().forEach((t) => t.stop()); mic.ac.close(); mic = null; }
+    $("mic").classList.remove("on"); $("mic-state").textContent = "Paused";
+    $("mic-btn").textContent = "Resume"; $("mic-btn").disabled = false;
+    liveRow.hidden = true;
+    updateMode();
+  }
+  $("mic-btn").onclick = () => (capturing ? micStop() : micStart());
+  $("mic-brief").onclick = () => { if (capturing) micStop(); setTimeout(() => writeBriefing(true), 3500); showView("briefing"); };
+  function setupMic() {
+    $("mic").hidden = false;
+    document.querySelector(".screen").hidden = true;
+    $("player").hidden = true;
+    $("mic-people").innerHTML = (CFG.participants || []).map((p) => {
+      const c = p.side === "for" ? "#2160a8" : p.side === "against" ? "#c0531c" : "#646d76";
+      return `<span data-key="${esc(keyOf(p.name))}" style="--c:${c}"><i></i>${esc(p.name)}</span>`;
+    }).join("");
+    micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
+    if (micBase > 0) { $("mic-btn").textContent = "Resume the debate"; $("mic-brief").hidden = false; }
+    $("cam").hidden = false;
+    requestAnimationFrame(drawWave);
+  }
+
+  // ------------------------------------------------------------------ camera: zoom on whoever is speaking
+  // Voxtral says who is speaking (caption.speaker_key). The first time someone speaks, three frames go to
+  // /live/camera/locate, where a Mistral vision model finds the centre of their face: that is their seat.
+  // From then on the zoom is instant (a CSS transform); seats are looked up again after a while, and the
+  // crop of the face becomes their photo.
+  const CAM = { on: false, seats: new Map(), busy: new Set(), photos: new Set(), tries: new Map(), current: null, idle: null };
+  const SEAT_TTL = 60000, FACES_IN_SHOT = 4.2;
+  const camVideo = $("cam-video");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function camStart() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      camVideo.srcObject = stream;
+      await camVideo.play();
+      if (camVideo.videoWidth) $("cam").style.aspectRatio = `${camVideo.videoWidth} / ${camVideo.videoHeight}`;
+      CAM.on = true; $("cam").classList.add("live");
+      if (S.caption.key && Date.now() - S.caption.at < 4000) camSpeaking(S.caption.key, S.caption.name);
+    } catch { $("cam-on").textContent = "Camera blocked: allow it and click again"; }
+  }
+  $("cam-on").onclick = camStart;
+  function grab(width = 1024) {
+    const c = document.createElement("canvas");
+    c.width = width; c.height = Math.round(width * camVideo.videoHeight / camVideo.videoWidth);
+    c.getContext("2d").drawImage(camVideo, 0, 0, c.width, c.height);
+    return c;
+  }
+  function camLabel(name, k, finding = false) {
+    const el = $("cam-label");
+    if (!name) { el.hidden = true; return; }
+    const side = (CFG.participants || []).find((p) => keyOf(p.name) === k)?.side;
+    el.style.setProperty("--c", side === "for" ? "#2160a8" : side === "against" ? "#c0531c" : "#646d76");
+    el.textContent = finding ? `Finding ${name}…` : name;
+    el.classList.toggle("finding", finding); el.hidden = false;
+  }
+  function camWide() { camVideo.style.transform = ""; }
+  function camZoom(seat) {
+    // head and shoulders: the shot is FACES_IN_SHOT faces tall, the face a bit above the centre
+    const s = Math.min(3.2, Math.max(1.3, 1 / (FACES_IN_SHOT * seat.h)));
+    const clamp = (v) => Math.min(0, Math.max(1 - s, v));
+    const a = clamp(0.5 - s * seat.x), b = clamp(0.42 - s * seat.y);
+    camVideo.style.transform = `translate(${a * 100}%, ${b * 100}%) scale(${s})`;
+  }
+  function camSpeaking(k, name) {
+    if (!CAM.on || !k || k === "unknown") return;
+    clearTimeout(CAM.idle);
+    CAM.idle = setTimeout(() => { CAM.current = null; camWide(); camLabel(null); }, 6000);   // silence: wide shot
+    if (CAM.current === k) return;
+    CAM.current = k;
+    const seat = CAM.seats.get(k);
+    if (seat) { camZoom(seat); camLabel(name, k); }
+    else { camWide(); camLabel(name, k, true); }
+    if (!seat || Date.now() - seat.at > SEAT_TTL) camLocate(k, name);
+  }
+  async function camLocate(k, name) {
+    if (CAM.busy.has(k)) return;
+    CAM.busy.add(k);
+    try {
+      const frames = [];
+      let last = null;
+      for (let i = 0; i < 3; i++) {
+        if (i) await sleep(400);
+        if (CAM.current !== k) return;              // they stopped talking: these frames would mislead
+        last = grab(); frames.push(last.toDataURL("image/jpeg", 0.8));
+      }
+      const others = {};
+      for (const [ok, s] of CAM.seats) if (ok !== k) others[s.name] = [s.x, s.y];
+      const res = await fetch("/live/camera/locate", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session: SESSION, speaker: k, name, frames, others }) });
+      const r = await res.json();
+      if (!res.ok || !r.seat) { if (CAM.current === k) camLabel(name, k); return; }
+      const seat = { ...r.seat, name, at: Date.now() };
+      CAM.seats.set(k, seat);
+      if (CAM.current === k) { camZoom(seat); camLabel(name, k); }
+      const hasPhoto = CAM.photos.has(k) || S.speakers.get(k)?.photo_source === "camera";
+      const tries = (CAM.tries.get(k) || 0) + 1; CAM.tries.set(k, tries);
+      if (!hasPhoto && (r.photo_quality >= 0.4 || tries >= 3)) camPhoto(k, last, seat);
+      else if (!hasPhoto) seat.at = 0;               // poor photo: look again next time they speak
+    } catch { /* the zoom is a nicety: never break the debate */ }
+    finally { CAM.busy.delete(k); }
+  }
+  async function camPhoto(k, frame, seat) {
+    const side = Math.min(frame.width, frame.height, seat.h * frame.height * 2.1);
+    const sx = Math.min(frame.width - side, Math.max(0, seat.x * frame.width - side / 2));
+    const sy = Math.min(frame.height - side, Math.max(0, seat.y * frame.height - side * 0.55));
+    const c = document.createElement("canvas"); c.width = c.height = 320;
+    c.getContext("2d").drawImage(frame, sx, sy, side, side, 0, 0, 320, 320);
+    const res = await fetch("/live/camera/photo", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: SESSION, speaker: k, jpeg: c.toDataURL("image/jpeg", 0.85) }) });
+    if (res.ok) CAM.photos.add(k);
+  }
+  window.despatchCam = { speaking: camSpeaking, seats: CAM.seats };   // for debugging from the console
+
   // ------------------------------------------------------------------ boot
   async function boot() {
     const res = await (await fetch("/live/sessions")).json();
@@ -1568,6 +1798,23 @@
     $("s-title").textContent = CFG.title;
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     document.title = `Marx · ${CFG.title}`;
+    if (params.has("fresh")) {
+      await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
+      params.delete("fresh");
+      history.replaceState(null, "", `${location.pathname}?${params}`);
+    }
+    if (CFG.mic) {
+      $("holder").innerHTML = '<p class="empty">Whoever is speaking appears here, recognised by their voice.</p>';
+      $("s-sub").textContent = `Live debate, ${new Date(CFG.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+      $("s-business").textContent = CFG.question || "";
+      renderQuestion();
+      await hydrate();
+      setupMic();
+      listen();
+      fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
+      updateMode();
+      return;
+    }
     if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
     if (!CFG.uk_commons) {
       document.querySelector(".benches").children[0].textContent = "PSOE";
@@ -1581,11 +1828,6 @@
     video.addEventListener("loadedmetadata", () => { video.currentTime = start; drawPlayhead(); updateMode(); }, { once: true });
     if (observer) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
     renderQuestion();
-    if (params.has("fresh")) {
-      await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
-      params.delete("fresh");
-      history.replaceState(null, "", `${location.pathname}?${params}`);
-    }
     await hydrate();
     $("tour-start").disabled = false;
     quoteAvailability();

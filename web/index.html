@@ -39,6 +39,20 @@
       <p class="screen-note" id="screen-note" hidden></p>
     </div>
 
+    <div class="cam" id="cam" hidden>
+      <video id="cam-video" muted playsinline autoplay></video>
+      <span class="cam-label" id="cam-label" hidden></span>
+      <button type="button" class="cam-on" id="cam-on">Turn on the camera</button>
+    </div>
+
+    <div class="mic" id="mic" hidden>
+      <div class="mic-top"><span class="mic-dot" id="mic-dot"></span><b id="mic-state">Microphone off</b><time id="mic-time">0:00</time></div>
+      <canvas id="mic-wave" width="792" height="150" aria-hidden="true"></canvas>
+      <div class="mic-people" id="mic-people"></div>
+      <div class="mic-actions"><button type="button" class="primary" id="mic-btn">Start the debate</button><button type="button" id="mic-brief" hidden>End and write the briefing</button></div>
+      <p class="hint" id="mic-note"></p>
+    </div>
+
     <div class="player" id="player">
       <button class="pbtn" id="p-play" type="button" aria-label="Play">
         <svg viewBox="0 0 16 16" class="i-play" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
@@ -174,6 +188,18 @@
       <p class="hint" id="find-status"></p>
       <ul class="events" id="events"></ul>
       <div class="agenda" id="agenda" hidden></div>
+    </section>
+    <section class="setup">
+      <h3>Run your own debate, live from the microphone</h3>
+      <label class="field">Motion or question <input id="m-question" placeholder="Should the UK rejoin the EU single market?"></label>
+      <div class="field-row">
+        <label class="field">Side for <input id="m-for" value="For"></label>
+        <label class="field">Side against <input id="m-against" value="Against"></label>
+      </div>
+      <p class="hint">Each person says one or two sentences while their voice is recorded (6 seconds), so the system knows who is speaking.</p>
+      <ul class="people" id="m-people"></ul>
+      <div class="finder"><button type="button" id="m-add">Add a participant</button><button type="button" class="primary" id="m-create">Create the debate</button></div>
+      <p class="hint" id="m-status"></p>
     </section>
     <section class="danger">
       <button type="button" id="reset-btn">Start this sitting from scratch</button>

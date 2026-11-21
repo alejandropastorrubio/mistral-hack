@@ -49,6 +49,8 @@ class SessionConfig:
     portraits: dict[str, str] = field(default_factory=dict)
     participant_parties: dict[str, str] = field(default_factory=dict)
     imported: bool = False
+    mic: bool = False              # our own debate, from the microphone: voices enrolled at the start
+    participants: tuple = ()       # ({"name", "side": for|against|neutral}, ...) for mic debates
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
@@ -56,8 +58,17 @@ class SessionConfig:
                 "chair": self.chair, "government_parties": list(self.government_parties),
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "uk_commons": self.uk_commons, "start_at": self.start_at, "imported": self.imported,
-                "available": (VIDEO_DIR / self.video).exists(),
+                "available": self.mic or (VIDEO_DIR / self.video).exists(),
+                "mic": self.mic, "participants": [dict(p) for p in self.participants],
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
+
+    def participant(self, name: str) -> dict | None:
+        from .feeds import key
+        return next((p for p in self.participants if key(p["name"]) == key(name)), None)
+
+    @property
+    def voice_dir(self) -> Path:
+        return ROOT / "_local/voices" / self.id
 
     @property
     def video_path(self) -> Path:
@@ -197,6 +208,7 @@ def load_imported() -> dict[str, SessionConfig]:
             for name in ("government_parties", "stance_labels", "vote_keywords", "context_bias"):
                 raw[name] = tuple(raw.get(name) or ())
             raw["topics"] = tuple(tuple(t) for t in raw.get("topics") or ())
+            raw["participants"] = tuple(raw.get("participants") or ())
             out[raw["id"]] = SessionConfig(**raw)
         except (ValueError, TypeError, KeyError):
             continue

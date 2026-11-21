@@ -92,6 +92,9 @@ class TurnBuilder:
         self.pending: list[tuple[Identity, Segment]] = []
         self.last_key: str | None = None
         self.chair_run = 0               # consecutive words heard in the Speaker's voice
+        self.voice_map: dict[str, str] = {}   # mic debates: Voxtral's anonymous voice label -> participant
+        self.heard: dict[str, float] = {}     # participant key -> last time heard
+        self.last_seg_t = float("-inf")
 
     # -- identity ----------------------------------------------------------------
     def voice_identity(self, voice_key: str) -> Identity:
@@ -110,7 +113,7 @@ class TurnBuilder:
     def chair(self) -> Identity:
         return Identity(name="Mr Speaker", kind="chair", source="annunciator")
 
-    def resolve(self, seg: Segment, now: float) -> Identity:
+    def resolve(self, seg: Segment, now: float, commit: bool = True) -> Identity:
         for start, end, name in self.speaker_cues:
             if start <= seg.t < end:
                 moderator = name == self.moderator
@@ -138,11 +141,32 @@ class TurnBuilder:
             return self.voice_identity(vk)
         if official:
             return Identity.from_entry(official)
+        if not self.feed and self.voices and seg.voice:
+            return self.debate_identity(seg, commit)
         return Identity(name="Unidentified member", kind="unknown", source="none")
+
+    def debate_identity(self, seg: Segment, commit: bool = True) -> Identity:
+        """Our own debate (no official log): an unknown voice label is a participant whose enrolled
+        sample did not match. Straight after someone's words (no pause) it is that same person, relabelled
+        by Voxtral; after a pause it is the participant heard least recently. The pairing then sticks."""
+        if seg.voice not in self.voice_map:
+            current = self.active.who.key if self.active and self.active.who.kind != "unknown" else self.last_key
+            if current in self.voices and seg.t - self.last_seg_t < 1.5:
+                choice = current
+            else:
+                options = [k for k in self.voices if k != current and k != "speaker"] or [current]
+                options.sort(key=lambda k: self.heard.get(k, -1))
+                choice = options[0]
+            if choice is None:
+                return Identity(name="Unidentified member", kind="unknown", source="none")
+            if not commit:
+                return self.voice_identity(choice)
+            self.voice_map[seg.voice] = choice
+        return self.voice_identity(self.voice_map[seg.voice])
 
     def guess(self, voice: str | None, t: float) -> Identity:
         """Immediate best guess for captions (before SETTLE)."""
-        return self.resolve(Segment(t, voice, "", self.chair_run), t)
+        return self.resolve(Segment(t, voice, "", self.chair_run), t, commit=False)
 
     # -- assembly ----------------------------------------------------------------
     def add(self, voice: str | None, text: str, t: float):
@@ -171,6 +195,9 @@ class TurnBuilder:
 
     async def _place(self, seg: Segment, now: float):
         who = self.resolve(seg, now)
+        if who.kind != "unknown":
+            self.heard[who.key] = seg.t
+        self.last_seg_t = seg.t
         if self.active is None:
             await self._open(who, seg.t)
             self.active.add(seg)
