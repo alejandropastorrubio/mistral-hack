@@ -1,15 +1,14 @@
 """Hub adapter (README §2): `GET /stream?types=claim,claim.retract` (or `turn,chunk`) in, `POST /events` out.
 
-Status: written against the README's description of the hub. Block 4's hub was not
-on `main` when this was written, so the real SSE framing, envelope and `GET /state`
-shape have NOT been inspected. The parser accepts standard SSE (`event:`/`data:`/`id:`
-lines, blank-line separated) whose data is either the event object itself or an
-envelope with the event under `"data"`. Check this against the real hub before relying on it.
+Checked against the real hub (`src/despatch/hub`, PR #6): SSE frames are
+`id: <seq>` / `event: <type>` / `data: <event JSON>`, plus `: connected <seq>` and
+`: ping` comments; `GET /state` returns `{"seq", "sessions": {sid: {"turns", "claims",
+"checks", "graph": {"nodes", "edges"}}}}`.
 
-Delivery limits: there is no shared resume cursor, so events published while this
-worker is disconnected are missed unless `GET /state` returns them on reconnect.
-Hydration rebuilds from the claims in `/state` (re-running refinement) and seeds the
-hub's current graph, so stale nodes are removed rather than duplicated.
+No gaps: on start the worker reads `/state` (claims to rebuild from, the hub's current
+graph to diff against, and `seq`), then streams with `since=<seq>`. Every frame's `id`
+advances the cursor, so a reconnect resumes exactly where it stopped. Hydration seeds
+the hub's graph, so a restarted worker emits only real differences, never duplicates.
 """
 from __future__ import annotations
 
@@ -116,19 +115,32 @@ async def run_hub(engine_factory: Callable[[Callable[[dict], None]], LiveGraph],
 
         pub = asyncio.create_task(publisher())
         try:
-            await _hydrate(engine, client, log, input_types)
+            cursor = await _hydrate(engine, client, log, input_types)
             backoff = 1.0
             while not stop.is_set():
+                params = {"types": ",".join(input_types)}
+                if cursor is not None:
+                    params["since"] = str(cursor)
                 try:
-                    async with client.stream("GET", "/stream", params={"types": ",".join(input_types)}) as r:
+                    async with client.stream("GET", "/stream", params=params) as r:
                         r.raise_for_status()
-                        log(f"connected to {base_url}/stream")
+                        log(f"connected to {base_url}/stream (since {cursor})")
                         backoff = 1.0
                         parser = SSEParser()
                         async for line in r.aiter_lines():
                             if stop.is_set():
                                 break
+                            if cursor is None and line.startswith(": connected"):
+                                try:
+                                    cursor = int(line.split()[-1])
+                                except ValueError:
+                                    pass
                             msg = parser.feed(line)
+                            if msg and msg.get("id"):
+                                try:
+                                    cursor = int(msg["id"])
+                                except ValueError:
+                                    pass
                             event = unwrap(msg["data"]) if msg else None
                             if not event or event.get("type") not in input_types:
                                 continue  # never consume our own graph.patch output
@@ -155,14 +167,15 @@ async def run_hub(engine_factory: Callable[[Callable[[dict], None]], LiveGraph],
             await asyncio.gather(pub, return_exceptions=True)
 
 
-async def _hydrate(engine: LiveGraph, client: httpx.AsyncClient, log, input_types) -> None:
+async def _hydrate(engine: LiveGraph, client: httpx.AsyncClient, log, input_types) -> int | None:
+    """Rebuild from `/state`; returns the hub's `seq` to stream from (None if unknown)."""
     try:
         r = await client.get("/state")
         r.raise_for_status()
         state = r.json()
     except (httpx.HTTPError, ValueError) as exc:
         log(f"GET /state unavailable ({exc}); starting empty")
-        return
+        return None
     claims, graphs = _events_and_graphs(state, input_types)
     for session, g in graphs.items():
         n = engine.seed_emitted(session, g["nodes"], g["edges"])
@@ -173,3 +186,5 @@ async def _hydrate(engine: LiveGraph, client: httpx.AsyncClient, log, input_type
         except (ValueError, ValidationError) as exc:
             log(f"skipping invalid event from /state: {exc}")
     log(f"hydrated {len(claims)} input events from /state")
+    seq = state.get("seq") if isinstance(state, dict) else None
+    return seq if isinstance(seq, int) else None
