@@ -113,15 +113,6 @@ Consultor ─────► Vibe CLI + skill `pmqs-debrief` + `despatch-mcp`
 
 El reparto y el orden de trabajo actualizados están en el [README](README.md).
 
-### Reparto (equipo de 3 a 5)
-
-- **A · Audio:** ingesta, Voxtral Realtime con diarización y referencias, y emisión de eventos JSON.
-- **B · Agentes:** orquestador y subagentes (Le Chonk), prompts, structured output, guardrails y MCP del Parlamento.
-- **C · Front:** dashboard "War room" y pantalla de debrief.
-- **D · Voz + pitch:** simulacro con el Voice Agents SDK, guion, vídeo y diapositivas.
-- **E · Workflows + Vibe:** workflows por intervención y debrief, schedule, skill de Vibe y `despatch-mcp`.
-  - Con 3 personas: A+E, B y C+D.
-
 ## 8. Riesgos y plan B
 
 | Riesgo | Plan B |
