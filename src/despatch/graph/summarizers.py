@@ -128,6 +128,8 @@ Subtopics
   paraphrase of an existing one.
 - Only for a genuinely different issue, leave subtopic_id empty and propose a
   neutral new_subtopic_label.
+- Always return exactly one of the two (also for the first statement of a topic,
+  when there are no existing subtopics): never leave both empty.
 
 Importance of new_statement (a filter on content TYPE, never on who is speaking,
 their party, or whether you agree)
@@ -169,8 +171,10 @@ class _BulletOut(BaseModel):
 
 
 class _PlaceOut(BaseModel):
-    subtopic_id: str | None = None
-    new_subtopic_label: str | None = None
+    # Required (nullable) on purpose: with optional fields the model left both out of its
+    # JSON and every statement fell back to "General discussion" (real-API run, 21 Nov).
+    subtopic_id: str | None
+    new_subtopic_label: str | None
     bullets: list[_BulletOut]
     importance: int | None = None
     reason: str | None = None

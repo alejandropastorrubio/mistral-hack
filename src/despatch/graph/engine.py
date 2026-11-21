@@ -804,8 +804,10 @@ class LiveGraph:
                 by_sub.setdefault(cp.sub_key, []).append(Statement.of(c))
         req = PlaceRequest(
             topic=claim.topic,
+            # The holding groups are not subtopics: offering them made the model file
+            # everything under "General discussion" (first real-API run, 21 Nov).
             existing_subtopics=[{"id": k, "label": s.sub_label(claim.topic_id, k)}
-                                for k in sorted(used)],
+                                for k in sorted(used) if k not in (GENERAL, OTHER)],
             speaker=speaker.label, party=speaker.party,
             statements_by_subtopic=by_sub, new_statement=Statement.of(claim))
 
