@@ -36,8 +36,8 @@ Tema: WELFARE ──┴─ ...
 
 ```
  audio ─► [1] TRANSCRIPCIÓN ──turn──► [2] ANÁLISIS ──claim──┬──► [3] GRAFO ──graph.patch──────────────┐
-          (Alonso)                    (Alejandro P.)        │    (Bernardo)  ▲                         ▼
-                                                            └──► [4] FACT-CHECK ──check──┘     [4] DASHBOARD
+          (Alonso)                    (Alejandro P.)        │    (Bernardo)                            ▼
+                                                            └──► [4] FACT-CHECK ──check──────► [4] DASHBOARD
                                                                  (Alex T.)                     (Alex T.)
                            todo pasa por el HUB de eventos; el dashboard escucha turn, claim, check y graph.patch
 ```
@@ -124,7 +124,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 - `topic_id` es un *slug* estable (`welfare`, `housing`, `nhs`…). El bloque [2] lo normaliza contra la lista de temas de la sesión.
 - `checkable` indica si hay algo verificable (cifra, hecho, votación). Si es `false`, el bloque 4 no lo contrasta.
 - `quote` es literal del turno, para que el dashboard pueda resaltarlo. Puede venir vacío (`""`) en casos raros.
-- `member_id` y `party` pueden ser `null` si el orador no está identificado. **Bloque 3:** en ese caso usad `speaker:<slug del nombre>` como id del nodo, porque `speaker:null` colisionaría.
+- `member_id` y `party` pueden ser `null` si el orador no está identificado. El bloque 3 usa entonces `speaker:unknown-turn-<turn_id>`, uno por intervención, porque un `Unknown (speaker_N)` no es la misma persona de un turno a otro. Si hay nombre pero no `member_id`, usa `speaker:name-<slug>`. Nunca usa `speaker:null`.
 - `responds_to_turn` es el `id` de un **turno** (no de un claim), o `null` si la intervención abre una pregunta nueva.
 - **`context`** (nuevo): lista de notas para entender el claim, que puede estar vacía. Las añade el LLM cuando hay una ley, un informe, unas siglas, jerga, una persona citada por su cargo o un hecho pasado que no se entiende sin más.
   - `term`: el texto tal como aparece en el turno, para poder subrayarlo. Si no aparece literal en el turno, no se subraya.
@@ -143,7 +143,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 - **Bloque 3:** quita el claim de su tarjeta y borra lo que quede vacío (ya implementado). **Bloque 4:** olvidad su `check` y no lo mostréis.
 - `turn_id` es informativo; para retirar basta con `session` + `id`.
 
-### `check`: sale de [4] (fact-check), lo consumen [3] y [4] (dashboard)
+### `check`: sale de [4] (fact-check), lo consume [4] (dashboard)
 ```json
 {"type":"check","id":"k_0003","claim_id":"c_0003","session":"2026-11-18-pmqs",
  "status":"supported|contradicted|misleading|context|unverified",
@@ -153,20 +153,43 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 ```
 - **Regla de seguridad:** si `status` es `supported`, `contradicted` o `misleading`, tiene que llevar al menos una `source` con URL. Si no la tiene, se publica como `unverified`.
 - Un `check` posterior con el mismo `claim_id` reemplaza al anterior. Así se puede publicar primero `unverified` y luego el veredicto.
+- El bloque 3 lo acepta y lo guarda, pero **no cambia el mapa en directo**. El veredicto lo pinta el dashboard junto a su claim: las viñetas del mapa citan sus `source_claim_ids`.
 
 ### `graph.patch`: sale de [3], lo consume [4]
+Un mapa neutral en tres columnas: **tema → subtema → tarjeta de cada diputado**, con 1–4 viñetas que citan sus claims. Este es un patch real del bloque 3, recortado; el completo está en `fixtures/graph_live_example.jsonl`:
 ```json
-{"type":"graph.patch","session":"2026-11-18-pmqs","t_audio":545.0,
- "add_nodes":[{"id":"topic:welfare","kind":"topic","label":"Welfare"},
-              {"id":"speaker:4597","kind":"speaker","label":"Kemi Badenoch","party":"Conservative","photo":"https://members-api.parliament.uk/api/Members/4597/Thumbnail"},
-              {"id":"arg:c_0003","kind":"argument","label":"Welfare £180bn → £220bn","claim_id":"c_0003","check_status":"unverified"}],
- "add_edges":[{"source":"speaker:4597","target":"arg:c_0003","kind":"argues"},
-              {"source":"arg:c_0003","target":"topic:welfare","kind":"about"},
-              {"source":"arg:c_0003","target":"arg:c_0002","kind":"rebuts|supports|contradicts|responds_to"}],
+{"type":"graph.patch","session":"2026-11-18-pmqs","mode":"live","t_audio":502.4,
+ "add_nodes":[{"id":"subtopic:welfare/welfare-spending-cuts","kind":"subtopic","label":"Welfare spending cuts","topic_id":"welfare",
+               "subtopic_id":"welfare-spending-cuts","parent":"topic:welfare","depth":1,"grouping":"specific"},
+              {"id":"mp:welfare/welfare-spending-cuts/4597","kind":"mp","label":"Kemi Badenoch","speaker_id":"speaker:4597",
+               "member_id":4597,"party":"Conservative","photo":"https://members-api.parliament.uk/api/Members/4597/Thumbnail",
+               "topic_id":"welfare","subtopic_id":"welfare-spending-cuts","parent":"subtopic:welfare/welfare-spending-cuts","depth":2,
+               "bullets":[{"text":"Asked whether the Prime Minister will cut welfare spending in this Parliament.","source_claim_ids":["c_0001"]}],
+               "summary_source":"model","summary_status":"partial","source_claim_ids":["c_0001"],"turn_ids":["t_0008"]}],
+ "add_edges":[{"source":"mp:welfare/welfare-spending-cuts/4597","target":"subtopic:welfare/welfare-spending-cuts","kind":"spoke_on"},
+              {"source":"subtopic:welfare/welfare-spending-cuts","target":"topic:welfare","kind":"subtopic_of"}],
  "update_nodes":[], "remove_nodes":[]}
 ```
-- Los IDs son deterministas (`topic:<slug>`, `speaker:<member_id>`, `arg:<claim_id>`), así que aplicar el mismo patch dos veces no rompe nada.
-- Cuando llega un `check`, el bloque 3 publica un `update_nodes` con el `check_status` nuevo del argumento.
+- **Nodos.** `depth` dice la columna (0, 1 o 2); no uséis la dirección de la arista para eso.
+  - `topic`: `topic:<topic_id>`, con el mismo `topic_id` que el claim.
+  - `subtopic`: `subtopic:<topic_id>/<clave>`, con `parent` apuntando a su tema. "General discussion" (`grouping:"general"`) es la sala de espera de los claims que aún no tienen subtema.
+  - `mp`: `mp:<topic_id>/<subtema>/<orador>`, **la tarjeta de un diputado dentro de un subtema**. Si habla en varios subtemas tiene varias tarjetas, todas con el mismo `speaker_id`. Campos:
+    - `label`, `party` y `photo`;
+    - `bullets`: `[{text, source_claim_ids}]`;
+    - `summary_status`: `pending`, `partial` (menos de 3 viñetas) o `ready`;
+    - `summary_source`: `model` o `fallback`;
+    - `source_claim_ids`, `turn_ids`, `t_audio_first` y `t_audio_last`.
+- **Aristas:** solo `subtopic_of` (subtema → tema) y `spoke_on` (tarjeta → subtema). Indican pertenencia: no hay relaciones entre argumentos.
+- **Cómo se aplica** (referencia: `src/despatch/graph/reducer.py`):
+  - en orden de llegada, y dentro de cada patch: `remove_nodes`, `add_nodes`, `update_nodes` y `add_edges`;
+  - borrar un nodo borra sus aristas;
+  - cada `update_nodes` trae el nodo **completo**, viñetas incluidas;
+  - una arista ya existente o con un extremo que falta se ignora;
+  - aplicar el mismo patch dos veces no rompe nada.
+- **Un claim nuevo sale primero en "General discussion"** y, unos segundos después, el modelo lo coloca en su subtema. La tarjeta se mueve: como el `id` incluye el padre, se borra la vieja y se añade la nueva. Lo que se queda vacío se borra.
+- `t_audio` es la posición en el audio del contenido más reciente del patch. `mode:"live"` se puede ignorar.
+- **Al recargar,** el grafo completo está en `GET /state` → `graph` (`nodes` y `edges`), igual que si se aplicaran todos los patches.
+- **En directo no hay `check_status`** ni relaciones (`rebuts`, `supports`…). El contrato anterior las tenía; se queda como referencia en `fixtures/graph_example.json`.
 
 ### Fixtures disponibles (datos reales del 18/11)
 | Fichero | Contenido |
@@ -174,7 +197,9 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 | `fixtures/turns_pmqs_2026-11-18.jsonl` | **83 turnos reales** de las PMQs completas, transcritos con Voxtral Small 3 y diarizados. Burnham, Badenoch y el Speaker ya tienen nombre; el resto sale como `Unknown (speaker_N)`, y ponerles nombre es trabajo del bloque 1 |
 | `fixtures/claims_example.jsonl` | 4 claims de ejemplo del intercambio sobre welfare (t=400–560 s), con su `context` (dos de ellos con la lista vacía) |
 | `fixtures/checks_example.jsonl` | Sus 4 `check`, todos `unverified` (marcadores de posición para que el bloque 4 los sustituya por veredictos reales) |
-| `fixtures/graph_example.json` | El patch del grafo que corresponde a esos 4 claims |
+| `fixtures/graph_live_example.jsonl` | Los 8 `graph.patch` que emite el bloque 3 para esos 4 claims, en orden: aparecen en "General discussion" y luego pasan a su subtema |
+| `fixtures/graph_live_snapshot.json` | El grafo final tras esos patches (`nodes` y `edges`), con la misma forma que `GET /state` → `graph` |
+| `fixtures/graph_example.json` | **Contrato anterior, que ya no emite nadie:** nodos de argumento con relaciones y `check_status`. Se queda como referencia |
 
 ---
 
@@ -211,15 +236,17 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 
 ### Bloque 3 · Grafo de ideas → `graph.patch`
 - **Responsable:** **Bernardo** · **Rama:** `ws3-graph` · **Carpeta:** `src/despatch/graph/`
-- **Qué hace:** acumula los claims en un grafo de **tema → orador → argumento** y detecta las relaciones entre argumentos.
+- **Qué hace:** mantiene en directo un mapa neutral **tema → subtema → diputado**, con 1–4 viñetas por diputado y subtema que citan los `id` de sus claims. No clasifica posturas ni dibuja relaciones entre argumentos durante el debate: eso iría a un modo de análisis posterior, elegido explícitamente.
 - **Tareas:**
-  1. Estado del grafo en memoria (`networkx` o dicts) y emisión de `graph.patch` incrementales.
-  2. Nodos de tema, orador (foto y partido) y argumento. El `check_status` se actualiza al llegar cada evento `check` del bloque 4.
-  3. **Relaciones entre argumentos** (`responds_to`, `rebuts`, `supports`, `contradicts`) con un agente de Le Chonk que compara el claim nuevo con los del mismo tema.
-  4. **Resumen por orador y tema** ("Badenoch sobre welfare: 3 argumentos, 1 engañoso") que se puede pedir al hub.
-  5. *(Extra)* Agrupar argumentos casi idénticos con `mistral-embed` para que no se dupliquen nodos.
-- **Hecho cuando:** con `fixtures/claims_example.jsonl` de entrada, genera un patch equivalente a `fixtures/graph_example.json`.
-- **Mistral:** Le Chonk para las relaciones, `mistral-embed` para la deduplicación y **Workflows** para el estado de sesión duradero (es candidato a Workflow largo).
+  1. Estado del grafo en memoria y emisión de `graph.patch` incrementales. *(Hecho.)*
+  2. Colocar cada claim en un subtema y resumir con el modelo las viñetas de cada tarjeta, comprobando que citan sus claims y que son neutrales. *(Hecho.)*
+  3. Retirar los claims de cada `claim.retract` y borrar lo que quede vacío. *(Hecho.)*
+  4. *(Después del debate, aparte)* Relaciones entre argumentos (`responds_to`, `rebuts`, `supports`, `contradicts`) y resúmenes con veredicto.
+- **Hecho cuando:** con `fixtures/claims_example.jsonl` de entrada, genera patches como los de `fixtures/graph_live_example.jsonl` y `uv run python -m despatch.graph.selftest` pasa. Esos patches tienen:
+  - nodos `topic`, `subtopic` y `mp`;
+  - viñetas que citan los claims;
+  - aristas de pertenencia.
+- **Mistral:** `mistral-medium-latest` para colocar cada claim en su subtema y resumir las tarjetas. *(Modo posterior)* Le Chonk para las relaciones y `mistral-embed` para deduplicar.
 
 ### Bloque 4 · Fact-check + hub + dashboard → `check` y pantalla
 - **Responsable:** **Alex T.** · **Rama:** `ws4-dashboard` · **Carpetas:** `src/despatch/hub/`, `src/despatch/factcheck/` y `web/`
