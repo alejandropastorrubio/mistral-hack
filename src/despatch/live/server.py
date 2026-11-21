@@ -83,6 +83,12 @@ def ffmpeg() -> str:
 def voice_library(cfg: SessionConfig) -> dict[str, str]:
     """name -> base64 WAV, cut once from its recording and cached under _local/voices/."""
     out = {}
+    if cfg.mic:
+        for person in cfg.participants:
+            wav = cfg.voice_dir / f"{key(person['name'])}.wav"
+            if wav.exists():
+                out[person["name"]] = base64.b64encode(wav.read_bytes()).decode()
+        return out
     for name, (video, start, length) in cfg.voice_refs.items():
         folder = ROOT / "_local/voices" / Path(video).stem
         folder.mkdir(parents=True, exist_ok=True)
@@ -274,6 +280,9 @@ class Runtime:
         log.info("%s: %d speaker profiles ready", self.cfg.id, len(people))
 
     def side_of(self, who: Identity) -> str:
+        if self.cfg.mic:
+            side = (self.cfg.participant(who.name) or {}).get("side")
+            return {"for": "government", "against": "opposition", "neutral": "chair"}.get(side, "unknown")
         if who.kind == "chair":
             return "chair"
         if who.kind == "unknown" or not who.party:
@@ -331,6 +340,15 @@ class Runtime:
         if who.kind == "unknown" or who.key in self.profiled:
             return
         self.profiled.add(who.key)
+        if self.cfg.mic:
+            person = self.cfg.participant(who.name) or {}
+            side = person.get("side", "neutral")
+            label = {"for": self.cfg.stance_labels[0], "against": self.cfg.stance_labels[1]}.get(side, "Chair")
+            self.publish({"type": "speaker", "id": who.key, "name": who.name, "kind": "member", "party": label,
+                          "party_colour": {"for": "#2160a8", "against": "#c0531c"}.get(side, "#646d76"),
+                          "role": f"Arguing {label}" if side in ("for", "against") else "Moderator",
+                          "constituency": None, "source": "voice"})
+            return
         started = time.perf_counter()
         name = self.cfg.chair if who.kind == "chair" else who.name
         profile = None
@@ -565,7 +583,7 @@ class Runtime:
                     if self.cfg.live and self.feed and position - self.refreshed_at >= 10:
                         self.refreshed_at = position
                         self.spawn(self.feed.refresh(self.http))
-                    if position - self.business_at >= 30:
+                    if not self.cfg.mic and position - self.business_at >= 30:
                         self.business_at = position
                         self.spawn(self.business(position))
                     self.stats.update(listening=True, position=round(position, 1),
@@ -705,7 +723,7 @@ async def prepare(session: str = DEFAULT):
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
-    if not rt.cfg.live and not getattr(rt, "warming", None):
+    if not rt.cfg.live and not rt.cfg.mic and not getattr(rt, "warming", None):
         rt.warming = asyncio.create_task(rt.warm(until=3600))
     return {"session": session, "voices": sorted(rt.voices), "feed": len(rt.feed.entries) if rt.feed else 0}
 
@@ -755,6 +773,40 @@ async def briefing(session: str = DEFAULT):
              "until": round(turns[-1]["t_end"], 1), "seconds": round(time.perf_counter() - started, 1), **out.model_dump()}
     rt.publish(event)
     return event
+
+
+@api.post("/live/mic")
+async def create_mic_debate(request: Request):
+    """Set up our own debate: motion, two sides, participants with a short voice sample each."""
+    from datetime import datetime, timezone
+    body = await request.json()
+    people = [p for p in body.get("participants", []) if p.get("name", "").strip()]
+    if not people:
+        return JSONResponse({"error": "Add at least one participant."}, status_code=400)
+    now = datetime.now(timezone.utc)
+    labels = (body.get("for_label") or "For").strip(), (body.get("against_label") or "Against").strip()
+    question = (body.get("question") or "").strip() or None
+    sid = f"{now:%Y-%m-%d}-debate-{now:%H%M%S}"
+    folder = ROOT / "_local/voices" / sid
+    folder.mkdir(parents=True, exist_ok=True)
+    participants = []
+    for p in people:
+        name = p["name"].strip()
+        side = p.get("side") if p.get("side") in ("for", "against", "neutral") else "neutral"
+        participants.append({"name": name, "side": side})
+        if p.get("wav"):
+            (folder / f"{key(name)}.wav").write_bytes(base64.b64decode(p["wav"]))
+    who = "; ".join(f"{p['name']} argues {labels[0] if p['side'] == 'for' else labels[1] if p['side'] == 'against' else 'neither side (moderator)'}"
+                    for p in participants)
+    cfg = SessionConfig(
+        id=sid, title=(body.get("title") or question or "Live debate").strip()[:80], house="Live debate",
+        date=now.date().isoformat(), clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video="",
+        parliamentlive_event=None, chair="", government_parties=(labels[0],),
+        briefing=f"A live debate recorded on {now:%d %B %Y}. Motion: {question or 'not set'}. Participants: {who}. "
+                 "Facts should be checked against UK official sources as of today.",
+        question=question, stance_labels=labels, mic=True, participants=tuple(participants), imported=True)
+    cfg.save()
+    return {"session": sid, "voices": sum(1 for p in people if p.get("wav"))}
 
 
 @api.get("/live/chapters")
