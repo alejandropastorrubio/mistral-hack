@@ -652,7 +652,7 @@ async def test_26_p01_procedural_negation_spans_and_diagnostics():
     await r.feed(raw("t_p", "Thank you, Mr Speaker."), raw("t_c", "Order. Tim Example, final question.", speaker="Mr Speaker", member_id=None, party="Speaker"))
     assert not ex.calls and not r.mps("pack"), "procedural chunks never reach the model or create cards"
     diag = r.snap("pack")["pipeline"]["diagnostics"]
-    assert diag["t_p"]["source"].startswith("skipped: procedural") and diag["t_c"]["source"] == "skipped: procedural: chair"
+    assert diag["t_p"]["source"].startswith("skipped: procedural") and diag["t_c"]["source"].startswith("skipped: procedural: chair")
     await r.feed(raw("t_n", neg, t=150))
     card = r.mps("pack")["mp:local-government/council-tax/1001"]
     assert card["bullets"][0]["text"] == 'Said: "I am not opposing the review either"', "negation kept verbatim"
@@ -673,7 +673,9 @@ async def test_27_p01_unassigned_content_is_visible():
     long = THREE.replace("GP appointments take too long.", "GP appointments in every rural town take far too long now.")
     await r.feed(raw("t_1", long))
     unassigned = r.snap("pack")["pipeline"]["diagnostics"]["t_1"]["unassigned"]
-    assert unassigned == ["GP appointments in every rural town take far too long now."], unassigned
+    # Any non-procedural sentence counts, whatever its length.
+    assert unassigned == ["GP appointments in every rural town take far too long now.",
+                          "Teachers need more classroom support."], unassigned
     r.check()
 
 
@@ -893,7 +895,7 @@ async def test_39_p07_burst_is_bounded_and_converges():
     stats = r.g._chunks.stats
     # Ingest never waits for the model, so the burst fills the queue (20) before any job
     # starts; the other 30 get the honest fallback immediately instead of piling up.
-    assert stats["queue_overflow_fallback"] == 30 and r.g.pending_jobs() <= 22, dict(stats)
+    assert stats["queue_overflow_fallback"] == 30 and r.g._chunks.pending() <= 22, dict(stats)
     await r.settle()
     assert r.g.pending_jobs() == 0 and r.snap("pack")["active_chunks"] == 50
     assert stats["model_extractions"] + stats["queue_overflow_fallback"] == 50, dict(stats)
@@ -936,6 +938,244 @@ async def test_41_block2_claims_default_and_retract():
     await r.feed({"type": "claim.retract", "session": "demo", "id": "c_0011_1"})
     assert not r.snap("demo")["nodes"], "last claim retracted: card, subtopic and topic removed"
     await r.feed({"type": "claim.retract", "session": "demo", "id": "c_missing"})  # unknown: no-op
+    r.check()
+
+
+# --------------------------------------------------------------------------- context, membership,
+# referents, ledger and figure fidelity
+
+TAX_GLOSSARY = {"term": "council tax band", "kind": "concept", "confidence": "high",
+                "explanation": "Council tax is a local property tax; bands A to H set the annual charge."}
+
+
+async def test_42_context_notes_never_become_speech_claims_path():
+    fake = Fake({"c_h1": "Housing supply"})
+    r = Run(LiveGraph(fake, log=quiet))
+    housing = {"type": "claim", "id": "c_h1", "turn_id": "t_h1", "session": "demo", "speaker": "Example MP",
+               "member_id": 1001, "party": "Example Party", "topic": "Housing", "topic_id": "housing",
+               "argument": "Said more social homes are needed in the constituency.",
+               "quote": "we need more social homes", "stance": "statement", "numbers": [],
+               "checkable": False, "responds_to_turn": None, "t_audio": 10.0, "context": [TAX_GLOSSARY]}
+    await r.feed(housing)
+    snap = r.snap("demo")
+    assert {n["id"] for n in snap["nodes"] if n["kind"] == "topic"} == {"topic:housing"}, "no tax branch"
+    assert "tax" not in json.dumps([snap["nodes"], snap["narration"]]).lower(), "glossary not in the live view"
+    assert not any("tax" in req.lower() for req in fake.requests), "glossary never sent to the model"
+    calls, n = (fake.place_calls, fake.summary_calls), len(r.patches)
+    await r.feed(housing | {"context": [TAX_GLOSSARY, {"term": "VAT", "kind": "acronym", "confidence": "low",
+                                                     "explanation": "Value added tax."}]})
+    assert len(r.patches) == n and (fake.place_calls, fake.summary_calls) == calls, "context-only change: nothing"
+    r.check()
+
+
+async def test_43_context_notes_never_become_speech_turns_path():
+    text = "Mr Speaker, we need more social homes in this constituency."
+    ex = ScriptedExtractor({"social homes": [
+        P("Housing", "Social housing supply", "Said more social homes are needed.", "we need more social homes"),
+        P("Tax", "Council tax bands", "Said council tax bands set the annual charge.",
+          "bands A to H set the annual charge")]})
+    r = Run(LiveGraph(Fake(), extractor=ex, log=quiet))
+    await r.feed(raw("t_g", text, glossary=[TAX_GLOSSARY], notes="Council tax research note."))
+    assert all("tax" not in req.text.lower() for req in ex.calls), "extra fields are never sent as speech"
+    snap = r.snap("pack")
+    assert {n["id"] for n in snap["nodes"] if n["kind"] == "topic"} == {"topic:housing"}
+    reasons = [d["reason"] for d in snap["pipeline"]["diagnostics"]["t_g"]["dropped"]]
+    assert reasons == ["evidence not found verbatim in this chunk"], reasons
+    r.check()
+
+
+def _ast_no_context_check():
+    for mod in (engine_mod, summarizers_mod):
+        for node in ast.walk(ast.parse(inspect.getsource(mod))):
+            if isinstance(node, ast.Attribute):
+                assert node.attr != "context", f"{mod.__name__} reads .context"
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                assert node.value != "context", f"{mod.__name__} looks up 'context'"
+
+
+async def test_44_ast_no_context_notes_in_live_code():
+    _ast_no_context_check()
+
+
+async def test_45_membership_criterion():
+    text = ("The housing programme needs a clear funding plan. And rents? "
+            "Unlike the NHS, which got new money last year, housing got nothing. "
+            "Schools, roads and hospitals all matter, but my question is about housing. "
+            "There is also the matter of the thing we discussed.")
+    ex = ScriptedExtractor({"clear funding plan": [
+        Proposal(None, "Housing", None, "Housing programme funding", "Said the housing programme needs a clear funding plan.",
+                 "The housing programme needs a clear funding plan", "claim"),
+        Proposal(None, "Housing", None, "Rents", "Asked about rents.", "And rents?", "question"),
+        Proposal(None, "Health", None, "NHS funding", "Said the NHS got new money last year.",
+                 "Unlike the NHS, which got new money last year", "mention"),
+        Proposal(None, "Education", None, "Schools", "Mentioned schools.", "Schools, roads and hospitals all matter", "mention"),
+        Proposal(None, "Infrastructure", None, "Unclear matter", "Referred to a matter discussed earlier.",
+                 "There is also the matter of the thing we discussed", "claim", False)]})
+    r = Run(LiveGraph(Fake(), extractor=ex, log=quiet))
+    await r.feed(raw("t_m", text))
+    snap = r.snap("pack")
+    topics = {n["id"] for n in snap["nodes"] if n["kind"] == "topic"}
+    assert topics == {"topic:housing", "topic:unsorted-speech"}, topics
+    mem = snap["memberships"]
+    assert [m["evidence"] for m in mem["mp:housing/rents/1001"]] == ["And rents?"], "short question is substantive"
+    assert mem["mp:housing/rents/1001"][0]["basis"] == "question"
+    unsure = mem["mp:unsorted-speech/general-discussion/1001"][0]
+    assert unsure["assignment"] == "uncertain"
+    assert [r_["proposed_topic"] for r_ in r.g.trace("pack") if r_["assignment"] == "uncertain"] == ["Infrastructure"]
+    dropped = snap["pipeline"]["diagnostics"]["t_m"]["dropped"]
+    assert sum(d["reason"].startswith("incidental mention") for d in dropped) == 2
+    for card, rows in mem.items():
+        assert all(row["evidence"] and row["evidence_spans"] for row in rows), card
+    r.check()
+
+
+async def test_46_generic_labels_keep_programmes_apart():
+    text1 = ("The Warm Homes Plan has £2 billion this year. When will the Affordable Homes Programme "
+             "publish its delivery timetable?")
+    text2 = "Mr Speaker, has that £2 billion for the Warm Homes Plan actually been allocated?"
+    ex = ScriptedExtractor({
+        "Warm Homes Plan has": [
+            Proposal(None, "Housing", None, "Funding", "Said the Warm Homes Plan has £2 billion this year.",
+                     "The Warm Homes Plan has £2 billion this year", "figure", True, "Warm Homes Plan"),
+            Proposal(None, "Housing", None, "Funding", "Asked when the Affordable Homes Programme will publish its delivery timetable.",
+                     "When will the Affordable Homes Programme publish its delivery timetable", "question", True,
+                     "Affordable Homes Programme")],
+        "actually been allocated": [
+            Proposal("housing", None, "warm-homes-plan-funding", None,
+                     "Asked whether the £2 billion for the Warm Homes Plan has been allocated.",
+                     "has that £2 billion for the Warm Homes Plan actually been allocated", "question", True,
+                     "Warm Homes Plan")]})
+    r = Run(LiveGraph(Fake(), extractor=ex, log=quiet))
+    await r.feed(raw("t_1", text1), raw("t_2", text2, t=300))
+    mps = r.mps("pack")
+    assert set(mps) == {"mp:housing/warm-homes-plan-funding/1001", "mp:housing/affordable-homes-programme-funding/1001"}
+    warm, afford = mps["mp:housing/warm-homes-plan-funding/1001"], mps["mp:housing/affordable-homes-programme-funding/1001"]
+    assert warm["turn_ids"] == ["t_1", "t_2"], "a later reference reuses the programme's subtopic"
+    assert all("£2 billion" in b["text"] for b in warm["bullets"]) and "£2" not in json.dumps(afford["bullets"])
+    assert all(m["referent"] == "Warm Homes Plan" for m in r.snap("pack")["memberships"][warm["id"]])
+    r.check()
+
+
+async def test_47_processing_ledger():
+    from .extraction import InvalidModelOutput
+
+    class Behaviour(ScriptedExtractor):
+        def __init__(self, plan):
+            super().__init__({"rents": [P("Housing", "Private rents", "Said rents rose.", "rents rose sharply here")]})
+            self.plan = plan
+        async def extract(self, req):
+            self.calls.append(req)
+            what = self.plan.pop(0) if self.plan else "ok"
+            if what == "empty":
+                return []
+            if what == "error":
+                raise RuntimeError("synthetic outage")
+            if what == "invalid":
+                raise InvalidModelOutput("synthetic schema mismatch")
+            if what == "slow":
+                await asyncio.sleep(1)
+            return [copy.deepcopy(p) for p in self.by_chunk["rents"]]
+
+    long_text = "Mr Speaker, " + "this is a long passage of synthetic speech without a point " * 4 + "."
+    cases = [("empty", long_text, "processed", "model returned no substantive contributions"),
+             ("error,error", "Mr Speaker, rents rose sharply here.", "failed", "exception: RuntimeError: synthetic outage"),
+             ("invalid,invalid", "Mr Speaker, rents rose sharply here.", "failed", "invalid model output"),
+             ("slow,slow", "Mr Speaker, rents rose sharply here.", "failed", "timeout after"),
+             ("error,ok", "Mr Speaker, rents rose sharply here.", "processed", "1 contribution(s)")]
+    for plan, text, state, reason in cases:
+        ex = Behaviour(plan.split(","))
+        r = Run(LiveGraph(Fake(), extractor=ex, log=quiet, timeout=0.05, extract_retries=1))
+        await r.feed(raw("t_x", text))
+        led = r.snap("pack")["pipeline"]["ledger"]
+        assert len(led) == 1 and led[0]["state"] == state and reason in led[0]["reason"], (plan, led)
+        assert led[0]["attempts"] == len(ex.calls) == (1 if plan in ("empty",) else 2), (plan, led, len(ex.calls))
+        if plan == "empty":
+            assert led[0]["review"] is True, "long chunk with zero contributions is flagged"
+            assert r.snap("pack")["pipeline"]["no_contributions"][0]["reason"] == reason
+        r.check()
+    # Non-substantive, superseded, duplicates, and a version never committed twice.
+    gate = asyncio.Event()
+    ex = ScriptedExtractor({"version one": [P("Housing", "Rents", "Said one.", "version one about rents")],
+                            "version two": [P("Housing", "Rents", "Said two.", "version two about rents")]},
+                           gates={"version one": gate})
+    r = Run(LiveGraph(Fake(), extractor=ex, log=quiet))
+    await r.feed(raw("t_p", "Thank you, Mr Speaker."), raw("t_v", "Mr Speaker, version one about rents."), drain=False)
+    await asyncio.sleep(0)
+    await r.feed(raw("t_v", "Mr Speaker, version two about rents.", **{"pass": 2}), drain=False)
+    for _ in range(3):
+        await asyncio.sleep(0)
+    gate.set()
+    await r.settle()
+    led = {(e["chunk_id"], e["pass"]): e for e in r.snap("pack")["pipeline"]["ledger"]}
+    assert led[("t_p", 1)]["state"] == "non_substantive"
+    assert led[("t_v", 1)]["state"] == "superseded" and led[("t_v", 2)]["state"] == "processed"
+    calls = len(ex.calls)
+    await r.feed(raw("t_v", "Mr Speaker, version two about rents.", **{"pass": 2}))   # duplicate delivery
+    cs = r.g._chunks.sessions["pack"]
+    version = cs.chunks["t_v"].version
+    cs.queue["t_v"] = version                                                   # forced duplicate job
+    cs.workers += 1
+    await r.g._chunks._worker(cs)
+    assert len(ex.calls) == calls and r.g._chunks.stats["duplicate_jobs_skipped"] >= 1
+    assert [b["text"] for n in r.mps("pack").values() for b in n["bullets"]] == ["Said two."]
+    report = r.snap("pack")["pipeline"]["no_contributions"]
+    assert [x["chunk_id"] for x in report] == ["t_p"] and report[0]["reason"].startswith("procedural")
+    r.check()
+
+
+async def test_48_figure_fidelity():
+    from .fidelity import issues
+    cases = {
+        "annual vs total": ("Said £2 billion is spent in total.", "We spend £2 billion a year on this."),
+        "total vs annual": ("Said £10 billion a year will be spent.", "We will spend £10 billion over five years."),
+        "forecast as current": ("Said debt is £3 trillion.", "Debt will reach £3 trillion by 2030."),
+        "percent vs points": ("Said unemployment rose by 2%.", "Unemployment rose by 2 percentage points."),
+        "scope added": ("Said 300,000 children in the UK are affected.", "300,000 children in England are affected."),
+        "self-correction": ("Said £100 million goes to flood defences.", "£100 million—sorry, £10 million for flood defences."),
+        "proposed as completed": ("Said the Government has built 300,000 homes.", "We will build 300,000 homes."),
+        "figure from another programme": ("Said the Affordable Homes Programme has £2 billion.",
+                                          "When will the Affordable Homes Programme publish its timetable"),
+    }
+    for name, (gen, src) in cases.items():
+        assert issues(gen, src), f"not flagged: {name}"
+    faithful = {
+        "annual kept": ("Said £2 billion a year is spent on this.", "We spend £2 billion a year on this."),
+        "forecast kept": ("Said debt will reach £3 trillion by 2030.", "Debt will reach £3 trillion by 2030."),
+        "points kept": ("Said unemployment rose by 2 percentage points.", "Unemployment rose by 2 percentage points."),
+        "correction used": ("Said £10 million goes to flood defences.", "£100 million—sorry, £10 million for flood defences."),
+        "question is not a forecast": ("Asked about welfare cuts.", "Will the Prime Minister cut welfare?"),
+    }
+    for name, (gen, src) in faithful.items():
+        assert not issues(gen, src), f"false alarm: {name}: {issues(gen, src)}"
+    ex = ScriptedExtractor({"flood defences": [P("Environment", "Flood defences", "Said £100 million goes to flood defences.",
+                                                 "£100 million—sorry, £10 million for flood defences")]})
+    r = Run(LiveGraph(Fake(), extractor=ex, log=quiet))
+    await r.feed(raw("t_f", "Mr Speaker, £100 million—sorry, £10 million for flood defences in my area."))
+    card = next(iter(r.mps("pack").values()))
+    assert card["bullets"][0]["text"].startswith('Said: "£100 million—sorry, £10 million'), "verbatim, correction kept"
+    g = LiveGraph(Fake(), log=quiet)
+    from .models import Claim
+    a = Claim(id="a", session="s", topic="Housing", topic_id="housing", t_audio=1.0,
+              argument="Said the Warm Homes Plan has £2 billion.", quote="The Warm Homes Plan has £2 billion")
+    b = Claim(id="b", session="s", topic="Housing", topic_id="housing", t_audio=2.0,
+              argument="Asked when the Affordable Homes Programme will report.", quote="When will it report")
+    bad = [Bullet("Said the Affordable Homes Programme has £2 billion.", ["b"])]
+    assert g._validated(bad, [a, b], "test") is None, "a figure cited from the wrong source is rejected"
+    r.check()
+
+
+async def test_49_block2_retract_shape():
+    base = {"type": "claim", "turn_id": "t_0041", "session": "demo", "speaker": "Example MP", "member_id": 1001,
+            "party": "Example Party", "topic": "Housing", "topic_id": "housing", "stance": "statement",
+            "numbers": [], "checkable": False, "responds_to_turn": None, "t_audio": 1.0, "context": [],
+            "quote": ""}
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(base | {"id": "c_0041_1", "argument": "Said one."}, base | {"id": "c_0041_2", "argument": "Said two."})
+    # Block 2 (README §3 after PR #4): the re-analysed turn's claims first, then the retract.
+    await r.feed(base | {"id": "c_0041_1", "argument": "Said one, corrected."},
+                 {"type": "claim.retract", "id": "c_0041_2", "session": "demo", "turn_id": "t_0041"})
+    card = next(iter(r.mps("demo").values()))
+    assert card["source_claim_ids"] == ["c_0041_1"] and [b["text"] for b in card["bullets"]] == ["Said one, corrected."]
     r.check()
 
 

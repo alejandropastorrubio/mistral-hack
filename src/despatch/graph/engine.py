@@ -26,8 +26,9 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, TypeVar
 
+from . import fidelity
 from .chunks import ChunkPipeline
-from .extraction import Extractor
+from .extraction import Extractor, InvalidModelOutput
 from .models import (MAX_BULLETS, Bullet, Claim, Speaker, Statement, fingerprint,
                      looks_neutral, mp_node_id, redact, slug, speaker_of, subtopic_node_id,
                      topic_node_id)
@@ -262,7 +263,18 @@ class LiveGraph:
             "pending_jobs": sum(len(qd.place) + len(qd.refresh) for qd in s.queues.values()),
             "narration": {n["id"]: self.narration(session, n["id"]) for n in nodes},
             "pipeline": self._chunks.report(session),
+            "memberships": self.memberships(session),
         }
+
+    def memberships(self, session: str) -> dict[str, list[dict]]:
+        """For every MP card (= one subtopic membership): the source records behind it,
+        with their evidence, character spans, basis, assignment and referent."""
+        out: dict[str, list[dict]] = {}
+        for row in self.trace(session):
+            out.setdefault(row["mp_node_id"], []).append(
+                {k: row[k] for k in ("contribution_id", "chunk_id", "evidence", "evidence_spans",
+                                     "basis", "assignment", "referent", "point")})
+        return dict(sorted(out.items()))
 
     def trace(self, session: str) -> list[dict]:
         """One row per active source record: chunk/version -> evidence -> contribution ->
@@ -285,6 +297,10 @@ class LiveGraph:
                 "bullets": [i for i, b in enumerate(card.get("bullets", [])) if cid in b["source_claim_ids"]],
                 "patches": s.node_patches.get(mid, []),
                 "context_chunk_ids": getattr(c, "context_chunk_ids", []),
+                "basis": getattr(c, "basis", None), "assignment": getattr(c, "assignment", None),
+                "referent": getattr(c, "referent", None),
+                "proposed_topic": getattr(c, "proposed_topic", None),
+                "proposed_subtopic": getattr(c, "proposed_subtopic", None),
             })
         return rows
 
@@ -438,16 +454,24 @@ class LiveGraph:
             qd.task = None
 
     async def _call(self, coro: Awaitable[T], what: str) -> T | None:
+        return (await self._call_ex(coro, what))[0]
+
+    async def _call_ex(self, coro: Awaitable[T], what: str) -> tuple[T | None, str | None]:
+        """(result, None) on success; (None, reason) on timeout, exception or invalid
+        model output. An empty result list is a success, not an error."""
         async with self._sem:
             try:
-                return await asyncio.wait_for(coro, self.timeout)
+                return await asyncio.wait_for(coro, self.timeout), None
             except asyncio.TimeoutError:
-                self.log(f"{what}: model call timed out after {self.timeout:g}s")
+                reason = f"timeout after {self.timeout:g}s"
             except asyncio.CancelledError:
                 raise
+            except InvalidModelOutput as exc:
+                reason = f"invalid model output: {exc}"
             except Exception as exc:
-                self.log(f"{what}: model call failed ({type(exc).__name__}: {exc})")
-        return None
+                reason = f"exception: {type(exc).__name__}: {exc}"
+        self.log(f"{what}: model call failed ({reason})")
+        return None, redact(reason)
 
     async def _run_place(self, s: _Session, cid: str, key: str) -> float | None:
         claim, p = s.claims.get(cid), s.placement.get(cid)
@@ -557,6 +581,12 @@ class LiveGraph:
                 continue
             if not looks_neutral(text):
                 self.log(f"{what}: generated bullet flagged by the neutrality heuristic; "
+                         f"keeping source-based fallback: {text!r}")
+                return None
+            cited = " ".join(f"{c.argument} {c.quote or ''}" for c in claims if c.id in ids)
+            problems = fidelity.issues(text, cited)
+            if problems:
+                self.log(f"{what}: generated bullet changes its sources' figures ({'; '.join(problems)}); "
                          f"keeping source-based fallback: {text!r}")
                 return None
             seen.add(text.lower())
