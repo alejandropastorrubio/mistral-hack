@@ -1,5 +1,4 @@
 # vídeos y audio (se re descargan de Parliament Live con el script)
-*.mp4
 *.wav
 audio16k.wav
 chunk_*.wav
