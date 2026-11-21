@@ -1,0 +1,264 @@
+{
+  "type": "graph.snapshot",
+  "session": "2026-11-18-pmqs",
+  "mode": "live",
+  "nodes": [
+    {
+      "id": "mp:welfare/general-discussion/1427",
+      "kind": "mp",
+      "label": "Andy Burnham",
+      "speaker_id": "speaker:1427",
+      "member_id": 1427,
+      "party": "Labour (Co-op)",
+      "photo": "https://members-api.parliament.uk/api/Members/1427/Thumbnail",
+      "topic_id": "welfare",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:welfare/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Said the Government will reduce the welfare bill through the Milburn report and a Youth Opportunity Service with 25,000 work placements.",
+          "source_claim_ids": [
+            "c_0002"
+          ]
+        },
+        {
+          "text": "Said the Opposition only asks for cuts and that its proposals would remove funding from hundreds of thousands of disabled children.",
+          "source_claim_ids": [
+            "c_0004"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 2,
+      "source_chunk_count": 2,
+      "source_claim_ids": [
+        "c_0002",
+        "c_0004"
+      ],
+      "turn_ids": [
+        "t_0010",
+        "t_0012"
+      ],
+      "t_audio_first": 439.1,
+      "t_audio_last": 541.3,
+      "content_version": "aee4423c3f07",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "mp:welfare/general-discussion/4597",
+      "kind": "mp",
+      "label": "Kemi Badenoch",
+      "speaker_id": "speaker:4597",
+      "member_id": 4597,
+      "party": "Conservative",
+      "photo": "https://members-api.parliament.uk/api/Members/4597/Thumbnail",
+      "topic_id": "welfare",
+      "subtopic_id": "general-discussion",
+      "parent": "subtopic:welfare/general-discussion",
+      "depth": 2,
+      "bullets": [
+        {
+          "text": "Asked whether the Prime Minister will cut welfare spending in this Parliament.",
+          "source_claim_ids": [
+            "c_0001"
+          ]
+        },
+        {
+          "text": "Stated working-age welfare costs £180bn a year and will rise above £220bn, and that the Government plans no savings for 10 years.",
+          "source_claim_ids": [
+            "c_0003"
+          ]
+        }
+      ],
+      "summary_source": "fallback",
+      "summary_status": "partial",
+      "statement_count": 2,
+      "source_chunk_count": 2,
+      "source_claim_ids": [
+        "c_0001",
+        "c_0003"
+      ],
+      "turn_ids": [
+        "t_0008",
+        "t_0011"
+      ],
+      "t_audio_first": 400.9,
+      "t_audio_last": 502.4,
+      "content_version": "e34a803689d9",
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    {
+      "id": "subtopic:welfare/general-discussion",
+      "kind": "subtopic",
+      "label": "General discussion",
+      "topic_id": "welfare",
+      "subtopic_id": "general-discussion",
+      "parent": "topic:welfare",
+      "depth": 1,
+      "grouping": "general"
+    },
+    {
+      "id": "topic:welfare",
+      "kind": "topic",
+      "label": "Welfare",
+      "topic_id": "welfare",
+      "depth": 0,
+      "grouping": "specific"
+    }
+  ],
+  "edges": [
+    {
+      "source": "mp:welfare/general-discussion/1427",
+      "target": "subtopic:welfare/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "mp:welfare/general-discussion/4597",
+      "target": "subtopic:welfare/general-discussion",
+      "kind": "spoke_on"
+    },
+    {
+      "source": "subtopic:welfare/general-discussion",
+      "target": "topic:welfare",
+      "kind": "subtopic_of"
+    }
+  ],
+  "active_claims": 4,
+  "active_chunks": 0,
+  "contributions": {},
+  "pending_jobs": 0,
+  "narration": {
+    "mp:welfare/general-discussion/1427": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:welfare/general-discussion/1427",
+      "text": "Andy Burnham, Labour (Co-op), on General discussion: Said the Government will reduce the welfare bill through the Milburn report and a Youth Opportunity Service with 25,000 work placements. Said the Opposition only asks for cuts and that its proposals would remove funding from hundreds of thousands of disabled children.",
+      "content_version": "2e740f5d8f77",
+      "source_claim_ids": [
+        "c_0002",
+        "c_0004"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "mp:welfare/general-discussion/4597": {
+      "scope": "mp",
+      "session": "2026-11-18-pmqs",
+      "node_id": "mp:welfare/general-discussion/4597",
+      "text": "Kemi Badenoch, Conservative, on General discussion: Asked whether the Prime Minister will cut welfare spending in this Parliament. Stated working-age welfare costs £180bn a year and will rise above £220bn, and that the Government plans no savings for 10 years.",
+      "content_version": "88510f1768a0",
+      "source_claim_ids": [
+        "c_0001",
+        "c_0003"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "subtopic:welfare/general-discussion": {
+      "scope": "subtopic",
+      "session": "2026-11-18-pmqs",
+      "node_id": "subtopic:welfare/general-discussion",
+      "text": "On General discussion: Kemi Badenoch, Conservative: Asked whether the Prime Minister will cut welfare spending in this Parliament. Stated working-age welfare costs £180bn a year and will rise above £220bn, and that the Government plans no savings for 10 years. Andy Burnham, Labour (Co-op): Said the Government will reduce the welfare bill through the Milburn report and a Youth Opportunity Service with 25,000 work placements. Said the Opposition only asks for cuts and that its proposals would remove funding from hundreds of thousands of disabled children.",
+      "content_version": "15411e227396",
+      "source_claim_ids": [
+        "c_0001",
+        "c_0003",
+        "c_0002",
+        "c_0004"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    },
+    "topic:welfare": {
+      "scope": "topic",
+      "session": "2026-11-18-pmqs",
+      "node_id": "topic:welfare",
+      "text": "Welfare, so far in the debate. On General discussion: Kemi Badenoch, Conservative: Asked whether the Prime Minister will cut welfare spending in this Parliament. Stated working-age welfare costs £180bn a year and will rise above £220bn, and that the Government plans no savings for 10 years. Andy Burnham, Labour (Co-op): Said the Government will reduce the welfare bill through the Milburn report and a Youth Opportunity Service with 25,000 work placements. Said the Opposition only asks for cuts and that its proposals would remove funding from hundreds of thousands of disabled children.",
+      "content_version": "91e7295163df",
+      "source_claim_ids": [
+        "c_0001",
+        "c_0003",
+        "c_0002",
+        "c_0004"
+      ],
+      "audio": {
+        "status": "not_generated",
+        "url": null,
+        "content_version": null
+      }
+    }
+  },
+  "pipeline": {
+    "stats": {},
+    "diagnostics": {},
+    "taxonomy": [],
+    "aliases": {},
+    "ledger": [],
+    "no_contributions": []
+  },
+  "memberships": {
+    "mp:welfare/general-discussion/1427": [
+      {
+        "contribution_id": "c_0002",
+        "chunk_id": "t_0010",
+        "evidence": "initially delivering 25,000 quality work placements for 16 and 17-year-olds",
+        "evidence_spans": null,
+        "basis": null,
+        "assignment": null,
+        "referent": null,
+        "point": "Said the Government will reduce the welfare bill through the Milburn report and a Youth Opportunity Service with 25,000 work placements."
+      },
+      {
+        "contribution_id": "c_0004",
+        "chunk_id": "t_0012",
+        "evidence": "she only ever stands at that dispatch box asking for cuts",
+        "evidence_spans": null,
+        "basis": null,
+        "assignment": null,
+        "referent": null,
+        "point": "Said the Opposition only asks for cuts and that its proposals would remove funding from hundreds of thousands of disabled children."
+      }
+    ],
+    "mp:welfare/general-discussion/4597": [
+      {
+        "contribution_id": "c_0001",
+        "chunk_id": "t_0008",
+        "evidence": "will the Prime Minister cut welfare in this Parliament?",
+        "evidence_spans": null,
+        "basis": null,
+        "assignment": null,
+        "referent": null,
+        "point": "Asked whether the Prime Minister will cut welfare spending in this Parliament."
+      },
+      {
+        "contribution_id": "c_0003",
+        "chunk_id": "t_0011",
+        "evidence": "working age welfare alone is costing £180 billion a year and is set to rise to over £220 billion",
+        "evidence_spans": null,
+        "basis": null,
+        "assignment": null,
+        "referent": null,
+        "point": "Stated working-age welfare costs £180bn a year and will rise above £220bn, and that the Government plans no savings for 10 years."
+      }
+    ]
+  }
+}

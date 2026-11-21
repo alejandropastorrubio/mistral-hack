@@ -80,7 +80,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 ```json
 {"type":"claim","id":"c_0011_5","turn_id":"t_0011","session":"2026-11-18-pmqs","speaker":"Kemi Badenoch","member_id":4597,
  "party":"Conservative","topic":"Welfare","topic_id":"welfare",
- "argument":"Keir Starmer failed to implement welfare cuts due to a rebellion led by the current Chief Whip and First Secretary of State.",
+ "argument":"Stated Keir Starmer failed to make welfare cuts due to a rebellion led by the current Chief Whip and First Secretary of State.",
  "quote":"Keir Starmer failed to make welfare cuts because this Chief Whip and that First Secretary of State led the rebellion on welfare.",
  "stance":"attack|defence|proposal|statement","numbers":[],"checkable":true,"responds_to_turn":"t_0010","t_audio":521.4,
  "context":[{"term":"Chief Whip","kind":"person","confidence":"high",
@@ -90,6 +90,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 ```
 - **Cada turno produce una lista de 0 a n claims, uno por idea.** Los turnos de puro ritual (pésames, "Prime Minister.") no producen ninguno.
 - `id` tiene el formato `c_<nº de turno>_<n>`: `c_0011_5` es la 5.ª idea del turno `t_0011`. Es determinista: si se re-analiza un turno, los claims salen con los mismos `id` y **reemplazan** a los anteriores. Tratadlo como un string opaco (los fixtures de ejemplo usan `c_0001`). Limitación: si al re-analizar salen menos ideas, los `id` sobrantes no se borran.
+- `argument` es una frase neutral que **informa de lo que dijo** el orador. No lleva sujeto, porque el nombre va al lado, y empieza por un verbo de atribución en pasado ("Said…", "Asked…", "Stated…", "Announced…"). Nunca lo presenta como un hecho ni usa verbos que juzguen ("Claimed", "Accused"…); la postura va en `stance`. El bloque 3 la puede usar tal cual como viñeta bajo el nombre del orador.
 - `topic_id` es un *slug* estable (`welfare`, `housing`, `nhs`…). El bloque [2] lo normaliza contra la lista de temas de la sesión.
 - `checkable` indica si hay algo verificable (cifra, hecho, votación). Si es `false`, el bloque 4 no lo contrasta.
 - `quote` es literal del turno, para que el dashboard pueda resaltarlo. Puede venir vacío (`""`) en casos raros.
