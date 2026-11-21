@@ -1354,7 +1354,12 @@
     $("s-title").textContent = CFG.title;
     const debates = SESSIONS.filter((x) => x.mic).sort((a, b) => (a.id < b.id ? 1 : -1));
     const jump = $("jump");
-    if (CFG.mic) { jump.textContent = "Back to Parliament"; jump.onclick = () => { location.search = "?session=2026-11-18-pmqs&t=end"; }; jump.hidden = false; }
+    if (CFG.mic) { jump.textContent = "Back to Parliament"; jump.onclick = async () => {
+      // back to the prepared Parliament demo: same timeline, same minute, every time
+      jump.disabled = true;
+      try { await fetch("/live/restore?session=2026-11-18-pmqs", { method: "POST" }); } catch { /* still go back */ }
+      location.search = "?session=2026-11-18-pmqs&t=end";
+    }; jump.hidden = false; }
     else if (debates.length) { jump.textContent = "Our live debate"; jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}&fresh`; }; jump.hidden = false; }
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     document.title = `${CFG.title}, marx`;

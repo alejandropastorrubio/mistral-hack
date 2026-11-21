@@ -142,19 +142,18 @@ class TurnBuilder:
         return Identity(name="Unidentified member", kind="unknown", source="none")
 
     def debate_identity(self, seg: Segment, commit: bool = True) -> Identity:
-        """Our own debate (no official log): an unknown voice label is a participant whose enrolled
-        sample did not match. Straight after someone's words (no pause) it is that same person, relabelled
-        by Voxtral; after a pause it is the participant heard least recently. The pairing then sticks."""
+        """Our own debate (no official log). Voxtral names a voice when it matches an enrolled sample;
+        otherwise it gives an anonymous label. A new label means Voxtral heard a *different* voice, so it is
+        paired with the participant heard least recently (never the one speaking now). The pairing sticks."""
         if seg.voice not in self.voice_map:
             current = self.active.who.key if self.active and self.active.who.kind != "unknown" else self.last_key
-            if current in self.voices and seg.t - self.last_seg_t < 1.5:
-                choice = current
-            else:
-                options = [k for k in self.voices if k != current and k != "speaker"] or [current]
-                options.sort(key=lambda k: self.heard.get(k, -1))
-                choice = options[0]
-            if choice is None:
+            taken = set(self.voice_map.values())
+            options = [k for k in self.voices if k != current and k != "speaker"] or [k for k in self.voices]
+            # prefer people Voxtral has not already paired with another label, then the least recently heard
+            options.sort(key=lambda k: (k in taken, self.heard.get(k, -1)))
+            if not options:
                 return Identity(name="Unidentified member", kind="unknown", source="none")
+            choice = options[0]
             if not commit:
                 return self.voice_identity(choice)
             self.voice_map[seg.voice] = choice
