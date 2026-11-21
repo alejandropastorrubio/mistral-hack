@@ -1593,6 +1593,20 @@ async def test_64_reattribution_of_gated_contributions_and_repeat_targets():
     r2.check()
 
 
+async def test_65_placeholder_names_are_never_one_identity():
+    # The dashboard's live turn builder names every unknown voice "Unidentified member".
+    # Like "Unknown (speaker_N)", that is a placeholder: two interventions stay two cards.
+    r = Run(LiveGraph(log=quiet))
+    await r.feed(synthetic("u1", argument="Synthetic: said rents are too high for workers", member_id=None,
+                           speaker="Unidentified member", party=None, turn_id="t_u1", t=100),
+                 synthetic("u2", argument="Synthetic: asked whether wages will rise next year", member_id=None,
+                           speaker="Unidentified member", party=None, turn_id="t_u2", t=200))
+    cards = r.mps("demo")
+    assert len(cards) == 2 and {n["speaker_id"] for n in cards.values()} == \
+        {"speaker:unknown-turn-t_u1", "speaker:unknown-turn-t_u2"}, list(cards)
+    r.check()
+
+
 async def main() -> int:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

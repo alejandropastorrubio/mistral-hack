@@ -449,34 +449,31 @@ class _ExtractOut(BaseModel):
 
 
 class MistralExtractor:
-    """Structured extraction with the Mistral Agents SDK (pattern from scripts/smoke_agent.py)."""
+    """Structured extraction through one chat call per chunk version (`StructuredChat`,
+    the same call pattern as Block 2; see summarizers.py for why not the Agents SDK)."""
 
     name = "mistral"
 
     def __init__(self, model: str | None = None):
-        from mistralai import agents
+        from .summarizers import StructuredChat
 
-        self._agents = agents
         self.model = model or os.getenv("DESPATCH_GRAPH_MODEL", DEFAULT_MODEL)
-        self._agent = agents.Agent(
-            model=self.model, name="despatch_live_extractor", instructions=EXTRACT_INSTRUCTIONS,
-            temperature=0.1,
-            builtins=agents.Builtins(skills=False, subagents=False, programmatic_tool_calling=False),
-        )
+        self._llm = StructuredChat(self.model, EXTRACT_INSTRUCTIONS, max_tokens=3000)
+        self.usage = self._llm.usage
 
     async def extract(self, req: ExtractRequest) -> list[Proposal]:
+        from .summarizers import StructuredOutputError
+
         payload = {
             "speaker": {"name": req.speaker, "party": req.party},
             "existing_taxonomy": req.taxonomy,
             "context_read_only": req.context,
             "chunk_text": req.text[:MAX_TEXT_CHARS],
         }
-        res = await self._agent.run(json.dumps(payload, ensure_ascii=False), output_type=_ExtractOut)
-        if not isinstance(res, self._agents.Completed):
-            raise RuntimeError(f"agent turn did not complete: {type(res).__name__}")
-        out = res.output
-        if out is None or isinstance(out, self._agents.InvalidOutput):
-            raise InvalidModelOutput("invalid structured output from the extractor")
+        try:
+            out = await self._llm.run(payload, _ExtractOut)
+        except StructuredOutputError as exc:
+            raise InvalidModelOutput(str(exc)) from exc
         return [Proposal(c.topic_id or None, c.new_topic_label or None, c.subtopic_id or None,
                          c.new_subtopic_label or None, c.point, c.evidence, c.basis,
                          c.assignment == "clear", c.referent or None) for c in out.contributions]
