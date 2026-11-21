@@ -1,7 +1,7 @@
 [project]
 name = "despatch"
 version = "0.1.0"
-description = "Despatch: real-time parliamentary intelligence (Mistral Le Chonk London hackathon)"
+description = "Marx: real-time parliamentary intelligence (Mistral Le Chonk London hackathon)"
 requires-python = ">=3.12"
 dependencies = [
     "mistralai[voice-agents]>=3.8.0",

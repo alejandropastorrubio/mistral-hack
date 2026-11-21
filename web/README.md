@@ -25,13 +25,13 @@ uv sync --locked --no-install-package pyaudio
 uv run --no-sync --with fastapi --with pypdf python -m despatch.live
 ```
 
-Configura `MISTRAL_API_KEY` en `.env` antes de arrancar. Abre el [recorrido de Theresa May](http://localhost:8080/?session=2019-01-15-meaningful-vote&tour=record) para seguir la cita hasta el artículo 126. El botón **Tour** recorre las ocho funciones del dashboard. El [vídeo de un minuto en inglés](../demo/marx-hackathon-demo-en.mp4) se puede ver sin arrancar el servidor.
+Configura `MISTRAL_API_KEY` en `.env` antes de arrancar. Abre el [recorrido de Theresa May](http://localhost:8080/?session=2019-01-15-meaningful-vote&tour=record) para seguir la cita hasta el artículo 126. El botón **Tour** recorre las ocho funciones del dashboard. El [vídeo de un minuto en inglés](../demo/marx-hackathon-demo-en-v2.mp4) se puede ver sin arrancar el servidor.
 
 Los vídeos de cada sesión van en `_local/video/`:
 
 | Sesión | Fichero | Cómo conseguirlo |
 |---|---|---|
-| Cameron, 22/02/2016 (por defecto) | `cameron_2016-02-22.mp4` | `git lfs fetch origin origin/alonso --include="hansard-uk/european-council-2016-02-22/cameron-eu-referendum.mp4"` y `git show origin/alonso:hansard-uk/european-council-2016-02-22/cameron-eu-referendum.mp4 \| git lfs smudge > _local/video/cameron_2016-02-22.mp4` |
+| Cameron, 22/02/2016 (por defecto) | `cameron_2016-02-22.mp4` | `git lfs pull --include="hansard-uk/european-council-2016-02-22/cameron-eu-referendum.mp4"` y `cp hansard-uk/european-council-2016-02-22/cameron-eu-referendum.mp4 _local/video/cameron_2016-02-22.mp4` |
 | May, 15/01/2019 | `brexit_2019-01-15.mp4` | igual, con `hansard-uk/viewer-brexit/brexit_vote.mp4` |
 | Sánchez–Feijóo, 19/11/2026 | `sanchez-feijoo-2026-11-19.mp4` | `git lfs pull --include="demo/media/sanchez-feijoo-2026-11-19.mp4"` y `cp demo/media/sanchez-feijoo-2026-11-19.mp4 _local/video/` |
 | PMQs, 18/11/2026 | `pmqs_2026-11-18.mp4` | `yt-dlp` (README principal) |

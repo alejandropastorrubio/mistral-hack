@@ -1,4 +1,4 @@
-# How Despatch fits together
+# How Marx fits together
 
 ![Architecture of the live beta, file pipeline and proposed shared services](architecture.svg)
 

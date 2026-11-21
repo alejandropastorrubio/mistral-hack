@@ -1680,11 +1680,6 @@
     $("clock").textContent = ukTime(t);
     requestAnimationFrame(drawWave);
   }
-  async function camStart() {
-    if ($("cam").srcObject) return;
-    try { $("cam").srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }); }
-    catch { /* no camera: the stage still works with the waveform */ }
-  }
   function lowerThird(key, name) {
     const p = (CFG.participants || []).find((x) => keyOf(x.name) === key);
     if (!p) return;
@@ -1776,6 +1771,8 @@
   const camVideo = $("cam-video");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function camStart() {
+    if (CAM.on || CAM.starting) return;
+    CAM.starting = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       camVideo.srcObject = stream;
@@ -1784,6 +1781,7 @@
       CAM.on = true; $("cam").classList.add("live");
       if (S.caption.key && Date.now() - S.caption.at < 4000) camSpeaking(S.caption.key, S.caption.name);
     } catch { $("cam-on").textContent = "Camera blocked: allow it and click again"; }
+    finally { CAM.starting = false; }
   }
   $("cam-on").onclick = camStart;
   function grab(width = 1024) {

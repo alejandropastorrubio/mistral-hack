@@ -1,4 +1,4 @@
-"""Despatch live: follow a sitting as it happens and build the dashboard in real time.
+"""Marx live: follow a sitting as it happens and build the dashboard in real time.
 
     uv run python -m despatch.live            # http://127.0.0.1:8080
 
@@ -66,7 +66,7 @@ from .turns import Identity, Turn, TurnBuilder  # noqa: E402
 log = logging.getLogger("despatch.live")
 RATE = 16000
 ASR_DELAY = 0.5           # Voxtral target_streaming_delay (0.48 s): a word was said ~0.5 s earlier
-UA = {"User-Agent": "Despatch/0.1 (hackathon prototype)"}
+UA = {"User-Agent": "Marx/0.1 (hackathon prototype)"}
 HUB_LOG = ROOT / f"_local/live/hub-{PORT}.jsonl"     # one log per server, so two servers never mix
 EPHEMERAL = {"caption", "status"}
 
@@ -659,7 +659,7 @@ async def lifespan(app):
     await http_client.aclose()
 
 
-api = FastAPI(title="Despatch live", lifespan=lifespan)
+api = FastAPI(title="Marx live", lifespan=lifespan)
 api.mount("/hub", create_app(hub))
 
 

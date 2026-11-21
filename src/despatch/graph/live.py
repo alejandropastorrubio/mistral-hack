@@ -340,7 +340,7 @@ async def main_async(args) -> None:
     live = Live(args)
     live.build()
     server = await asyncio.start_server(live.serve, args.host, args.port)
-    print(f"Despatch live map on http://{args.host}:{args.port}  ({live.stats['mode']})", flush=True)
+    print(f"Marx live map on http://{args.host}:{args.port}  ({live.stats['mode']})", flush=True)
     if args.follow:
         source = live.follow(Path(args.follow), args.from_end)
     else:

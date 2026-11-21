@@ -1,4 +1,4 @@
-# Despatch — diseño técnico
+# Marx — diseño técnico
 
 Complementa a [PLAN.md](PLAN.md). Aquí está **cómo** se construye; los agentes se añaden encima en la fase 3.
 
@@ -7,7 +7,7 @@ Complementa a [PLAN.md](PLAN.md). Aquí está **cómo** se construye; los agente
 **Cliente 1: la oficina de un partido o líder** (por ejemplo, el equipo del Leader of the Opposition o del líder Lib Dem).
 **Cliente 2: una consultora de *public affairs***, que revende el análisis a empresas y ONG.
 
-| Momento | Qué necesitan | Qué les da Despatch |
+| Momento | Qué necesitan | Qué les da Marx |
 |---|---|---|
 | **Miércoles 12:00–12:45, PMQs en directo** | Saber qué está pasando, si su líder está ganando el intercambio y qué ha dicho el otro lado que se pueda rebatir | **War room**: transcripción con nombre, foto y partido; tarjetas por afirmación; contraste con votaciones y Hansard; réplica sugerida para "nuestro lado"; marcador por intercambio; marcas de **momentos clipables** para redes |
 | **12:45–13:30, ronda de medios y lobby** | *Lines to take*, qué preguntarán los periodistas, qué clips usar | **Debrief automático**: puntos fuertes y débiles, briefing en formato *Accusation / Facts / Line to take*, lista de clips con timestamp y **simulacro de entrevista por voz** |
