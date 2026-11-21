@@ -68,7 +68,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "Housing",
-      "proposed_subtopic": "Programme funding"
+      "proposed_subtopic": "Programme funding",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t02",
@@ -99,7 +110,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "Housing",
-      "proposed_subtopic": "Construction skills"
+      "proposed_subtopic": "Construction skills",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t03",
@@ -131,7 +153,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "housing",
-      "proposed_subtopic": "construction-skills"
+      "proposed_subtopic": "construction-skills",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t03",
@@ -163,7 +196,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "Housing",
-      "proposed_subtopic": "Rents and affordability"
+      "proposed_subtopic": "Rents and affordability",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t04",
@@ -196,7 +240,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "health",
-      "proposed_subtopic": "gp-appointments"
+      "proposed_subtopic": "gp-appointments",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t04",
@@ -229,7 +284,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "health",
-      "proposed_subtopic": "gp-appointments"
+      "proposed_subtopic": "gp-appointments",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t05",
@@ -262,7 +328,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "health",
-      "proposed_subtopic": "gp-appointments"
+      "proposed_subtopic": "gp-appointments",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t06",
@@ -294,7 +371,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "housing",
-      "proposed_subtopic": "programme-funding"
+      "proposed_subtopic": "programme-funding",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t07",
@@ -327,7 +415,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "housing",
-      "proposed_subtopic": "programme-funding"
+      "proposed_subtopic": "programme-funding",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t08",
@@ -359,7 +458,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "Housing",
-      "proposed_subtopic": "Accessible homes"
+      "proposed_subtopic": "Accessible homes",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t09",
@@ -391,7 +501,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "Transport",
-      "proposed_subtopic": "Rural rail"
+      "proposed_subtopic": "Rural rail",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t11",
@@ -423,7 +544,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "Education",
-      "proposed_subtopic": "School funding"
+      "proposed_subtopic": "School funding",
+      "salience": {
+        "state": "visible",
+        "importance": 2,
+        "reason": "policy-claim",
+        "source": "basis",
+        "duplicate_of": null,
+        "detail": "",
+        "history": [
+          "visible:basis:policy-claim"
+        ]
+      }
     },
     {
       "chunk_id": "e2e_t13",
@@ -456,7 +588,18 @@
       "assignment": "clear",
       "referent": null,
       "proposed_topic": "health",
-      "proposed_subtopic": "gp-appointments"
+      "proposed_subtopic": "gp-appointments",
+      "salience": {
+        "state": "merged",
+        "importance": 2,
+        "reason": "repetition",
+        "source": "rules",
+        "duplicate_of": "e2e_t05@9a546ba9301a#0",
+        "detail": "same MP, same topic, same point and figures",
+        "history": [
+          "merged:rules:repetition"
+        ]
+      }
     }
   ],
   "cards": {

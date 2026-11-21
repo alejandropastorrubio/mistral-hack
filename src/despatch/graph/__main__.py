@@ -116,6 +116,9 @@ async def _offline(args) -> int:
     if out is not sys.stdout:
         out.close()
     _log(f"{n_events} {args.inputs} -> {count['patches']} patches")
+    for sid in engine.sessions():
+        rep = engine.salience_report(sid)
+        _log(f"salience {sid}: {rep['counts']} (stage B: {rep['stage_b']})")
     other = next((k for k, v in INPUT_TYPES.items() if k != args.inputs and set(v) & set(skipped)), None)
     if n_events == 0 and other:
         _log(f"note: the input held {sum(skipped.values())} {'/'.join(sorted(skipped))} event(s); "

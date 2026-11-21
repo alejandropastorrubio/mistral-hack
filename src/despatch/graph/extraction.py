@@ -42,12 +42,15 @@ MAX_TEXT_CHARS = 8000
 MIN_EVIDENCE_WORDS = 3       # shorter evidence must be a whole sentence of the chunk
 MAX_CHAIR_CALL_WORDS = 15    # a chair chunk with no question and at most this many words is a call
 REVIEW_ZERO_WORDS = 25       # a chunk this long with zero contributions is flagged for review
-BASES = ("claim", "question", "proposal", "figure", "position", "mention")
+BASES = ("claim", "question", "proposal", "figure", "position", "mention", "routine")
 
 _CHAIR = re.compile(r"^\s*((mr|madam|madame)\s+(deputy\s+)?speaker|deputy speaker|"
                     r"chairman of ways and means|the speaker)\s*$", re.IGNORECASE)
-_COURTESY = re.compile(r"^\s*(thank you|i thank|may i (add|join|pay)|can i (add|join|pay)|"
-                       r"i (join|add|pay)|order|question number)\b", re.IGNORECASE)
+_COURTESY = re.compile(r"^\s*(thank you( (very|so) much)?|thanks|i thank|may i (add|join|pay)|can i (add|join|pay)|"
+                       r"i (join|add|pay)|order(,? order)*|question number|i call|i now call|"
+                       r"(can|could|may) (we|i) (have|be|get) (brief|short|shorter|briefer|quick|quicker)|"
+                       r"(short|brief) (questions|answers)|i need to get (more|other) (members|colleagues) in)\b",
+                       re.IGNORECASE)
 _LEAD = re.compile(r"^\s*((mr|madam) speaker|prime minister)[,.]?\s*", re.IGNORECASE)
 _RITUAL = re.compile(r"^\s*((the )?prime minister|order|hear,? hear|question (number )?\w+(,? (sir|madam))?|"
                      r"thank you|thanks|i beg to move|i give way|will the (right )?hon(ourable)? \w+ give way)"
@@ -59,7 +62,33 @@ def is_procedural_sentence(sentence: str) -> bool:
     """Ritual or courtesy only ("Prime Minister.", "Order.", "Thank you, Mr Speaker.",
     "Question number one, sir."). Decided by pattern, never by length."""
     rest = _LEAD.sub("", sentence).strip()
-    return not _words(rest) or bool(_RITUAL.match(rest)) or bool(_COURTESY.match(rest))
+    if not _words(rest) or _RITUAL.match(rest):
+        return True
+    m = _COURTESY.match(rest)
+    # A courtesy opening makes the sentence procedural only if nothing substantive follows
+    # it in the same sentence ("I thank the Minister, but will the grant continue?" is kept).
+    return bool(m) and not has_substance(rest[m.end():])
+
+
+# Substance cues (a figure, a question, a policy noun or a second reporting clause). Used to
+# keep procedural or courtesy wording that carries a real point: never a reason to drop.
+SUBSTANCE = re.compile(
+    r"\d|\?|£|%|\bper ?cent\b|"
+    r"\b(and|but|while|before|then)\s+(also\s+)?(asked|said|stated|called for|urged|warned|argued|"
+    r"proposed|announced|cited|raised|described|committed|pressed|questioned)\b|"
+    r"\b(but|and)\s+(will|can|could|would|does|is|has)\s+(she|he|they|the|you|my|his|her|it|this)\b|"
+    r"\b(asked (whether|if|when|why|how|what|the (prime minister|government|minister) (to|whether|"
+    r"if|when|why|how|what|for))|called for|urged|pressed)\b|"
+    r"\b(government|funding|fund|grant|policy|policies|scheme|programme|plan|plans|"
+    r"cuts?|tax(es|ation)?|spending|budget|investment|legislation|law|reform|nhs|hospital|gp|"
+    r"waiting|jobs?|wages?|benefits?|welfare|housing|police|crime|schools?|council|access|"
+    r"constituents?|campaign(s|ing)? for|decision|deal|tariffs?|trade|treaty|sanctions?|"
+    r"patients?|families|eligib\w+|applicants?|closed?|closure)\b",
+    re.IGNORECASE)
+
+
+def has_substance(text: str) -> bool:
+    return bool(SUBSTANCE.search(text or ""))
 
 
 def sentences_of(text: str) -> list[tuple[int, int, str]]:
@@ -248,6 +277,10 @@ def validate(proposals: list[Proposal], chunk: Chunk, log) -> tuple[list[Contrib
             diag.dropped.append({"reason": "incidental mention, analogy or example (not a contribution)",
                                  "evidence": evidence[:160], "proposed_topic": p.new_topic_label or p.topic_id})
             continue
+        if basis == "routine":
+            diag.dropped.append({"reason": "routine/procedural unit with no substantive point",
+                                 "evidence": evidence[:160]})
+            continue
         if basis not in BASES:
             basis = "claim"
         if scopes_per_span.get(spans[0], 0) >= MAX_SCOPES_PER_EVIDENCE:
@@ -310,10 +343,30 @@ class FallbackExtractor:
         # fallback never excerpts the chair. The model path does receive them.
         if is_chair(req.speaker, req.party):
             return []
-        # The first non-procedural sentence, whatever its length.
-        pick = next((s for _, _, s in sentences_of(req.text.strip()) if not is_procedural_sentence(s)), None)
-        if pick is None:
+        # The first sentence the salience gate would show (so a courtesy or a jibe opening a
+        # turn does not hide the point that follows), else the first non-procedural one
+        # (which the gate then records as held/filtered). Never chosen by length.
+        from .models import Claim
+        from .salience import heuristic, spoken, stage_a, substantive
+        candidates = [s for _, _, s in sentences_of(req.text.strip()) if not is_procedural_sentence(s)]
+        if not candidates:
             return []
+
+        def shown(sentence: str) -> bool:
+            excerpt = " ".join(_LEAD.sub("", sentence).split()[:30])
+            c = Claim(id="probe", session="probe", topic="probe", topic_id="probe",
+                      argument=f'Said: "{excerpt}"', quote=excerpt, t_audio=0.0)
+            return stage_a(c) is None and heuristic(c)[0] >= 2 and substantive(spoken(c.argument))
+
+        def kept(sentence: str) -> bool:
+            excerpt = " ".join(_LEAD.sub("", sentence).split()[:30])
+            c = Claim(id="probe", session="probe", topic="probe", topic_id="probe",
+                      argument=f'Said: "{excerpt}"', quote=excerpt, t_audio=0.0)
+            return stage_a(c) is None and heuristic(c)[0] >= 2
+
+        # Prefer a sentence with a concrete substance cue, then any the gate would show.
+        pick = next((s for s in candidates if shown(s)), None) or \
+            next((s for s in candidates if kept(s)), candidates[0])
         excerpt = " ".join(_LEAD.sub("", pick).split()[:30])
         return [Proposal(None, None, None, None, f'Said: "{excerpt}"', excerpt, "claim", False)]
 
@@ -353,7 +406,11 @@ named as one item in a list of examples gets basis "mention" (it will not be sho
   point must appear in this excerpt, with its unit, period (a year / in total), scope
   (who, where) and status (current, forecast, proposed, completed). If the speaker
   corrects themselves ("£100 million, sorry, £10 million"), use the corrected figure.
-- basis: claim | question | proposal | figure | position | mention.
+- basis: claim | question | proposal | figure | position | mention | routine.
+  "routine" = a complete procedural or courtesy unit with no substantive point (thanks,
+  greetings, congratulations, calling members, "Order", scheduling, generic praise or a
+  slogan with no new information). It will not be shown. Procedural vocabulary that
+  describes a real consequence (a committee decision that closed a scheme) is NOT routine.
 - assignment: "clear", or "uncertain" when you cannot tell which topic or subtopic the
   point belongs to (it stays uncertain rather than being forced into a category).
 - referent: the specific programme, scheme, project or proposal the point is about, as
@@ -382,7 +439,7 @@ class _ContributionOut(BaseModel):
     new_subtopic_label: str | None = None
     point: str
     evidence: str
-    basis: Literal["claim", "question", "proposal", "figure", "position", "mention"]
+    basis: Literal["claim", "question", "proposal", "figure", "position", "mention", "routine"]
     assignment: Literal["clear", "uncertain"]
     referent: str | None = None
 

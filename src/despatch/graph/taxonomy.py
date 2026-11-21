@@ -27,6 +27,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .salience import procedural_slug
 from .models import looks_neutral, slug
 from .summarizers import GENERAL_LABEL, OTHER_LABEL
 
@@ -128,6 +129,8 @@ class Taxonomy:
             return None
         if label.lower() in _BROAD or _PARTY.search(label) or not looks_neutral(label):
             return None
+        if procedural_slug(label):
+            return None  # never a "Thanks" / "Procedure" / "Questions" branch for routine speech
         if forbidden & set(slug(label).split("-")):
             return None  # names the speaker: labels describe subject matter, not people
         return label[0].upper() + label[1:]
