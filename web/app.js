@@ -1187,8 +1187,8 @@
     $("m-question").value = "Should taxes go up to pay for public services?";
     $("m-for").value = "Raise taxes"; $("m-against").value = "Don't raise taxes";
     people.innerHTML = "";
-    [["Ale Treni", "for"], ["Rodrigo", "against"], ["Bernardo", "against"]].forEach(([n, side]) => addPerson(n, side));
-    $("m-script").value = "Ale Treni, Rodrigo, Ale Treni, Bernardo, Ale Treni, Rodrigo, Ale Treni, Bernardo, Ale Treni, Rodrigo";
+    [["Alex", "for"], ["Rodrigo", "against"], ["Bernardo", "against"]].forEach(([n, side]) => addPerson(n, side));
+    $("m-script").value = "Alex, Rodrigo, Alex, Bernardo, Alex, Rodrigo, Alex, Bernardo, Alex, Rodrigo";
     $("m-status").textContent = "Loaded. Now each person presses Record voice and talks for 12 seconds, then Create the debate.";
   };
   addPerson("", "for"); addPerson("", "against");
