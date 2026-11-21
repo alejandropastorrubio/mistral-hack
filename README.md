@@ -1,4 +1,6 @@
-# Despatch
+# marx
+
+[Watch the one-minute English hackathon demo](demo/marx-hackathon-demo-en.mp4) · [Run the Marx dashboard and guided tour](web/README.md#arrancar)
 
 [Architecture diagram and integration risks](docs/architecture.md)
 
