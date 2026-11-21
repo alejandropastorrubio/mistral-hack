@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Despatch | Theresa May · Brexit withdrawal agreement</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2eb;color:#182920;font:16px/1.45 "Source Sans 3",system-ui,sans-serif}main{max-width:1240px;margin:auto;padding:20px clamp(16px,4vw,58px)}header{border-bottom:2px solid #224c34;padding-bottom:12px;display:flex;align-items:baseline;justify-content:space-between;color:#254d37}header b{font:700 26px Georgia}header span,small{font-size:13px}h1{font:normal clamp(32px,4vw,54px)/1.05 Georgia;margin:8px 0 25px}.layout{display:grid;grid-template-columns:1.25fr 1fr;gap:26px;align-items:start}video{width:100%;display:block;background:#101a14}aside{background:white;padding:0 20px 15px;border-top:4px solid #315d43;max-height:620px;overflow:auto}h2{font:normal 26px Georgia}article{border-top:1px solid #d4d9d2;padding:14px 0}h3{margin:3px 0 10px;font:normal 22px Georgia}details{margin:7px 0}summary,button,select{cursor:pointer}blockquote{margin:6px 0;padding-left:12px;border-left:2px solid #acc0af;color:#34483c}.caption{min-height:95px;background:#172b20;color:white;padding:14px 18px}.meta{color:#506858}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}button,select{color:#193b27;background:white;border:1px solid #839888;border-radius:4px;padding:7px;font:inherit}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #398453}@media(max-width:760px){.layout{grid-template-columns:1fr}aside{max-height:none}}
+</style>
+<main><header><b>Despatch</b><span>Live audio analysis</span></header>
+<p class="meta">House of Commons · 15 January 2019</p><h1>Theresa May · Brexit withdrawal agreement</h1>
+<div class="layout"><section><video controls preload="metadata" playsinline src="/recording.mp4" id="video"></video>
+<div class="controls"><button id="start" disabled>Start live transcription</button><button id="stop" disabled>Finish turn and stop</button></div>
+<div class="caption"><b id="speaker">Live captions</b><div id="caption"></div></div>
+<p id="status" role="status">Loading the recording…</p></section>
+<aside><h2>Arguments <small id="total">0</small></h2><small id="empty">Arguments appear after a speaker handover or the end of playback.</small><div id="feed"></div><details id="other" hidden><summary>Turns without an extracted argument (<span id="otherCount">0</span>)</summary><div id="otherTurns"></div></details></aside></div></main>
+<script>
+const $=id=>document.getElementById(id), video=$('video');
+let ctx, source, worklet, socket, capturing=false, finishing=false;
+let argumentCount=0, emptyCount=0;
+const cards=new Map();
+function label(message){$('status').textContent=message}
+function add(tag,text,parent){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function stamp(s){return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
+video.onloadedmetadata=()=>{video.currentTime=472; $('start').disabled=false;label('Ready at the Leigh–May exchange. You can seek to any point before starting.')};
+async function audio(){
+  if(!ctx){
+    ctx=new AudioContext({sampleRate:16000});
+    source=ctx.createMediaElementSource(video);
+    source.connect(ctx.destination);
+  }
+  await ctx.resume();
+  if(!worklet){
+    await ctx.audioWorklet.addModule('/pcm.js');
+    worklet=new AudioWorkletNode(ctx,'pcm',{channelCount:1,channelCountMode:'explicit'});
+    source.connect(worklet);worklet.connect(ctx.destination);
+    worklet.port.onmessage=e=>{
+      if(capturing && !video.paused && !video.seeking && socket?.readyState===1)socket.send(e.data)
+    };
+  }
+}
+function finish(){
+  if(!socket || finishing)return;
+  finishing=true;capturing=false;video.pause();$('stop').disabled=true;
+  if(socket.readyState===1){socket.send(video.ended?'ended':'finish');label('Finishing transcription and analysis…')}
+  else socket.close();
+}
+function render(m){
+  if(m.type==='provisional'){label('Pause detected · holding '+m.speaker+'’s turn open');return}
+  if(m.type==='caption'){if(!finishing)label('Listening · Voxtral Realtime');$('speaker').textContent=m.speaker;$('caption').textContent=m.text;return}
+  if(m.type==='closed'){
+    $('empty').hidden=true;
+    const card=document.createElement('article');$('feed').prepend(card);
+    add('small',stamp(m.turn.t_end)+' · '+m.reason,card);
+    add('h3',m.turn.speaker,card);
+    const transcript=add('details','',card);
+    add('summary','Turn transcript',transcript);add('p',m.turn.text,transcript);
+    const body=add('div','Analysing…',card);
+    body.dataset.partial=String(m.turn.partial===true);cards.set(m.turn.id,body);return;
+  }
+  const body=cards.get(m.id);
+  if(!body)return;
+  body.replaceChildren();
+  if(m.type==='failed'){body.textContent='Analysis unavailable.';return}
+  if(!m.claims.length){
+    body.textContent=body.dataset.partial==='true'?'Playback stopped before a handover. No argument identified in this partial transcript.':'No argument identified in the captured words.';
+    $('otherTurns').prepend(body.closest('article'));
+    $('other').hidden=false;$('otherCount').textContent=++emptyCount;
+    $('empty').hidden=argumentCount>0;
+    if(!argumentCount)$('empty').textContent='No arguments yet. Captured turns are available below.';
+    return;
+  }
+  argumentCount+=m.claims.length;$('total').textContent=argumentCount;$('empty').hidden=true;
+  for(const c of m.claims){add('small',c.topic+' · '+c.stance,body);add('p',c.argument,body);
+    if(c.quote){const d=add('details','',body);add('summary','Evidence',d);add('blockquote',c.quote,d)}}
+}
+$('start').onclick=async()=>{
+  $('start').disabled=true;video.pause();video.playbackRate=1;finishing=false;
+  try{
+    await audio();
+    const ws=new WebSocket('ws://'+location.host+'/stream');socket=ws;
+    cards.clear();$('caption').textContent='';$('speaker').textContent='Live captions';
+    label('Connecting to Voxtral…');
+    ws.onopen=()=>ws.send(JSON.stringify({offset:video.currentTime}));
+    ws.onmessage=async e=>{
+      const m=JSON.parse(e.data);
+      if(m.type==='ready' && !finishing){
+        capturing=true;$('stop').disabled=false;label('Listening · Voxtral Realtime');
+        try{await video.play()}catch{finish()}return;
+      }
+      if(m.type==='error'){label(m.message);return}
+      if(m.type==='done'){label('Transcription stopped. Press Play to resume. Earlier arguments stay here.');return}
+      if(['provisional','caption','closed','analysis','failed'].includes(m.type))render(m);
+    };
+    ws.onclose=e=>{if(!e.wasClean)label('Connection lost. Press Start to retry.');capturing=false;socket=null;video.pause();$('start').disabled=false;$('stop').disabled=true};
+    ws.onerror=()=>label('Connection failed. Press Start to retry.');
+  }catch{label('Audio capture could not start. Try Chrome on localhost.');$('start').disabled=false}
+};
+$('stop').onclick=finish;
+video.onplay=()=>{
+  if(capturing)return;
+  video.pause();
+  if(!socket && !$('start').disabled)$('start').click();
+};
+video.onpause=()=>{if(capturing)finish()};
+video.onseeking=()=>{if(socket)finish()};
+video.onratechange=()=>{if(capturing && video.playbackRate!==1)finish()};
+</script></html>

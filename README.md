@@ -1,5 +1,7 @@
 # Despatch
 
+[Run the live Commons transcription and argument-analysis demo](beta/README.md#live-audio-demo)
+
 **Inteligencia parlamentaria en tiempo real para equipos políticos y consultoras.**
 Escuchamos el pleno (PMQs de la Cámara de los Comunes), transcribimos quién dice qué y desmontamos cada intervención en argumentos. Los contrastamos con fuentes y construimos en directo un **grafo de temas, oradores y argumentos** que el equipo ve en un dashboard.
 
@@ -356,3 +358,13 @@ Reglas:
 - Nada de claves ni audio en git: `.env` y `_local/` son locales.
 - Ante la duda sobre un formato, manda la **sección 3** de este README.
 - Si usas un agente de código (Vibe, Claude…), dale este README y dile cuál es tu bloque y tu carpeta.
+
+### Probar el análisis con los extractos de Hansard
+
+Con `MISTRAL_API_KEY` en el entorno o en `.env`, ejecuta:
+
+```bash
+uv run python scripts/analyse_hansard.py hansard-uk/viewer-brexit/transcript.json
+```
+
+Para la sesión del 19/11/2026 usa `hansard-uk/viewer/transcript.json`. Cada ejecución guarda los turnos, los claims y un informe HTML en `_local/analysis/<sesión>/`. El informe enlaza temas, argumentos, citas y turnos de respuesta. Usa los extractos de Hansard almacenados en el visor y sus marcas de inicio, sin volver a transcribir audio. El contraste externo queda pendiente.
