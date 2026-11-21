@@ -80,6 +80,9 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
   - **`http://127.0.0.1:8000/live`** muestra el proceso según ocurre: cada turno, sus claims con el contexto y el grafo del bloque 3. Es una vista de depuración, no el dashboard. `uv run python -m despatch.hub.selftest` comprueba el hub sin red.
   - Con `--host 0.0.0.0` entran otros portátiles: exportad `DESPATCH_HUB_URL=http://<ip>:8000`.
   - Para conectar un bloque desde Python: `despatch.hub.HubClient` (`publish`, `stream` y `state`).
+  - El orden de arranque da igual: los bloques 2 y 3 esperan al hub, se rehacen desde `/state` y reanudan el stream desde el último `id` visto. Así no pierden nada aunque el hub o ellos se reinicien.
+  - Arrancad el hub siempre con `--log`. Sin él, un reinicio borra los eventos y vuelve a numerar desde 1.
+  - Si el puerto 8000 está ocupado en vuestro portátil, usad `--port` y exportad `DESPATCH_HUB_URL` con ese puerto.
 - Sin hub, cada bloque puede seguir **leyendo los JSONL de `fixtures/` y escribiendo su salida en JSONL**.
 
 ---

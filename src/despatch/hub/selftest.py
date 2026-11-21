@@ -75,6 +75,13 @@ def test_since_and_filters():
     assert [seq for seq, _ in hub.since(2, sub_all)] == [3, 4]
     hub.publish([claim("c_0002_1", "t_0002")])
     assert sub.queue.get_nowait()[0] == 5 and sub_all.queue.qsize() == 1
+    # reconectar: desde el cursor; sin cursor, solo lo nuevo; un cursor de un hub anterior
+    # (reiniciado sin --log, así que su seq volvió a empezar) recibe todo lo de este hub
+    assert hub.resume(None, sub_all) == ([], 5)
+    assert [s for s, _ in hub.resume(3, sub_all)[0]] == [4, 5] and hub.resume(3, sub_all)[1] == 5
+    assert hub.resume(5, sub)[1] == 5 and hub.resume(5, sub)[0] == []
+    backlog, last = hub.resume(88, sub_all)
+    assert [s for s, _ in backlog] == [1, 2, 3, 4, 5] and last == 5
 
 
 def test_log_survives_restart():
@@ -93,6 +100,38 @@ def test_sse_frames_parse_with_block3_client():
     for line in _frame(7, ev).split("\n"):
         got = parser.feed(line) or got
     assert got["id"] == "7" and got["event"] == "claim" and unwrap(got["data"]) == ev, got
+
+
+def test_client_waits_for_hub_whatever_the_start_order():
+    import asyncio
+
+    import httpx
+
+    from . import client as client_mod
+    from .client import HubClient
+
+    replies = iter([httpx.ConnectError("refused"), (404, "File not found"), (200, {"seq": 3, "sessions": {}})])
+
+    def handler(request):
+        r = next(replies)
+        if isinstance(r, Exception):
+            raise r
+        return httpx.Response(r[0], json=r[1]) if isinstance(r[1], dict) else httpx.Response(r[0], text=r[1])
+
+    async def go():
+        lines, old = [], client_mod.BACKOFF
+        client_mod.BACKOFF = (0.01, 0.02)
+        c = HubClient("http://hub.test", log=lines.append)
+        c._http = httpx.AsyncClient(base_url="http://hub.test", transport=httpx.MockTransport(handler))
+        try:
+            return await c.state(wait=True), lines
+        finally:
+            client_mod.BACKOFF = old
+            await c.close()
+
+    st, lines = asyncio.run(go())
+    assert st["seq"] == 3, st
+    assert len(lines) == 2 and "ConnectError" in lines[0] and "404" in lines[1], lines
 
 
 def test_live_page_is_served():

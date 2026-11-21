@@ -56,7 +56,7 @@ async def run(hub_url: str, concurrency: int = 3, backfill: bool = True,
         task.add_done_callback(tasks.discard)
 
     try:
-        state = await client.state()
+        state = await client.state(wait=True)  # si el hub aún no está, lo espera
         pending = 0
         for session, snap in state.get("sessions", {}).items():
             analyzer = analyzer_for(session)

@@ -127,6 +127,18 @@ class Hub:
         """Eventos posteriores a `seq` que le interesan a `sub` (para reconectar)."""
         return [(i, e) for i, e in enumerate(self.events[seq:], start=seq + 1) if sub.wants(e)]
 
+    def resume(self, since: int | None, sub: Subscription) -> tuple[list[tuple[int, dict]], int]:
+        """Lo pendiente para quien (re)conecta y el seq a partir del cual seguir en directo.
+
+        Un `since` mayor que el seq actual viene de un hub anterior reiniciado sin --log: todo
+        lo de este hub es nuevo para ese cliente, así que se le manda desde el principio.
+        """
+        if since is None:
+            return [], self.seq
+        since = 0 if since > self.seq else max(since, 0)
+        backlog = self.since(since, sub)
+        return backlog, backlog[-1][0] if backlog else since
+
     def subscribe(self, types: set[str] | None, session: str | None) -> Subscription:
         sub = Subscription(types, session)
         self._subs.add(sub)
