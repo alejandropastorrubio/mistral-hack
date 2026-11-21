@@ -4,6 +4,7 @@
   (structured output). Sin valores por defecto: el esquema estricto los exige todos.
 - `Claim`: el evento que publicamos y que consume Bernardo (bloque 3) y el bloque 4.
   Es el contrato `claim` del README más el campo `context`.
+- `ClaimRetract`: retira un claim que un turno re-analizado ya no produce.
 """
 
 from __future__ import annotations
@@ -73,3 +74,20 @@ class Claim(BaseModel):
     responds_to_turn: str | None
     t_audio: float
     context: list[ContextNote]
+
+
+class ClaimRetract(BaseModel):
+    """Evento `claim.retract`: retira un claim publicado antes.
+
+    Sale cuando un turno re-analizado (p. ej. un pass:2 corregido) ya no produce ese id,
+    porque ahora tiene menos ideas o ya no tiene contenido. El bloque 3 quita el claim
+    de su tarjeta y borra lo que quede vacío.
+    """
+
+    type: Literal["claim.retract"] = "claim.retract"
+    id: str
+    session: str
+    turn_id: str
+
+
+Event = Claim | ClaimRetract  # lo que publica el bloque 2
