@@ -1,4 +1,4 @@
-"""Hub adapter (README §2): `GET /stream?types=turn,chunk` (or `claim`) in, `POST /events` out.
+"""Hub adapter (README §2): `GET /stream?types=claim,claim.retract` (or `turn,chunk`) in, `POST /events` out.
 
 Status: written against the README's description of the hub. Block 4's hub was not
 on `main` when this was written, so the real SSE framing, envelope and `GET /state`
@@ -93,7 +93,7 @@ def _events_and_graphs(state, input_types) -> tuple[list[dict], dict[str, dict]]
 
 async def run_hub(engine_factory: Callable[[Callable[[dict], None]], LiveGraph], base_url: str,
                   stop: asyncio.Event, log: Callable[[str], None],
-                  input_types: tuple[str, ...] = ("turn", "chunk")) -> None:
+                  input_types: tuple[str, ...] = ("claim", "claim.retract")) -> None:
     outq: asyncio.Queue[dict] = asyncio.Queue()
     engine = engine_factory(outq.put_nowait)  # every patch, in emission order
 

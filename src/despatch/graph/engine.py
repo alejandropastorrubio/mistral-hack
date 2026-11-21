@@ -145,6 +145,14 @@ class LiveGraph:
         if isinstance(raw, dict) and raw.get("type") == "check":
             self._store_check(raw)
             return []
+        if isinstance(raw, dict) and raw.get("type") == "claim.retract":
+            # Proposed event (INTEGRATION.md §6): withdraw a claim, e.g. one a re-analysed
+            # turn no longer produces. Patches arrive through on_patch / take_patches().
+            if not raw.get("session") or not raw.get("id"):
+                raise ValueError("claim.retract needs 'session' and 'id'")
+            if raw["session"] in self._sessions and raw["id"] in self._sessions[raw["session"]].claims:
+                self.apply_contributions(raw["session"], [raw["id"]], [])
+            return []
         if isinstance(raw, dict) and raw.get("type") in ("turn", "chunk"):
             # Per-person speech chunk: patches arrive through on_patch / take_patches().
             await self._chunks.ingest(raw)

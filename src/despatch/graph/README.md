@@ -6,8 +6,8 @@ A neutral live map of the debate:
 Topic ─► Subtopic ─► MP card (name, party, photo, 1–4 summary bullets)
 ```
 
-- **Input:** per-person speech chunks (README `turn` shape). Block 3 derives the topics, subtopics and neutral, evidence-backed points itself. The legacy `claim` input still works with `--inputs claims`.
-- Contributions are internal source material. They are never shown as their own level.
+- **Input:** Block 2's `claim` events by default (one idea-splitting step for the whole system, and cards cite the shared `c_…` claim IDs). Block 3 owns the subtopics and the neutral card summaries. If Block 2 isn't running, `--inputs chunks` splits raw turns here instead.
+- Claims are internal source material. They are never shown as their own level.
 - Visible connections only express membership.
 - Live mode never shows stance, for/against labels, verdicts, comparisons, votes or relations between arguments, and never computes them.
 
@@ -24,12 +24,22 @@ uv run --no-sync python -m despatch.graph.selftest
 ```
 
 ```bash
-uv run --no-sync python -m despatch.graph --in fixtures/turns_pmqs_2026-11-18.jsonl --snapshot /tmp/graph_snapshot.json
+uv run --no-sync python -m despatch.graph --in fixtures/claims_example.jsonl --snapshot /tmp/graph_snapshot.json
 ```
 
 ```bash
-cat fixtures/claims_example.jsonl fixtures/checks_example.jsonl | uv run --no-sync python -m despatch.graph --inputs claims --in -
+uv run --no-sync python -m despatch.analysis fixtures/turns_pmqs_2026-11-18.jsonl -o /tmp/claims.jsonl
 ```
+
+```bash
+uv run --no-sync python -m despatch.graph --in /tmp/claims.jsonl --snapshot /tmp/graph_snapshot.json
+```
+(Block 2, then Block 3, on the real session. Both need `MISTRAL_API_KEY`.)
+
+```bash
+uv run --no-sync python -m despatch.graph --inputs chunks --in fixtures/turns_pmqs_2026-11-18.jsonl
+```
+(Fallback: split the turns here, without Block 2.)
 
 ```bash
 uv run --no-sync python -m despatch.graph.e2e

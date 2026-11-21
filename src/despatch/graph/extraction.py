@@ -125,15 +125,40 @@ def _words(text: str) -> list[str]:
     return [w.lower() for w in re.findall(r"[a-z0-9£$%]+", text.lower())]
 
 
+def _span_rx(fragment: str) -> re.Pattern | None:
+    ws = _words(fragment)
+    if not ws:
+        return None
+    pattern = r"[^a-z0-9£$%]+".join(re.escape(w) for w in ws)
+    return re.compile(rf"(?<![a-z0-9]){pattern}(?![a-z0-9])", re.IGNORECASE)
+
+
+_ELLIPSIS = re.compile(r"\s*(?:\.{3}|…)\s*")
+
+
 def evidence_spans(evidence: str, text: str) -> list[tuple[int, int]]:
     """Character spans in `text` where `evidence` occurs (case, spacing and punctuation
-    ignored). Empty if the excerpt does not occur verbatim, or is too short."""
-    ws = _words(evidence)
-    if len(ws) < MIN_EVIDENCE_WORDS:
+    ignored). Empty if the excerpt does not occur verbatim, or is too short.
+
+    An elided quote ("A … B") is accepted only if every fragment has at least 2 words
+    and all fragments occur verbatim, in order; it yields one span from the start of
+    the first fragment to the end of the last. Words are never filled in or guessed.
+    """
+    parts = [p for p in _ELLIPSIS.split(evidence) if _words(p)]
+    if not parts or sum(len(_words(p)) for p in parts) < MIN_EVIDENCE_WORDS:
         return []
-    pattern = r"[^a-z0-9£$%]+".join(re.escape(w) for w in ws)
-    rx = re.compile(rf"(?<![a-z0-9]){pattern}(?![a-z0-9])", re.IGNORECASE)
-    return [(m.start(), m.end()) for m in rx.finditer(text)]
+    if len(parts) == 1:
+        return [(m.start(), m.end()) for m in _span_rx(parts[0]).finditer(text)]
+    if any(len(_words(p)) < 2 for p in parts):
+        return []
+    pos, first = 0, None
+    for p in parts:
+        m = _span_rx(p).search(text, pos)
+        if m is None:
+            return []
+        first = m.start() if first is None else first
+        pos = m.end()
+    return [(first, pos)]
 
 
 def evidence_in(evidence: str, text: str) -> bool:

@@ -1,15 +1,15 @@
 """Live graph worker.
 
-Offline (JSONL of per-person speech chunks, README `turn` shape):
-    uv run --no-sync python -m despatch.graph --in fixtures/turns_pmqs_2026-11-18.jsonl --snapshot snap.json
-Offline, legacy claim input:
-    uv run --no-sync python -m despatch.graph --inputs claims --in fixtures/claims_example.jsonl
+Offline (JSONL of Block 2 `claim` events, the default input):
+    uv run --no-sync python -m despatch.graph --in fixtures/claims_example.jsonl --snapshot snap.json
+Offline fallback: split per-person turns here instead of using Block 2:
+    uv run --no-sync python -m despatch.graph --inputs chunks --in fixtures/turns_pmqs_2026-11-18.jsonl
 Hub (once Block 4's hub is running):
     uv run --no-sync python -m despatch.graph --hub http://localhost:8000
 
 stdout carries only `graph.patch` JSON lines, in emission order; diagnostics go to stderr.
-With --inputs chunks (default) `turn`/`chunk` lines drive the graph; with --inputs
-claims, `claim` lines do. `check` lines are stored only; other types are ignored.
+With --inputs claims (default) `claim` / `claim.retract` lines drive the graph; with
+--inputs chunks, `turn` / `chunk` lines do. `check` lines are stored only; other types are ignored.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from .engine import LiveGraph
 from .extraction import FallbackExtractor, MistralExtractor
 from .summarizers import FallbackSummarizer, MistralSummarizer
 
-INPUT_TYPES = {"chunks": ("turn", "chunk"), "claims": ("claim",)}
+INPUT_TYPES = {"claims": ("claim", "claim.retract"), "chunks": ("turn", "chunk")}
 
 
 def _log(msg: str) -> None:
@@ -69,6 +69,7 @@ async def _offline(args) -> int:
     src = sys.stdin if args.input == "-" else open(args.input, encoding="utf-8")
     loop = asyncio.get_running_loop()
     n_events = 0
+    skipped: dict[str, int] = {}
     try:
         lineno = 0
         while True:
@@ -86,6 +87,8 @@ async def _offline(args) -> int:
                 _log(f"line {lineno}: not JSON ({exc}); skipped")
                 continue
             if not isinstance(event, dict) or event.get("type") not in accepted:
+                if isinstance(event, dict):
+                    skipped[str(event.get("type"))] = skipped.get(str(event.get("type")), 0) + 1
                 continue
             try:
                 await engine.ingest(event)
@@ -113,6 +116,10 @@ async def _offline(args) -> int:
     if out is not sys.stdout:
         out.close()
     _log(f"{n_events} {args.inputs} -> {count['patches']} patches")
+    other = next((k for k, v in INPUT_TYPES.items() if k != args.inputs and set(v) & set(skipped)), None)
+    if n_events == 0 and other:
+        _log(f"note: the input held {sum(skipped.values())} {'/'.join(sorted(skipped))} event(s); "
+             f"did you mean --inputs {other}?")
     return 0
 
 
@@ -137,8 +144,8 @@ def main() -> int:
     p.add_argument("--in", dest="input", default="-", help="events JSONL file, or - for stdin")
     p.add_argument("--out", default=None, help="write patches here instead of stdout")
     p.add_argument("--snapshot", default=None, help="write the final snapshot JSON here")
-    p.add_argument("--inputs", choices=sorted(INPUT_TYPES), default="chunks",
-                   help="which events drive the graph (default: per-person speech chunks)")
+    p.add_argument("--inputs", choices=sorted(INPUT_TYPES), default="claims",
+                   help="which events drive the graph: Block 2 claims (default) or raw turns")
     p.add_argument("--provider", choices=["auto", "mistral", "fallback"], default="auto")
     p.add_argument("--timeout", type=float, default=30.0, help="seconds per model call")
     p.add_argument("--drain-timeout", type=float, default=300.0,
