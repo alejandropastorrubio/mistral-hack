@@ -1,0 +1,92 @@
+[
+ {
+  "i": 0,
+  "tema": "economia",
+  "postura": "a_favor_acuerdo",
+  "resumen": "Acuerdo beneficia comercio con UE y nuevos acuerdos"
+ },
+ {
+  "i": 1,
+  "tema": "proceso_votacion",
+  "postura": "neutral",
+  "resumen": "Debate histórico sobre Brexit y democracia"
+ },
+ {
+  "i": 2,
+  "tema": "backstop_irlanda",
+  "postura": "en_contra_acuerdo",
+  "resumen": "Preocupación por permanencia del backstop"
+ },
+ {
+  "i": 3,
+  "tema": "proceso_votacion",
+  "postura": "neutral",
+  "resumen": "Llamado al orden en el debate"
+ },
+ {
+  "i": 4,
+  "tema": "backstop_irlanda",
+  "postura": "a_favor_acuerdo",
+  "resumen": "Backstop protege Acuerdo de Belfast y economía"
+ },
+ {
+  "i": 5,
+  "tema": "backstop_irlanda",
+  "postura": "neutral",
+  "resumen": "No usar paz en Irlanda como argumento"
+ },
+ {
+  "i": 6,
+  "tema": "backstop_irlanda",
+  "postura": "a_favor_acuerdo",
+  "resumen": "Backstop es seguro para evitar no deal"
+ },
+ {
+  "i": 7,
+  "tema": "segundo_referendum",
+  "postura": "en_contra_acuerdo",
+  "resumen": "Pide extender artículo 50 y nuevo referéndum"
+ },
+ {
+  "i": 8,
+  "tema": "proceso_votacion",
+  "postura": "a_favor_acuerdo",
+  "resumen": "Votar acuerdo evita incertidumbre y no deal"
+ },
+ {
+  "i": 9,
+  "tema": "proceso_votacion",
+  "postura": "procedimental",
+  "resumen": "Cierre de preguntas procedimentales"
+ },
+ {
+  "i": 10,
+  "tema": "proceso_votacion",
+  "postura": "procedimental",
+  "resumen": "Invita a mover enmienda (a)"
+ },
+ {
+  "i": 11,
+  "tema": "proceso_votacion",
+  "postura": "procedimental",
+  "resumen": "Invita a mover enmienda (k)"
+ },
+ {
+  "i": 12,
+  "tema": "proceso_votacion",
+  "postura": "procedimental",
+  "resumen": "Invita a mover enmienda (b)"
+ },
+ {
+  "i": 13,
+  "tema": "backstop_irlanda",
+  "postura": "en_contra_acuerdo",
+  "resumen": "Enmienda para terminar backstop sin EU"
+ },
+ {
+  "i": 14,
+  "tema": "proceso_votacion",
+  "postura": "neutral",
+  "resumen": "Gobierno escuchará pero no hay claridad"
+ }
+]
