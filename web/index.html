@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marx</title>
+<link rel="icon" type="image/svg+xml" href="brand/marx-icon.svg?v=codigo">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <span class="mark"><img src="brand/marx-logo.svg?v=codigo" alt="marx" width="96" height="24"></span>
+  <button class="sitting" id="sitting-btn" type="button" aria-haspopup="dialog" title="Change sitting">
+    <b id="s-title">Loading</b><span id="s-sub"></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
+  </button>
+  <span class="business" id="s-business"></span>
+  <ol class="pipe" id="pipe" aria-label="Live pipeline">
+    <li data-stage="asr" title="Speech to text (Voxtral Realtime)">Transcript<b></b></li>
+    <li data-stage="analysis" title="Time to find the arguments in a speech">Arguments<b></b></li>
+    <li data-stage="checks" title="Fact-checks against official sources">Checks<b></b></li>
+  </ol>
+  <button type="button" id="quote-start" class="tour-start" aria-controls="quote-guide" aria-expanded="false" disabled><span aria-hidden="true">“</span> Follow a quote</button>
+  <button type="button" id="tour-start" class="tour-start" aria-expanded="false" aria-controls="tour-guide" disabled>Tour</button>
+  <span class="mode" id="mode" data-mode="idle"><i></i><span id="mode-word">Ready</span></span>
+  <time class="clock" id="clock" title="Time in the chamber (UK)">--:--:--</time>
+</header>
+
+<div class="app">
+  <aside class="side" aria-label="The chamber">
+    <div class="screen">
+      <video id="video" playsinline preload="auto"></video>
+      <video id="quote-video" playsinline preload="metadata" aria-label="Tour speech excerpt"></video>
+      <p id="quote-caption" hidden>“An <mark>implementation period</mark>—certainty for businesses.”</p>
+      <button id="quote-play" type="button" hidden>Play excerpt</button>
+      <button class="bigplay" id="bigplay" type="button">Start live analysis</button>
+      <p class="screen-note" id="screen-note" hidden></p>
+    </div>
+
+    <div class="player" id="player">
+      <button class="pbtn" id="p-play" type="button" aria-label="Play">
+        <svg viewBox="0 0 16 16" class="i-play" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+        <svg viewBox="0 0 16 16" class="i-pause" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
+      </button>
+      <button class="pbtn" id="p-back" type="button" aria-label="Back 15 seconds" title="Back 15 s (←)">−15</button>
+      <button class="pbtn" id="p-fwd" type="button" aria-label="Forward 15 seconds" title="Forward 15 s (→)">+15</button>
+      <button class="pbtn next" id="p-next" type="button" title="Jump to the next speaker in the official log (N)">Next speaker</button>
+      <div class="scrub" id="scrub" role="slider" tabindex="0" aria-label="Position in the sitting" aria-valuemin="0">
+        <div class="track"><div class="covered" id="covered"></div><div class="played" id="played"></div></div>
+        <div class="chapters" id="chapters"></div>
+        <div class="thumb" id="thumb"></div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <span class="ptime" id="ptime">0:00</span>
+    </div>
+
+    <button class="strip" id="strip" type="button" aria-controls="view-transcript">
+      <span class="strip-label">Transcript</span>
+      <span class="strip-words" id="strip-words"><bdi>Words appear here as they are spoken.</bdi></span>
+      <span class="strip-open">Open</span>
+    </button>
+
+    <section class="now-speaking" id="holder" aria-live="polite">
+      <p class="empty">The person speaking appears here, from Parliament's official speaker log.</p>
+    </section>
+
+    <section class="question" id="question" hidden>
+      <h2 id="q-text"></h2>
+      <div class="groups" id="groups"></div>
+      <div class="result" id="result" hidden></div>
+    </section>
+  </aside>
+
+  <main class="main">
+    <section class="rightnow" id="rightnow" data-kind="">
+      <span class="rn-label">Right now</span>
+      <p id="now-text">Press <b>Start live analysis</b>. Speakers, arguments and fact-checks are worked out live from the audio.</p>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-timeline" aria-selected="true" aria-controls="view-timeline" data-view="timeline">Timeline</button>
+      <button role="tab" id="tab-topics" aria-selected="false" aria-controls="view-topics" data-view="topics">Topics <span class="count" id="n-topics"></span></button>
+      <button role="tab" id="tab-checks" aria-selected="false" aria-controls="view-checks" data-view="checks">Fact-checks <span class="count" id="n-checks"></span></button>
+      <button role="tab" id="tab-transcript" aria-selected="false" aria-controls="view-transcript" data-view="transcript">Transcript</button>
+      <button role="tab" id="tab-briefing" aria-selected="false" aria-controls="view-briefing" data-view="briefing">Briefing</button>
+      <span class="filter" id="filter" hidden>Topic: <b id="filter-name"></b> <button type="button" id="filter-clear">Show all</button></span>
+    </nav>
+
+    <section class="view" id="view-timeline" role="tabpanel" aria-labelledby="tab-timeline">
+      <div class="benches"><span>Government benches</span><span>Opposition benches</span></div>
+      <div class="floor" id="floor">
+        <svg class="links" id="links" aria-hidden="true"></svg>
+        <div class="row live-row" id="live-row" hidden></div>
+      </div>
+      <p class="empty center" id="floor-empty">Each speech lands here when the speaker finishes: who they answered, the points they made, and what the sources say.</p>
+    </section>
+
+    <section class="view" id="view-topics" role="tabpanel" aria-labelledby="tab-topics" hidden>
+      <div class="topics" id="topics"></div>
+      <p class="empty center" id="topics-empty">Topics appear once people start arguing about them. Each one explains the issue, what is in dispute and who says what.</p>
+    </section>
+
+    <section class="view" id="view-checks" role="tabpanel" aria-labelledby="tab-checks" hidden>
+      <div class="check-summary" id="check-summary"></div>
+      <div class="checks" id="checks"></div>
+      <p class="empty center" id="checks-empty">Every factual claim is checked against official sources as soon as it is made. Results appear here.</p>
+    </section>
+
+    <section class="view" id="view-briefing" role="tabpanel" aria-labelledby="tab-briefing" hidden>
+      <div class="briefing" id="briefing">
+        <div class="b-empty">
+          <h2>End-of-sitting briefing</h2>
+          <p>Everything analysed so far, written up for a team that could not watch: what happened, each side's case, questions dodged, claims that did not stand up, promises made, lines to quote and what to follow up.</p>
+          <button type="button" class="primary" id="brief-btn">Write the briefing</button>
+          <p class="hint" id="brief-status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden>
+      <label class="follow"><input type="checkbox" id="follow" checked> Follow live</label>
+      <div class="transcript" id="transcript"></div>
+    </section>
+  </main>
+</div>
+
+<section class="tour-guide" id="tour-guide" aria-label="Guided tour" hidden>
+  <div class="tour-description" aria-live="polite" aria-atomic="true">
+    <span id="tour-progress"></span>
+    <h2 id="tour-title"></h2>
+    <p id="tour-copy"></p>
+  </div>
+  <div class="tour-controls">
+    <button type="button" id="tour-auto">Pause tour</button>
+    <button type="button" id="tour-back">Back</button>
+    <button type="button" id="tour-next">Next</button>
+    <button type="button" id="tour-exit" aria-label="Exit tour">Exit</button>
+  </div>
+  <progress id="tour-meter" aria-label="Tour progress"></progress>
+</section>
+
+<section id="quote-guide" aria-label="Follow a quote" hidden>
+  <div class="quote-head"><span id="quote-label"></span><button id="quote-exit" type="button" aria-label="Close quote tour">×</button></div>
+  <ol id="quote-steps" aria-label="Quote tour steps"></ol>
+  <div aria-live="polite"><h2 id="quote-title"></h2><p id="quote-copy"></p></div>
+  <div class="quote-controls">
+    <button id="quote-brief" type="button" hidden>Open briefing</button>
+    <button id="quote-restart" type="button" hidden>Restart with May’s recorded quote</button>
+    <button id="quote-pause" type="button">Pause</button>
+    <button id="quote-back" type="button">Back</button>
+    <button id="quote-next" type="button">Next</button>
+  </div>
+</section>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+  <div class="drawer-panel">
+    <header><h2 id="drawer-title">Sittings</h2><button type="button" class="x" id="drawer-close" aria-label="Close">×</button></header>
+    <section>
+      <h3>Ready to analyse</h3>
+      <ul class="sittings" id="sittings"></ul>
+    </section>
+    <section>
+      <h3>Find a sitting on parliamentlive.tv</h3>
+      <div class="finder">
+        <button type="button" id="find-latest">Latest sittings</button>
+        <span class="or">or</span>
+        <input type="date" id="find-day" aria-label="Day of the sitting">
+        <button type="button" id="find-day-go">Search that day</button>
+      </div>
+      <p class="hint" id="find-status"></p>
+      <ul class="events" id="events"></ul>
+      <div class="agenda" id="agenda" hidden></div>
+    </section>
+    <section class="danger">
+      <button type="button" id="reset-btn">Start this sitting from scratch</button>
+      <p class="hint">Clears everything analysed so far for the sitting that is open.</p>
+    </section>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

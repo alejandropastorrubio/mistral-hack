@@ -40,8 +40,8 @@ Tema: WELFARE ──┴─ ...
 
 ```
  audio ─► [1] TRANSCRIPCIÓN ──turn──► [2] ANÁLISIS ──claim──┬──► [3] GRAFO ──graph.patch──────────────┐
-          (Alonso)                    (Alejandro P.)        │    (Bernardo)  ▲                         ▼
-                                                            └──► [4] FACT-CHECK ──check──┘     [4] DASHBOARD
+          (Alonso)                    (Alejandro P.)        │    (Bernardo)                            ▼
+                                                            └──► [4] FACT-CHECK ──check──────► [4] DASHBOARD
                                                                  (Alex T.)                     (Alex T.)
                            todo pasa por el HUB de eventos; el dashboard escucha turn, claim, check y graph.patch
 ```
@@ -56,10 +56,38 @@ Tema: WELFARE ──┴─ ...
 Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3, así que se puede desarrollar **en paralelo y sin esperar a nadie**: cada uno empieza con los fixtures de `fixtures/`.
 
 ### Hub de eventos (pieza compartida y pequeña; la monta el bloque 4)
-- `POST /events`: cualquier bloque publica un evento (`turn`, `claim`, `check`, `graph.patch`).
+- `POST /events`: cualquier bloque publica un evento (`turn`, `claim`, `claim.retract`, `check`, `graph.patch`) o una lista, que se publica entera y en orden. Cada evento necesita `type` y `session`; el hub lo guarda tal cual, sin añadirle nada.
 - `GET /stream?types=turn,claim`: flujo SSE de eventos, filtrado por tipo.
-- `GET /state`: foto completa de la sesión (turns, claims y grafo), por si el dashboard se recarga.
-- Mientras no exista, cada bloque **lee los JSONL de `fixtures/` y escribe su salida en JSONL**. Conectarse al hub luego es cambiar 2 líneas.
+  - `&session=…` filtra por sesión.
+  - Cada mensaje lleva `id: <seq>`, `event: <type>` y el evento en `data:`.
+  - Con `&since=<seq>` (o la cabecera `Last-Event-ID`) llega primero todo lo publicado desde ese punto, así que se reconecta sin perder nada.
+- `GET /state`: foto completa por sesión, por si el dashboard o un bloque se reinician. Con `?session=…` devuelve una sola:
+  - `turns`: la última pasada de cada turno;
+  - `claims`: los activos, sin los retirados;
+  - `checks`: el último de cada claim;
+  - `graph`: los `graph.patch` ya aplicados;
+  - `seq`: para engancharse al stream con `since=seq` sin huecos.
+- **Ya hay una versión mínima** en `src/despatch/hub/`. Guarda en memoria y, con `--log`, también en un JSONL que recarga al reiniciar. Para ver el directo con los fixtures, cada orden en su terminal:
+  ```bash
+  uv run python -m despatch.hub --log _local/hub/events.jsonl
+  ```
+  ```bash
+  uv run python -m despatch.analysis --hub
+  ```
+  ```bash
+  DESPATCH_HUB_URL=http://127.0.0.1:8000 uv run python -m despatch.graph --hub
+  ```
+  ```bash
+  uv run python scripts/replay_fixture.py fixtures/turns_pmqs_2026-11-18.jsonl --from 380 --to 560
+  ```
+  - `replay_fixture.py` publica cada turno en su `t_end`, como lo haría el bloque 1 en directo. `--speed 4` acelera y `--speed 0` lo manda todo de golpe.
+  - **`http://127.0.0.1:8000/live`** muestra el proceso según ocurre: cada turno, sus claims con el contexto y el grafo del bloque 3. Es una vista de depuración, no el dashboard. `uv run python -m despatch.hub.selftest` comprueba el hub sin red.
+  - Con `--host 0.0.0.0` entran otros portátiles: exportad `DESPATCH_HUB_URL=http://<ip>:8000`.
+  - Para conectar un bloque desde Python: `despatch.hub.HubClient` (`publish`, `stream` y `state`).
+  - El orden de arranque da igual: los bloques 2 y 3 esperan al hub, se rehacen desde `/state` y reanudan el stream desde el último `id` visto. Así no pierden nada aunque el hub o ellos se reinicien.
+  - Arrancad el hub siempre con `--log`. Sin él, un reinicio borra los eventos y vuelve a numerar desde 1.
+  - Si el puerto 8000 está ocupado en vuestro portátil, usad `--port` y exportad `DESPATCH_HUB_URL` con ese puerto.
+- Sin hub, cada bloque puede seguir **leyendo los JSONL de `fixtures/` y escribiendo su salida en JSONL**.
 
 ---
 
@@ -76,7 +104,11 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 - **Un `turn` es la intervención completa de un orador**: se cierra al cambiar de orador y se publica en orden. El bloque 2 trocea cada turno en ideas; si llegan frases sueltas, las ideas salen rotas.
 - Para el bloque 2 son imprescindibles `id`, `speaker`, `t_start`, `t_end` y `text`. `party` y `member_id` pueden ser `null` si el orador no está identificado (`"speaker":"Unknown (speaker_N)"`).
 - La presidencia va como `"speaker":"Mr Speaker"`, `"Madam Deputy Speaker"`, etc., o con `"party":"Speaker"`. El bloque 2 no la analiza.
-- El bloque 2 analiza la primera versión que le llega de cada turno. Si después llega un `pass:2` casi idéntico, no genera claims nuevos. Si el texto cambia de verdad, lo vuelve a analizar.
+- El bloque 2 analiza la primera versión que le llega de cada turno. Si después llega un `pass:2`:
+  - **Texto casi idéntico y mismo orador:** no publica nada.
+  - **Texto casi idéntico y otro orador** (p. ej. un `Unknown (speaker_N)` ya identificado): republica los mismos claims con el orador corregido, sin volver a llamar al LLM.
+  - **Texto distinto:** lo vuelve a analizar.
+  - En los tres casos, si un claim anterior ya no sale, publica un `claim.retract`.
 
 ### `claim`: sale de [2], lo consumen [3] y [4]
 ```json
@@ -91,12 +123,12 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
              "explanation":"A large rebellion of Labour MPs against the Starmer government's welfare cuts in June-July 2025..."}]}
 ```
 - **Cada turno produce una lista de 0 a n claims, uno por idea.** Los turnos de puro ritual (pésames, "Prime Minister.") no producen ninguno.
-- `id` tiene el formato `c_<nº de turno>_<n>`: `c_0011_5` es la 5.ª idea del turno `t_0011`. Es determinista: si se re-analiza un turno, los claims salen con los mismos `id` y **reemplazan** a los anteriores. Tratadlo como un string opaco (los fixtures de ejemplo usan `c_0001`). Limitación: si al re-analizar salen menos ideas, los `id` sobrantes no se borran.
+- `id` tiene el formato `c_<nº de turno>_<n>`: `c_0011_5` es la 5.ª idea del turno `t_0011`. Es determinista: si se re-analiza un turno, los claims salen con los mismos `id` y **reemplazan** a los anteriores. Tratadlo como un string opaco (los fixtures de ejemplo usan `c_0001`). Si al re-analizar salen menos ideas, los `id` sobrantes se retiran con un `claim.retract` (abajo).
 - `argument` es una frase neutral que **informa de lo que dijo** el orador. No lleva sujeto, porque el nombre va al lado, y empieza por un verbo de atribución en pasado ("Said…", "Asked…", "Stated…", "Announced…"). Nunca lo presenta como un hecho ni usa verbos que juzguen ("Claimed", "Accused"…); la postura va en `stance`. El bloque 3 la puede usar tal cual como viñeta bajo el nombre del orador.
 - `topic_id` es un *slug* estable (`welfare`, `housing`, `nhs`…). El bloque [2] lo normaliza contra la lista de temas de la sesión.
 - `checkable` indica si hay algo verificable (cifra, hecho, votación). Si es `false`, el bloque 4 no lo contrasta.
 - `quote` es literal del turno, para que el dashboard pueda resaltarlo. Puede venir vacío (`""`) en casos raros.
-- `member_id` y `party` pueden ser `null` si el orador no está identificado. **Bloque 3:** en ese caso usad `speaker:<slug del nombre>` como id del nodo, porque `speaker:null` colisionaría.
+- `member_id` y `party` pueden ser `null` si el orador no está identificado. El bloque 3 usa entonces `speaker:unknown-turn-<turn_id>`, uno por intervención, porque un `Unknown (speaker_N)` no es la misma persona de un turno a otro. Si hay nombre pero no `member_id`, usa `speaker:name-<slug>`. Nunca usa `speaker:null`.
 - `responds_to_turn` es el `id` de un **turno** (no de un claim), o `null` si la intervención abre una pregunta nueva.
 - **`context`** (nuevo): lista de notas para entender el claim, que puede estar vacía. Las añade el LLM cuando hay una ley, un informe, unas siglas, jerga, una persona citada por su cargo o un hecho pasado que no se entiende sin más.
   - `term`: el texto tal como aparece en el turno, para poder subrayarlo. Si no aparece literal en el turno, no se subraya.
@@ -106,7 +138,16 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
   - **No es un fact-check:** explica *qué es* algo, no si el claim es verdad. Eso es el `check` del bloque 4.
   - Los cargos y hechos recientes salen del briefing de sesión (`src/despatch/analysis/briefings/<session>.md`), que hay que actualizar antes de cada sesión.
 
-### `check`: sale de [4] (fact-check), lo consumen [3] y [4] (dashboard)
+### `claim.retract`: sale de [2], lo consumen [3] y [4]
+```json
+{"type":"claim.retract","id":"c_0041_2","session":"2026-11-18-pmqs","turn_id":"t_0041"}
+```
+- Retira un claim publicado antes. Sale cuando un turno re-analizado ya no produce ese `id`, porque ahora tiene menos ideas o ya no tiene contenido (p. ej. el `pass:2` revela que hablaba el Speaker).
+- Va **después** de los claims nuevos del mismo turno, así que basta con aplicarlos en orden.
+- **Bloque 3:** quita el claim de su tarjeta y borra lo que quede vacío (ya implementado). **Bloque 4:** olvidad su `check` y no lo mostréis.
+- `turn_id` es informativo; para retirar basta con `session` + `id`.
+
+### `check`: sale de [4] (fact-check), lo consume [4] (dashboard)
 ```json
 {"type":"check","id":"k_0003","claim_id":"c_0003","session":"2026-11-18-pmqs",
  "status":"supported|contradicted|misleading|context|unverified",
@@ -116,20 +157,43 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 ```
 - **Regla de seguridad:** si `status` es `supported`, `contradicted` o `misleading`, tiene que llevar al menos una `source` con URL. Si no la tiene, se publica como `unverified`.
 - Un `check` posterior con el mismo `claim_id` reemplaza al anterior. Así se puede publicar primero `unverified` y luego el veredicto.
+- El bloque 3 lo acepta y lo guarda, pero **no cambia el mapa en directo**. El veredicto lo pinta el dashboard junto a su claim: las viñetas del mapa citan sus `source_claim_ids`.
 
 ### `graph.patch`: sale de [3], lo consume [4]
+Un mapa neutral en tres columnas: **tema → subtema → tarjeta de cada diputado**, con 1–4 viñetas que citan sus claims. Este es un patch real del bloque 3, recortado; el completo está en `fixtures/graph_live_example.jsonl`:
 ```json
-{"type":"graph.patch","session":"2026-11-18-pmqs","t_audio":545.0,
- "add_nodes":[{"id":"topic:welfare","kind":"topic","label":"Welfare"},
-              {"id":"speaker:4597","kind":"speaker","label":"Kemi Badenoch","party":"Conservative","photo":"https://members-api.parliament.uk/api/Members/4597/Thumbnail"},
-              {"id":"arg:c_0003","kind":"argument","label":"Welfare £180bn → £220bn","claim_id":"c_0003","check_status":"unverified"}],
- "add_edges":[{"source":"speaker:4597","target":"arg:c_0003","kind":"argues"},
-              {"source":"arg:c_0003","target":"topic:welfare","kind":"about"},
-              {"source":"arg:c_0003","target":"arg:c_0002","kind":"rebuts|supports|contradicts|responds_to"}],
+{"type":"graph.patch","session":"2026-11-18-pmqs","mode":"live","t_audio":502.4,
+ "add_nodes":[{"id":"subtopic:welfare/welfare-spending-cuts","kind":"subtopic","label":"Welfare spending cuts","topic_id":"welfare",
+               "subtopic_id":"welfare-spending-cuts","parent":"topic:welfare","depth":1,"grouping":"specific"},
+              {"id":"mp:welfare/welfare-spending-cuts/4597","kind":"mp","label":"Kemi Badenoch","speaker_id":"speaker:4597",
+               "member_id":4597,"party":"Conservative","photo":"https://members-api.parliament.uk/api/Members/4597/Thumbnail",
+               "topic_id":"welfare","subtopic_id":"welfare-spending-cuts","parent":"subtopic:welfare/welfare-spending-cuts","depth":2,
+               "bullets":[{"text":"Asked whether the Prime Minister will cut welfare spending in this Parliament.","source_claim_ids":["c_0001"]}],
+               "summary_source":"model","summary_status":"partial","source_claim_ids":["c_0001"],"turn_ids":["t_0008"]}],
+ "add_edges":[{"source":"mp:welfare/welfare-spending-cuts/4597","target":"subtopic:welfare/welfare-spending-cuts","kind":"spoke_on"},
+              {"source":"subtopic:welfare/welfare-spending-cuts","target":"topic:welfare","kind":"subtopic_of"}],
  "update_nodes":[], "remove_nodes":[]}
 ```
-- Los IDs son deterministas (`topic:<slug>`, `speaker:<member_id>`, `arg:<claim_id>`), así que aplicar el mismo patch dos veces no rompe nada.
-- Cuando llega un `check`, el bloque 3 publica un `update_nodes` con el `check_status` nuevo del argumento.
+- **Nodos.** `depth` dice la columna (0, 1 o 2); no uséis la dirección de la arista para eso.
+  - `topic`: `topic:<topic_id>`, con el mismo `topic_id` que el claim.
+  - `subtopic`: `subtopic:<topic_id>/<clave>`, con `parent` apuntando a su tema. "General discussion" (`grouping:"general"`) es la sala de espera de los claims que aún no tienen subtema.
+  - `mp`: `mp:<topic_id>/<subtema>/<orador>`, **la tarjeta de un diputado dentro de un subtema**. Si habla en varios subtemas tiene varias tarjetas, todas con el mismo `speaker_id`. Campos:
+    - `label`, `party` y `photo`;
+    - `bullets`: `[{text, source_claim_ids}]`;
+    - `summary_status`: `pending`, `partial` (menos de 3 viñetas) o `ready`;
+    - `summary_source`: `model` o `fallback`;
+    - `source_claim_ids`, `turn_ids`, `t_audio_first` y `t_audio_last`.
+- **Aristas:** solo `subtopic_of` (subtema → tema) y `spoke_on` (tarjeta → subtema). Indican pertenencia: no hay relaciones entre argumentos.
+- **Cómo se aplica** (referencia: `src/despatch/graph/reducer.py`):
+  - en orden de llegada, y dentro de cada patch: `remove_nodes`, `add_nodes`, `update_nodes` y `add_edges`;
+  - borrar un nodo borra sus aristas;
+  - cada `update_nodes` trae el nodo **completo**, viñetas incluidas;
+  - una arista ya existente o con un extremo que falta se ignora;
+  - aplicar el mismo patch dos veces no rompe nada.
+- **Un claim nuevo sale primero en "General discussion"** y, unos segundos después, el modelo lo coloca en su subtema. La tarjeta se mueve: como el `id` incluye el padre, se borra la vieja y se añade la nueva. Lo que se queda vacío se borra.
+- `t_audio` es la posición en el audio del contenido más reciente del patch. `mode:"live"` se puede ignorar.
+- **Al recargar,** el grafo completo está en `GET /state` → `graph` (`nodes` y `edges`), igual que si se aplicaran todos los patches.
+- **En directo no hay `check_status`** ni relaciones (`rebuts`, `supports`…). El contrato anterior las tenía; se queda como referencia en `fixtures/graph_example.json`.
 
 ### Fixtures disponibles (datos reales del 18/11)
 | Fichero | Contenido |
@@ -137,7 +201,9 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 | `fixtures/turns_pmqs_2026-11-18.jsonl` | **83 turnos reales** de las PMQs completas, transcritos con Voxtral Small 3 y diarizados. Burnham, Badenoch y el Speaker ya tienen nombre; el resto sale como `Unknown (speaker_N)`, y ponerles nombre es trabajo del bloque 1 |
 | `fixtures/claims_example.jsonl` | 4 claims de ejemplo del intercambio sobre welfare (t=400–560 s), con su `context` (dos de ellos con la lista vacía) |
 | `fixtures/checks_example.jsonl` | Sus 4 `check`, todos `unverified` (marcadores de posición para que el bloque 4 los sustituya por veredictos reales) |
-| `fixtures/graph_example.json` | El patch del grafo que corresponde a esos 4 claims |
+| `fixtures/graph_live_example.jsonl` | Los 8 `graph.patch` que emite el bloque 3 para esos 4 claims, en orden: aparecen en "General discussion" y luego pasan a su subtema |
+| `fixtures/graph_live_snapshot.json` | El grafo final tras esos patches (`nodes` y `edges`), con la misma forma que `GET /state` → `graph` |
+| `fixtures/graph_example.json` | **Contrato anterior, que ya no emite nadie:** nodos de argumento con relaciones y `check_status`. Se queda como referencia |
 
 ---
 
@@ -155,6 +221,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
   4. **Resolver nombres** más allá de los 4 con referencia. El Speaker anuncia a cada diputado ("Tim Farron.") y el orden del día de PMQs se saca de la Oral Questions API. Partido y foto vienen de la Members API.
   5. Segunda pasada (`pass:2`) con `voxtral-small-transcribe-3` sobre el audio de cada turno cerrado.
 - **Hecho cuando:** emite `turn` en vivo del tramo 380–560 s con nombres correctos.
+- **Conectar al hub:** publicar cada turno al cerrarlo con `await HubClient(url).publish(turn)`, con todos los campos de la sección 3 (`type:"turn"` incluido). Una pasada posterior va con el mismo `id`; el bloque 2 decide si re-analiza, re-atribuye o retira.
 - **Mistral:** Voxtral Mini Transcribe Realtime 3, Voxtral Small Transcribe 3 (diarización + *speaker references* + *context bias*).
 
 ### Bloque 2 · Análisis del texto → `claim`
@@ -168,25 +235,29 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
   5. Marcar `checkable` (hay cifra, hecho o votación verificable) para que el bloque 4 no gaste tiempo en opiniones.
   6. Latencia: publicar cada claim en cuanto sale, sin esperar al resto del turno.
 - **Hecho cuando:** con `fixtures/turns_*.jsonl` de entrada, saca del tramo de welfare claims equivalentes a `fixtures/claims_example.jsonl`.
+- **Correcciones:** cuando llega otra pasada de un turno, el bloque 2 republica sus claims con el orador corregido o los retira con `claim.retract`. `uv run python -m despatch.analysis.selftest` lo comprueba sin gastar API.
 - **Mistral:** Le Chonk (`mistral-large-4`) / Small 4, **Agents SDK** (agente extractor con structured output), *(opcional)* Moderation para filtrar.
 
 ### Bloque 3 · Grafo de ideas → `graph.patch`
 - **Responsable:** **Bernardo** · **Rama:** `ws3-graph` · **Carpeta:** `src/despatch/graph/`
-- **Qué hace:** acumula los claims en un grafo de **tema → orador → argumento** y detecta las relaciones entre argumentos.
+- **Qué hace:** mantiene en directo un mapa neutral **tema → subtema → diputado**, con 1–4 viñetas por diputado y subtema que citan los `id` de sus claims. No clasifica posturas ni dibuja relaciones entre argumentos durante el debate: eso iría a un modo de análisis posterior, elegido explícitamente.
 - **Tareas:**
-  1. Estado del grafo en memoria (`networkx` o dicts) y emisión de `graph.patch` incrementales.
-  2. Nodos de tema, orador (foto y partido) y argumento. El `check_status` se actualiza al llegar cada evento `check` del bloque 4.
-  3. **Relaciones entre argumentos** (`responds_to`, `rebuts`, `supports`, `contradicts`) con un agente de Le Chonk que compara el claim nuevo con los del mismo tema.
-  4. **Resumen por orador y tema** ("Badenoch sobre welfare: 3 argumentos, 1 engañoso") que se puede pedir al hub.
-  5. *(Extra)* Agrupar argumentos casi idénticos con `mistral-embed` para que no se dupliquen nodos.
-- **Hecho cuando:** con `fixtures/claims_example.jsonl` de entrada, genera un patch equivalente a `fixtures/graph_example.json`.
-- **Mistral:** Le Chonk para las relaciones, `mistral-embed` para la deduplicación y **Workflows** para el estado de sesión duradero (es candidato a Workflow largo).
+  1. Estado del grafo en memoria y emisión de `graph.patch` incrementales. *(Hecho.)*
+  2. Colocar cada claim en un subtema y resumir con el modelo las viñetas de cada tarjeta, comprobando que citan sus claims y que son neutrales. *(Hecho.)*
+  3. Retirar los claims de cada `claim.retract` y borrar lo que quede vacío. *(Hecho.)*
+  4. *(Después del debate, aparte)* Relaciones entre argumentos (`responds_to`, `rebuts`, `supports`, `contradicts`) y resúmenes con veredicto.
+- **Hecho cuando:** con `fixtures/claims_example.jsonl` de entrada, genera patches como los de `fixtures/graph_live_example.jsonl` y `uv run python -m despatch.graph.selftest` pasa. Esos patches tienen:
+  - nodos `topic`, `subtopic` y `mp`;
+  - viñetas que citan los claims;
+  - aristas de pertenencia.
+- **Mistral:** `mistral-medium-latest` para colocar cada claim en su subtema y resumir las tarjetas. *(Modo posterior)* Le Chonk para las relaciones y `mistral-embed` para deduplicar.
 
 ### Bloque 4 · Fact-check + hub + dashboard → `check` y pantalla
 - **Responsable:** **Alex T.** · **Rama:** `ws4-dashboard` · **Carpetas:** `src/despatch/hub/`, `src/despatch/factcheck/` y `web/`
 - **Qué hace:** recibe los `claim`, los **contrasta con fuentes** y lo **plasma todo en pantalla**. También monta el hub de eventos que usa todo el equipo.
 - **Tareas, en este orden:**
   1. **Primero, el hub**, porque es lo que conecta los bloques en directo. FastAPI con `POST /events`, `GET /stream` (SSE) y `GET /state`, más `scripts/replay_fixture.py`, que publica un JSONL en el hub respetando `t_start` para simular el directo con los fixtures.
+     - **Versión mínima hecha** (`src/despatch/hub/`, Starlette, sección 2) para desbloquear el directo. Se puede pasar a FastAPI o ampliar, siempre que los endpoints y el formato de SSE y `/state` sigan igual.
   2. **Fact-checker** (`src/despatch/factcheck/`): por cada claim con `checkable:true`, un agente con subagentes:
      - historial: `uk-parliament-mcp` con votaciones y Hansard anterior ("dijo X, votó Y");
      - datos: `web_search` contra ONS, OBR, IFS o gov.uk;

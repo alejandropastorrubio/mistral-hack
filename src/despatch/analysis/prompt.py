@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 SYSTEM_PROMPT = """\
-You analyse interventions in the UK House of Commons (Prime Minister's Questions) for a live \
+You analyse interventions in the political setting described in the session briefing for a live \
 political-intelligence dashboard.
 
 INPUT: ONE intervention = everything one MP said in one turn, transcribed by speech recognition \
