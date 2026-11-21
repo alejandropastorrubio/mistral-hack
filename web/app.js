@@ -53,6 +53,8 @@
   function partyColour(p) {
     if (p?.party_colour) return p.party_colour;
     const name = (p?.party || "").toLowerCase();
+    if (CFG?.uk_commons === false && name === "psoe") return "#da2330";
+    if (CFG?.uk_commons === false && name === "pp") return "#1970aa";
     for (const [k, v] of Object.entries(PARTY_FALLBACK)) if (name.includes(k)) return v;
     return "#9aa59f";
   }
@@ -67,6 +69,7 @@
   }
   function roleOf(p, turn) {
     if (!p && !turn) return "";
+    if (CFG?.uk_commons === false && p?.role) return p.role;
     if (p?.kind === "chair" || turn?.side === "chair") return p?.holder ? `Speaker of the House (${p.holder})` : "Speaker of the House";
     const feedRole = (p?.role || turn?.role || "").replace(/^The /, "");
     if (feedRole) return feedRole;
@@ -90,10 +93,11 @@
   }
   function clockAt(t) {
     if (!CFG) return "--:--:--";
+    if (CFG.uk_commons === false) return new Date(Math.max(0,t)*1000).toISOString().slice(11,19);
     const d = new Date(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000);
     return d.toISOString().slice(11, 19);
   }
-  const hhmm = (t) => clockAt(t).slice(0, 5);
+  const hhmm = (t) => CFG?.uk_commons === false ? clockAt(t).replace(/^00:/, "") : clockAt(t).slice(0, 5);
   function shortTitle(title) {
     return (title || "").replace(/\(Section 13\(1\)\(b\) of the European Union \(Withdrawal\) Act 2018\)/, "").replace(/\s+/g, " ").trim();
   }
@@ -164,6 +168,7 @@
     if (reply && reply.turn.side !== "chair") chips.push(`<span class="chip reply">Replying to ${esc(reply.turn.speaker)}</span>`);
     if (ins.answer && ANSWER[ins.answer]) chips.push(`<span class="chip ${ANSWER[ins.answer].cls}" title="${esc(ins.answer_note || "")}">${ANSWER[ins.answer].label}</span>`);
     if (["for", "against", "undecided"].includes(ins.position)) chips.push(`<span class="chip pos-${ins.position}">${esc(stanceLabel(ins.position))}</span>`);
+    if (CFG?.uk_commons === false && t.text) body += `<details><summary>Turn transcript · Spanish</summary><p>${esc(t.text)}</p></details>`;
     if (chips.length) body += `<div class="chips">${chips.join("")}</div>`;
     if (CFG.discover_question && ins.position_quote && ins.position !== "not_stated")
       body += `<p class="answer-note">“${esc(ins.position_quote)}”</p>`;
@@ -206,7 +211,7 @@
   }
 
   function verdictPill(c) {
-    if (!c.checkable) return "";
+    if (!c.checkable || CFG?.uk_commons === false) return "";
     const k = S.checks.get(c.id);
     const status = pending(k) ? "checking" : k.status;
     const v = VERDICT[status] || VERDICT.unverified;
@@ -219,7 +224,8 @@
     let detail = "";
     if (open) {
       if (c.quote) detail += `<blockquote class="quote">“${esc(c.quote)}”</blockquote>`;
-      if (c.checkable) {
+      if (c.checkable && CFG?.uk_commons === false) detail += '<p class="finding">Fact-checking for Spanish sources is not configured.</p>';
+      else if (c.checkable) {
         if (pending(k)) detail += `<p class="finding">${trial ? "This check was pending when the run was captured." : "Checking against official sources…"} </p>`;
         else {
           const v = VERDICT[k.status] || VERDICT.unverified;
@@ -284,7 +290,7 @@
         </div></div>
       ${pos && (CFG?.question || S.question) ? `<p class="h-pos">Today: <span class="chip pos-${pos.position}">${esc(stanceLabel(pos.position))}</span>${gov && CFG?.motion && pos.position === "against" ? '<span class="chip rebel">Breaks with own government</span>' : ""}${pos.quote ? ` <q>${esc(trimText(pos.quote, 110))}</q>` : ""}</p>` : ""}
       ${votes ? `<div class="h-votes"><span class="h-sub">Recent votes on this subject</span><ul>${votes}</ul></div>` : ""}
-      <p class="prov">Annunciator feed, Members API${votes ? ", Commons Votes" : ""}</p>`;
+      <p class="prov">${CFG?.uk_commons === false ? (h.source === "broadcast_cue" ? "Speaker handover marked from the broadcast" : "Speaker identified from audio") : "Annunciator feed, Members API"}${votes ? ", Commons Votes" : ""}</p>`;
   }
 
   // ---------------------------------------------------------------- question + now
@@ -406,7 +412,7 @@
     let args = 0, checking = 0, done = 0, flagged = 0;
     for (const c of S.claims.values()) {
       args++;
-      if (!c.checkable) continue;
+      if (!c.checkable || CFG?.uk_commons === false) continue;
       const k = S.checks.get(c.id);
       if (pending(k)) checking++; else { done++; if (k.status === "contradicted" || k.status === "misleading") flagged++; }
     }
@@ -501,7 +507,7 @@
       return;
     }
     if (ev.kind === "member" || ev.kind === "chair") {
-      S.holder = { key: keyOf(ev.name), name: ev.name, kind: ev.kind, role: ev.role, party: ev.party, constituency: ev.constituency, t: ev.t };
+      S.holder = { source: ev.source, key: keyOf(ev.name), name: ev.name, kind: ev.kind, role: ev.role, party: ev.party, constituency: ev.constituency, t: ev.t };
       renderHolder();
     }
   }
@@ -689,7 +695,14 @@
     pick.onchange = () => { location.search = `?session=${encodeURIComponent(pick.value)}`; };
     $("s-sub").textContent = `${CFG.house}, ${new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`;
     document.title = `Despatch: ${CFG.title}`;
-    video.controls = CFG.discover_question && !observer;
+    if (CFG.uk_commons === false) {
+      document.querySelector(".axis").hidden = true;
+      document.querySelector(".bench").textContent = "PSOE";
+      document.querySelector(".bench.opp").textContent = "PP";
+      document.querySelector('[data-stage="checks"]').hidden = true;
+      $("holder").textContent = "Speaker identification uses reference voices from this broadcast.";
+    }
+    video.controls = (CFG.discover_question || CFG.uk_commons === false) && !observer;
     video.src = CFG.video;
     const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
     video.addEventListener("loadedmetadata", () => { video.currentTime = start; $("clock").textContent = clockAt(start); }, { once: true });
@@ -703,7 +716,7 @@
       const turns = $("trial-turn");
       for (const [id, entry] of S.turns) {
         if (!entry.card || !entry.insight?.headline) continue;
-        const label = stanceLabel(entry.insight.position) || "No position established";
+        const label = CFG.uk_commons === false ? clockAt(entry.turn.t_start) : stanceLabel(entry.insight.position) || "No position established";
         turns.add(new Option(entry.turn.speaker + " · " + label, id));
       }
       turns.onchange = () => {
@@ -712,6 +725,7 @@
         entry.row.scrollIntoView({ block: "nearest" });
         playEvidence(entry.turn.t_start);
       };
+      $("trial-opening").hidden = !S.question;
       $("trial-opening").onclick = () => playEvidence(S.question?.t_start ?? 0);
       $("live-word").textContent = "Recorded run";
       const focus = S.turns.get(params.get("turn"));

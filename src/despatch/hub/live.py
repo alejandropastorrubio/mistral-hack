@@ -194,6 +194,10 @@ class Runtime:
             return
         self.profiled.add(who.key)
         started = time.perf_counter()
+        if not self.cfg.uk_commons:
+            self.publish({"type": "speaker", "id": who.key, "name": who.name, "role": who.role,
+                          "kind": who.kind, "party": who.party, "source": who.source})
+            return
         name = self.cfg.chair if who.kind == "chair" else who.name
         profile = await self.members.profile(name, None if who.kind == "chair" else who.constituency, who.member_id)
         base = {"type": "speaker", "id": who.key, "name": who.name, "kind": who.kind, "role": who.role,
@@ -245,6 +249,9 @@ class Runtime:
     # -- turns ---------------------------------------------------------------------
     async def on_open(self, turn: Turn):
         self.spawn(self.ensure_profile(turn.who))
+        if not self.cfg.uk_commons:
+            self.publish({"type": "floor", "kind": turn.who.kind, "name": turn.who.name,
+                          "role": turn.who.role, "party": turn.who.party, "t": turn.t_start, "source": turn.who.source})
 
     async def on_close(self, event: dict, turn: Turn):
         self.turns.append(event)
@@ -310,6 +317,9 @@ class Runtime:
             except Exception as error:
                 log.warning("reading failed for %s: %s", turn["id"], error)
                 return
+            if not self.cfg.uk_commons and not self.reader.question:
+                reading.position, reading.position_quote = "not_stated", ""
+                self.reader.positions.clear()
             self.stats["insight_s"] = round(time.perf_counter() - started, 1)
             self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"],
                           "speaker_key": turn["speaker_key"], **reading.model_dump(),
@@ -321,12 +331,13 @@ class Runtime:
         position = offset
         last_sound = offset
         builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
-                              self.on_open, self.on_close)
+                              self.on_open, self.on_close, participant_parties=self.cfg.participant_parties,
+                              moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues)
         end_reason = "stream stopped"
         caption = {"t": 0.0}
         await self.reveal(position)
         async with await client.audio.realtime.connect(
-                model="voxtral-mini-transcribe-realtime-3", diarize=True, language="en",
+                model="voxtral-mini-transcribe-realtime-3", diarize=True, language=self.cfg.audio_language,
                 speaker_references=self.voices or None, context_bias=list(self.cfg.context_bias) or None,
                 audio_format=AudioFormat(encoding="pcm_s16le", sample_rate=RATE),
                 target_streaming_delay_ms=480) as upstream:
@@ -381,7 +392,7 @@ class Runtime:
                     if self.cfg.live and self.feed and position - self.refreshed_at >= 10:
                         self.refreshed_at = position
                         self.spawn(self.feed.refresh(self.http))
-                    if position - self.business_at >= 30:
+                    if self.cfg.uk_commons and position - self.business_at >= 30:
                         self.business_at = position
                         self.spawn(self.business(position))
                     # the House stops for a division: close the open turn

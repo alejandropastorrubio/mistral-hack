@@ -37,13 +37,17 @@ class SessionConfig:
     context_bias: tuple[str, ...] = ()
     start_at: float = 0.0          # where the player opens
     discover_question: bool = False   # one agenda item covered by this recording
+    audio_language: str = "en"
+    uk_commons: bool = True
+    speaker_cues: tuple[tuple[float, float, str], ...] = ()  # time-limited handovers verified in the recording
+    participant_parties: dict[str, str] = field(default_factory=dict)
     live: bool = False             # a sitting happening now: re-read the speaker log as it grows
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
                 "chair": self.chair, "government_parties": list(self.government_parties),
-                "discover_question": self.discover_question, "question": self.question, "motion": self.motion, "start_at": self.start_at,
+                "uk_commons": self.uk_commons, "discover_question": self.discover_question, "question": self.question, "motion": self.motion, "start_at": self.start_at,
                 "stance_labels": list(self.stance_labels),
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
@@ -122,5 +126,24 @@ EUROPEAN_COUNCIL = SessionConfig(
     briefing="David Cameron is Prime Minister. House of Commons, 22 February 2016.",
 )
 
-SESSIONS = {s.id: s for s in (BREXIT, PMQS, EUROPEAN_COUNCIL)}
+SPAIN_DEBATE = SessionConfig(
+    id="2026-11-19-sanchez-feijoo", title="Pedro Sánchez and Alberto Núñez Feijóo",
+    house="Academia de Televisión · Electoral debate", date="2026-11-19",
+    clip_start_utc="2026-11-19T21:00:00Z", video="sanchez-feijoo-2026-11-19.mp4",
+    parliamentlive_event=None, chair="María Casado", government_parties=("PSOE",),
+    audio_language="es", uk_commons=False,
+    participant_parties={"Pedro Sánchez": "PSOE", "Alberto Núñez Feijóo": "PP"},
+    speaker_cues=((149.7, 180.2, "María Casado"), (181.5, 264.0, "Alberto Núñez Feijóo"),
+                  (265.2, 268.1, "María Casado"), (268.2, 355.2, "Pedro Sánchez"),
+                  (356.2, 407.8, "María Casado")),
+    voice_refs={"María Casado": (24, 9), "Alberto Núñez Feijóo": (186, 10), "Pedro Sánchez": (289, 9)},
+    context_bias=("Sánchez", "Feijóo", "María Casado", "PP", "PSOE", "Puigdemont"),
+    briefing="Spanish electoral debate, moderated by María Casado. Pedro Sánchez represents PSOE "
+             "and Alberto Núñez Feijóo represents PP. They discuss several questions. Preserve quotations in Spanish.",
+    topics=(("housing", "Housing"), ("economy", "Economy and taxation"), ("public-services", "Public services"),
+            ("corruption", "Corruption and democratic reform"), ("migration", "Migration and foreign policy")),
+    start_at=174,
+)
+
+SESSIONS = {s.id: s for s in (BREXIT, PMQS, EUROPEAN_COUNCIL, SPAIN_DEBATE)}
 DEFAULT = BREXIT.id

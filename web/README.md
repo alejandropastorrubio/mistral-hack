@@ -120,3 +120,17 @@ python scripts/cameron_question_trial.py --url http://127.0.0.1:8080
 ```
 
 The script sends four chronological audio excerpts at normal speed, covering the opening, referendum announcement, Cash and Johnson. It writes the recorded run under `_local/video/` and prints the review URL. The review plays evidence from the original recording. A separate live view can start with an empty session.
+
+## Spanish electoral debate
+
+The 19 November 2026 Sánchez–Feijóo session uses Spanish audio, English argument summaries and quotes from the original Spanish turns. The opening handovers between 02:30 and 06:48 are annotated from María Casado's introductions. Elsewhere, identity comes from short voice references and may be uncertain during interruptions. The UK parliamentary fact-check and member services are disabled for this session.
+
+Download the full broadcast locally and select the session in the dashboard:
+
+```sh
+yt-dlp -N 8 -f 'bv[height<=720]+ba' --merge-output-format mp4 \
+  -o '_local/video/sanchez-feijoo-2026-11-19.%(ext)s' \
+  'https://www.rtve.es/play/videos/especiales-informativos/debate-cara-pedro-sanchez-feijoo-elecciones-2026/17322618/'
+```
+
+Open `/?session=2026-11-19-sanchez-feijoo` and press **Start live analysis**. The default start is 02:54, when the moderator asks the candidates to assess the legislature.
