@@ -1,0 +1,202 @@
+{
+  "house": "Commons",
+  "date": "2026-11-19",
+  "sections": {
+    "Debate": [
+      {
+        "extId": "d7cd8c55-d645-4e2f-a244-a46d76b1f3f6",
+        "title": "Commons Chamber > Commons Chamber"
+      },
+      {
+        "extId": "3A20A9B7-5132-483D-8FB3-E29D71451DF3",
+        "title": "Commons Chamber > House of Commons"
+      },
+      {
+        "extId": "9308C21D-5F43-4304-98DA-15D2E96CF890",
+        "title": "Commons Chamber > Business before Questions"
+      },
+      {
+        "extId": "4CEE74DB-B3DB-43BD-9D63-F55237EFE396",
+        "title": "Commons Chamber > Oral Answers to Questions"
+      },
+      {
+        "extId": "9B73FC18-E3FE-48FB-A088-D3320E104075",
+        "title": "Commons Chamber > Cabinet Office"
+      },
+      {
+        "extId": "25022D17-F515-4718-85AF-F7F76F4091A7",
+        "title": "Commons Chamber > Public Control Taskforce"
+      },
+      {
+        "extId": "E87CC5CB-607D-4C68-913F-AFAD8A5AF7E2",
+        "title": "Commons Chamber > Civil Service Pension Scheme"
+      },
+      {
+        "extId": "A4E27291-DF2D-4ECB-83BE-D976AED0FD4A",
+        "title": "Commons Chamber > El Niño: National Resilience"
+      },
+      {
+        "extId": "17885630-A621-4295-8704-D48EAE7A15A6",
+        "title": "Commons Chamber > Cyber-attacks"
+      },
+      {
+        "extId": "EE3F4644-A245-4F27-9316-5CDB629B40F0",
+        "title": "Commons Chamber > Digital Infrastructure Resilience"
+      },
+      {
+        "extId": "353065E7-F20E-4EE1-A5DF-F44884B44E9C",
+        "title": "Commons Chamber > Cost of Living Taskforce"
+      },
+      {
+        "extId": "8B622292-785A-43ED-8494-6D7CF007E9EF",
+        "title": "Commons Chamber > Procurement Policy Note 024"
+      },
+      {
+        "extId": "59FD2317-DB87-4225-AEF1-BFE491264AB6",
+        "title": "Commons Chamber > National Resilience"
+      },
+      {
+        "extId": "262D40E7-C598-4E2D-AB12-6A5D9277429E",
+        "title": "Commons Chamber > Civil Service Pension Scheme"
+      },
+      {
+        "extId": "79B0EB75-FFCE-44FA-AE87-854E5C3CD72F",
+        "title": "Commons Chamber > National Security"
+      },
+      {
+        "extId": "29C44DC9-28A8-4D11-9436-118D93CE9091",
+        "title": "Commons Chamber > Devolution"
+      },
+      {
+        "extId": "9E3A74F3-AAAE-46AB-A56B-60AC8748A01C",
+        "title": "Commons Chamber > Topical Questions"
+      },
+      {
+        "extId": "89A0C295-273F-42B9-9910-B23D8F88DE68",
+        "title": "Commons Chamber >  Business of the House"
+      },
+      {
+        "extId": "C7C5943C-5BF1-4423-8475-ADCC3BA19F80",
+        "title": "Commons Chamber > Reading for Pleasure"
+      },
+      {
+        "extId": "56013053-72CD-44FE-8310-80FAB96B6844",
+        "title": "Commons Chamber >  Points of Order"
+      },
+      {
+        "extId": "26695E11-7067-4DD8-9FD5-AB479C6D5C40",
+        "title": "Commons Chamber >  Backbench Business"
+      },
+      {
+        "extId": "C8898662-B6D0-4424-8727-48574985F89B",
+        "title": "Commons Chamber > International Men’s Day"
+      },
+      {
+        "extId": "950A02CE-0D7C-4572-ACF6-11B7E5A8D258",
+        "title": "Commons Chamber > AI: Emerging Risks"
+      },
+      {
+        "extId": "4D010A02-4F6B-4EBB-AD00-3058DA8995F6",
+        "title": "Commons Chamber > Lancashire Fire and Rescue Service"
+      }
+    ],
+    "WestHall": [
+      {
+        "extId": "994bc8a4-9e5c-4523-aeb5-c64da84d5c6f",
+        "title": "Westminster Hall > Westminster Hall"
+      },
+      {
+        "extId": "3B27652D-D2B0-4BEE-AB9B-5AA22F183316",
+        "title": "Westminster Hall > Westminster Hall"
+      },
+      {
+        "extId": "6AEAD7D8-62FB-41B5-BEEC-F9E3E4F894E7",
+        "title": "Westminster Hall > NHS Patients with Learning Disabilities"
+      },
+      {
+        "extId": "5DB59360-244B-442D-9B27-47D5E85E4894",
+        "title": "Westminster Hall >  Disabled Children: Access to Therapy"
+      }
+    ],
+    "WMS": [
+      {
+        "extId": "d42ef1ff-aa7c-4d6b-acf0-b216cb794015",
+        "title": "Written Statements > Written Statements"
+      },
+      {
+        "extId": "26111914000001",
+        "title": "Written Statements > Written Statements"
+      },
+      {
+        "extId": "F2FE6DAF-9C95-4B5F-B78D-7F81B48E78CA",
+        "title": "Written Statements > Defence"
+      },
+      {
+        "extId": "26111914000009",
+        "title": "Written Statements > Chinese Defence Minister Visit"
+      },
+      {
+        "extId": "26111914000010",
+        "title": "Written Statements > Strategic Defence Review: Munitions Production"
+      },
+      {
+        "extId": "318FC178-1100-4E7D-B1B6-4118DE574F26",
+        "title": "Written Statements > Education"
+      },
+      {
+        "extId": "26111914000011",
+        "title": "Written Statements > Schools Funding 2027-28"
+      },
+      {
+        "extId": "B21E00B1-787F-4335-B91D-94BB68FFC1B7",
+        "title": "Written Statements > Health and Social Care"
+      },
+      {
+        "extId": "26111914000012",
+        "title": "Written Statements > Men’s Health Strategy: Annual Report"
+      },
+      {
+        "extId": "1FB52FAA-DC8C-4308-9803-9132F3112323",
+        "title": "Written Statements > Home Department"
+      },
+      {
+        "extId": "26111914000013",
+        "title": "Written Statements > National Licensing Extensions Consultation"
+      },
+      {
+        "extId": "26111914000014",
+        "title": "Written Statements > US Statement on Countering Online Scams:  UK Endorsement"
+      },
+      {
+        "extId": "FB8FB576-01DA-472A-8352-DCFECDF049EF",
+        "title": "Written Statements > Housing, Communities and  Local Government"
+      },
+      {
+        "extId": "26111914000015",
+        "title": "Written Statements > Commonhold and Leasehold Reform Bill"
+      },
+      {
+        "extId": "E0A1D0EE-7197-47C3-B52D-20E438F7AA0A",
+        "title": "Written Statements > Prime Minister"
+      },
+      {
+        "extId": "26111914000016",
+        "title": "Written Statements > UK Covid-19 Inquiry: Module 7 Report"
+      }
+    ],
+    "PBC": [
+      {
+        "extId": "3a1e3ce4-f004-4278-84ad-a69f48ef79b8",
+        "title": "Public Bill Committees > Public Bill Committees"
+      },
+      {
+        "extId": "08f05171-9111-4c41-8a33-95f9f6802b1a",
+        "title": "Public Bill Committees > Building Safety (Remediation of  Unsafe Cladding etc) Bill (Fifth sitting)"
+      },
+      {
+        "extId": "912ddd4b-946f-44d1-be44-d43079722a74",
+        "title": "Public Bill Committees > Building Safety (Remediation of  Unsafe Cladding etc) Bill (Sixth sitting)"
+      }
+    ]
+  }
+}

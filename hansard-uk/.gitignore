@@ -1,0 +1,9 @@
+# vídeos y audio (se re descargan de Parliament Live con el script)
+*.mp4
+*.wav
+audio16k.wav
+chunk_*.wav
+# transcripciones crudas por chunk (el merged asr.json sí se guarda)
+asr_[0-9]*.json
+# sesiones masivas de nov-2026 (re-generables con download_hansard.py)
+data/

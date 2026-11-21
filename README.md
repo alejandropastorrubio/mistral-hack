@@ -69,19 +69,37 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 ```
 - `pass` 1 es el texto en vivo y 2 el texto corregido. Un turno con `pass:2` **reemplaza** al de mismo `id`.
 - `t_start` y `t_end` son segundos del audio y sirven para sincronizar el vídeo y el buffer de delay.
+- **Un `turn` es la intervención completa de un orador**: se cierra al cambiar de orador y se publica en orden. El bloque 2 trocea cada turno en ideas; si llegan frases sueltas, las ideas salen rotas.
+- Para el bloque 2 son imprescindibles `id`, `speaker`, `t_start`, `t_end` y `text`. `party` y `member_id` pueden ser `null` si el orador no está identificado (`"speaker":"Unknown (speaker_N)"`).
+- La presidencia va como `"speaker":"Mr Speaker"`, `"Madam Deputy Speaker"`, etc., o con `"party":"Speaker"`. El bloque 2 no la analiza.
+- El bloque 2 analiza la primera versión que le llega de cada turno. Si después llega un `pass:2` casi idéntico, no genera claims nuevos. Si el texto cambia de verdad, lo vuelve a analizar.
 
 ### `claim`: sale de [2], lo consumen [3] y [4]
 ```json
-{"type":"claim","id":"c_0003","turn_id":"t_0011","session":"2026-11-18-pmqs","speaker":"Kemi Badenoch","member_id":4597,
+{"type":"claim","id":"c_0011_5","turn_id":"t_0011","session":"2026-11-18-pmqs","speaker":"Kemi Badenoch","member_id":4597,
  "party":"Conservative","topic":"Welfare","topic_id":"welfare",
- "argument":"Working-age welfare costs £180bn a year and will rise above £220bn",
- "quote":"working age welfare alone is costing £180 billion a year...","stance":"attack|defence|proposal|statement",
- "numbers":["£180bn/year","£220bn/year"],"checkable":true,"responds_to_turn":"t_0010",
- "t_audio":502.4}
+ "argument":"Keir Starmer failed to implement welfare cuts due to a rebellion led by the current Chief Whip and First Secretary of State.",
+ "quote":"Keir Starmer failed to make welfare cuts because this Chief Whip and that First Secretary of State led the rebellion on welfare.",
+ "stance":"attack|defence|proposal|statement","numbers":[],"checkable":true,"responds_to_turn":"t_0010","t_audio":521.4,
+ "context":[{"term":"Chief Whip","kind":"person","confidence":"high",
+             "explanation":"Anneliese Midgley, the current Labour Chief Whip responsible for party discipline in Parliament."},
+            {"term":"rebellion on welfare","kind":"event","confidence":"high",
+             "explanation":"A large rebellion of Labour MPs against the Starmer government's welfare cuts in June-July 2025..."}]}
 ```
+- **Cada turno produce una lista de 0 a n claims, uno por idea.** Los turnos de puro ritual (pésames, "Prime Minister.") no producen ninguno.
+- `id` tiene el formato `c_<nº de turno>_<n>`: `c_0011_5` es la 5.ª idea del turno `t_0011`. Es determinista: si se re-analiza un turno, los claims salen con los mismos `id` y **reemplazan** a los anteriores. Tratadlo como un string opaco (los fixtures de ejemplo usan `c_0001`). Limitación: si al re-analizar salen menos ideas, los `id` sobrantes no se borran.
 - `topic_id` es un *slug* estable (`welfare`, `housing`, `nhs`…). El bloque [2] lo normaliza contra la lista de temas de la sesión.
 - `checkable` indica si hay algo verificable (cifra, hecho, votación). Si es `false`, el bloque 4 no lo contrasta.
-- `quote` es literal del turno, para que el dashboard pueda resaltarlo.
+- `quote` es literal del turno, para que el dashboard pueda resaltarlo. Puede venir vacío (`""`) en casos raros.
+- `member_id` y `party` pueden ser `null` si el orador no está identificado. **Bloque 3:** en ese caso usad `speaker:<slug del nombre>` como id del nodo, porque `speaker:null` colisionaría.
+- `responds_to_turn` es el `id` de un **turno** (no de un claim), o `null` si la intervención abre una pregunta nueva.
+- **`context`** (nuevo): lista de notas para entender el claim, que puede estar vacía. Las añade el LLM cuando hay una ley, un informe, unas siglas, jerga, una persona citada por su cargo o un hecho pasado que no se entiende sin más.
+  - `term`: el texto tal como aparece en el turno, para poder subrayarlo. Si no aparece literal en el turno, no se subraya.
+  - `kind`: `law|bill|decree|report|policy|programme|institution|person|event|concept|acronym|jargon`.
+  - `explanation`: 1-2 frases neutrales, en inglés.
+  - `confidence`: `high|medium|low`. Sugerencia para el dashboard: destacar `high` y mostrar `medium`/`low` como "contexto sin verificar".
+  - **No es un fact-check:** explica *qué es* algo, no si el claim es verdad. Eso es el `check` del bloque 4.
+  - Los cargos y hechos recientes salen del briefing de sesión (`src/despatch/analysis/briefings/<session>.md`), que hay que actualizar antes de cada sesión.
 
 ### `check`: sale de [4] (fact-check), lo consumen [3] y [4] (dashboard)
 ```json
@@ -112,7 +130,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 | Fichero | Contenido |
 |---|---|
 | `fixtures/turns_pmqs_2026-11-18.jsonl` | **83 turnos reales** de las PMQs completas, transcritos con Voxtral Small 3 y diarizados. Burnham, Badenoch y el Speaker ya tienen nombre; el resto sale como `Unknown (speaker_N)`, y ponerles nombre es trabajo del bloque 1 |
-| `fixtures/claims_example.jsonl` | 4 claims de ejemplo del intercambio sobre welfare (t=400–560 s) |
+| `fixtures/claims_example.jsonl` | 4 claims de ejemplo del intercambio sobre welfare (t=400–560 s), con su `context` (dos de ellos con la lista vacía) |
 | `fixtures/checks_example.jsonl` | Sus 4 `check`, todos `unverified` (marcadores de posición para que el bloque 4 los sustituya por veredictos reales) |
 | `fixtures/graph_example.json` | El patch del grafo que corresponde a esos 4 claims |
 

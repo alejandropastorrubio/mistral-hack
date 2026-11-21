@@ -1,0 +1,178 @@
+{
+  "house": "Commons",
+  "date": "2019-01-15",
+  "sections": {
+    "Debate": [
+      {
+        "extId": "7cb74308-6e94-474f-a735-9ac006ae75e1",
+        "title": "Commons Chamber > Commons Chamber"
+      },
+      {
+        "extId": "8FDAA032-C652-45E1-BF39-25C5AFCB67FF",
+        "title": "Commons Chamber >  House of Commons"
+      },
+      {
+        "extId": "9A9C531E-FECB-4ACD-A3E9-5439717F82E1",
+        "title": "Commons Chamber > Prayers"
+      },
+      {
+        "extId": "A67EB29D-4076-45BD-88B4-717955A2B2CA",
+        "title": "Commons Chamber > Oral Answers to Questions"
+      },
+      {
+        "extId": "27B145D6-2E62-4529-B1D9-F2552D492A3D",
+        "title": "Commons Chamber > Health and Social Care"
+      },
+      {
+        "extId": "189C95D1-A41C-4828-AD98-903E1BEA5386",
+        "title": "Commons Chamber > NHS Workforce Shortages"
+      },
+      {
+        "extId": "E6772BE3-58C5-4435-A342-CA4B092FD735",
+        "title": "Commons Chamber > Leaving the EU: Contingency Planning"
+      },
+      {
+        "extId": "C75B4EF0-17E5-4AA8-8F26-FFB02C676750",
+        "title": "Commons Chamber > Fibromyalgia: Diagnosis"
+      },
+      {
+        "extId": "26DDB513-70C5-431F-8B7D-86E2271F4B39",
+        "title": "Commons Chamber > Cannabis-based Products: Medicinal Use"
+      },
+      {
+        "extId": "D2DB7706-D9A8-43B6-9C34-657C6FBBAA05",
+        "title": "Commons Chamber > NHS Facilities"
+      },
+      {
+        "extId": "B8FFF2F8-2168-4A58-8D2A-7D4938E1A5C9",
+        "title": "Commons Chamber > Registered Nurses: Staffing Levels"
+      },
+      {
+        "extId": "6D3D60AE-23C3-45B4-80F5-D1A3F6710AA1",
+        "title": "Commons Chamber > Obesity"
+      },
+      {
+        "extId": "58D05D7B-8B8F-43E2-8A7C-BCEF1DF77BDF",
+        "title": "Commons Chamber > Mental Health Support Teams"
+      },
+      {
+        "extId": "659211D7-32D0-411A-8AD5-589B1A4DB0F5",
+        "title": "Commons Chamber > Mental Health Services"
+      },
+      {
+        "extId": "7BD7F37D-C31C-4993-8844-8B356547522B",
+        "title": "Commons Chamber > Rare Diseases and Cancer"
+      },
+      {
+        "extId": "080987BD-B554-4227-A509-D78767E92B39",
+        "title": "Commons Chamber > People with Autism and Learning Disabilities"
+      },
+      {
+        "extId": "E86FCE2F-5E9B-41EB-96D0-09C35083A02B",
+        "title": "Commons Chamber > Local Authority Public Health Budgets: Prevention Vision"
+      },
+      {
+        "extId": "0BBAB058-67BD-4F22-99DB-FB280F9730F4",
+        "title": "Commons Chamber > Topical Questions"
+      },
+      {
+        "extId": "BDBB3E20-B81D-462D-B7BA-2D8A46C32FE1",
+        "title": "Commons Chamber > Points of Order"
+      },
+      {
+        "extId": "11C39F1F-467C-485A-AA5E-BDB5A745A679",
+        "title": "Commons Chamber > Public Sector Supply Chains (Project Bank Accounts)"
+      },
+      {
+        "extId": "2504FA7B-45BE-423D-8971-E451EF0594A9",
+        "title": "Commons Chamber >  European Union (Withdrawal) Act"
+      },
+      {
+        "extId": "8AD30CA5-51FB-46D6-BE27-73A345DDA7D9",
+        "title": "Commons Chamber >  Business of the House"
+      },
+      {
+        "extId": "55432048-9E62-466D-BAB4-52C91D9196DE",
+        "title": "Commons Chamber > Business without Debate"
+      },
+      {
+        "extId": "AEF62396-8E81-4230-8105-8CFF7FAE3638",
+        "title": "Commons Chamber > Delegated Legislation"
+      },
+      {
+        "extId": "54759FBE-5351-41AD-A174-F1F7791CFB05",
+        "title": "Commons Chamber > European Union Documents"
+      },
+      {
+        "extId": "051FF103-F926-41DB-B550-B4255C0DD198",
+        "title": "Commons Chamber >  Chester-le-Street: Rail Services"
+      }
+    ],
+    "WestHall": [
+      {
+        "extId": "1f61e7c3-6403-4529-a5d6-7b829b0a8dc7",
+        "title": "Westminster Hall > Westminster Hall"
+      },
+      {
+        "extId": "6CAB3956-1EA1-4C4F-BA4F-EA2A32A0450D",
+        "title": "Westminster Hall >  Westminster Hall"
+      },
+      {
+        "extId": "19011565000005",
+        "title": "Westminster Hall > Backbench Business"
+      },
+      {
+        "extId": "02089EEE-DA76-4187-8607-CD9405A52EDB",
+        "title": "Westminster Hall > Recognition of Fibromyalgia as a Disability"
+      },
+      {
+        "extId": "19011565000002",
+        "title": "Westminster Hall >  Pubs: Business Rates"
+      },
+      {
+        "extId": "5A42AED2-EBA6-44E5-8491-8DB0183B128A",
+        "title": "Westminster Hall >  Local Government Funding"
+      },
+      {
+        "extId": "A2556BCC-229B-4517-B3FE-77F6BDEE3AE7",
+        "title": "Westminster Hall >  Coventry City Football Club"
+      },
+      {
+        "extId": "19011578000002",
+        "title": "Westminster Hall >  Long-term Capital for Business"
+      }
+    ],
+    "GEN": [
+      {
+        "extId": "e35b0180-ce00-4b9f-aedf-958c6c767f95",
+        "title": "General Committees > General Committees"
+      },
+      {
+        "extId": "522f2d01-8a7a-4433-ad8f-30db123a2bc6",
+        "title": "General Committees > Delegated Legislation Committee"
+      },
+      {
+        "extId": "e2c27245-705a-4761-9acb-3495a96cf406",
+        "title": "General Committees > Draft Merchant Shipping and Other Transport (Environmental Protection) (Amendment) (EU Exit) Regulations 2018"
+      },
+      {
+        "extId": "19329061-1cde-40a3-9572-7749b03ca78e",
+        "title": "General Committees > Draft Nuclear Safeguards (EU Exit) Regulations 2018"
+      }
+    ],
+    "PBC": [
+      {
+        "extId": "6bc53c78-52c9-4996-b012-96b6c374ebf1",
+        "title": "Public Bill Committees > Public Bill Committees"
+      },
+      {
+        "extId": "443d8a25-c168-4475-96e8-9733dc2800b7",
+        "title": "Public Bill Committees > Mental Capacity (Amendment) Bill [ Lords ] (First sitting)"
+      },
+      {
+        "extId": "c2cfe3e2-b97e-41dc-8f14-a22a5f475fa3",
+        "title": "Public Bill Committees > Mental Capacity (Amendment) Bill [ Lords ] (Second sitting)"
+      }
+    ]
+  }
+}
