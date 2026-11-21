@@ -51,6 +51,30 @@ VIEWER = HERE / "viewer" / "index.html"
 DEMO = HERE / "demo" / "e2e_synthetic_turns.jsonl"
 
 
+class _Delayed:
+    """Adds a random delay to every model call, to test the live path at realistic speed
+    without a key (Block 2 measured 3-6 s per call for mistral-medium-latest)."""
+
+    def __init__(self, inner, lo: float, hi: float):
+        self.inner, self.lo, self.hi, self.name = inner, lo, hi, getattr(inner, "name", "fallback") + "+delay"
+
+    async def _wait(self):
+        import random
+        await asyncio.sleep(random.uniform(self.lo, self.hi))
+
+    async def extract(self, req):
+        await self._wait()
+        return await self.inner.extract(req)
+
+    async def place(self, req):
+        await self._wait()
+        return await self.inner.place(req)
+
+    async def summarize(self, req):
+        await self._wait()
+        return await self.inner.summarize(req)
+
+
 class Live:
     def __init__(self, args):
         self.args = args
@@ -62,6 +86,9 @@ class Live:
         self._tasks: set[asyncio.Task] = set()
         self._analyzers: dict[str, object] = {}
         self.graph: LiveGraph | None = None
+        self.received: dict[str, float] = {}      # turn id -> wall time received
+        self.first_shown: dict[str, float] = {}   # turn id -> seconds until its first card patch
+        self.settled: dict[str, float] = {}       # turn id -> seconds until its last card patch so far
 
     # ------------------------------------------------------------------ broadcast
     def publish(self, event: dict) -> None:
@@ -93,6 +120,11 @@ class Live:
             summarizer, extractor = FallbackSummarizer(), ScriptedExtractor()
         else:
             summarizer, extractor = FallbackSummarizer(), None
+        if a.simulate_latency:
+            from .extraction import FallbackExtractor
+            lo, hi = (float(x) for x in a.simulate_latency.split("-"))
+            extractor = _Delayed(extractor or FallbackExtractor(), lo, hi)
+            summarizer = _Delayed(summarizer, lo, hi)
         via = a.via if a.via != "auto" else ("block2" if provider == "mistral" else "graph")
         if via == "block2" and provider != "mistral" and not os.getenv("MISTRAL_API_KEY"):
             raise SystemExit("--via block2 needs the model: set MISTRAL_API_KEY (or use --via graph)")
@@ -105,8 +137,40 @@ class Live:
                                   "fallback": "no model (verbatim excerpts)"}[provider] + \
                                  {"block2": " · Block 2 claims", "graph": " · graph splits turns"}[via]
         self.graph = LiveGraph(summarizer, extractor=extractor, timeout=a.timeout,
-                               on_patch=lambda p: self.publish({"type": "patch", "patch": p}),
+                               concurrency=a.model_concurrency, summary_concurrency=a.summary_concurrency,
+                               on_patch=self._on_patch,
                                log=lambda m: print(f"[live] {m}", file=sys.stderr, flush=True))
+
+    def _on_patch(self, patch: dict) -> None:
+        now = time.time()
+        for n in patch["add_nodes"] + patch["update_nodes"]:
+            for tid in n.get("turn_ids") or []:
+                if tid in self.received:
+                    lat = round(now - self.received[tid], 3)
+                    self.first_shown.setdefault(tid, lat)
+                    self.settled[tid] = lat
+        self.publish({"type": "patch", "patch": patch})
+
+    def metrics(self) -> dict:
+        def summary(xs):
+            xs = sorted(xs)
+            if not xs:
+                return {}
+            pick = lambda q: xs[min(len(xs) - 1, int(q * len(xs)))]
+            return {"n": len(xs), "min": xs[0], "p50": pick(.5), "p90": pick(.9), "max": xs[-1]}
+        g = self.graph
+        sid = (g.sessions() or [None])[-1]
+        snap = g.snapshot(sid) if sid else {"nodes": [], "pipeline": {"ledger": [], "stats": {}}}
+        nodes = snap["nodes"]
+        return {"turns_received": len(self.received), "turns_on_map": len(self.first_shown),
+                "seconds_to_first_card": summary(list(self.first_shown.values())),
+                "seconds_to_latest_update": summary(list(self.settled.values())),
+                "never_shown": [t for t in self.received if t not in self.first_shown],
+                "nodes": {k: sum(n["kind"] == k for n in nodes) for k in ("topic", "subtopic", "mp")},
+                "ledger_states": {s: sum(e["state"] == s for e in snap["pipeline"]["ledger"])
+                                  for s in {e["state"] for e in snap["pipeline"]["ledger"]}},
+                "pipeline_stats": snap["pipeline"]["stats"], "pending": g.pending_jobs(),
+                "status": self.stats}
 
     async def handle_turn(self, turn: dict) -> None:
         kind = turn.get("type")
@@ -125,6 +189,8 @@ class Live:
             return
         turn = {k: v for k, v in turn.items() if k != "e2e_step"}
         self.stats["turns"] += 1
+        if turn.get("id") and turn["id"] not in self.received:
+            self.received[turn["id"]] = time.time()
         self.publish({"type": "turn", "id": turn.get("id"), "speaker": turn.get("speaker"),
                       "party": turn.get("party"), "t": turn.get("t_start"), "text": turn.get("text", "")[:400]})
         if self.via == "source":
@@ -203,7 +269,9 @@ class Live:
             if path.startswith("/events"):
                 await self._sse(writer)
                 return
-            if path.startswith("/detail"):
+            if path.startswith("/metrics"):
+                body, ctype = json.dumps(self.metrics()).encode(), "application/json"
+            elif path.startswith("/detail"):
                 from urllib.parse import parse_qs, urlparse
                 q = parse_qs(urlparse(path).query)
                 sid, nid = q.get("session", [""])[0], q.get("id", [""])[0]
@@ -289,6 +357,10 @@ def main() -> int:
     ap.add_argument("--provider", choices=["auto", "mistral", "fallback", "scripted"], default="auto")
     ap.add_argument("--concurrency", type=int, default=3, help="turns analysed at once by Block 2")
     ap.add_argument("--timeout", type=float, default=60.0)
+    ap.add_argument("--model-concurrency", type=int, default=3, help="parallel extraction/placement calls")
+    ap.add_argument("--summary-concurrency", type=int, default=2, help="parallel card-summary calls")
+    ap.add_argument("--simulate-latency", default="", metavar="LO-HI",
+                    help="add LO-HI seconds to every model call (test live behaviour without a key)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     try:

@@ -1179,6 +1179,36 @@ async def test_49_block2_retract_shape():
     r.check()
 
 
+async def test_50_unknown_clean_ids_are_labels_and_refreshes_run_in_parallel():
+    from .taxonomy import Taxonomy
+    t = Taxonomy()
+    assert t.topic("health", None) == ("health", "Health"), "a clean unknown ID is read as a label"
+    assert t.subtopic("health", "gp-appointments", None) == ("gp-appointments", "GP appointments")
+    assert t.topic("topic:injected/../x", None)[0] == "unsorted-speech", "a malformed ID is still untrusted"
+
+    class Slow(Fake):
+        def __init__(self):
+            super().__init__({})
+            self.running = self.peak = 0
+        async def summarize(self, req):
+            self.running += 1
+            self.peak = max(self.peak, self.running)
+            await asyncio.sleep(0.05)
+            self.running -= 1
+            return await super().summarize(req)
+
+    fake = Slow()
+    r = Run(LiveGraph(fake, log=quiet, concurrency=3))
+    base = synthetic("a1")
+    claims = [base | {"id": f"m{i}_{j}", "member_id": 2000 + i, "speaker": f"Example MP {i}",
+                      "argument": f"Synthetic: point {i}.{j}", "t_audio": 10.0 * i + j}
+              for i in range(4) for j in range(2)]
+    await r.feed(*claims)
+    assert fake.peak >= 2, f"refreshes of different cards should overlap (peak {fake.peak})"
+    assert all(n["summary_status"] != "pending" for n in r.mps("demo").values())
+    r.check()
+
+
 README_PATCH_KEYS = {"type", "session", "t_audio", "add_nodes", "add_edges", "update_nodes", "remove_nodes"}
 
 
