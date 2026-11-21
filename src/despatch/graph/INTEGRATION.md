@@ -313,6 +313,17 @@ function applyLivePatch(cy, p) {
 3. turn them into concrete tokens here for Block 4.
 
 ## 5. What remains / not verified
+- **Non-parliament video (Jubilee "Surrounded", 21 Nov 2026 demo): speakers are not identified.** The dashboard's
+  live turn builder only names people through Parliament's official speaker log or a voice library. A YouTube
+  discussion has neither, so every voice is "Unidentified member", and one speaker's turn runs until the
+  ~70 s passage cut. Block 3 now keeps each such intervention as its own card: "Unidentified …" is treated
+  like "Unknown (speaker_N)", a placeholder, never one shared identity. **This does not affect the parliamentary
+  sessions**, which identify members from the official log. Not planned to fix for the demo.
+- **First real Mistral run of Block 3 (21 Nov 2026):** on the Agents SDK path (`agents.Agent.run`,
+  mistralai 3.8.0, Python 3.12), every placement, summary and extraction call failed *after* the model answered
+  (`TypeError` while building `Completed[str]`), so the live graph silently stayed on the fallback. All three now
+  use one structured chat call (`StructuredChat` in `summarizers.py`, the same pattern as Block 2). Measured once
+  each with the real API: placement 1.6 s, summary 0.6 s, extraction 0.8 s (`mistral-medium-latest`).
 - **The model path has never run against the API:** no `MISTRAL_API_KEY` in this checkout. On the 83-turn fixture every extraction and refresh call failed and fell back, and the run finished. The quality of real extraction, topics and subtopics, and the latency, are unmeasured. Expect one extraction call per chunk, plus summary refreshes. The default model is `mistral-medium-latest`, which Block 2 measured at about 3–6 s per intervention. Don't use `mistral-large-4` live: it took about 100 s per intervention, over the 30 s timeout.
 - **The chunk schema is the README `turn`,** now confirmed by Alejandro's README update (one whole intervention, published in order). The fields still need checking against Block 1's real output once it exists.
 - **The e2e semantic checks are pending:** run `uv run --no-sync python -m despatch.graph.e2e --provider mistral` once a key is in `.env`. `DESPATCH_GRAPH_MODEL=mistral-small-latest` is faster, but Block 2 found it drops ideas.

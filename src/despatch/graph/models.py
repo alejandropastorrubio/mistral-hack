@@ -133,7 +133,9 @@ def speaker_of(claim: Claim) -> Speaker:
         return Speaker(str(claim.member_id), claim.speaker or f"Member {claim.member_id}",
                        claim.party, claim.member_id)
     name = (claim.speaker or "").strip()
-    if not name or name.lower().startswith("unknown"):
+    # "Unknown (speaker_N)" (Block 1) and "Unidentified member/voice" (the dashboard's live
+    # turn builder) are placeholders, not identities: never merge different people under them.
+    if not name or name.lower().startswith(("unknown", "unidentified")):
         key = (f"unknown-turn-{q(claim.turn_id)}" if claim.turn_id
                else f"unknown-claim-{q(claim.id)}")
         return Speaker(key, "Unknown speaker", None, None)
