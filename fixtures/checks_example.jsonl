@@ -1,0 +1,4 @@
+{"type": "check", "id": "k_0001", "claim_id": "c_0001", "session": "2026-11-18-pmqs", "status": "context", "summary": "Opening question; sets the welfare frame for the exchange.", "sources": [], "t_audio": 400.9}
+{"type": "check", "id": "k_0002", "claim_id": "c_0002", "session": "2026-11-18-pmqs", "status": "unverified", "summary": "EXAMPLE ONLY: to be checked against the Milburn report and DWP announcements.", "sources": [], "t_audio": 439.1}
+{"type": "check", "id": "k_0003", "claim_id": "c_0003", "session": "2026-11-18-pmqs", "status": "unverified", "summary": "EXAMPLE ONLY: verify against OBR welfare forecasts.", "sources": [], "t_audio": 502.4}
+{"type": "check", "id": "k_0004", "claim_id": "c_0004", "session": "2026-11-18-pmqs", "status": "unverified", "summary": "EXAMPLE ONLY: verify the shadow DWP secretary's TV statement.", "sources": [], "t_audio": 541.3}
