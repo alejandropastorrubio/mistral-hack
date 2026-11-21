@@ -76,6 +76,18 @@ def is_generic(label: str) -> bool:
     return bool(toks) and toks <= GENERIC
 
 
+_SLUG_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){0,5}")
+
+
+def id_as_label(candidate: str | None) -> str | None:
+    """An unknown ID that is a clean slug ("health", "gp-appointments") is read as a proposed
+    label; anything else ("topic:injected/../x") is not trusted at all."""
+    if candidate and _SLUG_ID.fullmatch(candidate):
+        # Two-letter words in a slug are almost always acronyms (gp, uk, eu).
+        return " ".join(w.upper() if len(w) == 2 else w for w in candidate.split("-"))
+    return None
+
+
 def name_tokens(*names: str | None) -> set[str]:
     """Words of the speaker's name that must not appear in a category label."""
     return {w for n in names if n for w in slug(n).split("-") if len(w) >= 3 and w not in _TITLES}
@@ -124,8 +136,8 @@ class Taxonomy:
               forbidden: set[str] = frozenset()) -> tuple[str, str]:
         if topic_id and topic_id in self.topics:
             return topic_id, self.topics[topic_id]
-        label = self._clean(new_label, 4, forbidden)
-        if label is None:  # missing, unknown ID only, catch-all or not neutral
+        label = self._clean(new_label, 4, forbidden) or self._clean(id_as_label(topic_id), 4, forbidden)
+        if label is None:  # missing, malformed ID only, catch-all or not neutral
             self.topics.setdefault(UNSORTED, UNSORTED_LABEL)
             return UNSORTED, UNSORTED_LABEL
         key = slug(label)
@@ -150,7 +162,7 @@ class Taxonomy:
         subs = self.subtopics.setdefault(topic_key, {})
         if sub_id and sub_id in subs:   # only IDs under this parent are valid
             return sub_id, subs[sub_id]
-        label = self._clean(new_label, 8, forbidden)
+        label = self._clean(new_label, 8, forbidden) or self._clean(id_as_label(sub_id), 8, forbidden)
         ref = self._clean(referent, 6, forbidden) if referent else None
         if label and ref and is_generic(label):
             label = self._clean(f"{ref} {label.lower()}", 10, forbidden) or label

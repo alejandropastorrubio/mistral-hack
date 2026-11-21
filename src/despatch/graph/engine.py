@@ -61,7 +61,7 @@ class _Summary:
 class _TopicQueue:
     place: "OrderedDict[str, str]" = field(default_factory=OrderedDict)  # claim_id -> live_key
     refresh: "OrderedDict[tuple[str, str], None]" = field(default_factory=OrderedDict)
-    busy_entry: tuple[str, str] | None = None
+    busy: set = field(default_factory=set)   # (sub_key, speaker_key) refreshes running now
     task: asyncio.Task | None = None
 
 
@@ -114,6 +114,7 @@ class LiveGraph:
     def __init__(self, summarizer: Summarizer | None = None, *, timeout: float = 30.0,
                  max_subtopics_per_topic: int = 8, max_queue_per_topic: int = 200,
                  concurrency: int = 3, log: Callable[[str], None] | None = None,
+                 summary_concurrency: int = 2, refresh_debounce: float = 0.75,
                  on_patch: Callable[[dict], None] | None = None,
                  extractor: Extractor | None = None, max_topics: int = 12,
                  extract_concurrency: int = 2, extract_retries: int = 1):
@@ -124,7 +125,10 @@ class LiveGraph:
         self.max_queue = max_queue_per_topic
         base_log = log or (lambda msg: print(f"[graph] {msg}", file=sys.stderr))
         self.log = lambda msg: base_log(redact(msg))
+        # Two pools: new content (extraction, placement) never waits behind summary refreshes.
         self._sem = asyncio.Semaphore(concurrency)
+        self._sem_summary = asyncio.Semaphore(max(1, summary_concurrency))
+        self.refresh_debounce = max(0.0, refresh_debounce)
         self._on_patch = on_patch
         self._outbox: asyncio.Queue[dict] = asyncio.Queue()
         self._tasks: set[asyncio.Task] = set()
@@ -211,7 +215,7 @@ class LiveGraph:
 
     def pending_jobs(self) -> int:
         return self._chunks.pending() + sum(
-            len(qd.place) + len(qd.refresh) + (qd.task is not None)
+            len(qd.place) + len(qd.refresh) + len(qd.busy) + (qd.task is not None)
             for s in self._sessions.values() for qd in s.queues.values())
 
     async def drain(self, timeout: float | None = None) -> bool:
@@ -241,6 +245,7 @@ class LiveGraph:
                         p.state = "fallback"
                 qd.place.clear()
                 qd.refresh.clear()
+                qd.busy.clear()
                 qd.task = None
             for p in self._emit(s, None):
                 self._deliver(p)
@@ -260,7 +265,7 @@ class LiveGraph:
                                      "point": c.argument, "evidence": c.quote, "t_audio": c.t_audio}
                               for c in sorted(s.claims.values(), key=lambda c: c.id)
                               if c.type == "contribution"},
-            "pending_jobs": sum(len(qd.place) + len(qd.refresh) for qd in s.queues.values()),
+            "pending_jobs": sum(len(qd.place) + len(qd.refresh) + len(qd.busy) for qd in s.queues.values()),
             "narration": {n["id"]: self.narration(session, n["id"]) for n in nodes},
             "pipeline": self._chunks.report(session),
             "memberships": self.memberships(session),
@@ -418,7 +423,7 @@ class LiveGraph:
 
     def _kick(self, s: _Session, topic_id: str) -> None:
         qd = s.queues.get(topic_id)
-        if qd is None or qd.task is not None or not (qd.place or qd.refresh):
+        if qd is None or qd.task is not None or not (qd.place or any(k not in qd.busy for k in qd.refresh)):
             return
         qd.task = self._track(self._worker(s, topic_id))
 
@@ -431,35 +436,56 @@ class LiveGraph:
     async def _worker(self, s: _Session, topic_id: str) -> None:
         qd = s.queues[topic_id]
         try:
-            while qd.place or qd.refresh:
-                t_hint = None
-                try:
-                    if qd.place:
-                        cid, key = qd.place.popitem(last=False)
+            # Placements change the topic's subtopics, so they run one at a time. Summary
+            # refreshes of different cards are independent: they run in parallel (bounded by
+            # the shared model-call semaphore), one per card at a time.
+            while qd.place or any(k not in qd.busy for k in qd.refresh):
+                if qd.place:
+                    t_hint = None
+                    cid, key = qd.place.popitem(last=False)
+                    try:
                         t_hint = await self._run_place(s, cid, key)
-                    else:
-                        (sub_key, spk), _ = qd.refresh.popitem(last=False)
-                        qd.busy_entry = (sub_key, spk)
-                        try:
-                            t_hint = await self._run_refresh(s, topic_id, sub_key, spk)
-                        finally:
-                            qd.busy_entry = None
-                except asyncio.CancelledError:
-                    raise
-                except Exception as exc:  # a bug in one job must not stop the worker
-                    self.log(f"refinement job failed in topic {topic_id!r}: {type(exc).__name__}: {exc}")
-                for p in self._emit(s, t_hint):
-                    self._deliver(p)
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:  # a bug in one job must not stop the worker
+                        self.log(f"placement job failed in topic {topic_id!r}: {type(exc).__name__}: {exc}")
+                    for p in self._emit(s, t_hint):
+                        self._deliver(p)
+                    continue
+                for key in [k for k in qd.refresh if k not in qd.busy]:
+                    del qd.refresh[key]
+                    qd.busy.add(key)
+                    self._track(self._refresh_task(s, topic_id, key))
         finally:
             qd.task = None
 
-    async def _call(self, coro: Awaitable[T], what: str) -> T | None:
-        return (await self._call_ex(coro, what))[0]
+    async def _refresh_task(self, s: _Session, topic_id: str, key: tuple[str, str]) -> None:
+        qd = s.queues[topic_id]
+        t_hint = None
+        try:
+            if self.refresh_debounce:
+                # Let a burst of claims for this card land first, then summarise once.
+                await asyncio.sleep(self.refresh_debounce)
+                qd.refresh.pop(key, None)
+            t_hint = await self._run_refresh(s, topic_id, *key)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.log(f"refresh job failed in topic {topic_id!r}: {type(exc).__name__}: {exc}")
+        finally:
+            qd.busy.discard(key)
+        for p in self._emit(s, t_hint):
+            self._deliver(p)
+        self._kick(s, topic_id)   # a refresh re-queued for this card while it ran
 
-    async def _call_ex(self, coro: Awaitable[T], what: str) -> tuple[T | None, str | None]:
+    async def _call(self, coro: Awaitable[T], what: str, pool: str = "content") -> T | None:
+        return (await self._call_ex(coro, what, pool))[0]
+
+    async def _call_ex(self, coro: Awaitable[T], what: str, pool: str = "content") -> tuple[T | None, str | None]:
         """(result, None) on success; (None, reason) on timeout, exception or invalid
-        model output. An empty result list is a success, not an error."""
-        async with self._sem:
+        model output. An empty result list is a success, not an error. `pool` is "content"
+        (extraction, placement) or "summary" (card refreshes)."""
+        async with (self._sem_summary if pool == "summary" else self._sem):
             try:
                 return await asyncio.wait_for(coro, self.timeout), None
             except asyncio.TimeoutError:
@@ -523,7 +549,7 @@ class LiveGraph:
         speaker = speaker_of(claims[-1])
         req = SummaryRequest(s.topic_labels.get(topic_id, topic_id), s.sub_label(topic_id, sub_key),
                              speaker.label, speaker.party, self._bounded(claims, f"{sub_key}/{spk}"))
-        bullets = await self._call(self.summarizer.summarize(req), f"refresh {sub_key}/{spk}")
+        bullets = await self._call(self.summarizer.summarize(req), f"refresh {sub_key}/{spk}", pool="summary")
         now = self._claims_where(s, topic_id=topic_id, sub_key=sub_key, speaker_key=spk)
         if bullets is not None and now and _version(now) == version:
             valid = self._validated(bullets, now, f"refresh {sub_key}/{spk}")
@@ -647,7 +673,7 @@ class LiveGraph:
                 bullets, source = fallback_bullets([Statement.of(c) for c in claims]), "fallback"
             qd = s.queues.get(topic_id)
             pending = (any(s.placement[c.id].state == "interim" for c in claims) or
-                       (qd is not None and ((sub_key, spk) in qd.refresh or qd.busy_entry == (sub_key, spk))))
+                       (qd is not None and ((sub_key, spk) in qd.refresh or (sub_key, spk) in qd.busy)))
             status = "pending" if pending else ("partial" if len(bullets) < 3 else "ready")
             bullet_dicts = [b.as_dict() for b in bullets]
             nodes[mid] = {

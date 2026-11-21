@@ -29,6 +29,15 @@ uv run --no-sync python -m despatch.graph.live --replay fixtures/turns_pmqs_2026
 ```
 Replays the real session at 10× its audio timing.
 
+### Test it live yourself (two terminals)
+```bash
+uv run --no-sync python -m despatch.graph.live --follow _local/turns_live.jsonl --simulate-latency 3-6
+```
+```bash
+uv run --no-sync python -m despatch.graph.feed --to _local/turns_live.jsonl --speed 4
+```
+The second command writes the 83 real PMQs turns into the file one at a time, at their audio timing ×4, as a transcription would. Watch http://localhost:8765 build up. `--simulate-latency 3-6` adds Block 2's measured model delay to every call, so the async path behaves as it would with a key. Timings per turn are at http://localhost:8765/metrics. `feed.py` can also stress the reader: `--split-lines`, `--duplicate N`, `--correct N` (`pass: 2`), `--garbage N`, and `--format alonso`.
+
 ## Run (all commands verified)
 ```bash
 uv sync --no-install-package pyaudio
@@ -94,6 +103,7 @@ The sample output in [demo/](demo/) was generated from the fixtures with no mode
 | `fidelity.py` | Source-fidelity heuristics for figures (units, period, forecast, %/pp, scope, self-corrections) |
 | `live_demo.py` | Terminal replay showing the graph being built turn by turn |
 | `review.py` | Full-transcript replay and manual review sheet |
+| `feed.py` | Live-test sender: writes turns into a file one by one, with optional duplicates, corrections, half-written and malformed lines |
 | `live.py` + `viewer/index.html` | Live runner (follow a turns file or replay one, then Block 2, then the graph) and the animated local map (standard library only) |
 | `selftest.py` | 49 offline checks, including the correctness pack, context, membership, ledger and fidelity |
 | `e2e.py` | End-to-end trace over `demo/e2e_synthetic_turns.jsonl`, with plumbing and semantic results |
