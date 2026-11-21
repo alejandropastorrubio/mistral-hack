@@ -3,7 +3,7 @@
 **Inteligencia parlamentaria en tiempo real para equipos políticos y consultoras.**
 Escuchamos el pleno (PMQs de la Cámara de los Comunes), transcribimos quién dice qué y desmontamos cada intervención en argumentos. Los contrastamos con fuentes y construimos en directo un **grafo de temas, oradores y argumentos** que el equipo ve en un dashboard.
 
-> Hackathon **Le Chonk London** (Mistral) · sábado 21 nov 2026 · entrega con vídeo a las **18:00**
+> Hackathon **Le Chonk London** (Mistral).
 > Este README es la **fuente de verdad** del equipo y de sus agentes. [PLAN.md](PLAN.md) y [TECH.md](TECH.md) son documentos de trabajo anteriores (TECH.md tiene las mediciones de hoy).
 
 ---
@@ -51,7 +51,7 @@ Tema: WELFARE ──┴─ ...
 
 Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3, así que se puede desarrollar **en paralelo y sin esperar a nadie**: cada uno empieza con los fixtures de `fixtures/`.
 
-### Hub de eventos (pieza compartida, pequeña; la monta el bloque 4 en los primeros 30 min)
+### Hub de eventos (pieza compartida y pequeña; la monta el bloque 4)
 - `POST /events`: cualquier bloque publica un evento (`turn`, `claim`, `check`, `graph.patch`).
 - `GET /stream?types=turn,claim`: flujo SSE de eventos, filtrado por tipo.
 - `GET /state`: foto completa de la sesión (turns, claims y grafo), por si el dashboard se recarga.
@@ -163,7 +163,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 - **Responsable:** **Alex T.** · **Rama:** `ws4-dashboard` · **Carpetas:** `src/despatch/hub/`, `src/despatch/factcheck/` y `web/`
 - **Qué hace:** recibe los `claim`, los **contrasta con fuentes** y lo **plasma todo en pantalla**. También monta el hub de eventos que usa todo el equipo.
 - **Tareas, en este orden:**
-  1. **Primero (30 min): el hub**, porque desbloquea a todos. FastAPI con `POST /events`, `GET /stream` (SSE) y `GET /state`, más `scripts/replay_fixture.py`, que publica un JSONL en el hub respetando `t_start` para simular el directo con los fixtures.
+  1. **Primero, el hub**, porque es lo que conecta los bloques en directo. FastAPI con `POST /events`, `GET /stream` (SSE) y `GET /state`, más `scripts/replay_fixture.py`, que publica un JSONL en el hub respetando `t_start` para simular el directo con los fixtures.
   2. **Fact-checker** (`src/despatch/factcheck/`): por cada claim con `checkable:true`, un agente con subagentes:
      - historial: `uk-parliament-mcp` con votaciones y Hansard anterior ("dijo X, votó Y");
      - datos: `web_search` contra ONS, OBR, IFS o gov.uk;
@@ -178,7 +178,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 - **Hecho cuando:** con `replay_fixture.py` y los fixtures se ve el intercambio de welfare construyéndose en directo, y al menos un claim aparece con veredicto y fuente real.
 - **Mistral:** **Agents SDK** (orquestador + subagentes + guardrails), **MCP** (`uk-parliament-mcp`), web search, Le Chonk.
 - **Stack:** FastAPI + HTML + Tailwind (CDN) + EventSource + Cytoscape.js.
-- ⚠ Es el bloque más cargado. Si a las 13:30 va justo, el fact-check pasa a quien vaya más adelantado (probablemente el bloque 2 o el 3).
+- ⚠ Es el bloque más cargado. Si va justo, el fact-check pasa a quien vaya más adelantado (probablemente el bloque 2 o el 3).
 
 ### Ideas para después (*backlog*, cuando funcione lo de arriba)
 - **Debrief al terminar** (Mistral **Workflows**): puntos fuertes y débiles, *briefing pack* (Accusation / Facts / Line to take) y lista de clips.
@@ -190,21 +190,7 @@ Cada bloque **solo lee y escribe eventos JSON** con el formato de la sección 3,
 
 ---
 
-## 5. Calendario de hoy
-
-| Hora | Hito |
-|---|---|
-| **11:45** | Cada uno con su bloque, rama creada y entorno funcionando |
-| **12:15** | Hub listo (Alex T.) y fusionado a `main`. Todos publican y leen eventos del hub |
-| **13:30** | **Check 1:** cada bloque funciona por separado con fixtures |
-| **15:00** | **Check 2:** de punta a punta con el tramo de welfare (380–560 s) |
-| **16:30** | **Congelamos funcionalidades.** Solo arreglos y estética |
-| **17:00–17:30** | Grabar el vídeo demo, con versión de respaldo |
-| **17:45** | Entrega y diapositiva de arquitectura con cada pieza de Mistral señalada (sirve para el bonus) |
-
----
-
-## 6. Puesta en marcha
+## 5. Puesta en marcha
 
 ```bash
 git clone https://github.com/alejandropastorrubio/mistral-hack && cd mistral-hack
@@ -235,7 +221,7 @@ Scripts que ya funcionan (`scripts/`):
 
 ---
 
-## 7. Stack de Mistral (para la presentación y el bonus)
+## 6. Stack de Mistral (para la presentación y el bonus)
 
 | Pieza | Dónde |
 |---|---|
@@ -247,7 +233,7 @@ Scripts que ya funcionan (`scripts/`):
 | **Voxtral TTS 3 + Voice Agents** | Backlog: simulacro de entrevista |
 | **Vibe** (skills, MCP, schedules) | Con lo que construimos, y backlog |
 
-## 8. Cómo trabajamos con git (también para agentes de código)
+## 7. Cómo trabajamos con git (también para agentes de código)
 
 **Una rama por bloque, una carpeta por bloque.** Como nadie toca la carpeta de otro, las fusiones no dan conflictos.
 
@@ -272,7 +258,7 @@ git push -u origin ws1-transcription
 Durante el día:
 - **Commits pequeños y push a menudo** a tu rama, para que se vea el avance.
 - **Traer lo de los demás:** `git pull origin main` en tu rama después de cada fusión a `main`.
-- **Fusionar a `main`** en los puntos de control (12:15 el hub; 13:30 y 15:00 todos), con un PR desde tu rama. Cada uno fusiona el suyo; si solo has tocado tu carpeta, no habrá conflictos.
+- **Fusionar a `main`** cuando tu bloque funcione con los fixtures (el hub, cuanto antes), con un PR desde tu rama. Cada uno fusiona el suyo; si solo has tocado tu carpeta, no habrá conflictos.
 - **Cosas compartidas** (este README, `pyproject.toml`, `uv.lock`, `fixtures/`): cambios pequeños directamente en `main` y avisando por el grupo. Si añades una dependencia con `uv add`, súbela a `main` enseguida para que los demás hagan `uv sync`.
 - **Contratos (sección 3):** solo se cambian en `main` y avisando a quien los consume.
 
