@@ -23,6 +23,11 @@ from pydantic import BaseModel
 
 from .models import MAX_BULLETS, Bullet, Statement, looks_neutral
 
+# Block 2 measured on the welfare segment (src/despatch/analysis/llm.py): mistral-medium-latest
+# ~3-6 s per intervention and the best at splitting ideas; mistral-small-latest ~1-4 s but drops
+# ideas; mistral-large-4 ~100 s (reasoning model), far beyond a live timeout.
+DEFAULT_MODEL = "mistral-medium-latest"
+
 GENERAL_LABEL = "General discussion"
 OTHER_LABEL = "Other discussion"
 
@@ -156,8 +161,7 @@ class _SummaryOut(BaseModel):
 class MistralSummarizer:
     """Mistral Agents SDK, same pattern as `scripts/smoke_agent.py`.
 
-    Model from `DESPATCH_GRAPH_MODEL` (default `mistral-large-4`, the team default;
-    `mistral-small-latest` is the faster option).
+    Model from `DESPATCH_GRAPH_MODEL` (default `mistral-medium-latest`, see DEFAULT_MODEL).
     """
 
     name = "mistral"
@@ -166,7 +170,7 @@ class MistralSummarizer:
         from mistralai import agents
 
         self._agents = agents
-        self.model = model or os.getenv("DESPATCH_GRAPH_MODEL", "mistral-large-4")
+        self.model = model or os.getenv("DESPATCH_GRAPH_MODEL", DEFAULT_MODEL)
         self._agent = agents.Agent(
             model=self.model,
             name="despatch_live_graph",
