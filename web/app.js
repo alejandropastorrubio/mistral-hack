@@ -111,8 +111,9 @@
     if (k.final === true) return false;
     return /^Checking sources\.?$/.test(k.summary || "") || /in progress/i.test(k.summary || "");
   }
+  const checkable = (c) => c.checkable || c.prechecked;
   function verdictOf(c) {
-    if (!c.checkable) return null;
+    if (!checkable(c)) return null;
     const k = S.checks.get(c.id);
     return pending(k) ? "checking" : (LABEL[k.status] ? k.status : "unverified");
   }
@@ -196,7 +197,7 @@
     if (claims.length) {
       const all = S.more.has(id) || S.topic || claims.length <= 4;
       const keep = all ? new Set(claims.map((c) => c.id))
-        : new Set([...claims].sort((a, b) => (b.checkable - a.checkable) || 0).slice(0, 4).map((c) => c.id));
+        : new Set([...claims].sort((a, b) => (checkable(b) - checkable(a)) || 0).slice(0, 4).map((c) => c.id));
       html += `<ul class="points">${claims.filter((c) => keep.has(c.id) || S.open.has(c.id)).map(pointHtml).join("")}</ul>`;
       const hidden = claims.length - keep.size;
       if (hidden > 0) foot += `<button class="more" type="button" data-more>Show ${hidden} more point${hidden > 1 ? "s" : ""}</button>`;
@@ -512,7 +513,7 @@
 
   // ------------------------------------------------------------------ fact-checks view
   function renderChecks() {
-    const items = [...S.claims.values()].filter((c) => c.checkable).map((c) => ({ c, v: verdictOf(c) }));
+    const items = [...S.claims.values()].filter(checkable).map((c) => ({ c, v: verdictOf(c) }));
     const counts = Object.fromEntries(ORDER.map((s) => [s, 0]));
     items.forEach((i) => counts[i.v]++);
     renderCheckCount();
@@ -607,29 +608,45 @@
     const box = $("briefing");
     const b = S.briefing;
     if (!b) {
-      box.innerHTML = `<div class="b-empty"><h2>End-of-sitting briefing</h2>
-        <p>Everything analysed so far, written up for a team that could not watch: what happened, each side's case, questions dodged, claims that did not stand up, promises made, lines to quote and what to follow up.</p>
+      box.innerHTML = `<div class="b-empty"><h2>The briefing</h2>
+        <p>One page for the team: what happened, each side's case, the facts that did not hold up and the lines worth quoting.</p>
         <button type="button" class="primary" id="brief-btn">Write the briefing</button><p class="hint" id="brief-status"></p></div>`;
       $("brief-btn").onclick = () => writeBriefing();
       return;
     }
-    const by = (name) => profileFor([...S.speakers.values()].find((p) => surname(p.name) === surname(name))?.id) || { name };
-    const sec = (title, body) => body ? `<section><h3>${title}</h3>${body}</section>` : "";
+    // fact tally per side, straight from the live checks
+    const tally = {};
+    for (const c of S.claims.values()) {
+      const v = verdictOf(c);
+      if (!v || v === "checking" || v === "unverified") continue;
+      const side = c.side === "government" ? "gov" : "opp";
+      tally[side] = tally[side] || {}; tally[side][v] = (tally[side][v] || 0) + 1;
+    }
+    const sideName = (k) => CFG.mic ? (k === "gov" ? CFG.stance_labels[0] : CFG.stance_labels[1]) : (k === "gov" ? "Government" : "Opposition");
+    const tallyHtml = ["gov", "opp"].filter((k) => tally[k]).map((k) => `<div class="b-tally"><span>${esc(sideName(k))}</span>${
+      ["supported", "contradicted", "misleading", "context"].filter((v) => tally[k][v]).map((v) => `<b class="v-${v}">${tally[k][v]} ${LABEL[v].toLowerCase()}</b>`).join("")}</div>`).join("");
+    const colour = (i) => (i === 0 ? "var(--for)" : i === 1 ? "var(--against)" : "var(--muted)");
     box.innerHTML = `
-      <header class="b-head"><p class="b-kicker">Briefing, ${esc(CFG.title)}, up to ${hhmm(b.until)}</p><h2>${esc(b.headline)}</h2><p class="b-sum">${esc(b.summary)}</p>
-        <div class="b-actions"><button type="button" id="brief-copy">Copy as text</button><button type="button" id="brief-again">Write it again</button><span class="hint" id="brief-status">Written in ${b.seconds} s from ${b.turns} speeches.</span></div></header>
-      <div class="b-grid">
-        ${sec("Key moments", `<ol class="b-moments">${b.key_moments.map((m) => `<li><span class="b-time">${esc(m.time)}</span><b>${esc(m.speaker)}</b> ${esc(m.what)}</li>`).join("")}</ol>`)}
-        ${sec("Each side's case", b.sides.map((x) => `<div class="b-side"><h4>${esc(x.side)}</h4><p>${esc(x.case)}</p><p><span class="good">Strongest:</span> ${esc(x.strongest)}</p><p><span class="weak">Weakest:</span> ${esc(x.weakest)}</p></div>`).join(""))}
-        ${sec("Questions not answered", b.unanswered.length ? `<ul class="b-list">${b.unanswered.map((u) => `<li><b>${esc(u.asked_by)}</b> asked ${esc(surname(u.asked_to))}: ${esc(u.question)}</li>`).join("")}</ul>` : "")}
-        ${sec("Claims that did not stand up", b.flagged.length ? `<ul class="b-list">${b.flagged.map((f) => `<li><span class="verdict v-${/false|contradict/i.test(f.verdict) ? "contradicted" : /mislead/i.test(f.verdict) ? "misleading" : "context"}">${esc(f.verdict)}</span> <b>${esc(f.speaker)}:</b> ${esc(f.claim)} <span class="muted">${esc(f.why)}</span></li>`).join("")}</ul>` : "")}
-        ${sec("Commitments made", b.commitments.length ? `<ul class="b-list">${b.commitments.map((c) => `<li><b>${esc(c.speaker)}:</b> ${esc(c.commitment)}</li>`).join("")}</ul>` : "")}
-        ${sec("Lines to quote", b.quotes.length ? b.quotes.map((q) => `<blockquote class="b-quote">${avatar(by(q.speaker), "sm")}<span>“${esc(q.quote)}”<cite>${esc(q.speaker)}</cite></span></blockquote>`).join("") : "")}
-        ${sec("Follow up", b.watch_next.length ? `<ul class="b-list">${b.watch_next.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : "")}
-      </div>`;
+      <article class="b-page">
+        <p class="b-kicker">${esc(CFG.title)}, ${hhmm(Math.min(...[...S.turns.values()].map((e) => e.turn?.t_start ?? Infinity), b.until))}–${hhmm(b.until)}</p>
+        <h2>${esc(b.headline)}</h2>
+        <p class="b-sum">${esc(b.summary)}</p>
+        ${tallyHtml ? `<div class="b-tallies">${tallyHtml}</div>` : ""}
+        <div class="b-sides">${b.sides.slice(0, 2).map((x, i) => `<section style="--c:${colour(i)}"><h3>${esc(x.side)}</h3><p>${esc(x.case)}</p>
+          <p class="b-sw"><span>Best moment</span>${esc(x.strongest)}</p><p class="b-sw"><span>Weak spot</span>${esc(x.weakest)}</p></section>`).join("")}</div>
+        ${b.flagged.length ? `<h3 class="b-h">Facts that did not hold up</h3><ul class="b-facts">${b.flagged.map((f) => `<li><span class="verdict v-${/false|contradict/i.test(f.verdict) ? "contradicted" : /mislead/i.test(f.verdict) ? "misleading" : "context"}">${esc(/false|contradict/i.test(f.verdict) ? "False" : /mislead/i.test(f.verdict) ? "Misleading" : "Needs context")}</span><div><b>${esc(f.speaker)}</b> “${esc(f.claim)}”<span>${esc(f.why)}</span></div></li>`).join("")}</ul>` : ""}
+        ${b.quotes.length ? `<h3 class="b-h">Lines of the day</h3><div class="b-quotes">${b.quotes.slice(0, 3).map((q) => `<blockquote>“${esc(q.quote)}”<cite>${esc(q.speaker)}</cite></blockquote>`).join("")}</div>` : ""}
+        <details class="b-more"><summary>More detail: key moments, questions dodged, commitments, follow-ups</summary>
+          <ol class="b-moments">${b.key_moments.map((m) => `<li><span class="b-time">${esc(m.time)}</span><b>${esc(m.speaker)}</b> ${esc(m.what)}</li>`).join("")}</ol>
+          ${b.unanswered.length ? `<p class="b-h2">Questions not answered</p><ul>${b.unanswered.map((u) => `<li>${esc(u.asked_by)} to ${esc(u.asked_to)}: ${esc(u.question)}</li>`).join("")}</ul>` : ""}
+          ${b.commitments.length ? `<p class="b-h2">Commitments</p><ul>${b.commitments.map((c) => `<li>${esc(c.speaker)}: ${esc(c.commitment)}</li>`).join("")}</ul>` : ""}
+          ${b.watch_next.length ? `<p class="b-h2">Follow up</p><ul>${b.watch_next.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+        </details>
+        <div class="b-actions"><button type="button" id="brief-copy">Copy as text</button><button type="button" id="brief-again">Write it again</button><span class="hint" id="brief-status">Written live in ${b.seconds} s from ${b.turns} speeches.</span></div>
+      </article>`;
     $("brief-again").onclick = () => writeBriefing();
     $("brief-copy").onclick = async () => {
-      try { await navigator.clipboard.writeText(briefingText(b)); $("brief-status").textContent = "Copied. Paste it into an email or a document."; }
+      try { await navigator.clipboard.writeText(briefingText(b)); $("brief-status").textContent = "Copied."; }
       catch { $("brief-status").textContent = "Copy is blocked here; select the text instead."; }
     };
   }
@@ -672,7 +689,7 @@
     }, 250);
   }
   function renderCheckCount() {
-    const items = [...S.claims.values()].filter((c) => c.checkable);
+    const items = [...S.claims.values()].filter(checkable);
     const done = items.filter((c) => verdictOf(c) !== "checking").length;
     $("n-checks").textContent = items.length ? `${done}/${items.length}` : "";
     const running = items.length - done;
@@ -706,8 +723,11 @@
       S.holder = { key: ev.speaker_key, name: ev.speaker, kind: "member", t: ev.t };
       renderHolder();
     }
-    if (CFG?.mic) document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === ev.speaker_key));
-    if (CFG?.mic) camSpeaking(ev.speaker_key, ev.speaker);
+    if (CFG?.mic) {
+      document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === ev.speaker_key));
+      camSpeaking(ev.speaker_key, ev.speaker);
+      lowerThird(ev.speaker_key, ev.speaker);
+    }
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
     if (!$("view-transcript").hidden) refreshViews();
@@ -1095,7 +1115,7 @@
     if (ev.target === scrub || ev.target.closest("button")) return;
     if (ev.key === "ArrowLeft") { ev.preventDefault(); seekTo(video.currentTime - 10); }
     if (ev.key === "ArrowRight") { ev.preventDefault(); seekTo(video.currentTime + 10); }
-    if (ev.key === "n" || ev.key === "N") nextSpeaker();
+    if (ev.key === "n" || ev.key === "N") { if (CFG?.mic) nextInScript(); else nextSpeaker(); }
     const views = { 1: "timeline", 2: "topics", 3: "checks", 4: "transcript", 5: "briefing" };
     if (views[ev.key]) showView(views[ev.key]);
   });
@@ -1583,21 +1603,30 @@
     li.querySelector(".x").onclick = () => li.remove();
     li.querySelector(".voice").onclick = async (ev) => {
       const b = ev.currentTarget;
-      b.classList.add("rec"); b.textContent = "Speak now… 6";
+      b.classList.add("rec"); b.textContent = "Speak now… 12";
       try {
-        li.dataset.wav = await recordSample(6, (left) => { b.textContent = `Speak now… ${left}`; });
+        li.dataset.wav = await recordSample(12, (left) => { b.textContent = `Speak now… ${left}`; });
         b.classList.remove("rec"); b.classList.add("done"); b.textContent = "Voice recorded";
       } catch (err) { b.classList.remove("rec"); b.textContent = "Microphone blocked"; }
     };
     people.append(li);
   }
   $("m-add").onclick = () => addPerson("", people.children.length % 2 ? "against" : "for");
+  $("m-preset").onclick = () => {
+    $("m-question").value = "Should taxes go up to pay for public services?";
+    $("m-for").value = "Raise taxes"; $("m-against").value = "Don't raise taxes";
+    people.innerHTML = "";
+    [["Alonso", "for"], ["Rodrigo", "against"], ["Ale Treni", "for"], ["Bernardo", "against"]].forEach(([n, side]) => addPerson(n, side));
+    $("m-script").value = "Alonso, Rodrigo, Ale Treni, Bernardo, Alonso, Rodrigo, Ale Treni, Rodrigo, Alonso, Bernardo";
+    $("m-status").textContent = "Loaded. Recording each voice is optional: the rehearsed order already says who speaks.";
+  };
   addPerson("", "for"); addPerson("", "against");
   $("m-create").onclick = async () => {
     const participants = [...people.children].map((li) => ({ name: li.querySelector("input").value, side: li.querySelector("select").value, wav: li.dataset.wav || null }));
     $("m-status").textContent = "Creating the debate…";
     const res = await fetch("/live/mic", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: $("m-question").value, for_label: $("m-for").value, against_label: $("m-against").value, participants }) });
+      body: JSON.stringify({ question: $("m-question").value, for_label: $("m-for").value, against_label: $("m-against").value, participants,
+        script: $("m-script").value.split(",").map((x) => x.trim()).filter(Boolean) }) });
     const data = await res.json();
     if (!res.ok) { $("m-status").textContent = data.error || "Could not create it."; return; }
     location.search = `?session=${encodeURIComponent(data.session)}`;
@@ -1651,8 +1680,42 @@
     $("clock").textContent = ukTime(t);
     requestAnimationFrame(drawWave);
   }
+  async function camStart() {
+    if ($("cam").srcObject) return;
+    try { $("cam").srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }); }
+    catch { /* no camera: the stage still works with the waveform */ }
+  }
+  function lowerThird(key, name) {
+    const p = (CFG.participants || []).find((x) => keyOf(x.name) === key);
+    if (!p) return;
+    const side = p.side === "for" ? CFG.stance_labels[0] : p.side === "against" ? CFG.stance_labels[1] : "Moderator";
+    const c = p.side === "for" ? "#2160a8" : p.side === "against" ? "#c0531c" : "#646d76";
+    const lt = $("lower-third");
+    if (lt.dataset.key === key) return;
+    lt.dataset.key = key; lt.hidden = false; lt.style.setProperty("--c", c);
+    trackScript(key);
+    $("lt-name").textContent = p.name; $("lt-side").textContent = side;
+    lt.style.animation = "none"; void lt.offsetWidth; lt.style.animation = "";
+  }
+  function forceSpeaker(name) {
+    if (ws?.readyState === 1 && capturing) ws.send(JSON.stringify({ speaker: name }));
+    lowerThird(keyOf(name), name);
+    document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === keyOf(name)));
+  }
+  let scriptPos = -1;
+  function trackScript(key) {
+    const script = CFG.script || [];
+    const i = script.findIndex((n, j) => j >= Math.max(0, scriptPos) && keyOf(n) === key);
+    if (i >= 0) scriptPos = i;
+  }
+  function nextInScript() {
+    const script = CFG.script || [];
+    if (!script.length) return;
+    forceSpeaker(script[Math.min(script.length - 1, scriptPos + 1)]);
+  }
   async function micStart() {
     $("mic-btn").disabled = true; $("mic-note").textContent = "";
+    camStart();
     try { mic = await micGraph(); } catch { $("mic-note").textContent = "The browser did not allow the microphone. Allow it and try again."; $("mic-btn").disabled = false; return; }
     connecting = true; updateMode();
     const sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/audio`);
@@ -1670,9 +1733,9 @@
     };
     sock.onclose = () => { if (ws === sock) { ws = null; if (capturing) micStop(); connecting = false; updateMode(); } };
   }
-  function micStop() {
+  function micStop(final = false) {
     micBase = micElapsed(); capturing = false; micSince = 0;
-    if (ws?.readyState === 1) ws.send("finish");
+    if (ws?.readyState === 1) ws.send(final ? "ended" : "finish");   // "ended" closes the last speech now
     ws = null;
     if (mic) { mic.stream.getTracks().forEach((t) => t.stop()); mic.ac.close(); mic = null; }
     $("mic").classList.remove("on"); $("mic-state").textContent = "Paused";
@@ -1681,15 +1744,22 @@
     updateMode();
   }
   $("mic-btn").onclick = () => (capturing ? micStop() : micStart());
-  $("mic-brief").onclick = () => { if (capturing) micStop(); setTimeout(() => writeBriefing(true), 3500); showView("briefing"); };
+  $("mic-brief").onclick = () => {
+    if (capturing) micStop(true);
+    $("brief-status") && ($("brief-status").textContent = "Closing the last speech, then writing…");
+    showView("briefing");
+    setTimeout(() => writeBriefing(false), 9000);    // let the last speech be analysed first
+  };
   function setupMic() {
     $("mic").hidden = false;
     document.querySelector(".screen").hidden = true;
     $("player").hidden = true;
     $("mic-people").innerHTML = (CFG.participants || []).map((p) => {
       const c = p.side === "for" ? "#2160a8" : p.side === "against" ? "#c0531c" : "#646d76";
-      return `<span data-key="${esc(keyOf(p.name))}" style="--c:${c}"><i></i>${esc(p.name)}</span>`;
+      return `<span data-key="${esc(keyOf(p.name))}" data-name="${esc(p.name)}" style="--c:${c}" title="Click when ${esc(p.name)} starts speaking"><i></i>${esc(p.name)}</span>`;
     }).join("");
+    $("mic-people").onclick = (ev) => { const el = ev.target.closest("[data-name]"); if (el) forceSpeaker(el.dataset.name); };
+    if (CFG.script?.length) $("mic-note").textContent = "Speakers follow the rehearsed order. If one is missed, press N or click a name.";
     micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
     if (micBase > 0) { $("mic-btn").textContent = "Resume the debate"; $("mic-brief").hidden = false; }
     $("cam").hidden = false;
@@ -1796,6 +1866,10 @@
     CFG = SESSIONS.find((s) => s.id === SESSION);
     if (!CFG) { $("s-title").textContent = "Choose a sitting"; openDrawer(); return; }
     $("s-title").textContent = CFG.title;
+    const debates = SESSIONS.filter((x) => x.mic).sort((a, b) => (a.id < b.id ? 1 : -1));
+    const jump = $("jump");
+    if (CFG.mic) { jump.textContent = "Back to Parliament"; jump.onclick = () => { location.search = "?session=2026-11-18-pmqs"; }; jump.hidden = false; }
+    else if (debates.length) { jump.textContent = "Our live debate"; jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}`; }; jump.hidden = false; }
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     document.title = `Marx · ${CFG.title}`;
     if (params.has("fresh")) {
@@ -1824,11 +1898,14 @@
       $("now-text").textContent = "Press Start live analysis to transcribe the debate and follow the arguments.";
     }
     video.src = CFG.video;
-    const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
-    video.addEventListener("loadedmetadata", () => { video.currentTime = start; drawPlayhead(); updateMode(); }, { once: true });
+    // ?t=end opens where the analysis stopped: pressing play carries on live from there
+    let start = params.get("t") === "end" ? null : params.has("t") ? Number(params.get("t")) : CFG.start_at;
+    const seekStart = () => { if (start != null && video.readyState >= 1) { video.currentTime = start; drawPlayhead(); updateMode(); } };
+    video.addEventListener("loadedmetadata", seekStart, { once: true });
     if (observer) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
     renderQuestion();
     await hydrate();
+    if (start == null) { start = Math.max(CFG.start_at, ...(S.coverage || []).map(([, b]) => b - 4)); seekStart(); }
     $("tour-start").disabled = false;
     quoteAvailability();
     if (params.get("tour") === "record") recordStartTimer = setTimeout(() => startQuote(true), 1500);
