@@ -402,7 +402,7 @@
         ? `<span>Answers: <b class="ok">${r.ans.direct || 0} direct</b>, <b class="part">${r.ans.partial || 0} partial</b>, <b class="no">${r.ans.not_addressed || 0} dodged</b></span>` : "";
       const vs = ["supported", "contradicted", "misleading", "context"].filter((k) => r.v[k]).map((k) => `<span class="mini v-${k}">${r.v[k]} ${LABEL[k].toLowerCase()}</span>`).join(" ");
       return `<li>${avatar(p, "sm")}<div><b>${esc(p?.name || r.turn.speaker)}</b> <span class="muted">${r.speeches} speech${r.speeches > 1 ? "es" : ""}</span>${ans}${vs ? `<span>Fact-checks: ${vs}</span>` : ""}</div></li>`;
-    }).join("")}</ul><p class="q-note">Answers judged live against the question asked; facts checked against official sources.</p>`
+    }).join("")}</ul>`
       : '<p class="q-note">Who spoke, how they answered and whose facts held up appears here as the sitting goes on.</p>';
   }
   function renderQuestion() {
@@ -1139,7 +1139,7 @@
     if (!CFG) { $("s-title").textContent = "Choose a sitting"; openDrawer(); return; }
     $("s-title").textContent = CFG.title;
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    document.title = `${CFG.title}, Despatch`;
+    document.title = `${CFG.title}, marx`;
     if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
     video.src = CFG.video;
     const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
