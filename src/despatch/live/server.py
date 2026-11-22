@@ -593,6 +593,9 @@ class Runtime:
                         continue
                     t = max(offset, position - ASR_DELAY)
                     voice = ev.speaker_id if isinstance(ev.speaker_id, str) else None
+                    if voice != getattr(builder, "_last_label", None):      # who Voxtral thinks is talking
+                        log.info("%s voice label %r at %.1f s: %r", self.cfg.id, voice, t, ev.text[:40])
+                        builder._last_label = voice
                     builder.add(voice, ev.text, t)
                     self.stats["asr_lag"] = round(position - t, 1)
                     guess = builder.guess(voice, t)
@@ -745,6 +748,32 @@ async def reset(session: str = DEFAULT):
     hub.sessions[session] = SessionState(session)     # the team's /hub/state starts clean too
     await runtime(session)
     return {"reset": session}
+
+
+@api.post("/live/restore")
+async def restore(session: str = DEFAULT):
+    """Put a sitting back exactly as it was prepared for the pitch (from _local/live/pitch-snapshot-<port>.jsonl):
+    whatever was analysed live since is dropped, so the demo can be run again from the same point."""
+    snap = ROOT / f"_local/live/pitch-snapshot-{PORT}.jsonl"
+    if not known(session) or not snap.exists():
+        return JSONResponse({"error": "no prepared snapshot for this sitting"}, status_code=404)
+    events = [json.loads(line) for line in snap.read_text().splitlines() if line.strip()]
+    mine = [e for e in events if e.get("session") == session]
+    last = max([i for i, e in enumerate(mine) if e["type"] == "session.reset"], default=-1)
+    mine = [e for e in mine[last + 1:] if e["type"] != "session.reset"]
+    if not mine:
+        return JSONResponse({"error": "the snapshot has nothing for this sitting"}, status_code=404)
+    old = runtimes.pop(session, None)
+    if old:
+        for task in list(old.jobs):
+            task.cancel()
+        if old.stream_task:
+            old.stream_task.cancel()
+    hub.publish([{"type": "session.reset", "session": session}])
+    hub.sessions[session] = SessionState(session)
+    hub.publish(mine)
+    rt = await runtime(session)
+    return {"restored": session, "events": len(mine), "coverage": rt.coverage}
 
 
 @api.post("/live/prepare")
