@@ -220,6 +220,11 @@ button { cursor: pointer; }
 .shimmer { height: 11px; border-radius: 4px; margin-top: 9px; background: linear-gradient(90deg, #eef0f2 0, #e0e4e8 40%, #eef0f2 80%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
 .shimmer.short { width: 55%; }
 @keyframes shimmer { to { background-position: -200% 0; } }
+/* "analysing": three dots in the speaker's colour, the same on the waiting card and the real one */
+.dots { display: inline-flex; gap: 6px; align-items: center; height: 16px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ring, var(--muted)); animation: dot 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-5px); } }
 
 /* points: one plain sentence each, verdict on the right */
 .points { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }

@@ -41,9 +41,9 @@
     Object.assign(S, {
       speakers: new Map(), turns: new Map(), claims: new Map(), checks: new Map(), points: new Map(),
       topics: new Map(), divisions: new Map(), holder: null, coverage: [], status: null, positions: new Map(),
-      caption: { key: null, name: "", side: null, words: [], all: [], started: 0, t: 0, at: 0 },
+      caption: { key: null, name: "", side: null, turn: null, words: [], all: [], started: 0, t: 0, at: 0 },
       open: new Set(), more: new Set(), speech: new Set(), topic: null, checkFilter: null, nowTurn: -1, voting: false,
-      seenAt: new Map(), took: new Map(), briefing: null,
+      seenAt: new Map(), took: new Map(), briefing: null, handoffs: new Map(),
     });
   }
   blank();
@@ -146,12 +146,19 @@
   }
   const lane = (side) => (side === "government" ? "gov" : "opp");
   function whenBtn(t) { return `<button class="when" type="button" data-seek="${t}" title="Play from here">${hhmm(t)}</button>`; }
+  function whoHtml(p, key, turn) {
+    return `<div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, key))}</span><span class="who-role">${esc(roleLine(p, turn))}</span></div></div>`;
+  }
+  const WORKING = `<p class="status" role="status" aria-label="Working out what they said"><span class="dots"><i></i><i></i><i></i></span></p><div class="shimmer"></div><div class="shimmer short"></div>`;
 
   function ensureTurn(turn) {
     let e = S.turns.get(turn.id);
     if (!e) { e = { claims: [], insight: null }; S.turns.set(turn.id, e); }
     e.turn = turn;
     if (e.row) return e;
+    // the speaker's card has been waiting on the floor since they stopped: swap it in place, no entrance
+    const waited = S.handoffs.has(turn.id);
+    dropHandoff(turn.id);
     const row = document.createElement("div");
     row.className = "row";
     row.dataset.turn = turn.id;
@@ -159,9 +166,9 @@
       row.innerHTML = `<p class="note"><b>${hhmm(turn.t_start)} ${esc(turn.speaker)}</b>“${esc(trim(turn.text, 150))}”</p>`;
     } else {
       const card = document.createElement("article");
-      card.className = `card ${lane(turn.side)} enter`;
+      card.className = `card ${lane(turn.side)}${waited ? "" : " enter"}`;
       card.dataset.turn = turn.id;
-      card.addEventListener("animationend", () => card.classList.remove("enter"), { once: true });
+      if (!waited) card.addEventListener("animationend", () => card.classList.remove("enter"), { once: true });
       if (turn.side === "government") { row.append(card); row.insertAdjacentHTML("beforeend", whenBtn(turn.t_start) + "<span></span>"); }
       else { row.insertAdjacentHTML("beforeend", "<span></span>" + whenBtn(turn.t_start)); row.append(card); }
       e.card = card;
@@ -179,7 +186,7 @@
     e.card.style.setProperty("--ring", partyColour(p));
     let html = t.continues
       ? `<div class="who">${avatar(p, "sm")}<div class="who-text"><span class="who-name">${esc(displayName(p, t.speaker_key))}</span><span class="who-role">continues</span></div></div>`
-      : `<div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, t.speaker_key))}</span><span class="who-role">${esc(roleLine(p, t))}</span></div></div>`;
+      : whoHtml(p, t.speaker_key, t);
     if (ins.headline) html += `<p class="headline">${esc(ins.headline)}</p>`;
     const reply = ins.responds_to && S.turns.get(ins.responds_to);
     if (reply?.turn && reply.turn.side !== "chair") {
@@ -205,7 +212,7 @@
     } else if (ins.analysis === "done" || ins.analysis === "failed") {
       if (!ins.headline) html += `<p class="status">${ins.analysis === "failed" ? "Could not analyse this speech." : "Nothing to note (a tribute or procedure)."}</p>`;
     } else {
-      html += `<p class="status">Working out what they said</p><div class="shimmer"></div><div class="shimmer short"></div>`;
+      html += WORKING;
     }
     foot += `<button class="speech-toggle" type="button" data-speech>${S.speech.has(id) ? "Hide the full speech" : "Read the full speech"}</button>`;
     html += `<div class="card-foot">${foot}</div>`;
@@ -289,7 +296,7 @@
     const sig = `${c.key}|${c.side}|${p?.photo || ""}|${p?.name || ""}|${roleLine(p, { side: c.side })}`;
     if (liveRow.dataset.sig !== sig) {
       const card = `<article class="card ${lane(c.side)} speaking" style="--ring:${partyColour(p)}">
-        <div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, c.key))}</span><span class="who-role">${esc(roleLine(p, { side: c.side }))}</span></div></div>
+        ${whoHtml(p, c.key, { side: c.side })}
         <p class="status"><span class="wave"><i></i><i></i><i></i><i></i></span><span>Speaking for <span class="live-clock">${clock}</span>. Their points appear as soon as they finish.</span></p></article>`;
       liveRow.innerHTML = c.side === "government" ? card + `<span class="when">now</span><span></span>` : `<span></span><span class="when">now</span>` + card;
       liveRow.dataset.sig = sig;
@@ -299,6 +306,32 @@
     }
     liveRow.hidden = false;
     $("floor-empty").hidden = true;
+  }
+
+  // When the speaker hands over, falls silent or the audio stops, their live card does not vanish: it stays on
+  // the floor, "working out what they said", until the server closes their turn and the real card takes its place.
+  // Only for a turn the server has opened (captions carry its id), so a two-word diarization slip leaves no ghost.
+  function handOff() {
+    clearTimeout(liveTimer);
+    const c = S.caption, id = c.turn;
+    if (!liveRow.hidden && id && c.side !== "chair" && !S.turns.get(id)?.row && !S.handoffs.has(id)) {
+      const p = profileFor(c.key, { speaker: c.name, side: c.side });
+      const card = `<article class="card ${lane(c.side)}" style="--ring:${partyColour(p)}">${whoHtml(p, c.key, { side: c.side })}${WORKING}</article>`;
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = c.side === "government" ? card + whenBtn(c.started) + "<span></span>" : "<span></span>" + whenBtn(c.started) + card;
+      insertRow(row, c.started);
+      // a paused stream closes the turn after 45 s; past two minutes the turn is not coming: give up
+      S.handoffs.set(id, { row, timer: setTimeout(() => dropHandoff(id), 120000) });
+    }
+    liveRow.hidden = true;
+  }
+  function dropHandoff(id) {
+    const h = S.handoffs.get(id);
+    if (!h) return;
+    clearTimeout(h.timer);
+    h.row.remove();
+    S.handoffs.delete(id);
   }
 
   // reply links across the aisle
@@ -712,7 +745,11 @@
   // ------------------------------------------------------------------ events
   function onCaption(ev) {
     const c = S.caption;
-    if (c.key !== ev.speaker_key) { c.key = ev.speaker_key; c.words = []; c.all = []; c.started = ev.t; }
+    if (c.key !== ev.speaker_key) {
+      if (c.key) handOff();      // the previous speaker's card stays on the floor while their speech is analysed
+      c.key = ev.speaker_key; c.turn = null; c.words = []; c.all = []; c.started = ev.t;
+    }
+    if (ev.turn_id) { c.turn = ev.turn_id; dropHandoff(ev.turn_id); }   // their turn is still open: back to the live card
     c.name = ev.speaker; c.side = ev.side; c.t = ev.t; c.at = Date.now();
     const words = ev.text.trim().split(/\s+/).filter(Boolean);
     c.words.push(...words); c.all.push(...words);
@@ -729,7 +766,7 @@
       lowerThird(ev.speaker_key, ev.speaker);
     }
     clearTimeout(liveTimer);
-    liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
+    liveTimer = setTimeout(handOff, 7000);
     if (!$("view-transcript").hidden) refreshViews();
   }
   function onFloor(ev) {
@@ -795,6 +832,7 @@
         ensureTurn(ev);
         if (ev.side !== "chair") renderCard(ev.id);
         if (S.caption.key === ev.speaker_key) S.caption.all = [];
+        if (ev.id === S.caption.turn && ev.closed_by !== "passage") handOff();   // their speech is over: the card takes over
         renderQuestion(); refreshViews();
         return;
       }
@@ -851,6 +889,7 @@
   function resetUi() {
     if (quoteRun) closeQuote();
     if (tour) finishTour();
+    S.handoffs.forEach((h) => clearTimeout(h.timer));
     blank();
     quoteAvailability();
     floor.querySelectorAll(":scope > .row:not(.live-row)").forEach((r) => r.remove());
@@ -1078,7 +1117,7 @@
     sock.onerror = () => { if (ws === sock) { connecting = false; failedAt = Date.now(); note("Can't reach the live server. Is `python -m despatch.live` running?"); updateMode(); } };
   }
   function stop() {
-    liveRow.hidden = true;
+    handOff();
     if (!ws) return;
     capturing = false; connecting = false;
     const sock = ws;
@@ -1735,7 +1774,7 @@
     if (mic) { mic.stream.getTracks().forEach((t) => t.stop()); mic.ac.close(); mic = null; }
     $("mic").classList.remove("on"); $("mic-state").textContent = "Paused";
     $("mic-btn").textContent = "Resume"; $("mic-btn").disabled = false;
-    liveRow.hidden = true;
+    handOff();
     updateMode();
   }
   $("mic-btn").onclick = () => (capturing ? micStop() : micStart());
