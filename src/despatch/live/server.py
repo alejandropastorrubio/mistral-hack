@@ -26,7 +26,6 @@ import contextlib
 import json
 import logging
 import os
-import shutil
 import string
 import subprocess
 import sys
@@ -39,6 +38,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
+from .audio import RATE, ffmpeg
 from .sessions import DEFAULT, ROOT, VIDEO_DIR, SessionConfig, all_sessions
 
 load_dotenv(ROOT / ".env")
@@ -64,20 +64,10 @@ from .reader import Reader  # noqa: E402
 from .turns import Identity, Turn, TurnBuilder  # noqa: E402
 
 log = logging.getLogger("despatch.live")
-RATE = 16000
 ASR_DELAY = 0.5           # Voxtral target_streaming_delay (0.48 s): a word was said ~0.5 s earlier
 UA = {"User-Agent": "Despatch/0.1 (hackathon prototype)"}
 HUB_LOG = ROOT / f"_local/live/hub-{PORT}.jsonl"     # one log per server, so two servers never mix
 EPHEMERAL = {"caption", "status"}
-
-
-def ffmpeg() -> str:
-    found = shutil.which("ffmpeg")
-    if found:
-        return found
-    import static_ffmpeg
-    static_ffmpeg.add_paths()
-    return shutil.which("ffmpeg") or "ffmpeg"
 
 
 def voice_library(cfg: SessionConfig) -> dict[str, str]:

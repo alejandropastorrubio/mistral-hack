@@ -19,7 +19,7 @@ from pathlib import Path
 import httpx
 import websockets
 
-from .server import RATE, ffmpeg
+from .audio import RATE, ffmpeg
 from .sessions import DEFAULT, all_sessions
 
 FRAME = RATE // 10 * 2   # 100 ms of 16-bit mono
