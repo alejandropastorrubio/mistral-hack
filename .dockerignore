@@ -1,0 +1,8 @@
+*
+!src/
+!web/
+!fixtures/
+!pyproject.toml
+!uv.lock
+!deploy/
+**/__pycache__/

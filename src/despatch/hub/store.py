@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 
 from despatch.graph.reducer import apply_patch, as_sorted, empty
@@ -85,7 +86,14 @@ class Hub:
         self.sessions: dict[str, SessionState] = {}
         self._subs: set[Subscription] = set()
         self._log = None
-        if log_path:
+        self._pg = None
+        if log_path and os.getenv("DESPATCH_PG_HUB") == "1":
+            import psycopg
+            self._pg = psycopg.connect(os.environ["MARX_DATABASE_URL"], autocommit=True)
+            self._pg.execute("CREATE TABLE IF NOT EXISTS marx_events (seq bigserial PRIMARY KEY, event jsonb NOT NULL)")
+            for (event,) in self._pg.execute("SELECT event FROM marx_events ORDER BY seq"):
+                self._store(event)
+        elif log_path:
             log_path.parent.mkdir(parents=True, exist_ok=True)
             if log_path.exists():           # reanudar tras reiniciar el hub
                 for line in log_path.read_text().splitlines():
@@ -102,6 +110,10 @@ class Hub:
         for event in events:
             if (error := validate(event)) is not None:
                 raise ValueError(error)
+        if self._pg and events:
+            with self._pg.transaction(), self._pg.cursor() as cursor:
+                cursor.executemany("INSERT INTO marx_events(event) VALUES (%s::jsonb)",
+                                   [(json.dumps(event),) for event in events])
         seqs = []
         for event in events:
             seq = self._store(event)

@@ -197,6 +197,14 @@ button { cursor: pointer; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; position: relative; z-index: 1; }
 .card.gov { grid-column: 1; } .card.opp { grid-column: 3; }
+.single-column .floor::before, .single-column .links { display: none; }
+.single-column .row { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+.single-column .when { grid-column: 1; }
+.single-column .card { grid-column: 2; }
+@media (max-width: 680px) {
+  .single-column .row { grid-template-columns: 1fr; }
+  .single-column .card { grid-column: 1; }
+}
 .card.enter { animation: land .4s ease; }
 @keyframes land { from { opacity: 0; transform: translateY(-6px); } }
 .card.speaking { border-color: transparent; box-shadow: 0 0 0 2px var(--ring, var(--ink)); }

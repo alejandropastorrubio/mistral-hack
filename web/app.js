@@ -12,7 +12,8 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const params = new URLSearchParams(location.search);
-  const observer = params.has("watch");
+  const invited = document.currentScript?.dataset.invited === "true";
+  const observer = invited || params.has("watch");
   const UK = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
   const ICON = {
@@ -65,6 +66,8 @@
   }
   function roleOf(p, turn) {
     if (p?.kind === "chair" || turn?.side === "chair") return p?.holder ? `Speaker of the House, ${p.holder}` : "Speaker of the House";
+    const participant = panelRoster().find(person => keyOf(person.name) === keyOf(p?.name));
+    if (participant) return participant.role;
     const feedRole = (p?.role || turn?.role || "").replace(/^The /, "");
     if (feedRole) return feedRole;
     const lead = (p?.posts || [])[0];
@@ -83,8 +86,20 @@
   const displayName = (p, key) => (key === "unknown" ? "Unidentified member" : p?.name || "Unknown");
   const surname = (n) => (n || "").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms|Lord)\s+/, "").split(/\s+/).pop();
   function initials(name) { return (name || "?").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms) /, "").split(/\s+/).map((w) => w[0]).slice(0, 2).join(""); }
+  const taxPanel = [
+    { name: "Chris Curtis", role: "MP for Milton Keynes North", photo: "/portraits/chris-curtis.jpg" },
+    { name: "Aditi Sriram", role: "Economist, IPPR", photo: "/portraits/aditi-sriram.jpg" },
+    { name: "Tony Travers", role: "Interim Dean, LSE School of Public Policy", photo: "/portraits/tony-travers.jpg" },
+  ];
+  const extendedTaxPanel = [...taxPanel, { name: "Dan Neidle", role: "Founder, Tax Policy Associates", photo: "/portraits/dan-neidle.jpg" }];
+  function panelRoster() {
+    if (["2026-11-17-sriram-travers-tax-base-extended", "2026-11-17-sriram-travers-tax-base-extended-owner-preview", "2026-11-17-sriram-travers-tax-base-extended-invited"].includes(SESSION)) return extendedTaxPanel;
+    return ["2026-11-17-sriram-travers-tax-base", "2026-11-17-sriram-travers-tax-base-invited", "2026-11-17-sriram-travers-tax-base-owner-preview"].includes(SESSION) ? taxPanel : [];
+  }
   function avatar(p, size = "") {
-    const img = p?.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<span class="ini">${esc(initials(p?.name))}</span>`;
+    const portrait = panelRoster().find((person) => keyOf(person.name) === keyOf(p?.name));
+    const photo = portrait?.photo || p?.photo;
+    const img = photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : `<span class="ini">${esc(initials(p?.name))}</span>`;
     return `<span class="ava ${size}" style="--ring:${partyColour(p)}">${img}</span>`;
   }
   function ukTime(t) {
@@ -138,7 +153,24 @@
     floor.insertBefore(row, after || null);
     $("floor-empty").hidden = true;
   }
-  const lane = (side) => (side === "government" ? "gov" : "opp");
+  let benches = false;
+  function configureTimeline(cfg) {
+    const type = cfg.event_type || cfg.title;
+    const committee = /\bcommittee\b/i.test(type);
+    const commons = /^(?:House of )?Commons$/i.test(cfg.house);
+    benches = !committee && commons && (cfg.event_type
+      ? /^(?:main )?chamber(?: business)?$/i.test(type)
+      : !cfg.imported || /^(?:House of Commons|Prime Minister.s Questions)$/i.test(type));
+    timelineView.classList.toggle("single-column", !benches);
+    const heading = $("timeline-heading");
+    heading.replaceChildren();
+    for (const label of benches ? ["Government benches", "Opposition benches"] : [committee ? "Committee proceedings" : "Speakers"]) {
+      const span = document.createElement("span");
+      span.textContent = label;
+      heading.append(span);
+    }
+  }
+  const lane = (side) => benches ? (side === "government" ? "gov" : "opp") : "participant";
   function whenBtn(t) { return `<button class="when" type="button" data-seek="${t}" title="Play from here">${hhmm(t)}</button>`; }
 
   function ensureTurn(turn) {
@@ -156,7 +188,8 @@
       card.className = `card ${lane(turn.side)} enter`;
       card.dataset.turn = turn.id;
       card.addEventListener("animationend", () => card.classList.remove("enter"), { once: true });
-      if (turn.side === "government") { row.append(card); row.insertAdjacentHTML("beforeend", whenBtn(turn.t_start) + "<span></span>"); }
+      if (!benches) { row.innerHTML = whenBtn(turn.t_start); row.append(card); }
+      else if (turn.side === "government") { row.append(card); row.insertAdjacentHTML("beforeend", whenBtn(turn.t_start) + "<span></span>"); }
       else { row.insertAdjacentHTML("beforeend", "<span></span>" + whenBtn(turn.t_start)); row.append(card); }
       e.card = card;
     }
@@ -285,7 +318,7 @@
       const card = `<article class="card ${lane(c.side)} speaking" style="--ring:${partyColour(p)}">
         <div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, c.key))}</span><span class="who-role">${esc(roleLine(p, { side: c.side }))}</span></div></div>
         <p class="status"><span class="wave"><i></i><i></i><i></i><i></i></span><span>Speaking for <span class="live-clock">${clock}</span>. Their points appear as soon as they finish.</span></p></article>`;
-      liveRow.innerHTML = c.side === "government" ? card + `<span class="when">now</span><span></span>` : `<span></span><span class="when">now</span>` + card;
+      liveRow.innerHTML = !benches ? `<span class="when">now</span>` + card : c.side === "government" ? card + `<span class="when">now</span><span></span>` : `<span></span><span class="when">now</span>` + card;
       liveRow.dataset.sig = sig;
     } else {
       const el = liveRow.querySelector(".live-clock");
@@ -299,7 +332,7 @@
   let linksQueued = false;
   function scheduleLinks() { if (!linksQueued) { linksQueued = true; requestAnimationFrame(() => { linksQueued = false; drawLinks(); }); } }
   function drawLinks() {
-    if (timelineView.hidden) return;
+    if (timelineView.hidden || !benches) return;
     const box = floor.getBoundingClientRect(), mid = box.width / 2, paths = [];
     links.setAttribute("viewBox", `0 0 ${box.width} ${floor.scrollHeight}`);
     for (const e of S.turns.values()) {
@@ -356,7 +389,7 @@
     const votes = (p?.recent_votes || []).slice(0, rows.length > 3 ? 0 : rows.length > 2 ? 2 : 3).map((v) => `<li><span class="d">${new Date(v.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span><span class="t" title="${esc(v.title)}">${esc(cleanTitle(v.title))}</span><span class="vote ${v.vote === "Aye" ? "aye" : "no"}">${v.vote === "Aye" ? "Voted aye" : "Voted no"}</span></li>`).join("");
     const html = `
       <div class="ns-top">${avatar(p, "lg")}
-        <div class="ns-id"><span class="ns-label">Speaking since ${hhmm(h.t)}</span>
+        <div class="ns-id"><span class="ns-label">Speaking since ${hhmm(h.t)}${h.voice ? " · Identified by voice" : ""}</span>
           <span class="ns-name">${esc(p?.name || h.name)}</span>
           <span class="ns-role">${esc(roleOf(p, { role: h.role, side: chair ? "chair" : null }))}</span>
           <span class="ns-meta"><span class="dot" style="--c:${partyColour(p)}"></span>${esc(meta)}</span></div></div>
@@ -396,6 +429,7 @@
     }
     const rows = [...by.values()].sort((a, b) => b.words - a.words).slice(0, 6);
     $("q-text").textContent = "Scorecard";
+    const roster = panelRoster();
     $("groups").innerHTML = rows.length ? `<ul class="score">${rows.map((r) => {
       const p = profileFor(r.key, r.turn);
       const ans = r.ans.direct || r.ans.partial || r.ans.not_addressed
@@ -403,7 +437,9 @@
       const vs = ["supported", "contradicted", "misleading", "context"].filter((k) => r.v[k]).map((k) => `<span class="mini v-${k}">${r.v[k]} ${LABEL[k].toLowerCase()}</span>`).join(" ");
       return `<li>${avatar(p, "sm")}<div><b>${esc(p?.name || r.turn.speaker)}</b> <span class="muted">${r.speeches} speech${r.speeches > 1 ? "es" : ""}</span>${ans}${vs ? `<span>Fact-checks: ${vs}</span>` : ""}</div></li>`;
     }).join("")}</ul>`
+      : roster.length ? `<ul class="score">${roster.map((p) => `<li>${avatar(p, "sm")}<div><b>${esc(p.name)}</b><span>${esc(p.role)}</span></div></li>`).join("")}</ul><p class="q-note">Scores appear as speaker turns are analysed.</p>`
       : '<p class="q-note">Who spoke, how they answered and whose facts held up appears here as the sitting goes on.</p>';
+    if (roster.length) $("groups").insertAdjacentHTML("beforeend", '<small>Photos: <a href="https://members.parliament.uk/member/5118/portrait">UK Parliament</a> (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, thumbnail), <a href="https://www.ippr.org/profile/aditi-sriram">IPPR</a>, <a href="https://www.lse.ac.uk/people/tony-travers">LSE</a>' + (roster === extendedTaxPanel ? ', <a href="https://taxpolicy.org.uk/press-pack/">Tax Policy Associates Ltd</a>' : '') + '.</small>');
   }
   function renderQuestion() {
     S.positions = positions();
@@ -689,6 +725,7 @@
     if (c.words.length > 40) c.words.splice(0, c.words.length - 40);
     $("strip-words").innerHTML = `<bdi>${esc(c.words.join(" "))}</bdi>`;
     renderLiveRow();
+    if (CFG?.feed === "voice-only") syncHolder();
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => { liveRow.hidden = true; }, 7000);
     if (!$("view-transcript").hidden) refreshViews();
@@ -805,7 +842,7 @@
     blank();
     floor.querySelectorAll(":scope > .row:not(.live-row)").forEach((r) => r.remove());
     liveRow.hidden = true; links.innerHTML = "";
-    $("holder").innerHTML = '<p class="empty">The person speaking appears here, from Parliament\'s official speaker log.</p>';
+    $("holder").innerHTML = '<p class="empty">The speaker appears here once identified.</p>';
     $("holder").dataset.html = "";
     renderBriefing();
     $("strip-words").innerHTML = "<bdi>Words appear here as they are spoken.</bdi>";
@@ -834,6 +871,7 @@
       if (i.now) { S.nowTurn = turnIndex(i.turn_id); setNow(i.now); }
     });
     st.floor.forEach((f) => onFloor(f));
+    if (CFG?.feed === "voice-only") syncHolder();
     st.divisions.forEach((d) => onDivision(d));
     S.coverage = st.coverage || [];
     if (st.status) onStatus({ ...st.status, coverage: S.coverage });
@@ -844,6 +882,22 @@
   }
 
   function listen() {
+    if (invited) {
+      let cursor = -1;
+      async function poll() {
+        try {
+          const r = await fetch("/events?after=" + cursor);
+          if (!r.ok) throw new Error("Disconnected");
+          const batch = await r.json();
+          if (cursor < 0 || batch.missed || batch.events.some(e => e.type === "snapshot_required")) await hydrate();
+          else for (const ev of batch.events) handle(ev);
+          cursor = batch.cursor;
+        } catch { setMode("idle", "Reconnecting"); }
+        setTimeout(poll, 1200);
+      }
+      poll();
+      return;
+    }
     const es = new EventSource(`/live/stream?session=${encodeURIComponent(SESSION)}`);
     es.onmessage = (m) => { try { handle(JSON.parse(m.data)); } catch (err) { console.error(err); } };
     es.onerror = () => { if (!capturing) setMode("idle", "Reconnecting"); };
@@ -929,7 +983,28 @@
   video.addEventListener("ended", () => { stop(); updateMode(); if (!observer) setTimeout(() => writeBriefing(true), 6000); });
   video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
 
+  let invitationState = "ready";
+  async function readInvitation(start = false) {
+    const response = await fetch("/run", start ? { method: "POST", headers: { "X-Marx-Action": "invite" } } : {});
+    if (!response.ok) throw new Error("Invitation unavailable");
+    const run = await response.json();
+    invitationState = run.state;
+    if (run.state === "running" && (start || video.paused) && video.readyState && !wantLive) {
+      video.currentTime = Math.min(duration(), Math.max(0, Date.now() / 1000 - run.started));
+    }
+    updateMode();
+  }
   async function togglePlay() {
+    if (invited && !wantLive) {
+      try {
+        await video.play();
+        await readInvitation(true);
+        wantLive = true;
+        $("bigplay").hidden = true;
+        return;
+      }
+      catch { video.pause(); note("Could not start the demo. Reopen your invitation to reconnect."); return; }
+    }
     if (!wantLive) {
       wantLive = true;
       $("bigplay").hidden = true;
@@ -956,6 +1031,12 @@
   }
   function setMode(mode, word) { $("mode").dataset.mode = mode; $("mode-word").textContent = word; }
   function updateMode() {
+    if (invited) {
+      const labels = {ready: "Ready", running: "Live analysis", finished: "Audio complete", interrupted: "Analysis interrupted"};
+      setMode(invitationState === "running" ? "live" : "idle", labels[invitationState]);
+      $("bigplay").textContent = invitationState === "ready" ? "Play · Analyse live" : "Play clip";
+      return;
+    }
     if (connecting) setMode("connecting", "Connecting");
     else if (capturing) setMode("live", "Live analysis");
     else if (!video.paused && wantLive) setMode("replay", observer ? "Watching" : "Replaying analysed part");
@@ -963,6 +1044,31 @@
     $("bigplay").textContent = inCoverage(video.currentTime || 0) ? "Play" : "Start live analysis";
   }
   function syncHolder() {
+    if (CFG?.feed === "voice-only") {
+      const now = video.currentTime;
+      let active = null;
+      for (const {turn} of S.turns.values()) {
+        if (turn && turn.t_start <= now && now <= turn.t_end + 0.6 &&
+            (!active || turn.t_start >= active.t_start)) active = turn;
+      }
+      const c = S.caption;
+      const recent = c.key && Date.now() - c.at < 6500 && Math.abs(now - c.t) < 5;
+      const key = active?.speaker_key || (recent ? c.key : null);
+      if (!key || key === "unknown") {
+        if (S.holder) {
+          S.holder = null;
+          $("holder").dataset.html = "";
+          $("holder").innerHTML = '<p class="empty">The speaker appears here once identified.</p>';
+        }
+        return;
+      }
+      const t = active?.t_start ?? c.started;
+      if (S.holder?.key === key && S.holder.t === t) return;
+      S.holder = {key, name: active?.speaker || c.name, kind: "member", t, voice: true,
+        role: panelRoster().find(p => keyOf(p.name) === key)?.role || active?.role};
+      renderHolder();
+      return;
+    }
     if (capturing || !wantLive) return;
     const c = chapterAt(video.currentTime);
     if (!c || (c.kind !== "member" && c.kind !== "chair")) return;
@@ -1137,6 +1243,7 @@
     SESSION = params.get("session") || res.default;
     CFG = SESSIONS.find((s) => s.id === SESSION);
     if (!CFG) { $("s-title").textContent = "Choose a sitting"; openDrawer(); return; }
+    configureTimeline(CFG);
     $("s-title").textContent = CFG.title;
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     document.title = `${CFG.title}, marx`;
@@ -1144,9 +1251,9 @@
     video.src = CFG.video;
     const start = params.has("t") ? Number(params.get("t")) : CFG.start_at;
     video.addEventListener("loadedmetadata", () => { video.currentTime = start; drawPlayhead(); updateMode(); }, { once: true });
-    if (observer) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
+    if (observer && !invited) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
     renderQuestion();
-    if (params.has("fresh")) {
+    if (!invited && params.has("fresh")) {
       await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
       params.delete("fresh");
       history.replaceState(null, "", `${location.pathname}?${params}`);
@@ -1154,7 +1261,16 @@
     await hydrate();
     listen();
     fetch(`/live/chapters?session=${encodeURIComponent(SESSION)}`).then((r) => r.json()).then((d) => { CHAPTERS = d.chapters || []; drawChapters(); }).catch(() => {});
-    fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
+    if (invited) {
+      $("sitting-btn").disabled = true;
+      $("tab-briefing").hidden = true;
+      const example = document.createElement("a");
+      example.href = "/sample";
+      example.textContent = "View worked example";
+      $("mode").after(example);
+      await readInvitation();
+      setInterval(() => readInvitation().catch(() => setMode("idle", "Connection interrupted")), 4000);
+    } else fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
     updateMode();
   }
   boot().catch((err) => { $("s-title").textContent = "Could not load"; note(String(err)); });

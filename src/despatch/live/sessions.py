@@ -44,11 +44,12 @@ class SessionConfig:
     start_at: float = 0.0          # where the player opens
     live: bool = False             # a sitting happening now: re-read the speaker log as it grows
     imported: bool = False
+    event_type: str = ""  # Official Parliament TV event type, when supplied
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
-                "chair": self.chair, "government_parties": list(self.government_parties),
+                "event_type": self.event_type or ("Committee" if "evidence" in self.briefing.lower() and "committee" in self.briefing.lower() else ""), "chair": self.chair, "government_parties": list(self.government_parties),
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "start_at": self.start_at, "imported": self.imported,
                 "available": (VIDEO_DIR / self.video).exists(),

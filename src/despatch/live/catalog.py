@@ -164,8 +164,18 @@ class Importer:
                 raise RuntimeError("the download failed")
             day = begin.date().isoformat()
             chair, chair_voice = speaker_on(day)
+            event_type = ""
+            try:
+                async with httpx.AsyncClient(follow_redirects=True, timeout=8) as client:
+                    page = await client.get(f"{BASE}/Event/Index/{event_id}")
+                    page.raise_for_status()
+                    match = re.search(r"<dt>\s*Event Type:\s*</dt>\s*<dd>(.*?)</dd>", page.text, re.I | re.S)
+                    if match:
+                        event_type = _clean(match[1])
+            except httpx.HTTPError:
+                pass  # Imported sessions can still use their title for presentation.
             cfg = SessionConfig(
-                id=sid, title=title, house=house or "House of Commons", date=day,
+                id=sid, title=title, event_type=event_type, house=house or "House of Commons", date=day,
                 clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video,
                 parliamentlive_event=event_id, chair=chair, government_parties=government_on(day),
                 briefing=f"{house or 'House of Commons'}, {begin:%A %d %B %Y}. Business: {title}.",

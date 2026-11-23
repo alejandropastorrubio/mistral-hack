@@ -58,12 +58,12 @@ async def push(url: str, session: str, start: float, end: float, speed: float):
             if wait > 0:
                 await asyncio.sleep(wait)
         await ws.send("ended")
-        with __import__("contextlib").suppress(Exception):
-            while True:
-                msg = json.loads(await asyncio.wait_for(ws.recv(), 120))
-                if msg.get("type") in ("done", "error"):
-                    print(msg)
-                    break
+        while True:
+            msg = json.loads(await asyncio.wait_for(ws.recv(), 120))
+            if msg.get("type") == "error":
+                raise RuntimeError("The live backend could not complete the audio stream")
+            if msg.get("type") == "done":
+                break
 
 
 async def main():
