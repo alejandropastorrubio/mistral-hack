@@ -699,6 +699,9 @@ async def test_28_p02_registry_policy():
     assert t.subtopic(h, None, "Funding")[0] == "funding" and t.subtopic(e, None, "Funding")[0] == "funding"
     assert t.topic(None, "Health")[0] == "health" and t.topic(None, "Hospital construction")[0] == "other-topics", "cap"
     t2 = Taxonomy()
+    assert t2.topic("Work and welfare", None) == ("work-and-welfare", "Work and welfare"), \
+        "a suggested area sent as an ID is read as that label"
+    assert t2.topic("Space Lasers", None)[0] == "unsorted-speech", "other unknown non-slug IDs stay untrusted"
     h2 = t2.topic(None, "Housing")[0]
     assert t2.subtopic(h2, None, "Housing benefit payments")[0] != t2.subtopic(h2, None, "Housing construction")[0]
     assert t2.subtopic(h2, None, "Construction housing")[0] == "housing-construction", "paraphrase reuses; alias kept"
@@ -1605,6 +1608,111 @@ async def test_65_placeholder_names_are_never_one_identity():
     assert len(cards) == 2 and {n["speaker_id"] for n in cards.values()} == \
         {"speaker:unknown-turn-t_u1", "speaker:unknown-turn-t_u2"}, list(cards)
     r.check()
+
+
+# --------------------------------------------------------------------------- embeddings
+
+class GroupEmbedder:
+    """Test double for embeddings.CachedEmbedder: labels in the same group get nearly the same
+    vector, other labels orthogonal ones; `near` pairs get cosine ~0.80 (below the threshold)."""
+
+    def __new__(cls, groups: list[list[str]], near: list[tuple[str, str]] = (), fail: bool = False):
+        from .embeddings import CachedEmbedder, key
+
+        dims = len(groups) + 2 * len(near) + 64
+        table: dict[str, list[float]] = {}
+        for i, g in enumerate(groups):
+            for j, label in enumerate(g):
+                v = [0.0] * dims
+                v[i], v[-1 - j] = 1.0, 0.05          # cosine within a group ~0.997
+                table[key(label)] = v
+        for n, (a, b) in enumerate(near):
+            i = len(groups) + 2 * n
+            va, vb = [0.0] * dims, [0.0] * dims
+            va[i] = 1.0
+            vb[i], vb[i + 1] = 0.8, 0.6              # cosine 0.80
+            table[key(a)], table[key(b)] = va, vb
+
+        class _E(CachedEmbedder):
+            name = "group-fake"
+
+            async def _embed(self, texts):
+                if fail:
+                    raise RuntimeError("synthetic embedding outage")
+                spare = iter(range(len(groups) + 2 * len(near), dims - 8))
+                out = []
+                for t in texts:
+                    if t not in table:
+                        v = [0.0] * dims
+                        v[next(spare)] = 1.0
+                        table[t] = v
+                    out.append(table[t])
+                return out
+
+        return _E(log=quiet)
+
+
+async def test_66_embeddings_merge_subtopic_paraphrases_only():
+    from .embeddings import best_match
+    from .taxonomy import Taxonomy
+    emb = GroupEmbedder([["Farm funding", "Farm support"]], near=[("Radiotherapy access", "Radiotherapy investment")])
+    t = Taxonomy(embedder=emb)
+    await emb.prefetch(["Farm funding", "Farm support", "Rural broadband", "Radiotherapy access",
+                        "Radiotherapy investment"])
+    a = t.topic(None, "Agriculture")[0]
+    funding = t.subtopic(a, None, "Farm funding")[0]
+    assert t.subtopic(a, None, "Farm support")[0] == funding, "paraphrase the word rule misses is merged"
+    assert t.embed_merges and t.embed_merges[0]["into"] == "Farm funding", t.embed_merges
+    assert t.subtopic(a, None, "Rural broadband")[0] != funding, "unrelated name stays apart"
+    h = t.topic(None, "Health")[0]
+    assert t.subtopic(h, None, "Radiotherapy access")[0] != t.subtopic(h, None, "Radiotherapy investment")[0], \
+        "below the threshold (0.80 < 0.86): kept apart"
+    e = t.topic(None, "Education")[0]
+    assert t.subtopic(e, None, "Farm support")[0] == "farm-support", "only names under the same parent are compared"
+    assert t.subtopic(a, None, "Never prefetched")[0] == "never-prefetched", "no vector: word rule only"
+    assert best_match(None, "Farm support", {"farm-funding": "Farm funding"}) is None
+
+
+async def test_67_embedding_outage_never_blocks_or_drops_content():
+    from .taxonomy import Taxonomy
+    emb = GroupEmbedder([["Farm funding", "Farm support"]], fail=True)
+    await emb.prefetch(["Farm funding", "Farm support"])          # must not raise
+    assert emb.failures == 1
+    t = Taxonomy(embedder=emb)
+    a = t.topic(None, "Agriculture")[0]
+    assert t.subtopic(a, None, "Farm funding")[0] != t.subtopic(a, None, "Farm support")[0]
+    # Chunk path end to end with a failing embedder: content still lands on cards.
+    ex = ScriptedExtractor({"farm funding": [P("Agriculture", "Farm funding", "Said farm funding fell.", "farm funding fell sharply this year")]})
+    r = Run(LiveGraph(Fake(), extractor=ex, log=quiet, embedder=GroupEmbedder([], fail=True)))
+    await r.feed(raw("t_1", "Mr Speaker, farm funding fell sharply this year."))
+    assert any(n["kind"] == "mp" for n in r.snap("pack")["nodes"]), "content kept despite the outage"
+    r.check()
+
+
+async def test_68_embeddings_on_both_paths_and_off_by_default_in_tests():
+    assert LiveGraph(Fake(), log=quiet).embedder is None, "auto: only with the Mistral summarizer"
+    # Chunk path: two chunks name the same subject differently -> one subtopic.
+    ex = ScriptedExtractor({
+        "farm funding": [P("Agriculture", "Farm funding", "Said farm funding fell.", "farm funding fell sharply this year")],
+        "support for farmers": [P("Agriculture", "Farm support", "Asked about support for farmers.", "support for farmers must continue")],
+    })
+    g = LiveGraph(Fake(), extractor=ex, log=quiet, embedder=GroupEmbedder([["Farm funding", "Farm support"]]))
+    r = Run(g)
+    await r.feed(raw("t_1", "Mr Speaker, farm funding fell sharply this year."),
+                 raw("t_2", "Mr Speaker, support for farmers must continue.", member_id=1002,
+                     speaker="Example MP B", t=120))
+    subs = [n["label"] for n in r.snap("pack")["nodes"] if n["kind"] == "subtopic"]
+    assert subs == ["Farm funding"], subs
+    assert g._chunks.report("pack")["embedding_merges"][0]["label"] == "Farm support"
+    r.check()
+    # Claims path (Block 2 claims, placement call): the model proposes a paraphrase as new.
+    fake = Fake({"c_1": "Farm funding", "c_2": "Farm support"})
+    r2 = Run(LiveGraph(fake, log=quiet, gate=False, embedder=GroupEmbedder([["Farm funding", "Farm support"]])))
+    await r2.feed(synthetic("c_1", argument="Said farm funding fell by 10% this year."),
+                  synthetic("c_2", member_id=1002, speaker="Example MP B", argument="Asked about support for farmers."))
+    subs2 = [n["label"] for n in r2.snap("demo")["nodes"] if n["kind"] == "subtopic"]
+    assert subs2 == ["Farm funding"], subs2
+    r2.check()
 
 
 async def main() -> int:

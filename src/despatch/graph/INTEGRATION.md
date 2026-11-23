@@ -50,7 +50,9 @@ What Block 3 receives (Block 2's `claim` events by default), what Block 4 (hub +
    - New labels are rejected if they're catch-alls ("Government policy"), name a party, the speaker or a position, or aren't neutral.
    - **A missing or rejected topic goes to the holding group "Unsorted speech"**, never to a substantive category.
    - A paraphrase (same slug, or at least 60 % word overlap within the same parent) reuses the existing entry and is recorded as an alias.
-   - Caps: 12 topics (then "Other topics") and 8 subtopics per topic (then "Other discussion"). Content is never dropped.
+   - Subtopic names only: a paraphrase the word rule misses ("Farm funding" / "Farm support") also reuses the existing entry when its `mistral-embed` similarity is at least 0.86 (`embeddings.py`). This runs before the cap, on both the turns path and the claims placement path. It's on with the Mistral summarizer; `DESPATCH_GRAPH_EMBED=0` turns it off. If embeddings fail, the word rule decides alone. Merges are listed under `embedding_merges` in the chunk report.
+   - New topics are broad, department-sized areas. The prompt suggests 20 names (`models.SUGGESTED_TOPICS`), and narrower subjects become subtopics.
+   - Caps: 20 topics (then "Other topics") and 8 subtopics per topic (then "Other discussion"). Content is never dropped.
    - Keys are the slug of the first accepted label. They never change and are never deleted. Accents are folded, and non-Latin labels get a hash key, so they can't collide.
 6. **Commit**
    - Up to 2 extraction calls run at once per session.
@@ -330,7 +332,7 @@ function applyLivePatch(cy, p) {
 - **The hub adapter hasn't been tested against a real hub** (none on `main` yet).
 - **Full-transcript semantic review is pending.** `uv run --no-sync python -m despatch.graph.review` replays all 83 real turns and writes `demo/review_sheet.md` (and `.json`). The deterministic checks pass with no model: every turn has a ledger state, 0 are pending or failed, there are 0 attribution errors, and every turn without contributions has a reason. The semantic results (missed contributions, wrong topics, duplicate categories, unsupported summary content) need `--provider mistral` and a human pass over the sample, so they are marked **PENDING**. The no-model sample already shows an upstream issue for Block 1: the clerk's readings ("Powers of Attorney Bill.", "Friday 19th March 2027.") are attributed by diarization to Burnham and Badenoch, and `t_0068` merges a member's question into the Speaker's turn.
 - **No post-debate analysis mode** (support/opposition, comparisons, argument relations). It's deliberately out of scope here.
-- **No TTS** and no Workflows, persistence or embeddings.
+- **No TTS** and no Workflows or persistence. Embeddings are used only to match subtopic names.
 - **The neutrality text check is a heuristic, not a guarantee.** The real guarantee is structural: no stance or relation data ever reaches the summarizer or the output (`test_10`).
 
 ## 6a. Correctness pack (Graph_Correctness_Check_Prompts.md): status

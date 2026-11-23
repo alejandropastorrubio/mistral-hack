@@ -32,7 +32,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import fidelity
-from .models import fingerprint, looks_neutral
+from .models import SUGGESTED_TOPICS, fingerprint, looks_neutral
 from .summarizers import DEFAULT_MODEL
 
 MAX_CONTRIBUTIONS = 6
@@ -386,10 +386,14 @@ ABOUT it (a claim, question, proposal, figure or position). Length does not matt
 short follow-up question ("And rents?") is substantive. A subject that is only
 mentioned in passing, used as an analogy or comparison ("as we did with the NHS"), or
 named as one item in a list of examples gets basis "mention" (it will not be shown).
-- topic: reuse an existing topic id when it fits (topic_id), otherwise propose a short
-  neutral subject-matter new_topic_label (1-3 words, e.g. "Housing", "Health",
-  "Education"). Never a catch-all ("Government policy", "Politics"), never a person,
-  party or position. Leave both empty if the subject is genuinely unclear.
+- topic: a BROAD policy area, roughly the size of a government department. Reuse an
+  existing topic whenever the subject falls inside it: mental health, cancer care or NHS
+  waiting lists belong in an existing "Health"; youth unemployment in an existing "Work
+  and welfare" or "Economy". topic_id takes ONLY an id listed in taxonomy; never invent
+  one. Otherwise leave topic_id empty and put a new_topic_label (1-3 words), preferring
+  one of these names when it fits: __SUGGESTED__. The narrower subject goes in the
+  subtopic, not the topic. Never a catch-all ("Government policy", "Politics"), never a
+  person, party or position. Leave both empty if the subject is genuinely unclear.
 - subtopic: within THAT topic, reuse an existing subtopic id when it fits (compare
   with its label and examples), otherwise propose a neutral new_subtopic_label (2-5
   words). Equivalent wording (e.g. "GP appointments" / "primary-care access") reuses
@@ -429,7 +433,7 @@ Rules
   or "he". Never extract contributions from it. If a reference stays ambiguous,
   describe the question as asked without guessing the subject.
 - Return an empty list if there is nothing substantive.
-"""
+""".replace("__SUGGESTED__", ", ".join(f'"{t}"' for t in SUGGESTED_TOPICS))
 
 
 class _ContributionOut(BaseModel):

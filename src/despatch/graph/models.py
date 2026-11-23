@@ -28,6 +28,14 @@ from pydantic import BaseModel, ConfigDict, Field
 PHOTO_URL = "https://members-api.parliament.uk/api/Members/{member_id}/Thumbnail"
 MAX_BULLETS = 4
 
+# Broad policy areas suggested to the extractor as NEW topic labels (department-sized, so
+# narrower subjects become subtopics and the topic cap is not filled by near-duplicates).
+# Suggestions only: no topic exists until a contribution creates it.
+SUGGESTED_TOPICS = ("Economy", "Work and welfare", "Health", "Social care", "Education", "Housing",
+                    "Transport", "Energy", "Environment", "Agriculture", "Defence", "Foreign affairs",
+                    "Trade", "Policing and crime", "Justice", "Immigration", "Science and technology",
+                    "Culture and sport", "Local government", "Devolution")
+
 
 def q(value: str) -> str:
     return quote(str(value), safe="")
