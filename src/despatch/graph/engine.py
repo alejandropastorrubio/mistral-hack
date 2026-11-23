@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Awaitable, Callable, TypeVar
 
 from . import fidelity
+from .embeddings import LabelEmbedder, best_match, default_embedder
 from . import salience as sal
 from .chunks import ChunkPipeline
 from .extraction import Extractor, InvalidModelOutput
@@ -125,8 +126,9 @@ class LiveGraph:
                  concurrency: int = 3, log: Callable[[str], None] | None = None,
                  summary_concurrency: int = 2, refresh_debounce: float = 0.75,
                  on_patch: Callable[[dict], None] | None = None,
-                 extractor: Extractor | None = None, max_topics: int = 12,
-                 extract_concurrency: int = 2, extract_retries: int = 1, gate: bool = True):
+                 extractor: Extractor | None = None, max_topics: int = 20,
+                 extract_concurrency: int = 2, extract_retries: int = 1, gate: bool = True,
+                 embedder: LabelEmbedder | None | str = "auto"):
         self.summarizer: Summarizer = summarizer or FallbackSummarizer()
         self.gate = gate   # salience gate (salience.py); False only for comparisons and tests
         self.refining = self.summarizer.name != "fallback"
@@ -135,6 +137,9 @@ class LiveGraph:
         self.max_queue = max_queue_per_topic
         base_log = log or (lambda msg: print(f"[graph] {msg}", file=sys.stderr))
         self.log = lambda msg: base_log(redact(msg))
+        # Subtopic-name embeddings (embeddings.py): "auto" = on with the Mistral summarizer only.
+        self.embedder: LabelEmbedder | None = (default_embedder(self.summarizer, self.log)
+                                               if embedder == "auto" else embedder)
         # Two pools: new content (extraction, placement) never waits behind summary refreshes.
         self._sem = asyncio.Semaphore(concurrency)
         self._sem_summary = asyncio.Semaphore(max(1, summary_concurrency))
@@ -812,6 +817,11 @@ class LiveGraph:
             statements_by_subtopic=by_sub, new_statement=Statement.of(claim))
 
         result: PlaceResult | None = await self._call(self.summarizer.place(req), f"place {cid}")
+        if result is not None and self.embedder is not None and result.new_subtopic_label \
+                and result.subtopic_id not in used:
+            # Vectors for `_resolve_subtopic` (synchronous); the staleness checks below cover this await.
+            await self.embedder.prefetch([result.new_subtopic_label]
+                                         + [s.sub_label(claim.topic_id, k) for k in used])
         if s.claims.get(cid) is not claim or s.placement.get(cid) is not p:
             return None                                   # superseded while the model worked
         if (s.gating.get(cid) == key) != gating or (p is not None and p.state != "interim"):
@@ -914,6 +924,12 @@ class LiveGraph:
             other = _tokens(s.sub_label(topic_id, k))
             if toks and other and len(toks & other) / len(toks | other) >= 0.6:
                 return k
+        match = best_match(self.embedder, label,
+                           {k: s.sub_label(topic_id, k) for k in used if k not in (GENERAL, OTHER)})
+        if match is not None:
+            self.log(f"subtopic {label!r} reuses {s.sub_label(topic_id, match[0])!r} "
+                     f"(embedding similarity {match[1]:.2f})")
+            return match[0]
         if key not in (GENERAL, OTHER) and \
                 len([k for k in used if k not in (GENERAL, OTHER)]) >= self.max_subtopics:
             return OTHER

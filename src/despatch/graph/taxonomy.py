@@ -27,9 +27,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .embeddings import LabelEmbedder, best_match
 from .salience import procedural_slug
-from .models import looks_neutral, slug
+from .models import SUGGESTED_TOPICS, looks_neutral, slug
 from .summarizers import GENERAL_LABEL, OTHER_LABEL
+
+_SUGGESTED = {t.lower(): t for t in SUGGESTED_TOPICS}
 
 UNSORTED_LABEL = "Unsorted speech"
 OTHER_TOPICS_LABEL = "Other topics"
@@ -96,12 +99,15 @@ def name_tokens(*names: str | None) -> set[str]:
 
 @dataclass
 class Taxonomy:
-    max_topics: int = 12
+    max_topics: int = 20
     max_subtopics: int = 8
     topics: dict[str, str] = field(default_factory=dict)                    # key -> label
     subtopics: dict[str, dict[str, str]] = field(default_factory=dict)      # topic -> {key: label}
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)       # (topic or "", alias slug) -> key
     examples: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (topic, sub) -> evidence
+    # Optional second matcher for subtopic names (embeddings.py); vectors are prefetched.
+    embedder: LabelEmbedder | None = None
+    embed_merges: list[dict] = field(default_factory=list)   # diagnostics: merges only embeddings found
 
     # ------------------------------------------------------------------ for the model
 
@@ -139,7 +145,11 @@ class Taxonomy:
               forbidden: set[str] = frozenset()) -> tuple[str, str]:
         if topic_id and topic_id in self.topics:
             return topic_id, self.topics[topic_id]
-        label = self._clean(new_label, 4, forbidden) or self._clean(id_as_label(topic_id), 4, forbidden)
+        # A suggested area name sent as an ID (the model treated the suggestion as an
+        # existing topic) is read as that label; any other unknown ID stays untrusted.
+        label = (self._clean(new_label, 4, forbidden)
+                 or self._clean(_SUGGESTED.get(" ".join((topic_id or "").split()).lower()), 4, forbidden)
+                 or self._clean(id_as_label(topic_id), 4, forbidden))
         if label is None:  # missing, malformed ID only, catch-all or not neutral
             self.topics.setdefault(UNSORTED, UNSORTED_LABEL)
             return UNSORTED, UNSORTED_LABEL
@@ -182,6 +192,14 @@ class Taxonomy:
             if k not in (GENERAL, OTHER_SUB) and _similar(label, existing):
                 self.aliases[(topic_key, key)] = k
                 return k, existing
+        # Paraphrases the word rule misses ("Farm funding" / "Farm support"); before the cap,
+        # so a paraphrase never overflows into "Other discussion".
+        match = best_match(self.embedder, label, {k: v for k, v in subs.items() if k not in (GENERAL, OTHER_SUB)})
+        if match is not None:
+            k, sim = match
+            self.aliases[(topic_key, key)] = k
+            self.embed_merges.append({"topic": topic_key, "label": label, "into": subs[k], "similarity": round(sim, 3)})
+            return k, subs[k]
         if len([k for k in subs if k not in (GENERAL, OTHER_SUB)]) >= self.max_subtopics:
             subs.setdefault(OTHER_SUB, OTHER_LABEL)
             return OTHER_SUB, subs[OTHER_SUB]

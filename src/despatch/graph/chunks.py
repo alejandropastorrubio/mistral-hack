@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING
 from .extraction import (REVIEW_ZERO_WORDS, Chunk, ExtractRequest, Extractor,
                          FallbackExtractor, Proposal, is_chair, validate)
 from .models import Claim
-from .taxonomy import GENERAL, Taxonomy, name_tokens
+from .taxonomy import GENERAL, OTHER_SUB, Taxonomy, id_as_label, name_tokens
 
 if TYPE_CHECKING:
     from .engine import LiveGraph
@@ -103,7 +103,10 @@ class ChunkPipeline:
         self.stats: Counter = Counter()
 
     def session(self, sid: str) -> _ChunkSession:
-        return self.sessions.setdefault(sid, _ChunkSession(sid, Taxonomy(self.max_topics, self.max_subtopics)))
+        if sid not in self.sessions:
+            self.sessions[sid] = _ChunkSession(sid, Taxonomy(self.max_topics, self.max_subtopics,
+                                                             embedder=self.graph.embedder))
+        return self.sessions[sid]
 
     def pending(self) -> int:
         return sum(len(cs.queue) + cs.workers for cs in self.sessions.values())
@@ -225,9 +228,25 @@ class ChunkPipeline:
         return {"stats": dict(self.stats), "diagnostics": dict(cs.diagnostics),
                 "taxonomy": cs.taxonomy.as_payload(),
                 "aliases": {f"{t}/{a}" if t else a: k for (t, a), k in cs.taxonomy.aliases.items()},
+                "embedding_merges": list(cs.taxonomy.embed_merges),
                 "ledger": [e.as_dict() for e in ledger], "no_contributions": no_contrib}
 
     # ------------------------------------------------------------------ internals
+
+    async def _prefetch_labels(self, cs: _ChunkSession, proposals: list[Proposal] | None) -> None:
+        """Fetch vectors for the subtopic names the commit may compare (it cannot await)."""
+        emb = cs.taxonomy.embedder
+        if emb is None or not proposals:
+            return
+        labels = [l for subs in cs.taxonomy.subtopics.values() for k, l in subs.items()
+                  if k not in (GENERAL, OTHER_SUB)]
+        for p in proposals:
+            for cand in (p.new_subtopic_label, id_as_label(p.subtopic_id)):
+                if cand:
+                    labels.append(cand)
+                    if p.referent:   # the taxonomy may prefix a generic label with the referent
+                        labels.append(f"{p.referent} {cand.lower()}")
+        await emb.prefetch(labels)
 
     def _context(self, cs: _ChunkSession, chunk: Chunk) -> list[dict]:
         """The chunks immediately before this one in debate order (read-only)."""
@@ -267,6 +286,8 @@ class ChunkPipeline:
                             break
                         entry.errors.append(error)
                         self.stats["extract_failures"] += 1
+                    # Before the staleness checks below, so they also cover this await.
+                    await self._prefetch_labels(cs, proposals)
                     current = cs.chunks.get(cid)
                     if current is None or current.version != version or entry.state == "superseded":
                         self.stats["superseded_results"] += 1
