@@ -1720,6 +1720,35 @@ async def test_68_embeddings_on_both_paths_and_off_by_default_in_tests():
     r2.check()
 
 
+async def test_69_labels_keep_the_subject_and_drop_political_sides():
+    from .taxonomy import Taxonomy, subject_of
+    # Subjects that only look like party names are kept as written.
+    for subject in ("Youth labour market competition", "Welfare reform proposals", "Green belt development",
+                    "Independent review of policing", "Child labour in supply chains", "Labour shortages in care",
+                    "Cross-party support for Ukraine"):
+        assert subject_of(subject) == subject, subject
+    # A label naming a side keeps its subject; one where only the side was specific is dropped.
+    assert subject_of("Opposition to welfare cuts") == "Welfare cuts"
+    assert subject_of("Conservative Party position on EU trade deal") == "EU trade deal"
+    assert subject_of("Reform UK immigration pledge") == "Immigration pledge"
+    assert subject_of("Labour plans") is None and subject_of("Lib Dem proposals") is None
+    t = Taxonomy()
+    w = t.topic(None, "Work and welfare")[0]
+    cuts = t.subtopic(w, None, "Welfare cuts")[0]
+    assert t.subtopic(w, None, "Opposition to welfare cuts")[0] == cuts, "filed with its subject, not General"
+    assert t.subtopic(w, None, "Youth labour market competition")[0] == "youth-labour-market-competition"
+    assert t.subtopic(w, None, "Welfare reform proposals")[0] == "welfare-reform-proposals"
+    assert t.subtopic(w, None, "Labour plans")[0] == "general-discussion"
+    # Live path (Block 2 claims, placement call): no side name reaches a subtopic label.
+    fake = Fake({"c_1": "Opposition welfare proposals impact", "c_2": "Labour plans"})
+    r = Run(LiveGraph(fake, log=quiet, gate=False))
+    await r.feed(synthetic("c_1", argument="Said the proposals would cut disability support."),
+                 synthetic("c_2", member_id=1002, speaker="Example MP B", argument="Asked about the plans."))
+    subs = sorted(n["label"] for n in r.snap("demo")["nodes"] if n["kind"] == "subtopic")
+    assert subs == ["General discussion", "Welfare proposals impact"], subs
+    r.check()
+
+
 async def main() -> int:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

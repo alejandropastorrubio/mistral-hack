@@ -47,7 +47,8 @@ What Block 3 receives (Block 2's `claim` events by default), what Block 4 (hub +
    - **Diagnostics** list dropped proposals with the reason, and any substantive sentence no evidence covers (`unassigned`).
 5. **Registry** (`taxonomy.py`)
    - An existing ID is valid only under its own parent.
-   - New labels are rejected if they're catch-alls ("Government policy"), name a party, the speaker or a position, or aren't neutral.
+   - New labels are rejected if they're catch-alls ("Government policy"), name the speaker or a position, or aren't neutral.
+   - A label naming a party or side keeps only its subject ("Opposition to welfare cuts" → "Welfare cuts"; "Labour plans" → nothing specific, so General). Subjects that only look like party names ("labour market", "welfare reform", "green belt", "independent review") are kept. The same rule applies to placement labels on the live claims path.
    - **A missing or rejected topic goes to the holding group "Unsorted speech"**, never to a substantive category.
    - A paraphrase (same slug, or at least 60 % word overlap within the same parent) reuses the existing entry and is recorded as an alias.
    - Subtopic names only: a paraphrase the word rule misses ("Farm funding" / "Farm support") also reuses the existing entry when its `mistral-embed` similarity is at least 0.86 (`embeddings.py`). This runs before the cap, on both the turns path and the claims placement path. It's on with the Mistral summarizer; `DESPATCH_GRAPH_EMBED=0` turns it off. If embeddings fail, the word rule decides alone. Merges are listed under `embedding_merges` in the chunk report.

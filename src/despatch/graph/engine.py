@@ -36,7 +36,7 @@ from .models import (MAX_BULLETS, Bullet, Claim, Speaker, Statement, fingerprint
                      topic_node_id)
 from .summarizers import (GENERAL_LABEL, OTHER_LABEL, FallbackSummarizer, PlaceRequest,
                           PlaceResult, Summarizer, SummaryRequest, fallback_bullets)
-from .taxonomy import UNSORTED, UNSORTED_LABEL
+from .taxonomy import UNSORTED, UNSORTED_LABEL, subject_of
 
 T = TypeVar("T")
 GENERAL = slug(GENERAL_LABEL)   # "general-discussion"
@@ -912,7 +912,8 @@ class LiveGraph:
                           used: set[str]) -> str:
         if result.subtopic_id and result.subtopic_id in used:
             return result.subtopic_id
-        label = " ".join((result.new_subtopic_label or "").split())
+        # A label naming a side ("Opposition welfare proposals") keeps only its subject.
+        label = subject_of(result.new_subtopic_label) or ""
         if (not label or len(label) > 60 or len(label.split()) > 8 or not looks_neutral(label)
                 or sal.procedural_slug(label)):
             return GENERAL

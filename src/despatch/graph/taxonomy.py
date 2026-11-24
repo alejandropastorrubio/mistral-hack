@@ -48,8 +48,15 @@ GENERIC = {"funding", "fund", "funds", "cost", "costs", "spending", "spend", "bu
 _BROAD = {"government policy", "government", "policy", "politics", "general", "general discussion",
           "other", "misc", "miscellaneous", "various", "debate", "questions", "pmqs",
           "prime minister's questions", "prime ministers questions", "parliament", "house of commons"}
-_PARTY = re.compile(r"\b(labour|conservatives?|tory|tories|lib ?dems?|liberal democrats?|snp|reform|"
-                    r"greens?|plaid|dup|sinn f[eé]in|opposition|independents?)\b", re.IGNORECASE)
+# Political sides in a GENERATED label (never applied to source text or speaker fields).
+# Precise on purpose: "labour market", "welfare reform", "green belt" and "independent review"
+# are subjects, and were wrongly rejected by the bare-word list this replaces.
+_SIDE = re.compile(
+    r"\b(?:(?<!child )(?<!forced )(?<!bonded )labour(?!\s+(?:markets?|force|shortages?|supply|costs?|"
+    r"exploitation|mobility|productivity|rights)\b)|conservatives?|tory|tories|lib ?dems?|"
+    r"liberal democrats?|snp|scottish national|reform uk|green party|greens|plaid(?: cymru)?|dup|"
+    r"sinn f[eé]in|opposition|independents)(?:\s+part(?:y|ies))?(?:['’]s)?\b", re.IGNORECASE)
+_EDGE = {"to", "on", "of", "the", "and", "for", "about", "position", "positions", "view", "views"}
 _TITLES = {"mr", "mrs", "ms", "miss", "dr", "sir", "dame", "lord", "lady", "rt", "hon", "the",
            "unknown", "speaker", "madam", "deputy", "minister", "prime", "secretary"}
 
@@ -78,6 +85,23 @@ def _similar(a: str, b: str) -> bool:
 def is_generic(label: str) -> bool:
     toks = _tokens(label)
     return bool(toks) and toks <= GENERIC
+
+
+def subject_of(label: str | None) -> str | None:
+    """The subject of a generated label with any political side removed, so the point is
+    filed by what it is about rather than dropped: "Opposition to welfare cuts" -> "welfare
+    cuts", "Conservative Party position on EU trade deal" -> "EU trade deal". None when only
+    the side was specific ("Labour plans"). A label naming no side is returned unchanged."""
+    text = " ".join((label or "").split()).strip(" .:;-")
+    if not _SIDE.search(text):
+        return text or None
+    words = _SIDE.sub(" ", text).split()
+    while words and words[0].lower() in _EDGE:
+        words.pop(0)
+    while words and words[-1].lower() in _EDGE:
+        words.pop()
+    rest = " ".join(words).strip(" .:;-,")
+    return rest[0].upper() + rest[1:] if rest and not is_generic(rest) else None
 
 
 _SLUG_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){0,5}")
@@ -136,10 +160,10 @@ class Taxonomy:
     # ------------------------------------------------------------------ reconciliation
 
     def _clean(self, label: str | None, max_words: int, forbidden: set[str]) -> str | None:
-        label = " ".join((label or "").split()).strip(" .:;-")
+        label = subject_of(label) or ""
         if not label or len(label) > 60 or len(label.split()) > max_words:
             return None
-        if label.lower() in _BROAD or _PARTY.search(label) or not looks_neutral(label):
+        if label.lower() in _BROAD or not looks_neutral(label):
             return None
         if procedural_slug(label):
             return None  # never a "Thanks" / "Procedure" / "Questions" branch for routine speech
