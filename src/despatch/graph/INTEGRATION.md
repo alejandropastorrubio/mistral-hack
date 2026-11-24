@@ -193,7 +193,7 @@ The same person in several subtopics has several cards, all with the same `speak
 
 **Placement rules**
 - Once accepted, a placement is stable. Paraphrased labels reuse the existing subtopic.
-- Topics are capped at 8 specific subtopics, after which claims go to "Other discussion".
+- Each topic is capped at 12 specific subtopics, after which claims go to "Other discussion".
 
 **Summary rules**
 - Bullets cover all of that MP's statements in that subtopic, cite their source claim IDs, and are checked before being accepted.
@@ -214,11 +214,11 @@ Further rules:
 - **No `remove_edges` field is needed**, because edges only disappear with their nodes. If a future feature needs to remove edges independently, `remove_edges: [{source, target, kind}]` would be proposed then.
 - **Recovery:** `LiveGraph.snapshot(session)` returns sorted `nodes` and `edges` (equal to replaying every patch, `test_*` `check()`), plus `active_claims`, `pending_jobs` and `narration`. A dashboard that reloads should rebuild from the hub's `GET /state` graph. When the graph worker restarts against the hub, it rebuilds from the claims in `/state` and seeds the hub's current graph, so stale nodes are removed. There's no shared stream cursor, so events published during a disconnect are only recovered through `/state`.
 
-### Running live before the hub exists (`live.py`)
+### Running live without the hub (`live.py`)
 - **Flow per turn:** Block 1 appends a finished `turn` (one JSON line) to a file. `live.py --follow FILE` picks it up within about 0.4 s and passes it to Block 2's `TurnAnalyzer.analyse(turn)` (about 3–6 s with `mistral-medium-latest`, Block 2's measurement). The resulting `claim` / `claim.retract` events go into the graph. A claim appears at once under its topic, then the background step files it under a subtopic and rewrites the card (one more model call). The local page animates every patch.
 - **Ordering:** turns are analysed concurrently (`--concurrency 3`). A slow turn never holds up the next one. Corrections (`pass: 2`) are handled by Block 2 (re-attribution or `claim.retract`) and by the graph.
-- **What Block 1 has to do:** write each finished intervention as one README-shaped `turn` line (`id`, `session`, `speaker`, `member_id`, `party`, `t_start`, `t_end`, `text`, `pass`) to an append-only file, and flush after each line. When Block 4's hub exists, `--hub` replaces the file.
-- **Expected delay:** about 5–15 s from the end of an intervention to its card on the map (Block 2's call plus the graph's subtopic call). This is unmeasured, because there's no key here.
+- **What Block 1 has to do:** write each finished intervention as one README-shaped `turn` line (`id`, `session`, `speaker`, `member_id`, `party`, `t_start`, `t_end`, `text`, `pass`) to an append-only file, and flush after each line. With the hub running, `--hub` replaces the file (§ Delivery from the worker).
+- **Measured delay** (hub run, 24 Nov, PMQs replayed at x8, `mistral-medium-latest`): from a turn reaching the hub to its card in a subtopic, median 5.5 s, p90 8.4 s, max 11.8 s. Block 2's turn → claim took median 3.0 s (p90 3.9 s); the card appears under "General discussion" at once and is placed a median 2.4 s later (p90 5.2 s).
 
 ### Connecting Alonso's live transcription (`beta/live.py` on the `alonso` branch)
 His service already sends its page two messages per turn: `{"type":"closed","turn":{…}}` when a turn closes, and `{"type":"analysis","id":…,"claims":[…]}` once Block 2's `TurnAnalyzer` has analysed it (claims plus `claim.retract`). To feed the graph without the hub, his `emit()` also appends each message to a JSONL file. That's a three-line change in his folder, proposed below and **not applied**:
@@ -245,7 +245,7 @@ Open http://localhost:8765. His turns update the "Now" ticker, and his Block 2 c
 
 ### Delivery from the worker
 - **Offline:** `uv run --no-sync python -m despatch.graph --in <file|-> [--inputs claims|chunks] [--out F] [--snapshot F] [--provider auto|mistral|fallback] [--timeout S] [--drain-timeout S]`. Patches are written to stdout in emission order.
-- **Hub:** `uv run --no-sync python -m despatch.graph --hub [URL]` (default `$DESPATCH_HUB_URL`). It subscribes to `GET /stream?types=claim,claim.retract` (`types=turn,chunk` with `--inputs chunks`), posts every patch to `POST /events` in order, and reconnects with backoff (1→30 s). It never reads `graph.patch`, so it can't loop on its own output. **It hasn't been tested against a real hub:** the SSE framing and the `/state` shape follow the README, and the parser accepts plain events or `{data: event}` envelopes. Alex, please confirm the framing.
+- **Hub:** `uv run --no-sync python -m despatch.graph --hub [URL]` (default `$DESPATCH_HUB_URL`). It subscribes to `GET /stream?types=claim,claim.retract` (`types=turn,chunk` with `--inputs chunks`), posts every patch to `POST /events` in order, and reconnects with backoff (1→30 s). It never reads `graph.patch`, so it can't loop on its own output. **Tested against the real hub** (`python -m despatch.hub`, 24 Nov): hub + Block 2 + Block 3 on the real model, 83 PMQs turns → 216 claims → 417 patches. Every patch had the agreed envelope and node fields, replaying them gave exactly the hub's `/state` graph (146 nodes, 130 edges), with no dangling edges, empty groups or retracted claims shown. 196 of 216 claims were on the final map; the other 20 were courtesies and asides removed by the salience gate.
 - **Python API:** `LiveGraph(summarizer, extractor=…, timeout=…, on_patch=callback)`, then `await ingest(event)`, `snapshot(session)`, `narration(session, node_id)`, `await drain()` and `await close()`. Without `on_patch`, publish `take_patches()` before each `ingest` result to keep the order. Chunk patches always arrive through `on_patch` or `take_patches()`; for chunks, `ingest` returns `[]`.
 
 ## 3. Narration and audio handoff
@@ -327,10 +327,9 @@ function applyLivePatch(cy, p) {
   (`TypeError` while building `Completed[str]`), so the live graph silently stayed on the fallback. All three now
   use one structured chat call (`StructuredChat` in `summarizers.py`, the same pattern as Block 2). Measured once
   each with the real API: placement 1.6 s, summary 0.6 s, extraction 0.8 s (`mistral-medium-latest`).
-- **The model path has never run against the API:** no `MISTRAL_API_KEY` in this checkout. On the 83-turn fixture every extraction and refresh call failed and fell back, and the run finished. The quality of real extraction, topics and subtopics, and the latency, are unmeasured. Expect one extraction call per chunk, plus summary refreshes. The default model is `mistral-medium-latest`, which Block 2 measured at about 3–6 s per intervention. Don't use `mistral-large-4` live: it took about 100 s per intervention, over the 30 s timeout.
+- **The model path runs against the API** (23–24 Nov, `mistral-medium-latest`) on both inputs; latency and hub results are under § Running live and § Delivery from the worker. Don't use `mistral-large-4` live: Block 2 measured about 100 s per intervention, over the 30 s timeout.
 - **The chunk schema is the README `turn`,** now confirmed by Alejandro's README update (one whole intervention, published in order). The fields still need checking against Block 1's real output once it exists.
-- **The e2e semantic checks have run on the real model** (`uv run --no-sync python -m despatch.graph.e2e --provider mistral`, 23 Nov): 19/19 in 4 of 6 runs. The occasional failure is check 03, where Bob's question about "how much of the housing programme funding goes to construction training" is filed under housing funding rather than training; both readings are defensible. The first run also exposed a real bug: the extraction schema's optional topic fields let the model omit them, so a session's first points went to "Unsorted speech". They're now required (nullable). `DESPATCH_GRAPH_MODEL=mistral-small-latest` is faster, but Block 2 found it drops ideas.
-- **The hub adapter hasn't been tested against a real hub** (none on `main` yet).
+- **The e2e semantic checks have run on the real model** (`uv run --no-sync python -m despatch.graph.e2e --provider mistral`, 23–24 Nov): 19/19 in 7 of 12 runs, 18/19 in the rest. The only failure is check 03, where Bob's question about "how much of the housing programme funding goes to construction training" is filed under housing funding rather than training; both readings are defensible. The first run also exposed a real bug: the extraction schema's optional topic fields let the model omit them, so a session's first points went to "Unsorted speech". They're now required (nullable). `DESPATCH_GRAPH_MODEL=mistral-small-latest` is faster, but Block 2 found it drops ideas.
 - **Full-transcript semantic review is pending.** `uv run --no-sync python -m despatch.graph.review` replays all 83 real turns and writes `demo/review_sheet.md` (and `.json`). The deterministic checks pass with no model: every turn has a ledger state, 0 are pending or failed, there are 0 attribution errors, and every turn without contributions has a reason. The semantic results (missed contributions, wrong topics, duplicate categories, unsupported summary content) need `--provider mistral` and a human pass over the sample, so they are marked **PENDING**. The no-model sample already shows an upstream issue for Block 1: the clerk's readings ("Powers of Attorney Bill.", "Friday 19th March 2027.") are attributed by diarization to Burnham and Badenoch, and `t_0068` merges a member's question into the Speaker's turn.
 - **No post-debate analysis mode** (support/opposition, comparisons, argument relations). It's deliberately out of scope here.
 - **No TTS** and no Workflows or persistence. Embeddings are used only to match subtopic names.
@@ -354,7 +353,7 @@ Each prompt was turned into no-network tests in `selftest.py`. Failures reproduc
 | 05 Revisions and races | `test_33`–`test_36` | pass |
 | 06 Summary scope | `test_37`, `test_22` | pass (selection policy and prompt bound); faithfulness of the model's paraphrases is pending |
 | 07 Boundaries and load | `test_38`, `test_39` | pass; no real-model latency was measured |
-| 08 End to end | `python -m despatch.graph.e2e`, report in `demo/e2e_report.json` | 12/12 plumbing pass; 7 semantic checks **pending (needs a real model)** |
+| 08 End to end | `python -m despatch.graph.e2e`, report in `demo/e2e_report.json` | 12/12 plumbing pass; with `--provider mistral`, 19/19 in 7 of 12 runs (the rest fail only the ambiguous check 03, §5) |
 | Context separation | `test_42`–`test_44` | pass |
 | Membership criterion | `test_45` | plumbing pass; whether the model separates mentions from contributions is pending |
 | Generic labels and programmes | `test_46` | pass |
