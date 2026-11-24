@@ -270,7 +270,7 @@ class TurnBuilder:
 
     async def _open(self, who: Identity, t: float, continues: bool = False):
         continues = continues or (self.last_key == who.key and who.kind != "chair")
-        self.active = Turn(id=self.next_id(), who=who, t_start=t, t_end=t, continues=continues)
+        self.active = Turn(id=self.next_id(t), who=who, t_start=t, t_end=t, continues=continues)
         await self.on_open(self.active)
 
     async def close(self, reason: str, now: float = float("inf"), continue_as: Identity | None = None) -> list[Segment]:
@@ -312,7 +312,7 @@ class TurnBuilder:
             tail = [x for x in turn.segments if x not in head]
             if sum(len(x.text.split()) for x in tail) >= 4:
                 parts = [self._turn(turn.id, turn.who, head)] if head else []
-                parts.append(self._turn(self.next_id() if head else turn.id, Identity.from_entry(entry), tail))
+                parts.append(self._turn(self.next_id(tail[0].t) if head else turn.id, Identity.from_entry(entry), tail))
                 return parts
         if turn.words < CHAIR_CONFIRM:
             return [turn]

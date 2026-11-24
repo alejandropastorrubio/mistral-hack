@@ -120,6 +120,30 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40]
 
 
+async def follow(client: httpx.AsyncClient, event_id: str, title: str | None = None,
+                 house: str | None = None) -> SessionConfig:
+    """Register a parliamentlive.tv event as a sitting that the server streams itself (no download).
+    Second 0 is the start of the event's video, like a yt-dlp download of the whole event."""
+    from .ingest import event_info
+    info = await event_info(client, event_id)
+    if not info.get("video_start"):
+        raise RuntimeError("the event has not started")
+    begin = datetime.fromisoformat(info["video_start"].replace("Z", "+00:00"))
+    day = begin.date().isoformat()
+    title = title or "Live sitting"
+    house = house or "House of Commons"
+    chair, chair_voice = speaker_on(day)
+    cfg = SessionConfig(
+        id=f"{day}-{slug(title)}-{begin:%H%M}-live", title=title, house=house, date=day,
+        clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video="", parliamentlive_event=event_id,
+        chair=chair, government_parties=government_on(day),
+        briefing=f"{house}, {begin:%A %d %B %Y}. Business: {title}.",
+        voice_refs={"Mr Speaker": chair_voice} if chair_voice else {}, imported=True,
+        live=not info.get("actual_end"))
+    cfg.save()
+    return cfg
+
+
 class Importer:
     """One download at a time; progress is polled by the dashboard."""
 

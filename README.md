@@ -107,6 +107,7 @@ The Python package is still called `despatch` (the project's working name).
 ```bash
 uv run --no-sync python -m despatch.graph.selftest
 uv run --no-sync python -m despatch.hub.selftest
+uv run --no-sync python -m despatch.live.selftest
 uv run --no-sync python -m despatch.analysis.selftest
 uv run --no-sync python -m unittest src/despatch/factcheck/test_worker.py
 ```

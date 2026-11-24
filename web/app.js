@@ -12,7 +12,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const params = new URLSearchParams(location.search);
-  const observer = params.has("watch");
+  let observer = params.has("watch");   // also set when the server itself is listening (server ingest)
   const UK = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
   const ICON = {
@@ -735,8 +735,17 @@
     li.dataset.state = state || "";
     li.querySelector("b").textContent = text || "";
   }
+  function watchServer(why) {
+    if (observer) return;
+    observer = true;
+    if (ws) { const sock = ws; ws = null; capturing = false; connecting = false; try { sock.close(); } catch {} }
+    video.muted = true; wantLive = true;
+    note(why || "The server is listening to this sitting. This screen follows it live.");
+    updateMode();
+  }
   function onStatus(st) {
     S.status = st;
+    if (st.listening && st.source && st.source !== "browser" && !capturing) watchServer();
     if (st.coverage) { S.coverage = st.coverage; drawCoverage(); }
     setStage("asr", st.listening ? "ok" : "", st.listening && st.asr_lag != null ? `${st.asr_lag.toFixed(1)} s behind` : "");
     setStage("analysis", st.analysis_s != null ? "ok" : "", st.analysis_s != null ? `${st.analysis_s} s` : "");
@@ -1111,7 +1120,8 @@
         note("");
         try { await video.play(); } catch { stop(); }
         updateMode();
-      } else if (msg.type === "error") note(msg.message);
+      } else if (msg.type === "server-ingest") watchServer(msg.message);
+      else if (msg.type === "error") note(msg.message);
     };
     sock.onclose = () => { if (ws === sock) { ws = null; capturing = false; connecting = false; updateMode(); } };
     sock.onerror = () => { if (ws === sock) { connecting = false; failedAt = Date.now(); note("Can't reach the live server. Is `python -m despatch.live` running?"); updateMode(); } };

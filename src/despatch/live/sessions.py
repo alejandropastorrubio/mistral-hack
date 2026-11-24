@@ -55,11 +55,12 @@ class SessionConfig:
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
-                "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
+                "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}" if self.has_video else None,
                 "chair": self.chair, "government_parties": list(self.government_parties),
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "uk_commons": self.uk_commons, "start_at": self.start_at, "imported": self.imported,
-                "available": self.mic or (VIDEO_DIR / self.video).exists(),
+                "available": self.mic or self.has_video or bool(self.parliamentlive_event),
+                "live": self.live, "parliamentlive_event": self.parliamentlive_event,
                 "mic": self.mic, "participants": [dict(p) for p in self.participants], "script": list(self.script),
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
@@ -70,6 +71,10 @@ class SessionConfig:
     @property
     def voice_dir(self) -> Path:
         return ROOT / "_local/voices" / self.id
+
+    @property
+    def has_video(self) -> bool:
+        return bool(self.video) and (VIDEO_DIR / self.video).is_file()
 
     @property
     def video_path(self) -> Path:

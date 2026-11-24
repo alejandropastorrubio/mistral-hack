@@ -93,6 +93,25 @@ def test_log_survives_restart():
         assert again.seq == 3 and again.state() == first.state()
 
 
+def test_sqlite_log_survives_restart_and_imports_jsonl():
+    with tempfile.TemporaryDirectory() as d:
+        old = Path(d) / "events.jsonl"
+        Hub(old).publish([turn("t_0001"), claim("c_0001_1")])
+        db = Path(d) / "events.sqlite3"
+        first = Hub(db, import_jsonl=old)
+        assert first.seq == 2, "the old JSONL log is imported once"
+        first.publish([turn("t_0002"), patch(add=[{"id": "topic:x", "kind": "topic"}])])
+        first.close()
+        again = Hub(db, import_jsonl=old)
+        assert again.seq == 4 and again.state() == first.state(), "nothing lost, nothing imported twice"
+        try:
+            again.publish([turn("t_0003"), {"type": "claim", "session": S}])
+        except ValueError:
+            pass
+        again.close()
+        assert Hub(db).seq == 4, "a rejected batch writes nothing"
+
+
 def test_sse_frames_parse_with_block3_client():
     from despatch.graph.hub import SSEParser, unwrap
     ev = claim("c_0001_1", argument="Said \"quotes\", £180bn and\nnewlines.")

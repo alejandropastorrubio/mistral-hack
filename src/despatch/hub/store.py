@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
+import time
 from pathlib import Path
 
 from despatch.graph.reducer import apply_patch, as_sorted, empty
@@ -80,18 +82,63 @@ class Subscription:
 
 
 class Hub:
-    def __init__(self, log_path: Path | None = None):
+    """Ordered, durable event log.
+
+    `log_path` ending in `.jsonl` keeps the original append-only file; any other suffix (e.g.
+    `.sqlite3`) uses SQLite in WAL mode: every event is committed before it is fanned out, a crash
+    loses nothing, and `import_jsonl` brings an old log across once.
+    """
+
+    def __init__(self, log_path: Path | None = None, import_jsonl: Path | None = None):
         self.events: list[dict] = []        # events[seq - 1]
         self.sessions: dict[str, SessionState] = {}
         self._subs: set[Subscription] = set()
         self._log = None
-        if log_path:
-            log_path.parent.mkdir(parents=True, exist_ok=True)
+        self._db: sqlite3.Connection | None = None
+        if not log_path:
+            return
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        if log_path.suffix == ".jsonl":
             if log_path.exists():           # reanudar tras reiniciar el hub
                 for line in log_path.read_text().splitlines():
                     if line.strip():
                         self._store(json.loads(line))
             self._log = log_path.open("a", encoding="utf-8")
+            return
+        self._db = sqlite3.connect(log_path, isolation_level=None, check_same_thread=False)
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=NORMAL")
+        self._db.execute("""CREATE TABLE IF NOT EXISTS events (
+            seq INTEGER PRIMARY KEY, session TEXT NOT NULL, type TEXT NOT NULL,
+            ref TEXT, at REAL NOT NULL, body TEXT NOT NULL)""")
+        self._db.execute("CREATE INDEX IF NOT EXISTS events_session ON events(session, seq)")
+        self._db.execute("CREATE INDEX IF NOT EXISTS events_ref ON events(session, type, ref)")
+        for (body,) in self._db.execute("SELECT body FROM events ORDER BY seq"):
+            self._store(json.loads(body))
+        if not self.events and import_jsonl and import_jsonl.exists():
+            old = [json.loads(line) for line in import_jsonl.read_text().splitlines() if line.strip()]
+            self._persist(old)
+            for event in old:
+                self._store(event)
+
+    def _persist(self, events: list[dict]) -> None:
+        if not self._db or not events:
+            return
+        now, first = time.time(), self.seq + 1
+        rows = [(first + i, e["session"], e["type"], str(e.get("id") or e.get("claim_id") or ""), now,
+                 json.dumps(e, ensure_ascii=False)) for i, e in enumerate(events)]
+        with self._db:
+            self._db.execute("BEGIN")
+            self._db.executemany("INSERT INTO events(seq, session, type, ref, at, body) VALUES (?,?,?,?,?,?)", rows)
+
+    def close(self) -> None:
+        if self._db:
+            self._db.close()
+        if self._log:
+            self._log.close()
+
+    def session_events(self, session: str) -> list[dict]:
+        return [e for e in self.events if e.get("session") == session]
 
     @property
     def seq(self) -> int:
@@ -102,6 +149,7 @@ class Hub:
         for event in events:
             if (error := validate(event)) is not None:
                 raise ValueError(error)
+        self._persist(events)               # durable first, then visible
         seqs = []
         for event in events:
             seq = self._store(event)

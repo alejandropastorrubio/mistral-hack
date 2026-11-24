@@ -58,6 +58,7 @@ from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
 
 from . import catalog  # noqa: E402
+from .ingest import FileSource, IngestManager, ParliamentSource, Source, WebSocketSource  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, key, utc  # noqa: E402
 from .members import Members  # noqa: E402
 from .reader import Reader  # noqa: E402
@@ -67,7 +68,8 @@ log = logging.getLogger("despatch.live")
 RATE = 16000
 ASR_DELAY = 0.5           # Voxtral target_streaming_delay (0.48 s): a word was said ~0.5 s earlier
 UA = {"User-Agent": "Marx/0.1 (hackathon prototype)"}
-HUB_LOG = ROOT / f"_local/live/hub-{PORT}.jsonl"     # one log per server, so two servers never mix
+HUB_LOG = ROOT / f"_local/live/hub-{PORT}.sqlite3"   # one log per server, so two servers never mix
+HUB_JSONL = ROOT / f"_local/live/hub-{PORT}.jsonl"   # the old log, imported once
 EPHEMERAL = {"caption", "status"}
 
 
@@ -172,7 +174,7 @@ class Runtime:
         self.reader_lock = asyncio.Lock()
         self.graph = None
         self.turns: list[dict] = []
-        self.count = 0
+        self.used_ids: set[str] = set()
         self.revealed_until = float("-inf")
         self.profiled: set[str] = set()
         self.divisions_done: set[str] = set()
@@ -216,7 +218,7 @@ class Runtime:
         for t in turns:
             self.analyzer.observe(t)
         self.turns = turns
-        self.count = max((int(t["id"].split("_")[-1]) for t in turns if t["id"].split("_")[-1].isdigit()), default=0)
+        self.used_ids = {t["id"] for t in turns}
         self.coverage = coverage_of(turns)
         self.profiled = set(st["speakers"])
         for profile in st["speakers"].values():
@@ -293,9 +295,14 @@ class Runtime:
             return "unknown"
         return "government" if who.party in self.cfg.government_parties else "opposition"
 
-    def next_id(self) -> str:
-        self.count += 1
-        return f"t_{self.count:04d}"
+    def next_id(self, t: float) -> str:
+        """A turn is named after the moment it starts (ms from second 0 of the sitting), so the
+        same speech gets the same id after a reconnect, a restart or a re-run (A3)."""
+        ms = max(0, round(t * 1000))
+        while f"t_{ms:08d}" in self.used_ids:
+            ms += 1
+        self.used_ids.add(f"t_{ms:08d}")
+        return f"t_{ms:08d}"
 
     def cover(self, a: float, b: float):
         spans = sorted(self.coverage + [[a, b]])
@@ -543,13 +550,14 @@ class Runtime:
         return builder
 
     # -- one audio stream ------------------------------------------------------------
-    async def stream(self, ws: WebSocket, offset: float):
+    async def stream(self, source: Source, offset: float, job: dict | None = None) -> float:
+        """Feed one audio source to Voxtral and the turn builder. Returns the position reached."""
         client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
         position = offset
         last_sound = offset
         builder = await self.resume_builder(offset)
-        end_reason = "stream stopped"
         await self.reveal(position)
+        self.stats["source"] = source.kind
         async with await client.audio.realtime.connect(
                 model="voxtral-mini-transcribe-realtime-3", diarize=True, language=self.cfg.audio_language,
                 speaker_references=self.voices or None, context_bias=list(self.cfg.context_bias) or None,
@@ -557,30 +565,22 @@ class Runtime:
                 target_streaming_delay_ms=480) as upstream:
 
             async def send_audio():
-                nonlocal position, last_sound, end_reason
-                while True:
-                    msg = await ws.receive()
-                    if msg["type"] == "websocket.disconnect":
-                        raise WebSocketDisconnect()
-                    data = msg.get("bytes")
-                    if data is None and (msg.get("text") or "").startswith("{"):
+                nonlocal position, last_sound
+                async for data in source.frames():
+                    if isinstance(data, dict):           # control: the operator names who is speaking
                         with contextlib.suppress(ValueError, KeyError):
-                            builder.force(json.loads(msg["text"])["speaker"], max(offset, position - ASR_DELAY))
-                        continue
-                    if data is None:
-                        if msg.get("text") == "ended":
-                            end_reason = "end of recording"
-                        await upstream.flush_audio()
-                        await upstream.end_audio()
-                        return
-                    if len(data) > RATE * 2 or len(data) % 2:
+                            builder.force(data["speaker"], max(offset, position - ASR_DELAY))
                         continue
                     samples = array("h", data)
                     position += len(samples) / RATE
+                    if job is not None:
+                        job["position"] = round(position, 1)
                     self.cover(offset, position)
                     if samples and sum(v * v for v in samples[::8]) * 8 > len(samples) * 180 ** 2:
                         last_sound = position
                     await upstream.send_audio(data)
+                await upstream.flush_audio()
+                await upstream.end_audio()
 
             async def words():
                 async for ev in upstream:
@@ -619,7 +619,7 @@ class Runtime:
                         self.business_at = position
                         self.spawn(self.business(position))
                     self.stats.update(listening=True, position=round(position, 1),
-                                      silent_s=round(position - last_sound, 1))
+                                      silent_s=round(position - last_sound, 1), heartbeat=round(time.time(), 1))
                     self.status()
 
             tick = asyncio.create_task(ticker())
@@ -629,20 +629,22 @@ class Runtime:
                     group.create_task(words())
             finally:
                 tick.cancel()
-                if end_reason == "stream stopped":
-                    self.park(builder, position)     # a pause: the turn continues if playback resumes here
+                if source.end_reason == "stream stopped":
+                    self.park(builder, position)     # a pause: the turn continues if the audio resumes here
                 else:
-                    await builder.flush(position, end_reason)
+                    await builder.flush(position, source.end_reason)
                 self.stats["listening"] = False
                 self.status()
+        return position
 
 
 # ------------------------------------------------------------------------------------ app
-hub = Hub(HUB_LOG)
+hub = Hub(HUB_LOG, import_jsonl=HUB_JSONL)
 bus = Bus()
 runtimes: dict[str, Runtime] = {}
 http_client: httpx.AsyncClient | None = None
 importer = catalog.Importer()
+ingest = IngestManager()
 background: set[asyncio.Task] = set()
 
 
@@ -657,6 +659,8 @@ async def lifespan(app):
             await worker.main()
         background.add(asyncio.create_task(factcheck()))
     yield
+    for session in list(ingest.jobs):
+        await ingest.stop(session)
     for task in list(background) + [t for rt in runtimes.values() for t in rt.jobs]:
         task.cancel()
     await http_client.aclose()
@@ -701,30 +705,45 @@ async def state(session: str = DEFAULT):
 
 
 @api.get("/live/stream")
-async def stream(session: str = DEFAULT):
-    """Everything a dashboard needs, live: hub events of this sitting plus captions and status."""
+async def stream(request: Request, session: str = DEFAULT):
+    """Everything a dashboard needs, live: hub events of this sitting plus captions and status.
+    Durable events carry the hub seq as SSE `id:`, so a dropped connection resumes with
+    `Last-Event-ID` (or `?since=`) and misses nothing."""
     queue: asyncio.Queue = asyncio.Queue()
     sub = hub.subscribe(None, session)
     entry = (session, queue)
     bus.subs.add(entry)
+    resume = request.query_params.get("since") or request.headers.get("last-event-id")
+    try:
+        since = int(resume) if resume else None
+    except ValueError:
+        since = None
+    backlog, last = hub.resume(since, sub)
 
     async def pump():
         while True:
-            _, event = await sub.queue.get()
-            queue.put_nowait(event)
+            seq, event = await sub.queue.get()
+            if seq > last:
+                queue.put_nowait((seq, event))
 
     pumping = asyncio.create_task(pump())
 
+    def frame(seq, event) -> str:
+        head = f"id: {seq}\n" if seq else ""
+        return f"{head}data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
     async def events():
         try:
-            yield ": connected\n\n"
+            yield f"retry: 2000\n: connected {last}\n\n"
+            for seq, event in backlog:
+                yield frame(seq, event)
             while True:
                 try:
-                    event = await asyncio.wait_for(queue.get(), 15)
+                    item = await asyncio.wait_for(queue.get(), 15)
                 except asyncio.TimeoutError:
                     yield ": ping\n\n"
                     continue
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                yield frame(*item) if isinstance(item, tuple) else frame(None, item)
         finally:
             pumping.cancel()
             hub.unsubscribe(sub)
@@ -974,6 +993,85 @@ async def catalog_job(id: str):
     return job or JSONResponse({"error": "no such import"}, status_code=404)
 
 
+# -- server-side ingest (A1) ---------------------------------------------------------------
+@api.post("/live/ingest/start")
+async def ingest_start(request: Request):
+    """Start listening on the server: {"session", "offset"?, "until"?, "source"?: "auto"|"file"|"parliamentlive",
+    "speed"?}. Any number of dashboards can then watch; none of them sends audio."""
+    body = await request.json()
+    session = body.get("session") or DEFAULT
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    cfg = all_sessions()[session]
+    if cfg.mic:
+        return JSONResponse({"error": "microphone debates are captured by the browser"}, status_code=400)
+    rt = await runtime(session)
+    offset = float(body.get("offset", rt.coverage[-1][1] if rt.coverage and body.get("resume") else cfg.start_at))
+    until = float(body["until"]) if body.get("until") is not None else None
+    kind = body.get("source", "auto")
+    if kind == "auto":
+        kind = "file" if cfg.has_video else "parliamentlive"
+    if kind == "parliamentlive" and not cfg.parliamentlive_event:
+        return JSONResponse({"error": "this sitting has no parliamentlive.tv event"}, status_code=400)
+    if kind == "file" and not cfg.has_video:
+        return JSONResponse({"error": "the recording is not on disk"}, status_code=400)
+    speed = min(max(float(body.get("speed", 1.0)), 0.25), 4.0)
+
+    async def make_source(position: float) -> Source:
+        if kind == "file":
+            return FileSource(ffmpeg(), str(cfg.video_path), position, until, speed)
+        return await ParliamentSource.open(http_client, ffmpeg(), cfg.parliamentlive_event, cfg.clip_start_utc,
+                                           position, until)
+
+    async def run(source: Source, position: float, job: dict) -> float:
+        if rt.stream_task and not rt.stream_task.done():
+            rt.stream_task.cancel()                       # a browser that was sending audio stops
+        rt.stream_task = asyncio.current_task()
+        return await rt.stream(source, position, job)
+
+    await ingest.stop(session)
+    return ingest.start(session, make_source, run, offset, until)
+
+
+@api.post("/live/ingest/stop")
+async def ingest_stop(session: str = DEFAULT):
+    await ingest.stop(session)
+    return ingest.status(session)
+
+
+@api.get("/live/ingest")
+async def ingest_status(session: str | None = None):
+    return ingest.status(session)
+
+
+@api.post("/live/follow")
+async def follow(request: Request):
+    """Create a sitting from a parliamentlive.tv event (live or archived) with no download, and
+    start listening to it on the server: {"event", "title"?, "house"?, "from_t"?}."""
+    body = await request.json()
+    try:
+        cfg = await catalog.follow(http_client, body["event"], body.get("title"), body.get("house"))
+    except KeyError:
+        return JSONResponse({"error": "event is required"}, status_code=400)
+    except Exception as error:   # noqa: BLE001
+        return JSONResponse({"error": f"Could not open the event: {error}"}, status_code=502)
+    rt = await runtime(cfg.id)
+
+    async def make_source(position: float) -> Source:
+        return await ParliamentSource.open(http_client, ffmpeg(), cfg.parliamentlive_event, cfg.clip_start_utc, position)
+
+    async def run(source: Source, position: float, job: dict) -> float:
+        rt.stream_task = asyncio.current_task()
+        return await rt.stream(source, position, job)
+
+    offset = float(body.get("from_t", 0))
+    if cfg.live and "from_t" not in body:   # join a live sitting a little behind the edge
+        from datetime import datetime, timezone
+        offset = max(0.0, (datetime.now(timezone.utc) - utc(cfg.clip_start_utc)).total_seconds() - 30)
+    await ingest.stop(cfg.id)
+    return {"session": cfg.public(), "ingest": ingest.start(cfg.id, make_source, run, offset)}
+
+
 # -- audio in ------------------------------------------------------------------------------
 @api.websocket("/live/audio")
 async def audio(ws: WebSocket):
@@ -991,11 +1089,14 @@ async def audio(ws: WebSocket):
             await ws.close(code=1008)
             return
         rt = await runtime(session)
+        if ingest.running(session):     # the server owns the audio: the dashboard just watches
+            await ws.send_json({"type": "server-ingest", "message": "The server is already listening to this sitting."})
+            return
         if rt.stream_task and not rt.stream_task.done():
             rt.stream_task.cancel()                   # one audio source per sitting
         await ws.send_json({"type": "ready"})
         rt.stream_task = asyncio.current_task()
-        await rt.stream(ws, offset)
+        await rt.stream(WebSocketSource(ws), offset)
         await ws.send_json({"type": "done"})
     except (WebSocketDisconnect, asyncio.CancelledError):
         pass
