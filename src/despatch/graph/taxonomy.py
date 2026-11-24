@@ -100,7 +100,7 @@ def name_tokens(*names: str | None) -> set[str]:
 @dataclass
 class Taxonomy:
     max_topics: int = 20
-    max_subtopics: int = 8
+    max_subtopics: int = 12
     topics: dict[str, str] = field(default_factory=dict)                    # key -> label
     subtopics: dict[str, dict[str, str]] = field(default_factory=dict)      # topic -> {key: label}
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)       # (topic or "", alias slug) -> key
@@ -112,14 +112,20 @@ class Taxonomy:
     # ------------------------------------------------------------------ for the model
 
     def as_payload(self, in_use: set[tuple[str, str]] | None = None) -> list[dict]:
-        """Candidate categories with representative excerpts (only those with active content)."""
+        """Candidate categories with representative excerpts (only those with active content).
+        Holding groups ("Unsorted speech", "Other topics", "General discussion", "Other
+        discussion") are never offered: offered, the model filed new subjects into them by ID
+        (as placement did before 21 Nov), which skipped the paraphrase and cap logic."""
         out = []
         for t, label in sorted(self.topics.items()):
-            subs = [{"id": k, "label": v, "examples": self.examples.get((t, k), [])[:2]}
-                    for k, v in sorted(self.subtopics.get(t, {}).items())
-                    if in_use is None or (t, k) in in_use]
-            if subs:
-                out.append({"id": t, "label": label, "subtopics": subs})
+            if t in (UNSORTED, OTHER_TOPICS):
+                continue
+            active = [(k, v) for k, v in sorted(self.subtopics.get(t, {}).items())
+                      if in_use is None or (t, k) in in_use]
+            if active:
+                out.append({"id": t, "label": label,
+                            "subtopics": [{"id": k, "label": v, "examples": self.examples.get((t, k), [])[:2]}
+                                          for k, v in active if k not in (GENERAL, OTHER_SUB)]})
         return out
 
     def note_example(self, topic: str, sub: str, evidence: str) -> None:

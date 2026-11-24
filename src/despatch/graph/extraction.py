@@ -386,14 +386,15 @@ ABOUT it (a claim, question, proposal, figure or position). Length does not matt
 short follow-up question ("And rents?") is substantive. A subject that is only
 mentioned in passing, used as an analogy or comparison ("as we did with the NHS"), or
 named as one item in a list of examples gets basis "mention" (it will not be shown).
-- topic: a BROAD policy area, roughly the size of a government department. Reuse an
-  existing topic whenever the subject falls inside it: mental health, cancer care or NHS
-  waiting lists belong in an existing "Health"; youth unemployment in an existing "Work
-  and welfare" or "Economy". topic_id takes ONLY an id listed in taxonomy; never invent
-  one. Otherwise leave topic_id empty and put a new_topic_label (1-3 words), preferring
-  one of these names when it fits: __SUGGESTED__. The narrower subject goes in the
-  subtopic, not the topic. Never a catch-all ("Government policy", "Politics"), never a
-  person, party or position. Leave both empty if the subject is genuinely unclear.
+- topic: a BROAD policy area, roughly the size of a government department. If taxonomy
+  lists a topic the subject falls inside, reuse it with topic_id: mental health, cancer
+  care or NHS waiting lists belong in an existing "Health"; youth unemployment in an
+  existing "Work and welfare" or "Economy". Otherwise (also when taxonomy is empty) give
+  a new_topic_label of 1-3 words, preferring one of these names when it fits:
+  __SUGGESTED__. topic_id is only for ids listed in taxonomy. The narrower subject goes
+  in the subtopic, not the topic. Never a catch-all ("Government policy", "Politics"),
+  never a person, party or position. Leave both empty only if you cannot tell what
+  subject the point is about.
 - subtopic: within THAT topic, reuse an existing subtopic id when it fits (compare
   with its label and examples), otherwise propose a neutral new_subtopic_label (2-5
   words). Equivalent wording (e.g. "GP appointments" / "primary-care access") reuses
@@ -437,10 +438,12 @@ Rules
 
 
 class _ContributionOut(BaseModel):
-    topic_id: str | None = None
-    new_topic_label: str | None = None
-    subtopic_id: str | None = None
-    new_subtopic_label: str | None = None
+    # Required (nullable) on purpose, as in placement: with optional fields the model
+    # sometimes omitted all four and the point went to "Unsorted speech" (e2e check 02).
+    topic_id: str | None
+    new_topic_label: str | None
+    subtopic_id: str | None
+    new_subtopic_label: str | None
     point: str
     evidence: str
     basis: Literal["claim", "question", "proposal", "figure", "position", "mention", "routine"]

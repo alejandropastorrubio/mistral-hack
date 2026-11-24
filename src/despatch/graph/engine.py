@@ -122,7 +122,7 @@ class LiveGraph:
     # - Pull: publish `take_patches()` first, then the list `ingest` returned.
 
     def __init__(self, summarizer: Summarizer | None = None, *, timeout: float = 30.0,
-                 max_subtopics_per_topic: int = 8, max_queue_per_topic: int = 200,
+                 max_subtopics_per_topic: int = 12, max_queue_per_topic: int = 200,
                  concurrency: int = 3, log: Callable[[str], None] | None = None,
                  summary_concurrency: int = 2, refresh_debounce: float = 0.75,
                  on_patch: Callable[[dict], None] | None = None,

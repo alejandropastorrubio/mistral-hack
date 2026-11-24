@@ -709,6 +709,11 @@ async def test_28_p02_registry_policy():
     assert t.subtopic(h, None, "Benefits")[0] == "benefits"
     assert t.subtopic(h, None, "Rents")[0] == "other-discussion", "subtopic cap never drops content"
     assert t.subtopic(h, "education/funding", None)[0] == "general-discussion", "foreign parent ID rejected"
+    offered = t.as_payload()
+    assert all(x["id"] not in ("unsorted-speech", "other-topics") for x in offered), "holding topics never offered"
+    assert all(s["id"] not in ("general-discussion", "other-discussion") for x in offered for s in x["subtopics"]), \
+        "holding subtopics never offered"
+    assert any(x["id"] == h for x in offered), "a topic stays offered even when only holding subtopics are active"
     from .models import slug
     assert len({slug("住宅"), slug("教育"), slug("Santé"), slug("Sante")}) == 3
 
