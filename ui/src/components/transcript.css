@@ -1,0 +1,33 @@
+/* The transcript view (views/Transcript.tsx): record status, clickable sentences, the selection toolbar. */
+
+/* how far the text can be trusted (C2). An official (Hansard) state gets its own badge later. */
+.tr-record { margin: 0 22px 4px; max-width: 1000px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+  font-size: 14px; color: var(--ink-2); }
+.tr-key { display: block; margin-top: 2px; color: var(--muted); font-size: 13.5px; }
+.tr-prov { color: var(--muted); font-style: italic; text-decoration: underline dotted; text-underline-offset: 3px; }
+.tr-badge { display: inline-block; margin-right: 4px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 12.5px;
+  font-weight: 700; color: var(--ink-2); background: var(--sunk); vertical-align: 1px; }
+.tr-badge.prov { font-weight: 600; color: var(--muted); border-style: dashed; }
+.tr[data-record="official"] .tr-badge { border-color: var(--true); color: var(--true); }
+
+/* sentences still being spoken: provisional, grey */
+.tr.live .tr-text { color: var(--muted); font-style: italic; }
+
+/* each sentence plays from its moment (C3) */
+.tr-text .sent { cursor: pointer; border-radius: 3px; transition: background-color .2s; }
+.tr-text .sent:hover { background: var(--sunk); text-decoration: underline 1px var(--line-2); text-underline-offset: 3px; }
+.tr-text .sent.now { background: #eaf3ee; box-shadow: inset 2px 0 0 var(--green); }
+@media (prefers-reduced-motion: reduce) { .tr-text .sent { transition: none; } }
+
+.tr-cite { margin-left: 8px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12.5px;
+  font-weight: 600; color: var(--muted); vertical-align: 1px; opacity: 0; }
+.tr:hover .tr-cite, .tr:focus-within .tr-cite, .tr-cite:focus-visible { opacity: 1; }
+.tr-cite:hover { color: var(--ink); border-color: var(--line-2); }
+@media (hover: none) { .tr-cite { opacity: 1; } }
+
+/* actions on selected text (C4) */
+.tr-pick { position: fixed; z-index: 12; transform: translate(-50%, calc(-100% - 8px)); display: flex; gap: 2px; padding: 3px; border-radius: 7px;
+  background: var(--ink); box-shadow: 0 6px 18px #15181c33; }
+.tr-pick button { border: 0; border-radius: 5px; padding: 4px 9px; background: none; color: #fff; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.tr-pick button:hover, .tr-pick button:focus-visible { background: #ffffff26; }
+.tr-pick button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }

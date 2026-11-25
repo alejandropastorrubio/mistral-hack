@@ -47,7 +47,7 @@ os.environ.setdefault("DESPATCH_HUB", f"http://127.0.0.1:{PORT}/hub")   # before
 
 import uvicorn  # noqa: E402
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect  # noqa: E402
-from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
+from fastapi.responses import JSONResponse, Response, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from mistralai.client import Mistral  # noqa: E402
 from mistralai.client.models import AudioFormat  # noqa: E402
@@ -60,7 +60,9 @@ from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
 
 from . import catalog  # noqa: E402
-from .ingest import FileSource, IngestManager, ParliamentSource, Source, WebSocketSource  # noqa: E402
+from .auto_briefing import AutoBriefer  # noqa: E402
+from .briefing_export import BriefingStore, clip_url, docx_name, to_docx, uk_hhmm  # noqa: E402
+from .ingest import FileSource, IngestManager, ParliamentSource, Source, WebSocketSource, event_info  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, key, utc  # noqa: E402
 from .members import Members, Roster  # noqa: E402
 from .reader import Reader  # noqa: E402
@@ -859,27 +861,40 @@ async def prepare(session: str = DEFAULT):
     return {"session": session, "voices": sorted(rt.voices), "feed": len(rt.feed.entries) if rt.feed else 0}
 
 
-@api.post("/live/briefing")
-async def briefing(session: str = DEFAULT):
-    """End-of-sitting briefing from everything analysed so far (about 10-20 s)."""
-    if not known(session):
-        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+# -- the briefing (H1: stored, shareable, exported; F7: written by itself when the sitting ends) ----
+briefings = BriefingStore()
+
+
+class BriefingError(Exception):
+    def __init__(self, message: str, status: int):
+        super().__init__(message)
+        self.status = status
+
+
+def last_speech_end(session: str) -> float | None:
+    """End (s) of the last speech analysed in a sitting, None if nothing yet."""
+    turns = fold([e for e in hub.events if e.get("session") == session])["turns"].values()
+    return max((t["t_end"] for t in turns), default=None)
+
+
+async def compose_briefing(session: str, auto: bool = False) -> dict:
+    """Write the end-of-sitting briefing from everything analysed so far (about 10-20 s), keep it on
+    disk (its share URL) and publish it as a `briefing` event."""
     rt = await runtime(session)
+    cfg = rt.cfg
     st = fold([e for e in hub.events if e.get("session") == session])
     turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
-    if len([t for t in turns if t["side"] != "chair"]) < 2:
-        return JSONResponse({"error": "Not enough has been said yet. Play more of the sitting first."}, status_code=400)
+    speaking = [t for t in turns if t["side"] != "chair"]
+    if len(speaking) < 2:
+        raise BriefingError("Not enough has been said yet. Play more of the sitting first.", 400)
     from .reader import write_briefing
-    start = utc(rt.cfg.clip_start_utc)
-    hhmm = lambda t: (start + timedelta(seconds=t)).strftime("%H:%M")
+    hhmm = lambda t: uk_hhmm(cfg.clip_start_utc, t)
     lines = []
-    for t in turns:
-        if t["side"] == "chair":
-            continue
+    for t in speaking:
         ins = st["insights"].get(t["id"], {})
         pts = st["points"].get(t["id"], {})
         claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
-        lines.append(f"[{hhmm(t['t_start'])}] {t['speaker']}{' (' + t['role'] + ')' if t.get('role') else ''}, {t.get('party') or ''}")
+        lines.append(f"[{hhmm(t['t_start'])} #{t['id']}] {t['speaker']}{' (' + t['role'] + ')' if t.get('role') else ''}, {t.get('party') or ''}")
         if ins.get("headline"):
             lines.append(f"  headline: {ins['headline']}")
         if ins.get("answer") in ("partial", "not_addressed"):
@@ -899,11 +914,58 @@ async def briefing(session: str = DEFAULT):
         out = await write_briefing(rt.reader, "\n".join(lines))
     except Exception as error:
         log.warning("briefing failed: %s", error)
-        return JSONResponse({"error": "The briefing could not be written. Try again."}, status_code=502)
+        raise BriefingError("The briefing could not be written. Try again.", 502) from error
+    data = out.model_dump()
+    by_id, clips = {t["id"]: t for t in turns}, []
+    for c in data.pop("clips", []):       # the model picks speeches; their times and links are ours
+        t = by_id.get(c["turn_id"].lstrip("#"))
+        if t and t["id"] not in {x["turn_id"] for x in clips}:
+            clips.append({**c, "turn_id": t["id"], "time": hhmm(t["t_start"]), "t_start": t["t_start"], "t_end": t["t_end"],
+                          "url": clip_url(cfg.parliamentlive_event, cfg.clip_start_utc, t["t_start"], t["t_end"])})
     event = {"type": "briefing", "id": "briefing", "session": session, "turns": len(turns),
-             "until": round(turns[-1]["t_end"], 1), "seconds": round(time.perf_counter() - started, 1), **out.model_dump()}
+             "until": round(turns[-1]["t_end"], 1), "from": round(speaking[0]["t_start"], 1),
+             "from_hhmm": hhmm(speaking[0]["t_start"]), "until_hhmm": hhmm(turns[-1]["t_end"]),
+             "seconds": round(time.perf_counter() - started, 1), "auto": auto,
+             "title": cfg.title, "house": cfg.house, "date": cfg.date, "event": cfg.parliamentlive_event,
+             "clip_start_utc": cfg.clip_start_utc, **data, "clips": clips[:6]}
+    event = briefings.save(event)
     rt.publish(event)
     return event
+
+
+@api.post("/live/briefing")
+async def briefing(session: str = DEFAULT):
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    try:
+        return await compose_briefing(session)
+    except BriefingError as error:
+        return JSONResponse({"error": str(error)}, status_code=error.status)
+
+
+@api.get("/live/briefing/{name}")
+async def briefing_read(name: str, v: str | None = None):
+    """The latest briefing of a sitting (`?v=` a given version): `<session>` as JSON, `<session>.docx` as Word."""
+    docx = name.endswith(".docx")
+    session = name[:-5] if docx else name
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    b = briefings.get(session, v)
+    if b is None and v is None:      # written before briefings were kept on disk
+        b = fold([e for e in hub.events if e.get("session") == session])["briefing"]
+    if not b:
+        return JSONResponse({"error": "No briefing has been written for this sitting yet."}, status_code=404)
+    cfg = all_sessions()[session]
+    b = {"title": cfg.title, "house": cfg.house, "date": cfg.date, "event": cfg.parliamentlive_event,
+         "clip_start_utc": cfg.clip_start_utc, **b}
+    if docx:
+        return Response(to_docx(b), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": f'attachment; filename="{docx_name(b)}"'})
+    return {**b, "versions": briefings.versions(session)}
+
+
+autobrief = AutoBriefer(write=lambda session: compose_briefing(session, auto=True), coverage_end=last_speech_end,
+                        latest_auto=briefings.latest_auto, event_info=lambda event: event_info(http_client, event))
 
 
 @api.post("/live/mic")
@@ -1014,6 +1076,18 @@ async def catalog_recent():
         return JSONResponse({"error": f"parliamentlive.tv did not answer ({type(error).__name__})"}, status_code=502)
 
 
+week_cache = catalog.WeekCache()
+
+
+@api.get("/live/catalog/week")
+async def catalog_week(back: int = 3, ahead: int = 4, fresh: bool = False):
+    """This week on parliamentlive.tv, by day, each event with its status (cached for two minutes)."""
+    try:
+        return await week_cache.get(http_client, min(max(back, 0), 7), min(max(ahead, 0), 7), fresh)
+    except (httpx.HTTPError, ValueError) as error:
+        return JSONResponse({"error": f"parliamentlive.tv did not answer ({type(error).__name__})"}, status_code=502)
+
+
 @api.get("/live/catalog/search")
 async def catalog_search(day: str, house: str = ""):
     try:
@@ -1088,7 +1162,10 @@ async def ingest_start(request: Request):
         return await rt.stream(source, position, job, record=record)
 
     await ingest.stop(session)
-    return ingest.start(session, make_source, run, offset, until)
+    job = ingest.start(session, make_source, run, offset, until)
+    autobrief.watch(session, ingest.jobs[session], cfg.parliamentlive_event, cfg.clip_start_utc,   # F7
+                    live=cfg.live and kind == "parliamentlive")
+    return job
 
 
 @api.post("/live/ingest/stop")
@@ -1127,7 +1204,9 @@ async def follow(request: Request):
         from datetime import datetime, timezone
         offset = max(0.0, (datetime.now(timezone.utc) - utc(cfg.clip_start_utc)).total_seconds() - 30)
     await ingest.stop(cfg.id)
-    return {"session": cfg.public(), "ingest": ingest.start(cfg.id, make_source, run, offset)}
+    job = ingest.start(cfg.id, make_source, run, offset)
+    autobrief.watch(cfg.id, ingest.jobs[cfg.id], cfg.parliamentlive_event, cfg.clip_start_utc, live=cfg.live)   # F7
+    return {"session": cfg.public(), "ingest": job}
 
 
 # -- audio in ------------------------------------------------------------------------------

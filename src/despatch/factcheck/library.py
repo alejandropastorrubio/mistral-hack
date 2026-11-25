@@ -73,6 +73,11 @@ async def document(client: httpx.AsyncClient, fetch, entry: dict) -> dict | None
     return _documents.get(url)
 
 
+def full_text(url: str) -> str | None:
+    """The whole downloaded text of a library document, for checking that a quote is really in it."""
+    return (_documents.get(url) or {}).get("text")
+
+
 def _score(text: str, claim: dict) -> int:
     question = " ".join(str(claim.get(key) or "") for key in ("argument", "quote"))
     terms = {word.lower() for word in re.findall(r"[A-Za-z]{4,}|\d[\d,\.]*", question) if word.lower() not in STOPWORDS}

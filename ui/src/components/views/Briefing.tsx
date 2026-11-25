@@ -1,30 +1,16 @@
-// The end-of-sitting briefing: one page for a team that could not watch, written on request.
+// The end-of-sitting briefing: one page for a team that could not watch, written on request or by
+// itself when the sitting ends. Every briefing is kept on the server, so it can be shared as a link
+// (?brief=<session>), printed as a PDF from that page, or downloaded as Word.
 import { useState } from "react";
-import type { Briefing as BriefingData, Verdict } from "../../types";
-import { writeBriefing } from "../../lib/api";
+import type { Verdict } from "../../types";
+import { briefingDocxUrl, briefingShareUrl, writeBriefing } from "../../lib/api";
+import { briefingText, kicker } from "../../lib/briefing";
 import { verdictOf } from "../../lib/derive";
 import { config, hhmm, LABEL } from "../../lib/format";
 import { useLive } from "../../lib/store";
 import { useUi } from "../../lib/ui";
+import BriefingDocument from "../BriefingDocument";
 
-function briefingText(b: BriefingData): string {
-  const cfg = config();
-  const L = [`# ${cfg?.title}, ${cfg?.date}`, "", b.headline, "", b.summary, "", "## Key moments"];
-  b.key_moments.forEach((m) => L.push(`- ${m.time} ${m.speaker}: ${m.what}`));
-  L.push("", "## Each side's case");
-  b.sides.forEach((x) => L.push(`- ${x.side}: ${x.case} Strongest: ${x.strongest} Weakest: ${x.weakest}`));
-  if (b.unanswered.length) { L.push("", "## Questions not answered"); b.unanswered.forEach((u) => L.push(`- ${u.asked_by} to ${u.asked_to}: ${u.question}`)); }
-  if (b.flagged.length) { L.push("", "## Claims that did not stand up"); b.flagged.forEach((f) => L.push(`- ${f.speaker} (${f.verdict}): ${f.claim} ${f.why}`)); }
-  if (b.commitments.length) { L.push("", "## Commitments"); b.commitments.forEach((c) => L.push(`- ${c.speaker}: ${c.commitment}`)); }
-  if (b.quotes.length) { L.push("", "## Lines to quote"); b.quotes.forEach((q) => L.push(`- ${q.speaker}: "${q.quote}"`)); }
-  if (b.watch_next.length) { L.push("", "## Follow up"); b.watch_next.forEach((w) => L.push(`- ${w}`)); }
-  return L.join("\n");
-}
-
-const flagOf = (verdict: string): { cls: Verdict; label: string } =>
-  /false|contradict/i.test(verdict) ? { cls: "contradicted", label: "False" }
-    : /mislead/i.test(verdict) ? { cls: "misleading", label: "Misleading" } : { cls: "context", label: "Needs context" };
-const colour = (i: number) => (i === 0 ? "var(--for)" : i === 1 ? "var(--against)" : "var(--muted)");
 const TALLIED = ["supported", "contradicted", "misleading", "context"] as const;
 
 export default function Briefing() {
@@ -52,7 +38,7 @@ export default function Briefing() {
       <div className="briefing" id="briefing">
         <div className="b-empty">
           <h2>The briefing</h2>
-          <p>One page for the team: what happened, each side's case, the facts that did not hold up and the lines worth quoting.</p>
+          <p>One page for the team: what happened, what it means, what to do first, the claims that did not hold up, the questions dodged, the commitments and clips ready to share. It is written by itself when the sitting ends.</p>
           <button type="button" className="primary" id="brief-btn" disabled={busy} onClick={write}>Write the briefing</button>
           <p className="hint" id="brief-status">{status}</p>
         </div>
@@ -72,68 +58,42 @@ export default function Briefing() {
   const labels = (cfg?.stance_labels || []) as string[];
   const sideName = (k: "gov" | "opp") => (cfg?.mic ? (k === "gov" ? labels[0] : labels[1]) : (k === "gov" ? "Government" : "Opposition"));
   const sides = (["gov", "opp"] as const).filter((k) => tally[k]);
-  const from = Math.min(...[...s.turns.values()].map((e) => e.turn?.t_start ?? Infinity), b.until);
+  const from = b.from ?? Math.min(...[...s.turns.values()].map((e) => e.turn?.t_start ?? Infinity), b.until);
+  const head = kicker(b, cfg ?? undefined, `${hhmm(from)}–${hhmm(b.until)}`);
+  const share = briefingShareUrl(b.session || session, b.version);
 
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(briefingText(b)); setStatus("Copied."); }
+  const copy = async (text: string, done: string) => {
+    try { await navigator.clipboard.writeText(text); setStatus(done); }
     catch { setStatus("Copy is blocked here; select the text instead."); }
   };
+  // the share page, printed: the browser's "Save as PDF" turns it into the document
+  const pdf = () => { window.open(briefingShareUrl(b.session || session, b.version, true), "_blank", "noopener"); };
+
+  const tallies = sides.length > 0 && (
+    <div className="b-tallies">
+      {sides.map((k) => (
+        <div className="b-tally" key={k}>
+          <span>{sideName(k)}</span>
+          {TALLIED.filter((v) => tally[k]![v]).map((v) => <b key={v} className={`v-${v}`}>{tally[k]![v]} {LABEL[v].toLowerCase()}</b>)}
+        </div>
+      ))}
+    </div>
+  );
+  const written = b.auto ? `Written automatically when the sitting ended, in ${b.seconds} s from ${b.turns} speeches.`
+    : `Written live in ${b.seconds} s from ${b.turns} speeches.`;
 
   return (
     <div className="briefing" id="briefing">
-      <article className="b-page">
-        <p className="b-kicker">{cfg?.title}, {hhmm(from)}–{hhmm(b.until)}</p>
-        <h2>{b.headline}</h2>
-        <p className="b-sum">{b.summary}</p>
-        {sides.length > 0 && (
-          <div className="b-tallies">
-            {sides.map((k) => (
-              <div className="b-tally" key={k}>
-                <span>{sideName(k)}</span>
-                {TALLIED.filter((v) => tally[k]![v]).map((v) => <b key={v} className={`v-${v}`}>{tally[k]![v]} {LABEL[v].toLowerCase()}</b>)}
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="b-sides">
-          {b.sides.slice(0, 2).map((x, i) => (
-            <section key={i} style={{ "--c": colour(i) } as React.CSSProperties}>
-              <h3>{x.side}</h3><p>{x.case}</p>
-              <p className="b-sw"><span>Best moment</span>{x.strongest}</p>
-              <p className="b-sw"><span>Weak spot</span>{x.weakest}</p>
-            </section>
-          ))}
-        </div>
-        {b.flagged.length > 0 && <>
-          <h3 className="b-h">Facts that did not hold up</h3>
-          <ul className="b-facts">
-            {b.flagged.map((f, i) => {
-              const v = flagOf(f.verdict);
-              return <li key={i}><span className={`verdict v-${v.cls}`}>{v.label}</span><div><b>{f.speaker}</b> “{f.claim}”<span>{f.why}</span></div></li>;
-            })}
-          </ul>
-        </>}
-        {b.quotes.length > 0 && <>
-          <h3 className="b-h">Lines of the day</h3>
-          <div className="b-quotes">
-            {b.quotes.slice(0, 3).map((q, i) => <blockquote key={i}>“{q.quote}”<cite>{q.speaker}</cite></blockquote>)}
-          </div>
-        </>}
-        <details className="b-more">
-          <summary>More detail: key moments, questions dodged, commitments, follow-ups</summary>
-          <ol className="b-moments">
-            {b.key_moments.map((m, i) => <li key={i}><span className="b-time">{m.time}</span><b>{m.speaker}</b> {m.what}</li>)}
-          </ol>
-          {b.unanswered.length > 0 && <><p className="b-h2">Questions not answered</p><ul>{b.unanswered.map((u, i) => <li key={i}>{u.asked_by} to {u.asked_to}: {u.question}</li>)}</ul></>}
-          {b.commitments.length > 0 && <><p className="b-h2">Commitments</p><ul>{b.commitments.map((c, i) => <li key={i}>{c.speaker}: {c.commitment}</li>)}</ul></>}
-          {b.watch_next.length > 0 && <><p className="b-h2">Follow up</p><ul>{b.watch_next.map((w, i) => <li key={i}>{w}</li>)}</ul></>}
-        </details>
+      <BriefingDocument b={b} kicker={head} extra={tallies} footer={
         <div className="b-actions">
-          <button type="button" id="brief-copy" onClick={copy}>Copy as text</button>
-          <button type="button" id="brief-again" onClick={write}>Write it again</button>
-          <span className="hint" id="brief-status">{status ?? `Written live in ${b.seconds} s from ${b.turns} speeches.`}</span>
+          <button type="button" id="brief-share" onClick={() => copy(share, "Link copied. Anyone who can reach this server can open it.")} title={share}>Copy share link</button>
+          <button type="button" id="brief-pdf" onClick={pdf}>Download PDF</button>
+          <a className="b-button" id="brief-docx" href={briefingDocxUrl(b.session || session, b.version)} download>Download Word</a>
+          <button type="button" id="brief-copy" onClick={() => copy(briefingText(b, head, share), "Copied.")}>Copy as text</button>
+          <button type="button" id="brief-again" disabled={busy} onClick={write}>Write it again</button>
+          <span className="hint" id="brief-status">{status ?? written}</span>
         </div>
-      </article>
+      } />
     </div>
   );
 }

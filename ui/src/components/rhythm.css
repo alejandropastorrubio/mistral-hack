@@ -1,0 +1,34 @@
+/* The rhythm strip under the video (RhythmStrip.tsx): speakers, topics and marks across the sitting. */
+.rhythm { flex: none; display: flex; flex-direction: column; gap: 3px; }
+.rh-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.rh-title { font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rh-zoom { border: 1px solid var(--line); background: var(--sunk); border-radius: 999px; padding: 1px 9px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.rh-zoom:hover { border-color: var(--line-2); background: #fff; }
+.rh-zoom[aria-pressed="true"] { background: var(--ink-2); border-color: var(--ink-2); color: #fff; }
+
+.rh-grid { display: grid; grid-template-columns: 58px minmax(0, 1fr); grid-template-rows: 14px 14px 20px; column-gap: 6px; }
+.rh-label { grid-column: 1; font-size: 11.5px; line-height: 14px; color: var(--muted); align-self: center; }
+.rh-label:nth-child(3) { line-height: 20px; }
+.rh-lanes { grid-column: 2; grid-row: 1 / 4; position: relative; display: grid; grid-template-rows: 14px 14px 20px; cursor: pointer; touch-action: none; }
+.rh-lane { position: relative; }
+.rh-who, .rh-topic { background: linear-gradient(var(--line), var(--line)) 0 3px / 100% 8px no-repeat; }
+.rh-lane > i { position: absolute; top: 3px; height: 8px; min-width: 1px; }
+.rh-who > i { border-radius: 1px; }
+.rh-topic > i { opacity: .85; }
+
+.rh-marks { border-bottom: 1px solid var(--line); }
+.rh-mark { position: absolute; top: 1px; width: 16px; height: 17px; margin-left: -8px; padding: 0; border: 0; border-radius: 3px; background: none;
+  display: grid; place-items: center; font-size: 12.5px; font-weight: 700; line-height: 1; color: var(--ink-2); cursor: pointer; }
+.rh-mark:hover { background: var(--sunk); z-index: 2; }
+.rh-mark:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; background: #fff; z-index: 3; }
+.rh-mark.k-false { color: var(--false); }
+.rh-mark.k-misleading { color: var(--mislead); }
+.rh-mark.k-dodge { color: var(--against); }
+.rh-mark.k-commitment { color: var(--green); }
+.rh-mark.k-interjection { color: var(--muted); font-weight: 400; }
+
+.rh-head-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: .55; pointer-events: none; z-index: 1; }
+.rh-tip { position: absolute; bottom: calc(100% + 4px); background: var(--ink); color: #fff; font-size: 13px; padding: 3px 8px; border-radius: 4px;
+  white-space: nowrap; max-width: 330px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 5; }
+
+@media (prefers-reduced-motion: no-preference) { .rh-lane > i { transition: width .3s; } }

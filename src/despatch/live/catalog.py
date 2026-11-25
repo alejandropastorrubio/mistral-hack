@@ -2,6 +2,8 @@
 
 - `recent()`: the latest events listed on parliamentlive.tv (Commons and Lords).
 - `search(day)`: events on a given day (chamber business by default).
+- `week()`: events from a few days back to a few days ahead, grouped by day, each with its status
+  (Replay, Live now, Starts 11:30). `WeekCache` keeps it for two minutes.
 - `agenda(event)`: the order of business of an event, from its official speaker log, with how many
   people spoke in each item.
 - `Importer`: downloads a window of an event (yt-dlp, a few seconds per minute of video) and registers
@@ -66,6 +68,137 @@ async def search(client: httpx.AsyncClient, day: str, house: str = "", business:
             out.append({"id": eid, "title": html.unescape(thumb.group(2)), "house": house or "",
                         "when": start[11:16] + " UTC", "start": start})
     return out
+
+
+# -- the week on parliamentlive.tv (I2) --------------------------------------------------------
+try:
+    from zoneinfo import ZoneInfo
+    UK = ZoneInfo("Europe/London")
+except Exception:  # noqa: BLE001
+    UK = timezone.utc
+WHEN = re.compile(r"Start Time:\s*\w+day (\d{1,2} \w+ \d{4}) (\d{1,2})\.(\d{2})\s*([ap]m)", re.I)
+UNTIL = re.compile(r"End Time:\s*(\d{1,2})\.(\d{2})\s*([ap]m)", re.I)
+
+
+def _clock(h: str, m: str, ampm: str) -> tuple[int, int]:
+    hour = int(h) % 12 + (12 if ampm.lower() == "pm" else 0)
+    return hour, int(m)
+
+
+def parse_search_page(text: str) -> list[dict]:
+    """Events on one page of parliamentlive.tv/Search: id, channel (House of Commons, Westminster
+    Hall, Lords Grand Committee…), UK start and end time, whether it has started, first item."""
+    out = []
+    for block in text.split('class="col-md-12 search-item"')[1:]:
+        block = block.split("<hr />")[0]
+        m = EVENT.search(block)
+        clean = _clean(block)
+        when = WHEN.search(clean)
+        if not m or not when:
+            continue
+        day = datetime.strptime(when.group(1), "%d %B %Y").date()
+        hour, minute = _clock(*when.group(2, 3, 4))
+        start = datetime(day.year, day.month, day.day, hour, minute, tzinfo=UK)
+        until = UNTIL.search(clean)
+        end = None
+        if until:
+            h, mi = _clock(*until.group(1, 2, 3))
+            end = datetime(day.year, day.month, day.day, h, mi, tzinfo=UK)
+        channel = re.search(r"<p><strong>(.*?)</strong></p>", block, re.S)
+        channel = _clean(channel.group(1)) if channel else ""
+        first = re.search(r"\d{2}:\d{2}:\d{2} (.+?)(?: Play item|$)", clean)
+        out.append({"id": m.group(1), "channel": channel, "title": (first.group(1).strip() if first else "") or channel,
+                    "house": "Lords" if "lords" in channel.lower() else "Commons",
+                    "day": day.isoformat(), "start": start.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "start_local": f"{hour:02d}:{minute:02d}",
+                    "end_local": end.strftime("%H:%M") if end else None,
+                    "started": "Play event from start" in clean,
+                    "business": first.group(1).strip() if first else None})
+    return out
+
+
+def status_of(ev: dict, now: datetime, live_ids: set[str]) -> dict:
+    """Replay / Live now / Starts 11:30, with the label the drawer shows."""
+    if ev["id"] in live_ids:
+        return {"status": "live", "label": "Live now"}
+    if ev.get("started"):
+        return {"status": "replay", "label": "Replay"}
+    start = datetime.fromisoformat(ev["start"].replace("Z", "+00:00"))
+    if start <= now:
+        return {"status": "due", "label": f"Due at {ev['start_local']}"}   # scheduled, not on air yet
+    return {"status": "upcoming", "label": f"Starts {ev['start_local']}"}
+
+
+def group_by_day(events: list[dict], today: date) -> list[dict]:
+    """[{day, label: 'Today' | 'Yesterday' | 'Tomorrow' | 'Monday 23 November', events}], oldest first,
+    each day's events by start time."""
+    days: dict[str, list[dict]] = {}
+    for ev in events:
+        days.setdefault(ev["day"], []).append(ev)
+    names = {today: "Today", today - timedelta(days=1): "Yesterday", today + timedelta(days=1): "Tomorrow"}
+    out = []
+    for day in sorted(days):
+        d = date.fromisoformat(day)
+        out.append({"day": day, "label": names.get(d, f"{d:%A} {d.day} {d:%B}"), "today": d == today,
+                    "events": sorted(days[day], key=lambda e: (e["start"], e["channel"]))})
+    return out
+
+
+async def week(client: httpx.AsyncClient, back: int = 3, ahead: int = 4, business: str = "Chamber",
+               now: datetime | None = None, event_info=None) -> dict:
+    """parliamentlive.tv events from `back` days ago to `ahead` days on, grouped by day with a status.
+    An event is live when it has started and its metadata has no actual end yet (one lookup per
+    event that started in the last 18 hours)."""
+    now = now or datetime.now(timezone.utc)
+    today = now.astimezone(UK).date()
+    first, last = today - timedelta(days=back), today + timedelta(days=ahead)
+    events, seen = [], set()
+    for page in range(1, 9):       # 10 events a page
+        res = await client.get(f"{BASE}/Search", timeout=30, params={
+            "Start": first.strftime("%d/%m/%Y"), "End": last.strftime("%d/%m/%Y"), "House": "",
+            "Business": business, "page": page})
+        res.raise_for_status()
+        found = [e for e in parse_search_page(res.text) if e["id"] not in seen]
+        if not found:
+            break
+        seen.update(e["id"] for e in found)
+        events += found
+    if event_info is None:
+        from .ingest import event_info
+    recent = [e for e in events if e["started"]
+              and (now - datetime.fromisoformat(e["start"].replace("Z", "+00:00"))).total_seconds() < 18 * 3600]
+
+    async def on_air(e):
+        try:
+            info = await event_info(client, e["id"])
+            return e["id"] if info.get("video_start") and not info.get("actual_end") else None
+        except (httpx.HTTPError, ValueError, KeyError):
+            return None
+    live_ids = {x for x in await asyncio.gather(*map(on_air, recent)) if x}
+    for e in events:
+        e.update(status_of(e, now, live_ids))
+        e["upcoming"] = e["status"] in ("upcoming", "due")
+        e["when"] = f"{e['start_local']}" + (f"–{e['end_local']}" if e.get("end_local") else "")
+    return {"from": first.isoformat(), "to": last.isoformat(), "today": today.isoformat(),
+            "checked_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "days": group_by_day(events, today)}
+
+
+class WeekCache:
+    """`week()` for a few minutes: the drawer opens often, parliamentlive.tv changes slowly."""
+
+    def __init__(self, ttl: float = 120.0):
+        self.ttl = ttl
+        self.value: tuple[float, tuple, dict] | None = None
+        self.lock = asyncio.Lock()
+
+    async def get(self, client: httpx.AsyncClient, back: int, ahead: int, fresh: bool = False) -> dict:
+        import time
+        async with self.lock:
+            if not fresh and self.value and self.value[1] == (back, ahead) and time.monotonic() - self.value[0] < self.ttl:
+                return self.value[2]
+            data = await week(client, back, ahead)
+            self.value = (time.monotonic(), (back, ahead), data)
+            return data
 
 
 async def video_start(event_id: str) -> datetime:

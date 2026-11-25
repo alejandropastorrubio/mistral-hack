@@ -1,4 +1,4 @@
-// The left column: the recording (or our own debate's camera), the player, the live words, who is
+// The left column: the recording (or our own debate's camera), the player and the rhythm strip, the live words, who is
 // speaking and the scorecard (or, when the sitting debates a motion, where each speaker stands).
 import { useEffect, useRef } from "react";
 import * as api from "../lib/api";
@@ -7,6 +7,7 @@ import { player, urlParams, usePlayer } from "../lib/player";
 import { store, useLive } from "../lib/store";
 import { useUi } from "../lib/ui";
 import PlayerBar from "./PlayerBar";
+import RhythmStrip from "./RhythmStrip";
 import Holder from "./Holder";
 import Question from "./Question";
 import MicPanel from "./Mic";
@@ -84,6 +85,7 @@ export default function Chamber({ ready }: { ready: boolean }) {
       <Screen ready={ready} />
       {ready && cfg?.mic && <MicPanel />}
       {!cfg?.mic && <PlayerBar />}
+      {!cfg?.mic && <RhythmStrip />}
       <Strip />
       <Holder />
       <Question />

@@ -1,0 +1,390 @@
+{
+  "n_claims": 21,
+  "n_scored": 21,
+  "errors": [],
+  "accuracy_final": 0.571,
+  "accuracy_checker_a_alone": 0.45,
+  "accuracy_checker_b_alone": 0.571,
+  "panel_modes": {
+    "judge": 11,
+    "agree": 9,
+    "single": 1
+  },
+  "disagreements": 11,
+  "by_confidence": [
+    {
+      "bucket": "low (<0.5)",
+      "n": 7,
+      "accuracy": 0.286,
+      "mean_confidence": 0.4
+    },
+    {
+      "bucket": "medium (0.5-0.75)",
+      "n": 6,
+      "accuracy": 0.833,
+      "mean_confidence": 0.533
+    },
+    {
+      "bucket": "high (>=0.75)",
+      "n": 8,
+      "accuracy": 0.625,
+      "mean_confidence": 0.85
+    }
+  ],
+  "median_seconds": 55.1,
+  "sources_quote_found": 28,
+  "sources_quote_not_found": 5,
+  "usage_by_model": {
+    "mistral-medium-latest": {
+      "calls": 21,
+      "prompt": 90161,
+      "completion": 4855
+    },
+    "mistral-large-4": {
+      "calls": 30,
+      "prompt": 137177,
+      "completion": 100990
+    }
+  },
+  "label_note": "Labels are unreviewed mistral-large-4 research over fuller passages (demo_2019/checks.jsonl).",
+  "rows": [
+    {
+      "claim_id": "c_2019_001",
+      "label": "context",
+      "status": "context",
+      "confidence": 0.3,
+      "mode": "judge",
+      "a": "context",
+      "b": "unverified",
+      "disagreement": {
+        "a": "context",
+        "b": "unverified",
+        "judge_reason": "The sources show the backstop has no end date but is intended to be temporary, so 'could be permanent' is a risk characterisation, not a verified fact."
+      },
+      "sources": 2,
+      "quotes_found": 0,
+      "quotes_not_found": 2,
+      "seconds": 83.2
+    },
+    {
+      "claim_id": "c_2019_002",
+      "label": "context",
+      "status": "unverified",
+      "confidence": 0.8,
+      "mode": "agree",
+      "a": "unverified",
+      "b": "unverified",
+      "disagreement": null,
+      "sources": 1,
+      "quotes_found": 1,
+      "quotes_not_found": 0,
+      "seconds": 29.7
+    },
+    {
+      "claim_id": "c_2019_004",
+      "label": "context",
+      "status": "unverified",
+      "confidence": 0.4,
+      "mode": "judge",
+      "a": "unverified",
+      "b": "context",
+      "disagreement": {
+        "a": "unverified",
+        "b": "context",
+        "judge_reason": "The judge was unavailable, so Marx shows the more cautious of the two verdicts."
+      },
+      "sources": 1,
+      "quotes_found": 1,
+      "quotes_not_found": 0,
+      "seconds": 137.7
+    },
+    {
+      "claim_id": "c_2019_006",
+      "label": "supported",
+      "status": "supported",
+      "confidence": 0.5,
+      "mode": "judge",
+      "a": "supported",
+      "b": "unverified",
+      "disagreement": {
+        "a": "supported",
+        "b": "unverified",
+        "judge_reason": "The source directly confirms a statement was delivered on 14 January 2019, contradicting the unverified verdict."
+      },
+      "sources": 1,
+      "quotes_found": 1,
+      "quotes_not_found": 0,
+      "seconds": 55.1
+    },
+    {
+      "claim_id": "c_2019_007",
+      "label": "context",
+      "status": "contradicted",
+      "confidence": 0.5,
+      "mode": "judge",
+      "a": "contradicted",
+      "b": "context",
+      "disagreement": {
+        "a": "contradicted",
+        "b": "context",
+        "judge_reason": "The explainer confirms the backstop is legally binding in the treaty with the EU, so the claim it is not a commitment to the EU is false."
+      },
+      "sources": 1,
+      "quotes_found": 1,
+      "quotes_not_found": 0,
+      "seconds": 85.1
+    },
+    {
+      "claim_id": "c_2019_008",
+      "label": "supported",
+      "status": "context",
+      "confidence": 0.45,
+      "mode": "judge",
+      "a": "context",
+      "b": "supported",
+      "disagreement": {
+        "a": "context",
+        "b": "supported",
+        "judge_reason": "The claim is a future promise, not a verifiable fact; sources only prove the commitment was stated, not that it will be kept."
+      },
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 51.9
+    },
+    {
+      "claim_id": "c_2019_009",
+      "label": "supported",
+      "status": "context",
+      "confidence": 0.45,
+      "mode": "judge",
+      "a": "context",
+      "b": "supported",
+      "disagreement": {
+        "a": "context",
+        "b": "supported",
+        "judge_reason": "The sources list the Agreement's principles but do not state that its success is built on people's feelings, making this a characterisation rather than a fact."
+      },
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 93.7
+    },
+    {
+      "claim_id": "c_2019_010",
+      "label": "unverified",
+      "status": "context",
+      "confidence": 0.85,
+      "mode": "agree",
+      "a": "context",
+      "b": "context",
+      "disagreement": null,
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 70.5
+    },
+    {
+      "claim_id": "c_2019_011",
+      "label": "context",
+      "status": "context",
+      "confidence": 0.7,
+      "mode": "agree",
+      "a": "context",
+      "b": "context",
+      "disagreement": null,
+      "sources": 2,
+      "quotes_found": 1,
+      "quotes_not_found": 1,
+      "seconds": 39.4
+    },
+    {
+      "claim_id": "c_2019_012",
+      "label": "unverified",
+      "status": "context",
+      "confidence": 0.85,
+      "mode": "agree",
+      "a": "context",
+      "b": "context",
+      "disagreement": null,
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 21.0
+    },
+    {
+      "claim_id": "c_2019_014",
+      "label": "supported",
+      "status": "supported",
+      "confidence": 0.9,
+      "mode": "agree",
+      "a": "supported",
+      "b": "supported",
+      "disagreement": null,
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 52.7
+    },
+    {
+      "claim_id": "c_2019_017",
+      "label": "unverified",
+      "status": "unverified",
+      "confidence": 0.8,
+      "mode": "agree",
+      "a": "unverified",
+      "b": "unverified",
+      "disagreement": null,
+      "sources": 0,
+      "quotes_found": 0,
+      "quotes_not_found": 0,
+      "seconds": 33.1
+    },
+    {
+      "claim_id": "c_2019_018",
+      "label": "context",
+      "status": "context",
+      "confidence": 0.45,
+      "mode": "judge",
+      "a": "supported",
+      "b": "context",
+      "disagreement": {
+        "a": "supported",
+        "b": "context",
+        "judge_reason": "It is a political necessity claim; sources show the backstop is temporary and May asserted, not proved, that every model needs it."
+      },
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 32.7
+    },
+    {
+      "claim_id": "c_2019_019",
+      "label": "context",
+      "status": "context",
+      "confidence": 0.85,
+      "mode": "agree",
+      "a": "context",
+      "b": "context",
+      "disagreement": null,
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 36.0
+    },
+    {
+      "claim_id": "c_2019_020",
+      "label": "supported",
+      "status": "supported",
+      "confidence": 0.9,
+      "mode": "agree",
+      "a": "supported",
+      "b": "supported",
+      "disagreement": null,
+      "sources": 1,
+      "quotes_found": 1,
+      "quotes_not_found": 0,
+      "seconds": 19.6
+    },
+    {
+      "claim_id": "c_2019_021",
+      "label": "supported",
+      "status": "supported",
+      "confidence": 0.5,
+      "mode": "judge",
+      "a": "unverified",
+      "b": "supported",
+      "disagreement": {
+        "a": "unverified",
+        "b": "supported",
+        "judge_reason": "The draft treaty text and official explainer both explicitly state that the agreement protects citizens' rights and includes family members."
+      },
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 109.6
+    },
+    {
+      "claim_id": "c_2019_022",
+      "label": "context",
+      "status": "context",
+      "confidence": 0.5,
+      "mode": "single",
+      "a": null,
+      "b": "supported",
+      "disagreement": null,
+      "sources": 2,
+      "quotes_found": 1,
+      "quotes_not_found": 1,
+      "seconds": 152.3
+    },
+    {
+      "claim_id": "c_2019_023",
+      "label": "supported",
+      "status": "supported",
+      "confidence": 0.5,
+      "mode": "judge",
+      "a": "supported",
+      "b": "unverified",
+      "disagreement": {
+        "a": "supported",
+        "b": "unverified",
+        "judge_reason": "The agreement's Annex 7 text explicitly names the single wholesale electricity market in Ireland and Northern Ireland, directly confirming the claim."
+      },
+      "sources": 1,
+      "quotes_found": 1,
+      "quotes_not_found": 0,
+      "seconds": 103.2
+    },
+    {
+      "claim_id": "c_2019_024",
+      "label": "misleading",
+      "status": "unverified",
+      "confidence": 0.4,
+      "mode": "judge",
+      "a": "unverified",
+      "b": "supported",
+      "disagreement": {
+        "a": "unverified",
+        "b": "supported",
+        "judge_reason": "The sources confirm security cooperation commitments but contain no mention of the Police Service of Northern Ireland, so that attribution cannot be verified."
+      },
+      "sources": 1,
+      "quotes_found": 1,
+      "quotes_not_found": 0,
+      "seconds": 76.4
+    },
+    {
+      "claim_id": "c_2019_025",
+      "label": "context",
+      "status": "supported",
+      "confidence": 0.35,
+      "mode": "judge",
+      "a": "supported",
+      "b": "unverified",
+      "disagreement": {
+        "a": "supported",
+        "b": "unverified",
+        "judge_reason": "The treaty text itself states the 1998 Agreement should be protected in all its parts and commits to no diminution of its rights, directly supporting the claim."
+      },
+      "sources": 2,
+      "quotes_found": 1,
+      "quotes_not_found": 1,
+      "seconds": 86.5
+    },
+    {
+      "claim_id": "c_2019_026",
+      "label": "context",
+      "status": "context",
+      "confidence": 0.85,
+      "mode": "agree",
+      "a": "context",
+      "b": "context",
+      "disagreement": null,
+      "sources": 2,
+      "quotes_found": 2,
+      "quotes_not_found": 0,
+      "seconds": 36.8
+    }
+  ]
+}

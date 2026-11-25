@@ -1,12 +1,14 @@
-// The sittings drawer: sittings ready to analyse, finding one on parliamentlive.tv (import part of it,
-// or have the server follow it live), setting up our own debate from the microphone, and starting the
-// open sitting from scratch.
+// The sittings drawer: sittings ready to analyse, this week on parliamentlive.tv (each day's events with
+// their status and order of business), finding one on parliamentlive.tv (import part of it, or have the
+// server follow it live), setting up our own debate from the microphone, and starting the open sitting
+// from scratch.
 import { useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
-import type { Agenda, AgendaItem, CatalogEvent } from "../lib/api";
+import type { Agenda, AgendaItem, CatalogEvent, WeekDay, WeekEvent } from "../lib/api";
 import { ukFormat } from "../lib/format";
 import { player } from "../lib/player";
 import { useUi } from "../lib/ui";
+import BriefingNotifier from "./BriefingNotifier";
 import { micGraph } from "./Mic";
 
 // -- a 12 s voice sample, as a base64 16 kHz mono WAV --------------------------------------------
@@ -30,7 +32,9 @@ async function recordSample(seconds: number, onTick: (left: number) => void): Pr
 
 const longDate = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const itemTitle = (i: AgendaItem) => i.label.replace(/^Debate - /, "");
-const houseName = (house?: string) => (house === "Lords" ? "House of Lords" : "House of Commons");
+// recent/search give "Commons" / "Lords"; the week view gives the channel ("Westminster Hall", "Lords Grand Committee")
+const houseName = (house?: string) => (house === "Lords" ? "House of Lords"
+  : house && /^House of |Westminster Hall|Committee/.test(house) ? house : "House of Commons");
 const minsOf = (i: AgendaItem) => Math.max(1, Math.round(((i.end_t ?? i.t + 1200) - i.t) / 60));
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -101,6 +105,66 @@ function AgendaBox({ agenda }: { agenda: AgendaState }) {
         })}
       </ul>
     </>
+  );
+}
+
+// -- this week on parliamentlive.tv: each day's events with their status and order of business ----------
+function Week({ open }: { open: boolean }) {
+  const [days, setDays] = useState<WeekDay[] | null>(null);
+  const [status, setStatus] = useState("");
+  const [agenda, setAgenda] = useState<AgendaState | null>(null);
+  const req = useRef(0);
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    if (!open || loaded.current) return;
+    loaded.current = true;
+    setStatus("Looking up this week on parliamentlive.tv…");
+    api.weekEvents()
+      .then((w) => {
+        const shown = w.days.map((d) => ({ ...d, events: d.events.filter((e) => !/^BSL/.test(e.channel)) })).filter((d) => d.events.length);
+        setDays(shown);
+        setStatus(shown.length ? "" : "Nothing on parliamentlive.tv this week.");
+      })
+      .catch((err) => { loaded.current = false; setStatus(`Could not reach parliamentlive.tv: ${errText(err)}`); });
+  }, [open]);
+
+  const toggle = async (e: WeekEvent) => {
+    if (agenda?.ev.id === e.id) { req.current++; setAgenda(null); return; }
+    const r = ++req.current;
+    const ev: CatalogEvent = { id: e.id, title: e.business || e.channel, house: e.channel, when: e.when };
+    setAgenda({ state: "loading", ev });
+    try {
+      const data = await api.agenda(e.id);
+      if (r === req.current) setAgenda({ state: "ready", ev, data });
+    } catch (err) { if (r === req.current) setAgenda({ state: "error", ev, text: errText(err) }); }
+  };
+
+  return (
+    <section className="week" id="week">
+      <h3>This week on parliamentlive.tv</h3>
+      {status && <p className="hint" id="week-status">{status}</p>}
+      {days?.map((d) => (
+        <div key={d.day} className={`week-day${d.today ? " today" : ""}`}>
+          <h4>{d.label}</h4>
+          <ul className="events">
+            {d.events.map((e) => {
+              const expanded = agenda?.ev.id === e.id;
+              return (
+                <li key={e.id} aria-expanded={expanded}>
+                  <button type="button" data-week-event={e.id} disabled={e.status === "upcoming" || e.status === "due"} onClick={() => toggle(e)}
+                    title={e.started ? "Show its order of business" : "It has not started yet"}>
+                    <b>{e.business || e.channel}</b>
+                    <span><i className={`wk-status ${e.status}`}>{e.label}</i>{e.business ? `${e.channel}, ` : ""}{e.when}</span>
+                  </button>
+                  {expanded && agenda && <div className="agenda"><AgendaBox key={`${e.id}-${req.current}`} agenda={agenda} /></div>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -236,6 +300,7 @@ export default function Drawer({ ready }: { ready: boolean }) {
   return (
     <div className="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden={!drawer}
       onClick={(e) => { if (e.target === e.currentTarget) setDrawer(false); }}>
+      <BriefingNotifier />
       <div className="drawer-panel">
         <header><h2 id="drawer-title">Sittings</h2><button type="button" className="x" id="drawer-close" aria-label="Close" ref={closeBtn} onClick={() => setDrawer(false)}>×</button></header>
         <section>
@@ -251,6 +316,7 @@ export default function Drawer({ ready }: { ready: boolean }) {
             ))}
           </ul>
         </section>
+        <Week open={drawer} />
         <section>
           <h3>Find a sitting on parliamentlive.tv</h3>
           <div className="finder">

@@ -30,6 +30,16 @@ export async function writeBriefing(session: string): Promise<Briefing> {
   return b;
 }
 
+/** The stored briefing of a sitting: the latest, or a given version. */
+export const getBriefing = async (session: string, version?: string) =>
+  json<Briefing>(await fetch(`/live/briefing/${encodeURIComponent(session)}${version ? `?v=${encodeURIComponent(version)}` : ""}`));
+/** The briefing as a Word document. */
+export const briefingDocxUrl = (session: string, version?: string) =>
+  `/live/briefing/${encodeURIComponent(session)}.docx${version ? `?v=${encodeURIComponent(version)}` : ""}`;
+/** The read-only page of a briefing, to share (and print as PDF with `print`). */
+export const briefingShareUrl = (session: string, version?: string, print = false) =>
+  `${location.origin}/?brief=${encodeURIComponent(session)}${version ? `&v=${encodeURIComponent(version)}` : ""}${print ? "&print=1" : ""}`;
+
 // -- finding sittings on parliamentlive.tv -----------------------------------------------------
 export interface CatalogEvent { id: string; title: string; house?: string; when?: string; upcoming?: boolean }
 export interface AgendaItem { label: string; t: number; end_t?: number | null; speakers: string[] }
@@ -42,6 +52,13 @@ export const agenda = async (event: string) => json<Agenda>(await fetch(`/live/c
 export const startImport = async (body: { event: string; title: string; house: string; video_start: string; from_t: number; minutes: number }) =>
   json<ImportJob>(await post("/live/catalog/import", body));
 export const importJob = async (id: string) => json<ImportJob>(await fetch(`/live/catalog/job?id=${encodeURIComponent(id)}`));
+/** An event of the week view (/live/catalog/week). */
+export interface WeekEvent extends CatalogEvent {
+  channel: string; day: string; start: string; start_local: string; end_local?: string | null;
+  started: boolean; business?: string | null; status: "live" | "replay" | "upcoming" | "due"; label: string;
+}
+export interface WeekDay { day: string; label: string; today: boolean; events: WeekEvent[] }
+export const weekEvents = async () => json<{ days: WeekDay[]; today: string; checked_at: string }>(await fetch("/live/catalog/week"));
 export const follow = async (body: { event: string; title: string; house: string; from_t: number }) =>
   json<{ session: SessionConfig }>(await post("/live/follow", body));
 

@@ -15,12 +15,20 @@ import Keyboard from "./components/Keyboard";
 import Drawer from "./components/Drawer";
 import Tour from "./components/Tour";
 import QuoteGuide from "./components/QuoteGuide";
+import SharedBriefing from "./components/SharedBriefing";
 
 const DEFAULT_SESSION = "2026-11-18-pmqs";
 
 interface Boot { sessions: SessionConfig[]; session: string; cfg: SessionConfig | null; ready: boolean; error?: string }
 
 export default function App() {
+  // ?brief=<session>: the shared briefing on its own page, without the live dashboard
+  const brief = urlParams.get("brief");
+  if (brief) return <SharedBriefing session={brief} version={urlParams.get("v") || undefined} print={urlParams.has("print")} />;
+  return <Dashboard />;
+}
+
+function Dashboard() {
   const [boot, setBoot] = useState<Boot>({ sessions: [], session: "", cfg: null, ready: false });
 
   useEffect(() => {

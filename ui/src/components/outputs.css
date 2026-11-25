@@ -1,0 +1,61 @@
+/* Outputs: the briefing document (tab and share page), its print stylesheet (= the PDF), and the
+   "This week" list in the sittings drawer. Builds on the .b-* rules in styles.css. */
+
+/* -- the document ------------------------------------------------------------------------------ */
+.bd .bd-part { margin-top: 4px; }
+.bd .b-h { margin: 26px 0 8px; font-size: 17px; }
+.bd .bd-part:first-of-type .b-h { margin-top: 22px; }
+.bd .b-sum { margin-top: 0; }
+.bd .b-sides { margin-top: 12px; }
+.bd-moments { margin-top: 12px; }
+.bd-lead { margin: 0; font-size: 16.5px; line-height: 1.55; color: var(--ink-2); max-width: 80ch; }
+.bd-none { margin: 0; font-size: 15px; color: var(--muted); }
+.bd-todo { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 600; }
+.bd-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font-size: 15.5px; color: var(--ink-2); }
+.bd-clips { list-style: none; padding-left: 0; }
+.bd-clips a { font-weight: 600; color: var(--green); white-space: nowrap; }
+.b-button { display: inline-block; border: 1px solid var(--line-2); background: var(--sunk); border-radius: 6px; padding: 6px 12px;
+  font-weight: 600; font-size: 14.5px; color: inherit; text-decoration: none; }
+.b-button:hover { border-color: var(--ink-2); }
+.sb-foot { margin: 28px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+
+/* -- the share page (?brief=…) ------------------------------------------------------------------ */
+body.shared-brief { overflow: auto; height: auto; }
+.sb { padding: 0 16px 60px; }
+.sb-bar { position: sticky; top: 0; z-index: 2; max-width: 860px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px;
+  align-items: center; padding: 12px 0; background: var(--bg); }
+.sb-bar button { border: 1px solid var(--line-2); background: var(--surface); border-radius: 6px; padding: 6px 12px; font-weight: 600; font-size: 14.5px; }
+.sb-bar .b-button { background: var(--surface); }
+.sb-brand { font-weight: 700; color: var(--green); margin-right: auto; }
+.sb-newer { max-width: 860px; margin: 0 auto 8px; font-size: 14.5px; color: var(--ink-2); }
+
+/* -- print = Download PDF ----------------------------------------------------------------------- */
+@media print {
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  body.shared-brief { background: #fff; overflow: visible; font-size: 10.5pt; }
+  body.shared-brief .sb { padding: 0; }
+  body.shared-brief .sb-bar, body.shared-brief .sb-newer, body.shared-brief .b-actions { display: none !important; }
+  body.shared-brief .b-page { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+  body.shared-brief .b-page h2 { font-size: 20pt; }
+  body.shared-brief .b-sum, body.shared-brief .bd-lead { font-size: 11pt; max-width: none; }
+  body.shared-brief .b-h { font-size: 12.5pt; margin: 14pt 0 5pt; break-after: avoid; page-break-after: avoid; }
+  body.shared-brief .bd-list, body.shared-brief .b-moments, body.shared-brief .bd-todo, body.shared-brief .b-facts li,
+  body.shared-brief .b-sides p { font-size: 10.5pt; }
+  body.shared-brief li, body.shared-brief blockquote, body.shared-brief .b-sides section { break-inside: avoid; page-break-inside: avoid; }
+  body.shared-brief .b-quotes blockquote { font-size: 11.5pt; }
+  body.shared-brief a { color: inherit; }
+  body.shared-brief .verdict, body.shared-brief .b-sides section { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.shared-brief .sb-foot { font-size: 8.5pt; }
+}
+
+/* -- This week, in the sittings drawer ---------------------------------------------------------- */
+.week-day { margin-top: 12px; }
+.week-day h4 { margin: 0 0 6px; font-size: 14.5px; color: var(--ink-2); }
+.week-day.today h4 { color: var(--green); }
+.week .events li > button span { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.wk-status { flex: none; font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 0 8px; background: var(--sunk);
+  color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.wk-status.live { background: var(--live); color: #fff; box-shadow: none; }
+.wk-status.upcoming, .wk-status.due { background: none; color: var(--muted); }
+.week .events li[aria-expanded="true"] > button { border-color: var(--ink-2); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.week .agenda { margin: 0; border: 1px solid var(--ink-2); border-top: 0; border-radius: 0 0 8px 8px; padding: 10px 12px; }

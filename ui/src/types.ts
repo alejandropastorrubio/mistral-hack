@@ -87,6 +87,12 @@ export interface Check {
   summary?: string;
   conclusion?: string;
   sources?: Source[];
+  /** 0..1: how far to trust the verdict (two checkers agreeing, quotes found in the sources). */
+  confidence?: number;
+  /** Set when the two independent checkers disagreed and a judge decided. */
+  disagreement?: { a: Verdict | string; b: Verdict | string; judge_reason?: string } | null;
+  /** Earlier final verdicts this one replaced, oldest first. `at` is an ISO time. */
+  history?: { status: Verdict | string; conclusion?: string; at: string; reason?: string }[];
 }
 
 export interface Point { point: string; kind?: string }
@@ -233,7 +239,29 @@ export interface Briefing {
   commitments: { speaker: string; commitment: string }[];
   quotes: { speaker: string; quote: string }[];
   watch_next: string[];
+  // H1 fields: briefings written before them do not have them
+  what_it_means?: string;
+  do_first?: string[];
+  clips?: BriefingClip[];
+  /** stored copy (GET /live/briefing/<session>): its version, when and how it was written */
+  version?: string;
+  versions?: string[];
+  written_at?: string;
+  auto?: boolean;
+  /** the sitting, so a shared briefing reads on its own */
+  session?: string;
+  title?: string;
+  house?: string;
+  date?: string;
+  event?: string | null;
+  clip_start_utc?: string;
+  from?: number;
+  from_hhmm?: string;
+  until_hhmm?: string;
 }
+
+/** A speech picked for sharing: its official parliamentlive.tv clip. */
+export interface BriefingClip { turn_id: string; speaker: string; why: string; time?: string; t_start?: number; t_end?: number; url?: string | null }
 
 /** A chapter of the official log (/live/chapters): who held the floor from `t`. */
 export interface LogChapter { t: number; kind: string; name: string; party?: string; role?: string }

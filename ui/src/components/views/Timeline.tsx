@@ -5,13 +5,14 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Claim, Insight, Turn } from "../../types";
 import { checkable, verdictOf } from "../../lib/derive";
 import {
-  clipUrl, cleanTitle, config, hhmm, lane, LABEL, MEANING, partyColour, pointText, profileFrom,
+  clipUrl, cleanTitle, config, hhmm, lane, partyColour, pointText, profileFrom,
   stance, surname, trim, type Profile,
 } from "../../lib/format";
 import { player, usePlayer } from "../../lib/player";
 import { store, useLive, type TurnEntry } from "../../lib/store";
 import { useUi } from "../../lib/ui";
 import { Verdict, When, Who } from "../common";
+import CheckDetail from "../CheckDetail";
 
 const SHOWN_POINTS = 4;
 
@@ -23,34 +24,7 @@ function Working() {
 }
 
 function Proof({ c }: { c: Claim }) {
-  const v = verdictOf(store, c);
-  const k = store.checks.get(c.id);
-  const took = store.took.get(c.id);
-  const n = k?.sources?.length || 0;
-  return (
-    <div className={`proof v-${v && v !== "checking" ? v : "none"}`}>
-      {v && v !== "checking" ? <>
-        <p className="concl">{LABEL[v]}. {k?.conclusion || MEANING[v]}</p>
-        {took != null && <p className="took">Checked live in {took} s, against {n} official source{n === 1 ? "" : "s"}.</p>}
-        {k?.summary && k.summary !== k.conclusion && <p className="summ">{k.summary}</p>}
-        {n > 0 && <>
-          <h4>Source</h4>
-          {k!.sources!.slice(0, 2).map((s) => (
-            <div key={s.url}>
-              <p className="src"><a href={s.url} target="_blank" rel="noopener">{s.label || s.url}</a>{s.publisher ? `, ${s.publisher}` : ""}{s.date ? ` (${s.date})` : ""}</p>
-              {s.quote && <blockquote>“{s.quote}”</blockquote>}
-            </div>
-          ))}
-        </>}
-      </> : v === "checking" ? <>
-        <p className="concl">Checking against official sources…</p>
-        <p className="summ">Official documents and statistics are searched as soon as the point is made. The verdict appears here.</p>
-      </> : <p className="summ">An opinion, question or commitment, not a factual claim, so it is not fact-checked.</p>}
-      {c.quote && <><h4>What they said</h4><blockquote>“{c.quote}”</blockquote></>}
-      {!!c.context?.length && <><h4>Explained</h4><dl>{c.context.map((x) => <div key={x.term}><dt>{x.term}:</dt> <dd>{x.explanation}</dd></div>)}</dl></>}
-      <h4>Topic</h4><p className="src">{c.topic}</p>
-    </div>
-  );
+  return <CheckDetail c={c} />;
 }
 
 function PointItem({ c, open, off, onToggle }: { c: Claim; open: boolean; off: boolean; onToggle: () => void }) {

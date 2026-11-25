@@ -117,9 +117,21 @@ class Quote(BaseModel):
     quote: str = Field(description="Verbatim from the transcript, max 25 words")
 
 
+class ClipPick(BaseModel):
+    turn_id: str = Field(description="The id of the speech, copied from the material ('#id' after the time)")
+    speaker: str
+    why: str = Field(description="What the clip shows, max 14 words")
+
+
 class Briefing(BaseModel):
+    """The shareable briefing (H1). Older briefings, stored before what_it_means, do_first and clips
+    existed, are plain dicts without them: every reader of a briefing treats those three as optional."""
     headline: str = Field(description="The sitting in one line, max 16 words")
     summary: str = Field(description="What happened and why it matters, 3 short sentences, plain English")
+    what_it_means: str = Field(description="What it means for a political team following this issue: the "
+                                           "consequences and what changed, 2 short sentences, neutral")
+    do_first: list[str] = Field(description="2-4 concrete first actions for the team, most urgent first, "
+                                            "each starting with a verb, max 16 words")
     key_moments: list[Moment] = Field(description="The 4-6 moments that mattered, in order")
     sides: list[SideCase] = Field(description="Each side's case (2-3 entries)")
     unanswered: list[Unanswered] = Field(description="Questions that were dodged or only partly answered")
@@ -127,6 +139,7 @@ class Briefing(BaseModel):
     commitments: list[Commitment] = Field(description="Promises or commitments made")
     quotes: list[Quote] = Field(description="2-3 lines a press office would use, verbatim")
     watch_next: list[str] = Field(description="2-4 things the team should follow up, each max 14 words")
+    clips: list[ClipPick] = Field(description="The 3-5 speeches most worth sharing as video clips, in order")
 
 
 def tidy(text: str, sentences: int = 2, chars: int = 260) -> str:
@@ -234,9 +247,10 @@ class Reader:
 async def write_briefing(reader: "Reader", material: str) -> Briefing:
     prompt = "\n\n".join(reader._context() + [
         "Write the end-of-sitting briefing for a political team that could not watch it. Use only the "
-        "material below. Never invent quotes: quotes must be copied from the speeches.",
+        "material below. Never invent quotes: quotes must be copied from the speeches. Clips must use "
+        "the '#id' of a speech in the material.",
         material])
-    return await reader._ask(prompt, Briefing, max_tokens=3000)
+    return await reader._ask(prompt, Briefing, max_tokens=3600)
 
 
 def who(turn: dict) -> str:

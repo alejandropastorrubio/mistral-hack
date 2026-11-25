@@ -6,6 +6,8 @@ import { hhmm, LABEL, MEANING, ORDER, pointText, trim } from "../../lib/format";
 import { useLive } from "../../lib/store";
 import { useUi } from "../../lib/ui";
 import { Verdict } from "../common";
+import { ConfidenceMeter, Corrections, Disagreement, SourceMarks, type CheckedSource } from "../CheckDetail";
+import HowMarxDecidesLink from "../HowMarxDecides";
 
 export default function Checks() {
   const s = useLive();
@@ -24,6 +26,7 @@ export default function Checks() {
         <button key={v} type="button" data-filter={v} aria-pressed={filter === v} className={`v-${v}`}
           onClick={() => setFilter((f) => (f === v ? null : v))}><i></i>{counts[v]} {LABEL[v]}</button>
       ))}
+      <HowMarxDecidesLink />
     </div>
     <div className="checks" id="checks">
       {shown.map(({ c, v }) => {
@@ -37,13 +40,17 @@ export default function Checks() {
               <p className="fc-who">{c.speaker}, {hhmm(c.t_audio)}</p>
               <p className="fc-claim">{pointText(c, s.points)}</p>
               <p className="fc-concl">{concl}</p>
+              {v !== "checking" && <ConfidenceMeter value={k?.confidence} />}
+              {v !== "checking" && <Disagreement d={k?.disagreement} />}
               {c.quote && <p className="fc-said">“{trim(c.quote, 220)}”</p>}
-              {v !== "checking" && (k?.sources || []).slice(0, 2).map((src) => (
+              {v !== "checking" && ((k?.sources || []) as CheckedSource[]).slice(0, 2).map((src) => (
                 <div className="fc-src" key={src.url}>
                   Source: <a href={src.url} target="_blank" rel="noopener">{src.label || src.url}</a>
                   {src.quote && <blockquote>“{src.quote}”</blockquote>}
+                  <SourceMarks s={src} />
                 </div>
               ))}
+              <Corrections history={k?.history} />
               <button className="fc-go" type="button" data-claim={c.id} onClick={() => revealClaim(c.id, c.turn_id)}>See it in the timeline</button>
             </div>
           </article>

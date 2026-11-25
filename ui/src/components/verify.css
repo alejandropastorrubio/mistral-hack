@@ -1,0 +1,41 @@
+/* Verification details: confidence meter, checker disagreement, quote marks, corrections, "How Marx decides". */
+.cd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.cd-conf { display: flex; align-items: center; gap: 8px; margin: 5px 0 0; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.cd-meter { position: relative; display: inline-block; width: 64px; height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.cd-meter > span { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--ink-2); }
+.cd-conf.high .cd-meter > span { background: var(--true); }
+.cd-conf.medium .cd-meter > span { background: var(--mislead); }
+.cd-conf.low .cd-meter > span { background: var(--false); }
+
+.cd-disagree { margin: 8px 0 0; padding: 7px 10px; font-size: 14.5px; border-radius: 6px; background: var(--sunk); border: 1px dashed var(--line); color: var(--ink-2); }
+
+.cd-marks { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.cd-marks .ok { color: var(--true); }
+.cd-marks .no { color: var(--mislead); }
+
+.cd-history { list-style: none; margin: 0; padding: 0; font-size: 14.5px; }
+.cd-history li { margin: 0 0 6px; }
+.cd-history s { color: var(--muted); text-decoration-thickness: 1.5px; }
+.cd-history .cd-why { display: block; font-size: 13px; color: var(--muted); }
+
+.cd-how { margin: 10px 0 0; }
+.how-link { background: none; border: 0; padding: 0; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--context); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.how-link:focus-visible, .how-close:focus-visible { outline: 3px solid var(--context); outline-offset: 2px; }
+.check-summary .how-link { margin-left: auto; align-self: center; }
+.fc .cd-conf, .fc .cd-disagree, .fc .cd-history { font-size: 13.5px; }
+
+.how-dialog { max-width: 640px; width: calc(100vw - 32px); max-height: calc(100vh - 48px); border: 1px solid var(--line); border-radius: 12px; padding: 22px 26px; color: var(--ink); background: var(--surface); }
+.how-dialog::backdrop { background: rgb(21 24 28 / .45); }
+.how-close { position: sticky; top: 0; float: right; border: 0; background: none; font-size: 26px; line-height: 1; padding: 0 4px; color: var(--muted); cursor: pointer; }
+.how h2 { margin: 0 0 8px; font-size: 22px; }
+.how h3 { margin: 18px 0 4px; font-size: 16px; }
+.how p, .how li, .how dd { font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.how p { margin: 4px 0; }
+.how ol, .how ul { margin: 4px 0; padding-left: 22px; }
+.how dl { margin: 4px 0; }
+.how dl > div { margin: 0 0 6px; }
+.how dt { display: inline; font-weight: 700; color: var(--vc, var(--ink)); }
+.how dt::after { content: ": "; color: var(--ink); }
+.how dd { display: inline; margin: 0; }
+.fc h4 { margin: 10px 0 2px; font-size: 13.5px; font-weight: 700; color: var(--muted); }
