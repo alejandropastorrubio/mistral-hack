@@ -1640,9 +1640,12 @@
       const minsOf = (i) => Math.max(1, Math.round(((i.end_t ?? i.t + 1200) - i.t) / 60));
       agenda.innerHTML = `<h4>${esc(b.dataset.title)}: order of business</h4><ul>${data.items.map((i, n) => `<li><b>${esc(i.label.replace(/^Debate - /, ""))}</b>
           <p>${at(i.t)}, about ${minsOf(i)} min, ${i.speakers.length} speaker${i.speakers.length > 1 ? "s" : ""}: ${esc(i.speakers.slice(0, 5).join(", "))}${i.speakers.length > 5 ? "…" : ""}</p>
-          <button type="button" data-item="${n}">Analyse ${Math.min(20, minsOf(i))} minutes from here</button><div class="job" id="job-${n}"></div></li>`).join("")}</ul>`;
+          <button type="button" data-item="${n}">Analyse ${Math.min(20, minsOf(i))} minutes from here</button>
+          <button type="button" data-follow="${n}" title="The server streams it straight from parliamentlive.tv: nothing is downloaded, and it keeps going until the sitting ends">Follow from here, no download</button><div class="job" id="job-${n}"></div></li>`).join("")}</ul>`;
       agenda.scrollIntoView({ block: "start", behavior: "smooth" });
       agenda.onclick = (e2) => {
+        const fol = e2.target.closest("[data-follow]");
+        if (fol) { followEvent(b.dataset.event, data.items[Number(fol.dataset.follow)], b.dataset.house, fol, $(`job-${fol.dataset.follow}`)); return; }
         const btn = e2.target.closest("[data-item]");
         if (!btn) return;
         const item = data.items[Number(btn.dataset.item)];
@@ -1651,6 +1654,17 @@
       };
     } catch (err) { agenda.innerHTML = `<p class="hint">Could not read that sitting: ${esc(err.message)}</p>`; }
   });
+  async function followEvent(event, item, house, btn, box) {
+    btn.disabled = true;
+    box.innerHTML = '<p class="hint">Connecting the server to parliamentlive.tv…</p>';
+    try {
+      const res = await fetch("/live/follow", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event, title: item.label.replace(/^Debate - /, ""), house: house === "Lords" ? "House of Lords" : "House of Commons", from_t: Math.max(0, item.t - 5) }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      location.search = `?session=${encodeURIComponent(data.session.id)}`;
+    } catch (err) { box.innerHTML = `<p class="hint">Could not follow it: ${esc(err.message)}</p>`; btn.disabled = false; }
+  }
   async function startImport(body, btn, box) {
     btn.disabled = true;
     box.innerHTML = '<div class="progress"><i style="width:2%"></i></div><p class="hint">Downloading the video…</p>';
@@ -1998,15 +2012,22 @@
       updateMode();
       return;
     }
-    if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
-    if (!CFG.uk_commons) {
-      document.querySelector(".benches").children[0].textContent = "PSOE";
-      document.querySelector(".benches").children[1].textContent = "PP";
+    if (!CFG.video && CFG.parliamentlive_event) {     // streamed by the server: nothing to play here, just follow
+      observer = true;
+      $("bigplay").hidden = true;
+      note("");
+      $("screen-note").innerHTML = `The server is following this sitting from parliamentlive.tv. <a href="https://parliamentlive.tv/Event/Index/${esc(CFG.parliamentlive_event)}" target="_blank" rel="noopener">Watch it on parliamentlive.tv</a>.`;
+      $("screen-note").hidden = false;
+    } else if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
+    if (!CFG.uk_commons) {   // other parliaments: name the governing side from the sitting's config
+      const gov = (CFG.government_parties || []).join(" / ");
+      document.querySelector(".benches").children[0].textContent = gov ? `Government (${gov})` : "Government";
+      document.querySelector(".benches").children[1].textContent = "Opposition";
       $("clock").title = "Elapsed video time";
       $("holder").textContent = "The current speaker appears here as the debate plays.";
       $("now-text").textContent = "Press Start live analysis to transcribe the debate and follow the arguments.";
     }
-    video.src = CFG.video;
+    if (CFG.video) video.src = CFG.video;
     // ?t=end opens where the analysis stopped: pressing play carries on live from there
     let start = params.get("t") === "end" ? null : params.has("t") ? Number(params.get("t")) : CFG.start_at;
     const seekStart = () => { if (start != null && video.readyState >= 1) { video.currentTime = start; drawPlayhead(); updateMode(); } };
