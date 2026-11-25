@@ -108,7 +108,8 @@ def voice_library(cfg: SessionConfig) -> dict[str, str]:
 def fold(events: list[dict]) -> dict:
     """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
     st = {"turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
-          "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None}
+          "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None,
+          "qas": {}, "commitments": {}, "chapters": {}, "interjections": {}}
     for ev in events:
         kind = ev["type"]
         if kind == "session.reset":
@@ -126,6 +127,11 @@ def fold(events: list[dict]) -> dict:
                 apply_patch(st["graph"], ev)
         elif kind == "briefing":
             st["briefing"] = ev
+        elif kind in ("qa", "commitment", "chapter", "interjection"):
+            if ev.get("retracted"):
+                st[kind + "s"].pop(ev["id"], None)
+            else:
+                st[kind + "s"][ev["id"]] = ev
         elif kind in ("speaker", "insight", "division", "topic"):
             bucket = st[kind + "s"]
             bucket[ev["id"]] = {**bucket.get(ev["id"], {}), **ev}
@@ -700,6 +706,9 @@ async def state(session: str = DEFAULT):
             "points": st["points"], "topics": list(st["topics"].values()),
             "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
             "briefing": st["briefing"],
+            "qas": list(st["qas"].values()), "commitments": list(st["commitments"].values()),
+            "chapters_live": sorted(st["chapters"].values(), key=lambda c: c.get("t_start") or 0),
+            "interjections": list(st["interjections"].values()),
             "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values())),
             "status": rt.stats if rt else None}
 

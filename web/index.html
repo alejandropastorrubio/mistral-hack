@@ -98,6 +98,10 @@
       <button role="tab" id="tab-timeline" aria-selected="true" aria-controls="view-timeline" data-view="timeline">Timeline</button>
       <button role="tab" id="tab-topics" aria-selected="false" aria-controls="view-topics" data-view="topics">Topics <span class="count" id="n-topics"></span></button>
       <button role="tab" id="tab-checks" aria-selected="false" aria-controls="view-checks" data-view="checks">Fact-checks <span class="count" id="n-checks"></span></button>
+      <button role="tab" id="tab-answers" aria-selected="false" aria-controls="view-answers" data-view="answers">Answers <span class="count" id="n-answers"></span></button>
+      <button role="tab" id="tab-speakers" aria-selected="false" aria-controls="view-speakers" data-view="speakers">Speakers</button>
+      <button role="tab" id="tab-promises" aria-selected="false" aria-controls="view-promises" data-view="promises">Promises <span class="count" id="n-promises"></span></button>
+      <button role="tab" id="tab-alerts" aria-selected="false" aria-controls="view-alerts" data-view="alerts">Alerts <span class="count" id="n-alerts"></span></button>
       <button role="tab" id="tab-transcript" aria-selected="false" aria-controls="view-transcript" data-view="transcript">Transcript</button>
       <button role="tab" id="tab-briefing" aria-selected="false" aria-controls="view-briefing" data-view="briefing">Briefing</button>
       <span class="filter" id="filter" hidden>Topic: <b id="filter-name"></b> <button type="button" id="filter-clear">Show all</button></span>
@@ -121,6 +125,42 @@
       <div class="check-summary" id="check-summary"></div>
       <div class="checks" id="checks"></div>
       <p class="empty center" id="checks-empty">Every factual claim is checked against official sources as soon as it is made. Results appear here.</p>
+    </section>
+
+    <section class="view" id="view-answers" role="tabpanel" aria-labelledby="tab-answers" hidden>
+      <div class="answers" id="answers"></div>
+      <p class="empty center" id="answers-empty">Every question put in the sitting is paired with the reply it got, and the reply is rated: answered, answered in part, or not answered.</p>
+    </section>
+
+    <section class="view" id="view-speakers" role="tabpanel" aria-labelledby="tab-speakers" hidden>
+      <div class="scoreboard" id="scoreboard"></div>
+      <p class="empty center" id="speakers-empty">Who spoke, for how long, what they claimed and how it checked out, and whether they answered what they were asked.</p>
+    </section>
+
+    <section class="view" id="view-promises" role="tabpanel" aria-labelledby="tab-promises" hidden>
+      <div class="promises" id="promises"></div>
+      <p class="empty center" id="promises-empty">Undertakings given in the sitting ("I will write to…", "we will publish…") are listed here so they can be followed up.</p>
+    </section>
+
+    <section class="view" id="view-alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+      <form class="watch" id="watch-form">
+        <h2>Watch for</h2>
+        <p class="hint">Get an alert the moment something you care about happens in this sitting. Saved in this browser only.</p>
+        <label for="watch-terms">Words or organisations <span class="hint">(comma separated)</span></label>
+        <input id="watch-terms" type="text" autocomplete="off" placeholder="NHS, housing, Thames Water">
+        <label for="watch-people">People <span class="hint">(comma separated)</span></label>
+        <input id="watch-people" type="text" autocomplete="off" placeholder="Rachel Reeves, Kemi Badenoch">
+        <fieldset>
+          <legend>Also tell me when</legend>
+          <label><input type="checkbox" id="watch-false" checked> a claim is found false or misleading</label>
+          <label><input type="checkbox" id="watch-dodge" checked> a question goes unanswered</label>
+          <label><input type="checkbox" id="watch-promise" checked> someone makes a firm promise</label>
+        </fieldset>
+        <button type="submit" class="primary">Save</button> <span class="hint" id="watch-saved" role="status"></span>
+      </form>
+      <h2 class="alerts-title">Alerts in this sitting</h2>
+      <ol class="alerts" id="alerts"></ol>
+      <p class="empty" id="alerts-empty">No alerts yet.</p>
     </section>
 
     <section class="view" id="view-briefing" role="tabpanel" aria-labelledby="tab-briefing" hidden>
@@ -211,5 +251,6 @@
 </div>
 
 <script src="app.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

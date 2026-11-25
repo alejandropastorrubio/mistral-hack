@@ -147,7 +147,18 @@
   const lane = (side) => (side === "government" ? "gov" : "opp");
   function whenBtn(t) { return `<button class="when" type="button" data-seek="${t}" title="Play from here">${hhmm(t)}</button>`; }
   function whoHtml(p, key, turn) {
-    return `<div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, key))}</span><span class="who-role">${esc(roleLine(p, turn))}</span></div></div>`;
+    return `<div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${esc(displayName(p, key))}${idBadge(turn)}</span><span class="who-role">${esc(roleLine(p, turn))}</span></div></div>`;
+  }
+  // how sure we are of the name (B3): only shown when it is not confirmed, so the norm stays quiet
+  function idBadge(turn) {
+    const st = turn?.speaker_status;
+    if (!st || st === "confirmed") return "";
+    const pct = turn.speaker_confidence != null ? ` ${Math.round(turn.speaker_confidence * 100)}%` : "";
+    const why = turn.speaker_reason ? `: ${turn.speaker_reason}` : "";
+    const alt = (turn.speaker_candidates || []).slice(0, 3).map((c) => `${c.name} ${Math.round((c.p || 0) * 100)}%`).join(", ");
+    const label = st === "probable" ? `Probably${pct}` : "Name not confirmed";
+    const tip = `${label}${why}${alt ? `. Candidates: ${alt}` : ""}`;
+    return ` <span class="id-badge id-${esc(st)}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(label)}</span>`;
   }
   const WORKING = `<p class="status" role="status" aria-label="Working out what they said"><span class="dots"><i></i><i></i><i></i></span></p><div class="shimmer"></div><div class="shimmer short"></div>`;
 
@@ -215,12 +226,28 @@
       html += WORKING;
     }
     foot += `<button class="speech-toggle" type="button" data-speech>${S.speech.has(id) ? "Hide the full speech" : "Read the full speech"}</button>`;
+    if (CFG?.parliamentlive_event) foot += `<button class="speech-toggle" type="button" data-clip>Copy official clip link</button>`;
     html += `<div class="card-foot">${foot}</div>`;
     if (S.speech.has(id)) html += `<p class="speech">${esc(t.text)}</p>`;
     e.card.classList.toggle("quiet", !claims.length && !ins.headline && ins.analysis === "done");
     e.card.innerHTML = html;
     applyFilter(e);
     scheduleLinks();
+  }
+
+  // H1: the official parliamentlive.tv player, cut to this speech (no video leaves Parliament's site)
+  function clipUrl(t) {
+    const base = Date.parse(CFG.clip_start_utc);
+    const iso = (s) => new Date(base + Math.max(0, s) * 1000).toISOString().replace(/\.\d{3}Z$/, "+00:00");
+    return `https://videoplayback.parliamentlive.tv/Player/Index/${CFG.parliamentlive_event}?in=${encodeURIComponent(iso(t.t_start - 2))}&out=${encodeURIComponent(iso(t.t_end + 2))}`;
+  }
+  async function copyClip(id, btn) {
+    const t = S.turns.get(id)?.turn;
+    if (!t) return;
+    const url = clipUrl(t);
+    try { await navigator.clipboard.writeText(url); btn.textContent = "Clip link copied"; }
+    catch { window.prompt("Copy the clip link", url); }
+    setTimeout(() => { btn.textContent = "Copy official clip link"; }, 2500);
   }
 
   function pointHtml(c) {
@@ -258,6 +285,7 @@
     const id = card.dataset.turn;
     if (ev.target.closest("[data-more]")) { S.more.has(id) ? S.more.delete(id) : S.more.add(id); renderCard(id); return; }
     if (ev.target.closest("[data-speech]")) { S.speech.has(id) ? S.speech.delete(id) : S.speech.add(id); renderCard(id); return; }
+    if (ev.target.closest("[data-clip]")) { copyClip(id, ev.target.closest("[data-clip]")); return; }
     const pt = ev.target.closest(".pt-row");
     if (pt) {
       const cid = pt.closest(".pt").dataset.claim;
@@ -700,7 +728,7 @@
   function showView(name) {
     if (quoteRun && name !== quoteSteps[quoteRun.step][1]) closeQuote(false);
     if (tour && name !== tour.steps[tour.step].view) finishTour(false);
-    for (const v of ["timeline", "topics", "checks", "transcript", "briefing"]) {
+    for (const v of VIEWS) {
       $(`view-${v}`).hidden = v !== name;
       $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
     }
@@ -708,7 +736,9 @@
     if (name === "checks") renderChecks();
     if (name === "transcript") { renderTranscript(); $("view-transcript").scrollTop = tour ? 0 : $("view-transcript").scrollHeight; }
     if (name === "timeline") scheduleLinks();
+    window.MarxExtras?.show(name);
   }
+  const VIEWS = ["timeline", "topics", "checks", "answers", "speakers", "promises", "alerts", "transcript", "briefing"];
   document.querySelector(".tabs").addEventListener("click", (ev) => { const t = ev.target.closest("[role=tab]"); if (t) showView(t.dataset.view); });
   $("strip").onclick = () => showView("transcript");
   let rerender = null;
@@ -719,6 +749,7 @@
       if (!$("view-topics").hidden) renderTopics(); else $("n-topics").textContent = new Set([...S.claims.values()].map((c) => c.topic_id)).size || "";
       if (!$("view-checks").hidden) renderChecks(); else renderCheckCount();
       if (!$("view-transcript").hidden) renderTranscript();
+      window.MarxExtras?.refresh();
     }, 250);
   }
   function renderCheckCount() {
@@ -831,6 +862,7 @@
     }
   }
   function handle(ev) {
+    window.MarxExtras?.event(ev);
     switch (ev.type) {
       case "session.reset": return resetUi();
       case "caption": return onCaption(ev);
@@ -937,6 +969,7 @@
     if (st.status) onStatus({ ...st.status, coverage: S.coverage });
     for (const id of S.turns.keys()) renderCard(id);
     if (S.turns.size) $("floor-empty").hidden = true;
+    window.MarxExtras?.hydrate(st);
     renderQuestion(); renderHolder(); renderCheckCount(); refreshViews(); drawCoverage(); renderBriefing();
     hydrating = false;
   }
@@ -1136,6 +1169,8 @@
     else sock.close();
     updateMode();
   }
+  window.MarxCore = { S, esc, ukTime, seekTo: (t) => seekTo(t), verdictOf, toast: (...a) => toast(...a), showView,
+    profileFor, displayName, avatar, badge, surname, hhmm, pointText, session: () => SESSION, config: () => CFG };
   function note(text) { const n = $("screen-note"); n.textContent = text; n.hidden = !text; }
   setInterval(tick, 700);
 
