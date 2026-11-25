@@ -166,6 +166,23 @@ async def test_qa_identical_rejudgement_is_not_republished():
     assert await q.analyse(more) == []             # same judgement after the run grew: nothing new
 
 
+async def test_qa_review_with_another_model_replaces_same_id():
+    REPLIES[QAAnalysis] = QAAnalysis(pairs=[QAFinding(
+        question_turn_id="t_00001000", asked="a", question_quote="cut welfare", given="g",
+        answer_quote="get the welfare bill down", evasion_type="General", evasion_explanation="e")])
+    a = SessionAnalyst(S)
+    for t in pmqs():
+        a.observe(t)
+    first = [e for e in await a.analyse_turn(pmqs()[2]) if e["type"] == "qa"]
+    REPLIES[QAAnalysis] = QAAnalysis(pairs=[QAFinding(
+        question_turn_id="t_00001000", asked="a", question_quote="cut welfare", given="g",
+        answer_quote="get the welfare bill down", evasion_type="Implicit", evasion_explanation="e")])
+    CALLS.clear()
+    second = [e for e in await a.review_turn(pmqs()[2]) if e["type"] == "qa"]
+    assert CALLS == ["QAAnalysis"] and [e["id"] for e in second] == [e["id"] for e in first]
+    assert second[0]["evasion_type"] == "Implicit"
+
+
 async def test_qa_invented_quote_is_not_published():
     REPLIES[QAAnalysis] = QAAnalysis(pairs=[QAFinding(
         question_turn_id="t_00001000", asked="a", question_quote="something she never said at all here",

@@ -234,8 +234,11 @@ class QATracker:
         return out
 
     # -- analysis -----------------------------------------------------------------------------
-    async def analyse(self, turn: dict) -> list[dict]:
-        """`qa` events for the answer run that ends with `turn`, then `qa.retract` for stale ids."""
+    async def analyse(self, turn: dict, model: str | None = None, force: bool = False) -> list[dict]:
+        """`qa` events for the answer run that ends with `turn`, then `qa.retract` for stale ids.
+
+        model/force: re-judge with another model (e.g. a slow mistral-large-latest pass after the fast
+        live one); the result replaces the earlier pairs under the same ids."""
         self.observe(turn)
         run = self.run_of(turn)
         key = run[0]["id"]
@@ -247,10 +250,10 @@ class QATracker:
             cached = self._cache.get(key)
             if not cands:
                 findings: list[QAFinding] = []
-            elif cached and cached[0] == sig and SequenceMatcher(None, cached[1], text).ratio() >= 0.95:
+            elif not force and cached and cached[0] == sig and SequenceMatcher(None, cached[1], text).ratio() >= 0.95:
                 findings = cached[2]      # same text (e.g. only the speaker's name was corrected)
             else:
-                findings = await self._ask(cands, run)
+                findings = await self._ask(cands, run, model)
                 self._cache[key] = (sig, text, findings)
             events = self._events(findings, cands, run)
             ids = [e["id"] for e in events]
@@ -292,9 +295,9 @@ class QATracker:
                 return f" (already replied to by {t.get('speaker')} at [{t['id']}])"
         return ""
 
-    async def _ask(self, cands: list[dict], run: list[dict]) -> list[QAFinding]:
+    async def _ask(self, cands: list[dict], run: list[dict], model: str | None = None) -> list[QAFinding]:
         system, user = self.prompt(cands, run)
-        out = await structured(system, user, QAAnalysis, model=self.model, reasoning=self.reasoning,
+        out = await structured(system, user, QAAnalysis, model=model or self.model, reasoning=self.reasoning,
                                max_tokens=2500)
         return out.pairs
 

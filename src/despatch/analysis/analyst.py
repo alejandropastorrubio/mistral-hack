@@ -104,5 +104,17 @@ class SessionAnalyst:
             out += self.chapters.on_event(ev)
         return out
 
+    async def review_turn(self, turn: dict, model: str = "mistral-large-latest") -> list[dict]:
+        """Optional slow second opinion on D1 (mistral-large-latest: ~70 s per answer, clearly more
+        accurate on the eval). Re-judges the answer run ending at `turn` and returns qa events with the
+        same ids (they replace the live ones) plus any qa.retract. Call it in the background after
+        analyse_turn, for the last turn of an answer run; skip it if the run has grown since."""
+        if not self.qa or not self.qa.candidates(turn):
+            return []
+        out = await self.qa.analyse(turn, model=model, force=True)
+        for ev in list(out):
+            out += self.chapters.on_event(ev)
+        return out
+
     async def refresh_chapters(self) -> list[dict]:
         return await self.chapters.summarise(house=self.house, model=self.model)
