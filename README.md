@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/brand/marx-logo.png" alt="Marx" width="220">
+  <img src="ui/public/brand/marx-logo.png" alt="Marx" width="220">
 </p>
 
 <h3 align="center">Live fact-checking and analysis for political debates.</h3>
@@ -67,19 +67,20 @@ flowchart TD
 
 ## Quick start
 
-Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Git LFS and a Mistral API key.
+Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Node 22.12 or later, Git LFS and a Mistral API key.
 
 ```bash
 git lfs pull --include="hansard-uk/european-council-2016-02-22/cameron-eu-referendum.mp4"
 mkdir -p _local/video && cp hansard-uk/european-council-2016-02-22/cameron-eu-referendum.mp4 _local/video/cameron_2016-02-22.mp4
 echo "MISTRAL_API_KEY=<your key>" > .env
 uv sync --no-install-package pyaudio
+(cd ui && npm install && npm run build)    # the dashboard (React + TypeScript); needs Node 22.12+
 uv run --no-sync python -m despatch.live
 ```
 
 Then open http://127.0.0.1:8080 and press **Start live analysis**.
 
-The full guide, with the other sessions, the demo script and the guided tour, is in [web/README.md](web/README.md) (in Spanish). It also covers:
+The full guide, with the other sessions, the demo script and the guided tour, is in [ui/README.md](ui/README.md) (in Spanish). It also covers:
 - PMQs, 18 Nov 2026;
 - May's Brexit vote, 15 Jan 2019;
 - Sánchez–Feijóo, 19 Nov 2026;
@@ -94,7 +95,7 @@ The full guide, with the other sessions, the demo script and the guided tour, is
 | `src/despatch/factcheck/` | Fact-checker |
 | `src/despatch/graph/` | Topic map (Topic → Subtopic → MP), with a salience filter |
 | `src/despatch/hub/` | Live event hub (one shared, ordered log) |
-| `web/` | The dashboard |
+| `ui/` | The dashboard (React + TypeScript, Vite) |
 | `fixtures/` | Real PMQs turns and example events, for tests |
 | `demo/` | Demo videos and recorded analyses |
 | `beta/`, `hansard-uk/` | Earlier live demo and Hansard viewers |

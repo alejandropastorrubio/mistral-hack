@@ -1,0 +1,66 @@
+// Calls to the live server (src/despatch/live/server.py). Every function throws an Error with the
+// server's own message when the request fails.
+import type { Briefing, LiveEvent, LiveState, LogChapter, SessionConfig } from "../types";
+import { store } from "./store";
+
+const q = (session: string) => `session=${encodeURIComponent(session)}`;
+
+async function json<T>(res: Response): Promise<T> {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || res.statusText);
+  return data as T;
+}
+const post = (url: string, body?: unknown) =>
+  fetch(url, body === undefined ? { method: "POST" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export const getSessions = async () => json<{ default?: string; sessions: SessionConfig[] }>(await fetch("/live/sessions"));
+export const getState = async (session: string) => json<LiveState>(await fetch(`/live/state?${q(session)}`));
+export const getChapters = async (session: string) =>
+  (await json<{ chapters?: LogChapter[] }>(await fetch(`/live/chapters?${q(session)}`))).chapters || [];
+/** Warm the server up for this sitting (speaker profiles, voices). Fire and forget. */
+export const prepare = (session: string) => { post(`/live/prepare?${q(session)}`).catch(() => {}); };
+export const reset = async (session: string) => { await post(`/live/reset?${q(session)}`); };
+export const restore = async (session: string) => { await post(`/live/restore?${q(session)}`); };
+
+/** Write the end-of-sitting briefing from everything analysed so far; it is also kept in the store. */
+export async function writeBriefing(session: string): Promise<Briefing> {
+  const b = await json<Briefing>(await post(`/live/briefing?${q(session)}`));
+  store.briefing = b;
+  store.changed();
+  return b;
+}
+
+// -- finding sittings on parliamentlive.tv -----------------------------------------------------
+export interface CatalogEvent { id: string; title: string; house?: string; when?: string; upcoming?: boolean }
+export interface AgendaItem { label: string; t: number; end_t?: number | null; speakers: string[] }
+export interface Agenda { items: AgendaItem[]; video_start: string }
+export interface ImportJob { id: string; state: "running" | "ready" | "failed" | string; progress?: number; message?: string; session?: string }
+
+export const recentEvents = async () => json<{ events: CatalogEvent[] }>(await fetch("/live/catalog/recent"));
+export const eventsOn = async (day: string) => json<{ events: CatalogEvent[] }>(await fetch(`/live/catalog/search?day=${encodeURIComponent(day)}`));
+export const agenda = async (event: string) => json<Agenda>(await fetch(`/live/catalog/agenda?event=${encodeURIComponent(event)}`));
+export const startImport = async (body: { event: string; title: string; house: string; video_start: string; from_t: number; minutes: number }) =>
+  json<ImportJob>(await post("/live/catalog/import", body));
+export const importJob = async (id: string) => json<ImportJob>(await fetch(`/live/catalog/job?id=${encodeURIComponent(id)}`));
+export const follow = async (body: { event: string; title: string; house: string; from_t: number }) =>
+  json<{ session: SessionConfig }>(await post("/live/follow", body));
+
+// -- our own debate --------------------------------------------------------------------------
+export const createDebate = async (body: {
+  question: string; for_label: string; against_label: string;
+  participants: { name: string; side: string; wav: string | null }[]; script: string[];
+}) => json<{ session: string }>(await post("/live/mic", body));
+export const locateFace = async (body: { session: string; speaker: string; name: string; frames: string[]; others: Record<string, [number, number]> }) =>
+  json<{ seat?: { x: number; y: number; h: number }; photo_quality?: number }>(await post("/live/camera/locate", body));
+export const savePhoto = async (body: { session: string; speaker: string; jpeg: string }) => (await post("/live/camera/photo", body)).ok;
+
+/** Follow the sitting's events. Returns a function that closes the stream. */
+export function listen(session: string, on: { event: (ev: LiveEvent) => void; open?: () => void; error?: () => void }) {
+  const es = new EventSource(`/live/stream?${q(session)}`);
+  es.onmessage = (m) => { try { on.event(JSON.parse(m.data)); } catch (err) { console.error(err); } };
+  es.onerror = () => on.error?.();
+  es.onopen = () => on.open?.();
+  return () => es.close();
+}
+
+export const goToSession = (id: string, extra = "") => { location.search = `?session=${encodeURIComponent(id)}${extra}`; };

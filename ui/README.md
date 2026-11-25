@@ -22,8 +22,11 @@ git lfs pull --include="hansard-uk/viewer-brexit/brexit_vote.mp4"
 mkdir -p _local/video
 cp hansard-uk/viewer-brexit/brexit_vote.mp4 _local/video/brexit_2019-01-15.mp4
 uv sync --locked --no-install-package pyaudio
+(cd ui && npm install && npm run build)
 uv run --no-sync --with fastapi --with pypdf python -m despatch.live
 ```
+
+El dashboard es una aplicación React + TypeScript (Vite) en `ui/`. Hace falta Node 22.12 o posterior para compilarlo. El servidor sirve lo compilado en `ui/dist/`. Para trabajar en la interfaz con recarga en caliente, deja el servidor en marcha y ejecuta `npm run dev` en `ui/`: Vite reenvía la API al puerto del servidor (`DESPATCH_PORT`, 8080 por defecto).
 
 Configura `MISTRAL_API_KEY` en `.env` antes de arrancar. Abre el [recorrido de Theresa May](http://localhost:8080/?session=2019-01-15-meaningful-vote&tour=record) para seguir la cita hasta el artículo 126. El botón **Tour** recorre las ocho funciones del dashboard. El [vídeo de un minuto en inglés](../demo/marx-hackathon-demo-en-v2.mp4) se puede ver sin arrancar el servidor.
 
@@ -161,4 +164,6 @@ Los tipos del README §3 (`turn`, `claim`, `check`, `graph.patch`) no cambian. A
 | `src/despatch/live/catalog.py` | buscar e importar sesiones de parliamentlive.tv |
 | `src/despatch/live/sessions.py` | sesiones disponibles; las importadas van en `_local/sessions/` |
 | `src/despatch/live/push_audio.py` | fuente de audio sin navegador, para pruebas |
-| `web/` | dashboard (`pcm.js` viene de `beta/pcm.js`, rama `alonso`) |
+| `ui/src/lib/` | estado de la sesión (`store.ts`), cálculos compartidos por las vistas (`derive.ts`), reproductor y envío de audio (`player.ts`), API (`api.ts`) |
+| `ui/src/components/` | cabecera, columna de la cámara, vistas (`views/`), sesiones, debate propio, recorridos guiados |
+| `ui/public/` | logotipos, retratos y los worklets de audio (`pcm.js` viene de `beta/pcm.js`, rama `alonso`) |

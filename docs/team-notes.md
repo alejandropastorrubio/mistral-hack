@@ -2,7 +2,7 @@
 
 > This was the team's working README during the hackathon: contracts between blocks, task split and the git workflow. The product README is [the one at the root](../README.md).
 
-[Watch the one-minute English hackathon demo (v2)](../demo/marx-hackathon-demo-en-v2.mp4) · [Run the Marx dashboard and guided tour](../web/README.md#arrancar)
+[Watch the one-minute English hackathon demo (v2)](../demo/marx-hackathon-demo-en-v2.mp4) · [Run the Marx dashboard and guided tour](../ui/README.md#arrancar)
 
 English narration by Alice from ElevenLabs. [Original video](../demo/marx-hackathon-demo-en.mp4).
 

@@ -1169,7 +1169,11 @@ async def audio(ws: WebSocket):
 
 api.mount("/media", StaticFiles(directory=VIDEO_DIR, check_dir=False), name="media")
 api.mount("/faces", StaticFiles(directory=FACES_DIR), name="faces")
-api.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
+# The dashboard: the React build (ui/, `npm run build`). `npm run dev` serves it with hot reload instead.
+UI_DIR = ROOT / "ui" / "dist"
+if not (UI_DIR / "index.html").exists():
+    log.warning("no dashboard build in %s: run `npm install && npm run build` in ui/", UI_DIR)
+api.mount("/", StaticFiles(directory=UI_DIR, html=True, check_dir=False), name="web")
 
 
 def main():
