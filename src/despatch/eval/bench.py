@@ -58,14 +58,25 @@ HEAD = (f"{'sitting':46} {'turns':>5} {'words':>6} {'right':>6} {'wrong':>6} {'a
         f"{'conf.':>6} {'c.prec':>6} {'prob.':>6} {'p.prec':>6} {'cand.':>6}")
 
 
-async def run(split: str, rows_for: str | None, folder: Path, **builder_kw) -> dict:
+def ablate(fx, how: str | None):
+    """Degrade a fixture to test a harder mode on DEV: 'nolog' keeps the log's business items but drops
+    every speaker entry (like Westminster Hall); 'nofeed' drops the log and call list altogether."""
+    from despatch.live.feeds import parse_label
+    if how == "nolog":
+        fx.floor = [e for e in fx.floor if parse_label(e["label"])["kind"] not in ("member", "chair")]
+    elif how == "nofeed":
+        fx.floor, fx.call_list, fx.has_feed = [], [], False
+    return fx
+
+
+async def run(split: str, rows_for: str | None, folder: Path, how: str | None = None, **builder_kw) -> dict:
     results = {}
     tables: dict[str, list] = {"dev": [], "test": [], "other": []}
     for fx in all_fixtures(folder):
         which = split_of(fx.session)
         if split != "all" and which != split:
             continue
-        turns = await replay(fx, **builder_kw)
+        turns = await replay(ablate(fx, how), **builder_kw)
         record = await hansard_for(fx.cfg.date, None, ROOT / "_local/eval", house_of(fx.cfg.house))
         total, rows = score(turns, record)
         tables[which].append((fx, total, len(turns)))
@@ -96,8 +107,9 @@ def main():
     p.add_argument("--rows", help="print every turn of fixtures whose name contains this")
     p.add_argument("--fixtures", type=Path, default=FIXTURES)
     p.add_argument("--out", type=Path, help="write the results as JSON")
+    p.add_argument("--ablate", choices=("nolog", "nofeed"), help="degrade the fixtures (DEV studies of harder modes)")
     args = p.parse_args()
-    results = asyncio.run(run(args.split, args.rows, args.fixtures))
+    results = asyncio.run(run(args.split, args.rows, args.fixtures, args.ablate))
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(results, indent=2, ensure_ascii=False))

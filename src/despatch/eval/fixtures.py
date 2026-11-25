@@ -147,7 +147,7 @@ def side_of(cfg: SessionConfig, who) -> str:
 
 async def replay(fx: Fixture, builder_cls=None, **builder_kw) -> list[dict]:
     """Run the turn builder over a fixture exactly as the live server would, with no network."""
-    from despatch.live.turns import TurnBuilder
+    from despatch.live.turns import TurnBuilder, chair_title
     builder_cls = builder_cls or TurnBuilder
     cfg = fx.cfg
     feed = fx.feed()
@@ -170,7 +170,8 @@ async def replay(fx: Fixture, builder_cls=None, **builder_kw) -> list[dict]:
     builder = builder_cls(cfg.id, feed, set(fx.voices), next_id, lambda who: side_of(cfg, who), on_open, on_close,
                           participant_parties=cfg.participant_parties,
                           moderator=None if cfg.uk_commons else cfg.chair, speaker_cues=cfg.speaker_cues,
-                          **builder_kw)
+                          **({"chair_name": cfg.chair or "Mr Speaker", "chair_title": chair_title(cfg.house)}
+                             if builder_cls is TurnBuilder else {}), **builder_kw)
     builder.script = list(cfg.script)
     clock = fx.offset
 

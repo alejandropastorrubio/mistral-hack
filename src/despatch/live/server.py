@@ -60,9 +60,9 @@ from despatch.hub.store import Hub, SessionState  # noqa: E402
 from . import catalog  # noqa: E402
 from .ingest import FileSource, IngestManager, ParliamentSource, Source, WebSocketSource  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, key, utc  # noqa: E402
-from .members import Members  # noqa: E402
+from .members import Members, Roster  # noqa: E402
 from .reader import Reader  # noqa: E402
-from .turns import Identity, Turn, TurnBuilder  # noqa: E402
+from .turns import Identity, Turn, TurnBuilder, chair_title  # noqa: E402
 
 log = logging.getLogger("despatch.live")
 RATE = 16000
@@ -254,6 +254,7 @@ class Runtime:
             try:
                 self.feed = await ParliamentLiveLog(self.cfg.parliamentlive_event, self.cfg.clip_start_utc).load(self.http)
                 log.info("%s: official log with %d entries", self.cfg.id, len(self.feed.entries))
+                self.cfg = catalog.refine_government(self.cfg, self.feed)   # who is in government, from the log
             except httpx.HTTPError as error:
                 log.warning("no official log (%s); identity from voices only", error)
         if os.getenv("DESPATCH_GRAPH", "0") == "1":     # block 3's graph: on for the team hub, off for demos
@@ -547,7 +548,9 @@ class Runtime:
             await builder.flush(where, "stream stopped")   # jumped elsewhere: close what was open
         builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
                            self.on_open, self.on_close, participant_parties=self.cfg.participant_parties,
-                           moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues)
+                           moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues,
+                           roster=Roster(self.members), chair_name=self.cfg.chair or "Mr Speaker",
+                           chair_title=chair_title(self.cfg.house))
         builder.script = list(self.cfg.script)
         return builder
 

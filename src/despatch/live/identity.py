@@ -45,6 +45,8 @@ W_CHAIR_VOICE = 3.0   # the label is the chair's
 W_CHAIR_LONG = 2.5    # a long run in the chair's voice while a member holds the floor is the member
 W_CALLED = 2.0        # the chair has just called this person
 W_RECENT = 1.0        # a library voice whose owner the log showed nearby
+ASSOC_WINDOW = 600.0  # seconds: Voxtral reuses an anonymous label for someone else after a while
+W_CALL_LIST = 0.5     # next on the call list (never enough alone: W_UNKNOWN is higher)
 W_UNKNOWN = 1.0       # nobody: the floor is empty or nothing points anywhere
 EDGE = 3.0            # seconds around an aligned handover where the log is not trusted alone
 SNAP = 4.0            # a logged handover moves to a real change of voice this close
@@ -133,9 +135,10 @@ class Evidence:
         self.library = dict(library or {})            # voice key -> name (Voxtral reference recordings)
         self.chair_name = chair_name
         self.runs: list[Run] = []
-        self.assoc: dict[str, Counter] = defaultdict(Counter)   # voice label -> person key -> words
+        self.assoc: dict[str, list] = defaultdict(list)   # voice label -> [(t, person key, words)]
         self.chair_calls: Counter = Counter()                    # voice label -> call-like bursts
         self.label_runs: Counter = Counter()                     # voice label -> runs heard
+        self.called_seen: set[str] = set()                       # people the chair has called so far
         self.delta = 0.0
         self.delta_support = 0
         self._delta_n = None
@@ -166,7 +169,10 @@ class Evidence:
         if run.label is None:
             return
         self.label_runs[run.label] += 1
-        if run.words <= CHAIR_BURST and (CALL_WORDS.search(run.text) or self.called(run.text)):
+        called = self.called(run.text) if run.words <= CHAIR_BURST else None
+        if called is not None:
+            self.called_seen.add(called.key)
+        if run.words <= CHAIR_BURST and (CALL_WORDS.search(run.text) or called):
             self.chair_calls[run.label] += 1
 
     def library_key(self, label: str | None) -> str:
@@ -196,9 +202,19 @@ class Evidence:
                 hi = mid
         return lo - 1
 
-    def learn(self, label: str | None, person: str, words: int):
+    def learn(self, label: str | None, person: str, words: int, t: float = 0.0):
         if label and person and person != "unknown":
-            self.assoc[label][person] += words
+            self.assoc[label].append((t, person, words))
+
+    def voice_of(self, label: str, t: float) -> Counter:
+        """Who this label has been, in words, over the last ASSOC_WINDOW seconds before t."""
+        out: Counter = Counter()
+        for when, person, words in reversed(self.assoc.get(label, ())):
+            if when < t - ASSOC_WINDOW:
+                break
+            if when <= t + 30:
+                out[person] += words
+        return out
 
     # -- who could it be ------------------------------------------------------------------
     def _refresh_people(self, now: float):
@@ -337,14 +353,19 @@ class Evidence:
         return held, min(t - since, until - t), prev, nxt
 
     def procedure_now(self, t: float, now: float) -> bool:
-        """Nobody holds the floor and the last log event is a procedure (division, point of order)."""
-        last = None
+        """Nobody holds the floor because the House is dividing or has just divided: the chair speaks.
+        (A point of order, statement or urgent question is a member speaking, not the chair.)"""
+        last, at = None, float("-inf")
         for tau, e in self.timeline(now):
             if tau > t:
                 break
             if e.kind != "item":
-                last = e
-        return last is not None and last.kind == "procedure"
+                last, at = e, tau
+        return last is not None and last.kind == "procedure" and last.label.startswith("Division") and t - at <= 120
+
+    def speaker_log(self, now: float) -> bool:
+        """Does this log name speakers at all? (Westminster Hall and committee logs often list only business.)"""
+        return bool(self.feed) and any(e.kind in ("member", "chair") for e in self.feed.entries if e.t <= now)
 
     def seen_near(self, person: str, t: float, now: float, window: float) -> bool:
         return any(e.kind in ("member", "chair") and key(e.name) == person and abs(tau - t) <= window
@@ -378,7 +399,7 @@ class Evidence:
                 if other is not None:
                     add("chair" if other.kind == "chair" else key(other.name), W_LOG_EDGE * 2 * (1 - share), "official log (handover)")
         elif self.feed and self.procedure_now(t, now):
-            add("chair", W_LOG, "procedure")
+            add("chair", W_LOG_EDGE, "procedure")
 
         vk = self.library_key(label)
         chair_voice = self.is_chair_label(label)
@@ -392,11 +413,11 @@ class Evidence:
             add(name_key, W_LIBRARY, "voice library")
             if self.feed and self.seen_near(name_key, t, now, 15.0):
                 add(name_key, W_RECENT, "voice library")
-            elif self.feed and held is None and not self.seen_near(name_key, t, now, 900):
+            elif self.speaker_log(now) and held is None and not self.seen_near(name_key, t, now, 900):
                 score[name_key] -= W_LIBRARY    # a library voice nobody logged anywhere near: a slip
         elif label:
-            counts = self.assoc.get(label)
-            total = sum(counts.values()) if counts else 0
+            counts = self.voice_of(label, t)
+            total = sum(counts.values())
             if total:
                 sure = min(1.0, total / 60)
                 for person, n in counts.most_common(3):
@@ -405,6 +426,13 @@ class Evidence:
                 top, n = counts.most_common(1)[0]
                 if hk and hk != top and n / total >= 0.8 and total >= 30 and hk not in counts:
                     score[hk] -= W_AGAINST
+
+        # call list order: the next people down to speak are plausible (too weak to name anyone alone)
+        if self.call_list and not chair_voice and held is None:
+            heard = {key(e.name) for _, e in self.timeline(now) if e.kind == "member"} | self.called_seen
+            upcoming = [p for p in self.call_list if p.key not in heard][:2]
+            for p, w in zip(upcoming, (W_CALL_LIST, W_CALL_LIST / 2)):
+                add(p.key, w, "call list")
 
         # the chair has just called someone: the next voice is probably them
         if run is not None and not chair_voice:
@@ -452,3 +480,22 @@ class Evidence:
 
     def person(self, k: str) -> Person | None:
         return self.people.get(k)
+
+
+def party_family(party: str | None) -> str:
+    """'Labour (Co-op)' and 'Labour/Co-op' sit with 'Labour'."""
+    return re.sub(r"\s*(\(Co-op\)|/Co-op)$", "", party or "").strip()
+
+
+def government_from_log(entries) -> set[str]:
+    """Parties in government that day, from who the official log shows holding a ministerial post.
+    A party counts when at least two of its members hold one (one odd label is not a government)."""
+    seen: dict[str, set[str]] = defaultdict(set)
+    for e in entries or []:
+        if e.kind == "member" and e.party and e.name and is_government_role(e.role):
+            seen[party_family(e.party)].add(key(e.name))
+    out = set()
+    for fam, people in seen.items():
+        if len(people) >= 2 or len(seen) == 1:
+            out |= {fam, f"{fam} (Co-op)"} if fam == "Labour" else {fam}
+    return out

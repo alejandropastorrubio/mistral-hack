@@ -31,6 +31,16 @@ CHAIR_CONFIRM = 8     # words in the Speaker's voice before the chair takes over
 CHAIR_MAX_WORDS = 12  # the chair speaks in short bursts; longer runs in "its voice" are someone else
 
 
+def chair_title(house: str | None) -> str:
+    """How the chair is shown in that House."""
+    h = (house or "").lower()
+    if "lords" in h:
+        return "Lord Speaker"
+    if "westminster hall" in h or "committee" in h:
+        return "The Chair"
+    return "Mr Speaker"
+
+
 @dataclass
 class Segment:
     t: float
@@ -85,13 +95,14 @@ class Turn:
 class TurnBuilder:
     def __init__(self, session, feed: ParliamentLiveLog | None, voices: set[str], next_id, side_of,
                  on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=(),
-                 roster: dict | None = None, chair_name: str = "Mr Speaker"):
+                 roster: dict | None = None, chair_name: str = "Mr Speaker", chair_title: str = "Mr Speaker"):
         self.session = session
         self.participant_parties = participant_parties or {}
         self.moderator = moderator
         self.speaker_cues = speaker_cues
         self.feed = feed
         self.chair_name = chair_name
+        self.chair_label = chair_title
         # person key -> {"member_id", "role", "party", ...} from the Members API, filled by the server
         self.roster = roster if roster is not None else {}
 
@@ -132,7 +143,7 @@ class TurnBuilder:
         return Identity(name=name, kind="chair" if "speaker" in voice_key else "member", source="voice")
 
     def chair(self) -> Identity:
-        return Identity(name="Mr Speaker", kind="chair", source="annunciator")
+        return Identity(name=self.chair_label, kind="chair", source="annunciator")
 
     def identity_for(self, person: str, source: str = "annunciator") -> Identity:
         """The Identity of a posterior key ('chair', 'unknown' or a person key)."""
@@ -291,7 +302,8 @@ class TurnBuilder:
             # a voice label learns who it is where the aligned log is unambiguous
             held, dist, _, _ = ev.holder(seg.t, now)
             if held is not None and held.kind == "member" and dist >= ident.EDGE + 1:
-                ev.learn(seg.voice, key(held.name), len(seg.text.split()))
+                ev.learn(seg.voice, key(held.name), len(seg.text.split()), seg.t)
+
         if who.kind != "unknown":
             self.heard[who.key] = seg.t
         self.last_seg_t = seg.t
