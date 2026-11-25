@@ -64,3 +64,20 @@ def neutral_argument(argument: str) -> str:
 
 def slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "other"
+
+
+# D8 · Peso de cada tipo de afirmación en la cola del fact-checker (lo que se puede contrastar
+# contra una fuente oficial pesa más; promesas y opiniones no se contrastan, se registran).
+TYPE_WEIGHT = {"number": 1.0, "comparison": 0.9, "record": 0.8, "causal": 0.6, "prediction": 0.35,
+               "promise": 0.2, "other": 0.1}
+
+
+def check_priority(claim_type: str, checkworthiness: float, checkable: bool, numbers: list[str] | None = None) -> float:
+    """0-1. Mezcla el juicio del modelo con reglas fijas, para que el orden no dependa solo del LLM:
+    60 % checkworthiness del modelo + 40 % peso del tipo, +0.05 si hay cifras; un claim no
+    contrastable queda por debajo de 0.3."""
+    llm = min(1.0, max(0.0, float(checkworthiness or 0.0)))
+    score = 0.6 * llm + 0.4 * TYPE_WEIGHT.get(claim_type, 0.1) + (0.05 if numbers else 0.0)
+    if not checkable:
+        score = min(score, 0.3) * 0.8
+    return round(min(1.0, max(0.0, score)), 2)

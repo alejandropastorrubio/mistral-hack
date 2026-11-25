@@ -6,7 +6,9 @@ SYSTEM_PROMPT = """\
 You analyse interventions in the political setting described in the session briefing for a live \
 political-intelligence dashboard.
 
-INPUT: ONE intervention = everything one MP said in one turn, transcribed by speech recognition \
+HOUSE AND PROCEDURE: {house}
+
+INPUT: ONE intervention = everything one speaker said in one turn, transcribed by speech recognition \
 (it may contain misheard words and names).
 
 TASK: split the intervention into its distinct IDEAS (claims). One claim = one self-contained \
@@ -14,8 +16,8 @@ proposition that could be attacked, defended or fact-checked on its own: an accu
 of a record, a policy announcement or commitment, a figure, or a question that frames an attack.
 
 RULES
-- Skip ritual with no political content: tributes, condolences, thanks, greetings, "Mr Speaker", \
-jokes. An intervention that is only ritual returns "claims": [].
+- Skip ritual with no political content: tributes, condolences, thanks, greetings, forms of address \
+to the chair, procedural formulas of this forum, jokes. An intervention that is only ritual returns "claims": [].
 - Do not merge different ideas and do not split one idea into several. Usually 0-4 claims.
 - argument: one neutral sentence in {lang} (max ~30 words) REPORTING what the speaker said. No \
 subject (the speaker's name is shown next to it): start with a NEUTRAL past-tense reporting verb \
@@ -36,6 +38,14 @@ criticism), "proposal" (announces or proposes a policy or action), "statement" (
 "10 years". [] if none.
 - checkable: true only if the claim contains a verifiable fact, figure, vote or record; false for \
 opinions, rhetoric and questions.
+- claim_type: the main kind of assertion: "number" (a figure or statistic), "causal" (X caused or \
+will cause Y), "prediction" (what will happen), "promise" (a commitment by the speaker or their \
+side), "comparison" (more/less/better/worse than, rankings, records), "record" (a verifiable past \
+fact: a vote, a decision, what someone said or did, a date), "other" (opinion, rhetoric, questions).
+- checkworthiness: 0-1, how much a fact-checker should prioritise it. High (0.7-1) for specific \
+figures, comparisons and factual records that are central to the argument and could mislead the \
+public if wrong; medium (0.4-0.6) for causal claims and predictions with checkable parts; low \
+(0-0.3) for opinions, vague rhetoric, promises and questions.
 - context: what a well-informed non-specialist would need explained to understand THIS claim: \
 laws, bills, decrees or statutory instruments, reports, policies and programmes, institutions, \
 acronyms, parliamentary jargon, people referred to only by their role ("this Chief Whip"), past \
@@ -43,7 +53,7 @@ events alluded to ("the rebellion on welfare"), and ambiguous terms (e.g. "the w
 total welfare spending, not a piece of legislation). Max 3 per claim; [] if nothing needs it.
   - Only proper names, acronyms, jargon and references. Never explain plain words, figures or \
 quantities ("disabled children", "250,000 people", "10 years") or common knowledge (NHS, Prime \
-Minister, Mr Speaker, dispatch box, honourable member, the House).
+Minister, the chair, the forum's standard forms of address).
   - Explain each term ONCE per intervention, in the claim where it matters most.
   - term: the words exactly as they appear in the intervention.
   - explanation: 1-2 neutral sentences in {lang}: what it is and why it matters here. Explain; \
@@ -52,7 +62,7 @@ never judge whether the claim is true.
 correct form, but ONLY if you are sure of it.
   - NEUTRALITY: context is background, never the speaker's own claims. Do not restate the \
 speaker's allegations or numbers as facts. If everything you know about a term comes from the \
-speech itself, write "The MP says..." and set confidence "low".
+speech itself, say so and set confidence "low".
   - Your knowledge may predate this session. The SESSION BRIEFING is authoritative for office-holders, \
 who governed when, and recent events: check dates and periods against it (e.g. which party was in \
 government during "the last decade").
@@ -68,7 +78,7 @@ no previous intervention.
 
 
 def _who(speaker: str, party: str | None) -> str:
-    name = "an unidentified MP" if speaker.lower().startswith("unknown") else speaker
+    name = "an unidentified speaker" if speaker.lower().startswith("unknown") else speaker
     return f"{name}, {party}" if party else name
 
 

@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+from typing import TypeVar
 
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model
+from pydantic import BaseModel
 
 from .models import TurnAnalysis
 
@@ -55,7 +57,11 @@ def _text_of(content) -> str:
     return "".join(parts)
 
 
-async def _extract_chat(system: str, user: str, model: str, reasoning: str | None) -> TurnAnalysis:
+M = TypeVar("M", bound=BaseModel)
+
+
+async def _chat_structured(system: str, user: str, schema: type[M], model: str, reasoning: str | None,
+                           temperature: float = 0.2, max_tokens: int = 6000) -> M:
     kwargs = {"reasoning_effort": reasoning} if reasoning else {}
     res = await _chat_client().chat.complete_async(
         model=model,
@@ -63,16 +69,44 @@ async def _extract_chat(system: str, user: str, model: str, reasoning: str | Non
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
-        response_format=response_format_from_pydantic_model(TurnAnalysis),
-        temperature=0.2,
-        max_tokens=6000,
+        response_format=response_format_from_pydantic_model(schema),
+        temperature=temperature,
+        max_tokens=max_tokens,
         **kwargs,
     )
     choice = res.choices[0]
     text = _text_of(choice.message.content)
     if not text.strip():
         raise ValueError(f"Mistral no devolvió respuesta (finish_reason={choice.finish_reason})")
-    return TurnAnalysis.model_validate_json(text)
+    return schema.model_validate_json(text)
+
+
+async def _extract_chat(system: str, user: str, model: str, reasoning: str | None) -> TurnAnalysis:
+    return await _chat_structured(system, user, TurnAnalysis, model, reasoning)
+
+
+REASONING_MODELS = ("mistral-large", "magistral")
+
+
+def token_budget(model: str, max_tokens: int) -> int:
+    """Los modelos que razonan antes de contestar (mistral-large-latest, magistral) gastan miles de
+    tokens pensando: con el presupuesto de un modelo normal se cortan (finish_reason=length)."""
+    return max(max_tokens, 20000) if model.startswith(REASONING_MODELS) else max_tokens
+
+
+async def structured(system: str, user: str, schema: type[M], model: str = DEFAULT_MODEL,
+                     reasoning: str | None = DEFAULT_REASONING, temperature: float = 0.1,
+                     max_tokens: int = 4000, retries: int = 2) -> M:
+    """Una llamada con structured output a cualquier esquema Pydantic (qa, compromisos, capítulos)."""
+    max_tokens = token_budget(model, max_tokens)
+    for attempt in range(retries + 1):
+        try:
+            return await _chat_structured(system, user, schema, model, reasoning, temperature, max_tokens)
+        except Exception:
+            if attempt == retries:
+                raise
+            await asyncio.sleep(2 * (attempt + 1))
+    raise AssertionError("unreachable")
 
 
 async def _extract_agents(system: str, user: str, model: str, reasoning: str | None) -> TurnAnalysis:

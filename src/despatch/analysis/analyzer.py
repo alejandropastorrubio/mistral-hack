@@ -20,9 +20,10 @@ import re
 from difflib import SequenceMatcher
 
 from .briefing import briefing_for
+from .house import HouseContext, house_context, language_name
 from .llm import DEFAULT_MODEL, DEFAULT_REASONING, extract
 from .models import Claim, ClaimRetract, Event
-from .postprocess import estimate_t_audio, locate_quote, neutral_argument, slugify
+from .postprocess import check_priority, estimate_t_audio, locate_quote, neutral_argument, slugify
 from .prompt import SYSTEM_PROMPT, build_user_prompt
 
 MIN_WORDS = 8  # por debajo (y sin cifras) es protocolo: "Prime Minister.", "Order."
@@ -80,12 +81,17 @@ def should_analyse(turn: dict) -> bool:
 class TurnAnalyzer:
     def __init__(self, session: str, model: str = DEFAULT_MODEL, backend: str = "chat",
                  lang: str = "English", briefing: str | None = None,
-                 reasoning: str | None = DEFAULT_REASONING):
+                 reasoning: str | None = DEFAULT_REASONING, house: HouseContext | None = None):
+        """lang: language of the output (name or ISO code). house: the forum and its procedure
+        (analysis.house.house_context_for(cfg)); without it a generic forum is assumed. When a
+        house is given, its language wins over `lang`."""
         self.session = session
         self.model = model
         self.backend = backend
         self.reasoning = reasoning
-        self.system = SYSTEM_PROMPT.format(lang=lang)
+        self.house = house or house_context("", language_name(lang))
+        self.lang = self.house.language
+        self.system = SYSTEM_PROMPT.format(lang=self.lang, house=self.house.prompt_block())
         self.briefing = briefing if briefing is not None else briefing_for(session)
         self.topics: dict[str, str] = dict(SEED_TOPICS)
         self._turns: list[dict] = []          # todos los turnos vistos, en orden
@@ -212,6 +218,8 @@ class TurnAnalyzer:
                 responds_to_turn=responds_to,
                 t_audio=estimate_t_audio(turn, offset),
                 context=context,
+                claim_type=idea.claim_type,
+                priority=check_priority(idea.claim_type, idea.checkworthiness, idea.checkable, idea.numbers),
             ))
         return claims
 
