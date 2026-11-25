@@ -98,7 +98,13 @@ async def agenda(client: httpx.AsyncClient, event_id: str) -> dict:
     return {"event": event_id, "video_start": start.isoformat(), "items": shown}
 
 
-def speaker_on(day: str) -> tuple[str, tuple | None]:
+def speaker_on(day: str, house: str = "House of Commons") -> tuple[str, tuple | None]:
+    """Who chairs (and a reference recording of their voice, if we have one). The name is only shown
+    on the chair's card; identity does not depend on it. Fallback table for the Commons Speaker."""
+    if "lords" in (house or "").lower():
+        return "Lord Speaker", None
+    if "westminster hall" in (house or "").lower() or "committee" in (house or "").lower():
+        return "The Chair", None
     d = date.fromisoformat(day)
     if date(2009, 6, 22) <= d < date(2019, 11, 4):
         return "John Bercow", BERCOW
@@ -108,12 +114,48 @@ def speaker_on(day: str) -> tuple[str, tuple | None]:
 
 
 def government_on(day: str) -> tuple[str, ...]:
+    """Fallback only: `government_for` derives it from the day's own data."""
     d = date.fromisoformat(day)
     if d >= date(2024, 7, 5):
         return ("Labour", "Labour (Co-op)")
     if d >= date(2010, 5, 11):
         return ("Conservative",) + (("Liberal Democrat",) if d < date(2015, 5, 8) else ())
     return ("Labour", "Labour (Co-op)")
+
+
+async def government_for(client: httpx.AsyncClient, day: str, event_id: str | None, start_utc: str) -> tuple[str, ...]:
+    """Parties in government on `day`: from the ministerial posts in the event's official log, else
+    from the Members API posts of the people on its call list, else the fallback table."""
+    from .identity import government_from_log, party_family
+    from .members import Members
+    if event_id:
+        try:
+            log = await ParliamentLiveLog(event_id, start_utc).load(client)
+            found = government_from_log(log.entries)
+            if found:
+                return tuple(sorted(found))
+            from .feeds import parse_label
+            people = [(p["name"], p.get("constituency")) for p in map(parse_label, log.call_list + [e.label for e in log.entries])
+                      if p.get("kind") == "member" and p.get("name")]
+            people = list(dict.fromkeys(people))[:12]
+            if people:
+                found = await Members(client, day).government_parties(people)
+                if found:
+                    fams = {party_family(p) for p in found}
+                    return tuple(sorted(fams | {f"{f} (Co-op)" for f in fams if f == "Labour"}))
+        except (httpx.HTTPError, ValueError, KeyError):
+            pass
+    return government_on(day)
+
+
+def refine_government(cfg: SessionConfig, feed) -> SessionConfig:
+    """A sitting's government parties from its own log, when the log shows ministers."""
+    from dataclasses import replace
+    from .identity import government_from_log
+    if cfg.mic or not cfg.uk_commons or feed is None:
+        return cfg
+    found = government_from_log(feed.entries)
+    return replace(cfg, government_parties=tuple(sorted(found))) if found else cfg
 
 
 def slug(text: str) -> str:
@@ -132,11 +174,12 @@ async def follow(client: httpx.AsyncClient, event_id: str, title: str | None = N
     day = begin.date().isoformat()
     title = title or "Live sitting"
     house = house or "House of Commons"
-    chair, chair_voice = speaker_on(day)
+    chair, chair_voice = speaker_on(day, house)
+    start = begin.strftime("%Y-%m-%dT%H:%M:%SZ")
     cfg = SessionConfig(
         id=f"{day}-{slug(title)}-{begin:%H%M}-live", title=title, house=house, date=day,
-        clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video="", parliamentlive_event=event_id,
-        chair=chair, government_parties=government_on(day),
+        clip_start_utc=start, video="", parliamentlive_event=event_id,
+        chair=chair, government_parties=await government_for(client, day, event_id, start),
         briefing=f"{house}, {begin:%A %d %B %Y}. Business: {title}.",
         voice_refs={"Mr Speaker": chair_voice} if chair_voice else {}, imported=True,
         live=not info.get("actual_end"))
@@ -187,11 +230,14 @@ class Importer:
             if proc.returncode != 0 or not (VIDEO_DIR / video).exists():
                 raise RuntimeError("the download failed")
             day = begin.date().isoformat()
-            chair, chair_voice = speaker_on(day)
+            chair, chair_voice = speaker_on(day, house)
+            start = begin.strftime("%Y-%m-%dT%H:%M:%SZ")
+            async with httpx.AsyncClient(follow_redirects=True, headers={"User-Agent": "Marx/0.1"}) as client:
+                government = await government_for(client, day, event_id, start)
             cfg = SessionConfig(
                 id=sid, title=title, house=house or "House of Commons", date=day,
                 clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video,
-                parliamentlive_event=event_id, chair=chair, government_parties=government_on(day),
+                parliamentlive_event=event_id, chair=chair, government_parties=government,
                 briefing=f"{house or 'House of Commons'}, {begin:%A %d %B %Y}. Business: {title}.",
                 voice_refs={"Mr Speaker": chair_voice} if chair_voice else {}, imported=True)
             cfg.save()

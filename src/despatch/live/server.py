@@ -60,9 +60,9 @@ from despatch.hub.store import Hub, SessionState  # noqa: E402
 from . import catalog  # noqa: E402
 from .ingest import FileSource, IngestManager, ParliamentSource, Source, WebSocketSource  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, key, utc  # noqa: E402
-from .members import Members  # noqa: E402
+from .members import Members, Roster  # noqa: E402
 from .reader import Reader  # noqa: E402
-from .turns import Identity, Turn, TurnBuilder  # noqa: E402
+from .turns import Identity, Turn, TurnBuilder, chair_title  # noqa: E402
 
 log = logging.getLogger("despatch.live")
 RATE = 16000
@@ -260,6 +260,7 @@ class Runtime:
             try:
                 self.feed = await ParliamentLiveLog(self.cfg.parliamentlive_event, self.cfg.clip_start_utc).load(self.http)
                 log.info("%s: official log with %d entries", self.cfg.id, len(self.feed.entries))
+                self.cfg = catalog.refine_government(self.cfg, self.feed)   # who is in government, from the log
             except httpx.HTTPError as error:
                 log.warning("no official log (%s); identity from voices only", error)
         if os.getenv("DESPATCH_GRAPH", "0") == "1":     # block 3's graph: on for the team hub, off for demos
@@ -436,6 +437,8 @@ class Runtime:
         self.publish(event)
         self.spawn(self.ensure_profile(turn.who))
         self.analyzer.observe(event)
+        if os.getenv("DESPATCH_IDENTITY_ONLY", "0") == "1":   # recording identity fixtures: no analysis calls
+            return
         self.spawn(self.analyse(event))
         self.spawn(self.read(event))
 
@@ -551,17 +554,21 @@ class Runtime:
             await builder.flush(where, "stream stopped")   # jumped elsewhere: close what was open
         builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
                            self.on_open, self.on_close, participant_parties=self.cfg.participant_parties,
-                           moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues)
+                           moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues,
+                           roster=Roster(self.members), chair_name=self.cfg.chair or "Mr Speaker",
+                           chair_title=chair_title(self.cfg.house))
         builder.script = list(self.cfg.script)
         return builder
 
     # -- one audio stream ------------------------------------------------------------
-    async def stream(self, source: Source, offset: float, job: dict | None = None) -> float:
+    async def stream(self, source: Source, offset: float, job: dict | None = None, record: bool = False) -> float:
         """Feed one audio source to Voxtral and the turn builder. Returns the position reached."""
+        from despatch.eval.fixtures import Recorder
         client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
         position = offset
         last_sound = offset
         builder = await self.resume_builder(offset)
+        rec = Recorder.maybe(self.cfg, offset, source.kind, self.voices, self.feed, forced=record)
         await self.reveal(position)
         self.stats["source"] = source.kind
         async with await client.audio.realtime.connect(
@@ -603,6 +610,8 @@ class Runtime:
                         log.info("%s voice label %r at %.1f s: %r", self.cfg.id, voice, t, ev.text[:40])
                         builder._last_label = voice
                     builder.add(voice, ev.text, t)
+                    if rec:
+                        rec.segment(t, voice, ev.text, position)
                     self.stats["asr_lag"] = round(position - t, 1)
                     guess = builder.guess(voice, t)
                     active = builder.active
@@ -639,6 +648,8 @@ class Runtime:
                     self.park(builder, position)     # a pause: the turn continues if the audio resumes here
                 else:
                     await builder.flush(position, source.end_reason)
+                if rec:
+                    rec.close(position, source.end_reason, self.feed)
                 self.stats["listening"] = False
                 self.status()
         return position
@@ -1025,6 +1036,7 @@ async def ingest_start(request: Request):
     if kind == "file" and not cfg.has_video:
         return JSONResponse({"error": "the recording is not on disk"}, status_code=400)
     speed = min(max(float(body.get("speed", 1.0)), 0.25), 4.0)
+    record = bool(body.get("record"))     # keep a replayable identity fixture (despatch.eval.fixtures)
 
     async def make_source(position: float) -> Source:
         if kind == "file":
@@ -1036,7 +1048,7 @@ async def ingest_start(request: Request):
         if rt.stream_task and not rt.stream_task.done():
             rt.stream_task.cancel()                       # a browser that was sending audio stops
         rt.stream_task = asyncio.current_task()
-        return await rt.stream(source, position, job)
+        return await rt.stream(source, position, job, record=record)
 
     await ingest.stop(session)
     return ingest.start(session, make_source, run, offset, until)

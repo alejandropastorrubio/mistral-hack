@@ -25,6 +25,11 @@ PROCEDURE = re.compile(r"^(Division( result)?|Point of [Oo]rder|Business stateme
                        r"Urgent [Qq]uestion|Ministerial [Ss]tatement|Adjournment|Ten Minute Rule.*|Prayers)$")
 MEMBER = re.compile(r"^(?P<name>.+?)(?: MP)?(?:, (?P<role>[^()]+?))? \((?P<constituency>[^()]+), (?P<party>[^,()]+(?: \([^()]+\))?)\)$")
 HONORIFIC = re.compile(r"^(Rt Hon\.? |The Rt Hon\.? )")
+# House of Lords: 'Baroness Blake of Leeds (Labour)', 'Lord X, Minister of State (Conservative)',
+# 'The Lord Bishop of Leicester (Bishops)', 'Viscount Goschen (Conservative)'
+PEER = re.compile(r"^(?P<name>(?:The )?(?:Lord|Baroness|Viscount|Earl|Countess|Lady|Duke|Marquess|Lord Bishop|Bishop)\b[^,()]*?)"
+                  r"(?:, (?P<role>[^()]+?))? \((?P<party>[^,()]+)\)$")
+LORDS_CHAIR = re.compile(r"\b(Lord Speaker|Deputy Speaker|Chairman of Committees|Deputy Chairman|Senior Deputy Speaker)\b")
 
 
 def utc(value: str) -> datetime:
@@ -53,6 +58,15 @@ def parse_label(label: str) -> dict:
         return {"kind": "chair", "name": label}
     if PROCEDURE.match(label):
         return {"kind": "procedure"}
+    if re.match(r"^(The )?(Lord Speaker|Deputy Speaker|Chairman of Committees|Deputy Chairman)\b", label) or \
+            re.search(r"\(in the Chair\)$", label):
+        return {"kind": "chair", "name": label}
+    label = re.sub(r"^Amdt:? ?[\w.]+ ", "", label)     # 'Amdt: 66 Baroness Cass (Crossbench)': the mover speaks
+    m = PEER.match(label)
+    if m:
+        role = m["role"].strip() if m["role"] else None
+        return {"kind": "chair" if role and LORDS_CHAIR.search(role) else "member", "name": m["name"].strip(),
+                "role": role, "constituency": None, "party": m["party"].strip()}
     m = MEMBER.match(label)
     if m:
         name = HONORIFIC.sub("", m["name"]).replace(" KC", "").replace(" QC", "").strip()
@@ -108,8 +122,16 @@ class ParliamentLiveLog(FloorFeed):
         super().__init__()
         self.event_id = event_id
         self.start = utc(clip_start_utc)
+        self.call_list: list[str] = []   # who is down to speak, in order (GetShareVideo `stacks`)
 
     async def load(self, client: httpx.AsyncClient) -> "ParliamentLiveLog":
+        if not self.call_list:
+            try:
+                res = await client.get(f"https://www.parliamentlive.tv/Event/GetShareVideo/{self.event_id}", timeout=20)
+                res.raise_for_status()
+                self.call_list = [s["iasDisplayAs"] for s in res.json().get("stacks") or [] if s.get("iasDisplayAs")]
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+                pass
         res = await client.get(f"https://parliamentlive.tv/Event/Logs/{self.event_id}", timeout=20)
         res.raise_for_status()
         rows = re.findall(r'data-time="([^"]+)".*?<header class="stack-item">(.*?)</header>', res.text, re.S)
