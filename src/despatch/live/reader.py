@@ -143,8 +143,19 @@ def tidy(text: str, sentences: int = 2, chars: int = 260) -> str:
     return out if len(out) <= chars else out[:chars].rsplit(" ", 1)[0] + "…"
 
 
+def style_for(lang: str = "English", house: str = "") -> str:
+    """STYLE in the sitting's language, with the forum's procedure (analysis.house.HouseContext.prompt_block())."""
+    out = STYLE if lang == "English" else STYLE.replace("plain English", f"plain {lang}") + (
+        f"\nWrite every field in {lang}; quotes stay verbatim.")
+    return out + (f"\nFORUM AND PROCEDURE: {house}" if house else "")
+
+
 class Reader:
-    def __init__(self, briefing: str, question: str | None, stance_labels: tuple[str, str] = ("For", "Against")):
+    def __init__(self, briefing: str, question: str | None, stance_labels: tuple[str, str] = ("For", "Against"),
+                 lang: str = "English", house: str = ""):
+        """lang / house: the sitting's language and forum (analysis.house.house_context_for(cfg).language /
+        .prompt_block()). The defaults keep the original English, Commons-agnostic behaviour."""
+        self.style = style_for(lang, house)
         self.briefing = briefing
         self.question = question
         self.labels = stance_labels
@@ -162,7 +173,7 @@ class Reader:
     async def _ask(self, prompt: str, schema: type[BaseModel], max_tokens: int = 900):
         res = await self.client().chat.complete_async(
             model=MODEL, temperature=0.2, max_tokens=max_tokens,
-            messages=[{"role": "system", "content": STYLE}, {"role": "user", "content": prompt}],
+            messages=[{"role": "system", "content": self.style}, {"role": "user", "content": prompt}],
             response_format=response_format_from_pydantic_model(schema))
         return schema.model_validate_json(res.choices[0].message.content)
 

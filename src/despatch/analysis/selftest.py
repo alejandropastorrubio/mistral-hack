@@ -13,6 +13,7 @@ import asyncio
 import sys
 
 from . import analyzer as analyzer_mod
+from . import selftest_layer
 from .analyzer import TurnAnalyzer, analyse_turns
 from .models import Claim, ClaimRetract, IdeaChunk, TurnAnalysis
 
@@ -41,7 +42,8 @@ async def fake_extract(system, user, **kwargs) -> TurnAnalysis:
     ideas = [s.strip() + "." for s in text.split(".") if "Point number" in s]
     return TurnAnalysis(responds_to_previous=False, claims=[
         IdeaChunk(argument=f"Said {s[:40]}", quote=s, topic="Housing", topic_id="housing",
-                  stance="statement", numbers=[], checkable=True, context=[]) for s in ideas])
+                  stance="statement", numbers=[], checkable=True, claim_type="number",
+                  checkworthiness=0.8, context=[]) for s in ideas])
 
 
 def kinds(events) -> list[str]:
@@ -133,11 +135,12 @@ async def test_turns_do_not_retract_each_other():
     assert all(not isinstance(e, ClaimRetract) for e in other)
 
 
-TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_")] + selftest_layer.TESTS
 
 
 async def run() -> int:
     analyzer_mod.extract = fake_extract
+    selftest_layer.install_fakes()
     failed = 0
     for test in TESTS:
         try:
