@@ -1158,6 +1158,12 @@ async def audio(ws: WebSocket):
         await ws.send_json({"type": "done"})
     except (WebSocketDisconnect, asyncio.CancelledError):
         pass
+    except BaseExceptionGroup as group:     # the stream's task group wraps a closed tab as a group
+        rest = group.subgroup(lambda e: not isinstance(e, (WebSocketDisconnect, asyncio.CancelledError)))
+        if rest is not None:
+            log.error("live stream ended", exc_info=rest)
+            with contextlib.suppress(Exception):
+                await ws.send_json({"type": "error", "message": "The live connection stopped. Press play to reconnect."})
     except Exception as error:
         log.exception("live stream ended")
         with contextlib.suppress(Exception):

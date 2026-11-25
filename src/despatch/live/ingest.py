@@ -41,6 +41,15 @@ def _utc(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
+def _leaves(group: BaseException):
+    """The individual exceptions inside (nested) exception groups."""
+    if isinstance(group, BaseExceptionGroup):
+        for e in group.exceptions:
+            yield from _leaves(e)
+    else:
+        yield group
+
+
 def _iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -330,8 +339,11 @@ class IngestManager:
                     position = max(position, job.get("position") or position)
                     job["restarts"] += 1
                     job["error"] = f"{type(error).__name__}: {error}"[:300]
+                    if isinstance(error, BaseExceptionGroup):   # say what actually failed inside the task group
+                        leaves = [e for e in _leaves(error) if not isinstance(e, asyncio.CancelledError)]
+                        job["error"] = "; ".join(f"{type(e).__name__}: {e}" for e in leaves)[:300] or job["error"]
                     log.warning("%s: ingest failed at %.1f s (%s); retry %d", session, position, job["error"],
-                                job["restarts"])
+                                job["restarts"], exc_info=error)
                     if job["restarts"] > self.RETRIES:
                         job["state"] = "failed"
                         return

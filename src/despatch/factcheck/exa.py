@@ -22,13 +22,23 @@ async def search(client: httpx.AsyncClient, query: str, as_of: date | None, limi
             "contents": {"text": {"maxCharacters": 8000}, "highlights": {"numSentences": 4, "highlightsPerUrl": 3}}}
     if as_of:
         body["endPublishedDate"] = f"{as_of.isoformat()}T23:59:59.000Z"
-    try:
-        response = await client.post("https://api.exa.ai/search", json=body, headers={"x-api-key": os.environ["EXA_API_KEY"]}, timeout=20)
-        response.raise_for_status()
-        results = response.json().get("results", [])
-    except (httpx.HTTPError, ValueError, KeyError) as error:
-        logger.info("Exa search failed: %s", type(error).__name__)
-        return []
+    headers = {"x-api-key": os.environ["EXA_API_KEY"]}
+    results = []
+    for attempt in range(3):     # a burst of claims hits Exa's rate limit: back off and retry
+        try:
+            response = await client.post("https://api.exa.ai/search", json=body, headers=headers, timeout=20)
+            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                await asyncio.sleep(1.5 * 2 ** attempt)
+                continue
+            response.raise_for_status()
+            results = response.json().get("results", [])
+            break
+        except httpx.HTTPStatusError as error:
+            logger.info("Exa search failed: HTTP %s %s", error.response.status_code, error.response.text[:160])
+            return []
+        except (httpx.HTTPError, ValueError, KeyError) as error:
+            logger.info("Exa search failed: %s", type(error).__name__)
+            return []
     found = []
     for item in results:
         published = str(item.get("publishedDate") or "")[:10]
