@@ -25,7 +25,8 @@
     ambivalent: { label: "Partly answered", cls: "q-part" },
     clear_non_reply: { label: "Not answered", cls: "q-no" },
   };
-  const EVASION = {
+  // CLARITY's nine labels (as the analysis emits them), in plain words
+  const EVASION_WORDS = {
     explicit: "Answered directly",
     implicit: "Answered by implication",
     general: "Too general to answer it",
@@ -36,6 +37,8 @@
     claims_ignorance: "Said they did not know",
     clarification: "Asked what was meant",
   };
+  const evasionKey = (t) => String(t || "").toLowerCase().replace(/\/.*$/, "").replace(/ to answer$/, "").trim().replace(/\s+/g, "_");
+  const EVASION = new Proxy(EVASION_WORDS, { get: (o, k) => o[evasionKey(k)] });
   const KIND = { write: "Will write", publish: "Will publish", meet: "Will meet", legislate: "Will legislate",
                  fund: "Will fund", review: "Will review", other: "Undertaking" };
   const FROM_READER = { direct: "clear_reply", partial: "ambivalent", not_addressed: "clear_non_reply" };
@@ -249,13 +252,16 @@
     if (f) { X.answerFilter = f.dataset.afilter; renderAnswers(); }
   });
   const store = { qa: X.qas, commitment: X.commitments, chapter: X.chapters, interjection: X.interjections };
+  let pending = null;
   function refresh() { renderAnswers(); renderSpeakers(); renderPromises(); renderAlerts(); }
 
   window.MarxExtras = {
     event(ev) {
       if (ev.type === "session.reset") { for (const m of Object.values(store)) m.clear(); X.alerts = []; X.fired.clear(); refresh(); return; }
-      const m = store[ev.type];
-      if (m) { if (ev.retracted) m.delete(ev.id); else m.set(ev.id, ev); }
+      const [base, retract] = String(ev.type).split(".");
+      const m = store[base];
+      if (m && (retract === "retract" || ev.retracted)) { m.delete(ev.id); refresh(); return; }
+      if (m && !retract) { m.set(ev.id, ev); if (!pending) pending = setTimeout(() => { pending = null; refresh(); }, 300); }
       if (ev.type === "qa") scanQa(ev);
       else if (ev.type === "commitment") scanPromise(ev);
       else if (ev.type === "check") scanCheck(ev);

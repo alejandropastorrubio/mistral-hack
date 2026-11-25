@@ -53,6 +53,8 @@ from mistralai.client import Mistral  # noqa: E402
 from mistralai.client.models import AudioFormat  # noqa: E402
 
 from despatch.analysis import TurnAnalyzer  # noqa: E402
+from despatch.analysis.analyst import OWN as ANALYST_OWN, SessionAnalyst  # noqa: E402
+from despatch.analysis.house import house_context_for  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
@@ -128,10 +130,9 @@ def fold(events: list[dict]) -> dict:
         elif kind == "briefing":
             st["briefing"] = ev
         elif kind in ("qa", "commitment", "chapter", "interjection"):
-            if ev.get("retracted"):
-                st[kind + "s"].pop(ev["id"], None)
-            else:
-                st[kind + "s"][ev["id"]] = ev
+            st[kind + "s"][ev["id"]] = ev
+        elif kind in ("qa.retract", "commitment.retract", "chapter.retract", "interjection.retract"):
+            st[kind.split(".")[0] + "s"].pop(ev["id"], None)
         elif kind in ("speaker", "insight", "division", "topic"):
             bucket = st[kind + "s"]
             bucket[ev["id"]] = {**bucket.get(ev["id"], {}), **ev}
@@ -173,10 +174,15 @@ class Runtime:
         self.http = http
         self.feed: ParliamentLiveLog | None = None
         self.members = Members(http, cfg.date)
-        self.analyzer = TurnAnalyzer(session=cfg.id, lang="English", briefing=cfg.briefing)
+        self.house = house_context_for(cfg)
+        self.analyzer = TurnAnalyzer(session=cfg.id, briefing=cfg.briefing, house=self.house)
         if cfg.topics:
             self.analyzer.topics = dict(cfg.topics)
-        self.reader = Reader(cfg.briefing, cfg.question, cfg.stance_labels)
+        self.reader = Reader(cfg.briefing, cfg.question, cfg.stance_labels,
+                             lang=self.house.language, house=self.house.prompt_block())
+        # Q→A with CLARITY ratings, commitments, interjections and chapters (D1, D4, D5, D7)
+        self.analyst = SessionAnalyst(cfg.id, house=self.house, briefing=cfg.briefing)
+        self.chapters_lock = asyncio.Lock()
         self.reader_lock = asyncio.Lock()
         self.graph = None
         self.turns: list[dict] = []
@@ -207,6 +213,13 @@ class Runtime:
             hub.publish([event])
         except Exception as error:   # a bad event must never stop the live chain
             log.warning("rejected %s: %s", event.get("type"), error)
+            return
+        if event["type"] not in ANALYST_OWN:      # rule-based follow-ups: interjections, chapter edges
+            try:
+                for ev in self.analyst.observe(event):
+                    self.publish(ev)
+            except Exception as error:   # noqa: BLE001
+                log.warning("analyst could not observe %s: %s", event.get("type"), error)
 
     def status(self):
         self.publish({"type": "status", **self.stats, "coverage": self.coverage})
@@ -219,7 +232,11 @@ class Runtime:
 
     def resume(self):
         """Pick up where a previous run of the server left this sitting."""
-        st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
+        mine = [e for e in hub.events if e.get("session") == self.cfg.id]
+        last_reset = max((i for i, e in enumerate(mine) if e["type"] == "session.reset"), default=-1)
+        with contextlib.suppress(Exception):
+            self.analyst.replay(mine[last_reset + 1:])
+        st = fold(mine)
         turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
         for t in turns:
             self.analyzer.observe(t)
@@ -441,6 +458,23 @@ class Runtime:
             return
         self.spawn(self.analyse(event))
         self.spawn(self.read(event))
+        self.spawn(self.analyse_more(event))
+
+    async def analyse_more(self, turn: dict):
+        """Q→A pairs and commitments for a closed turn, then chapter summaries that are due."""
+        try:
+            for ev in await self.analyst.analyse_turn(turn):
+                self.publish(ev)
+        except Exception as error:   # noqa: BLE001
+            log.warning("Q→A / commitments failed for %s: %s", turn["id"], error)
+        if self.chapters_lock.locked():
+            return
+        async with self.chapters_lock:
+            try:
+                for ev in await self.analyst.refresh_chapters():
+                    self.publish(ev)
+            except Exception as error:   # noqa: BLE001
+                log.warning("chapter summaries failed: %s", error)
 
     async def analyse(self, turn: dict):
         started = time.perf_counter()
