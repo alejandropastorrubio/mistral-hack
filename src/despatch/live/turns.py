@@ -1,10 +1,13 @@
 """Live turns: Voxtral's words and voices + the official floor feed -> `turn` events.
 
-Identity rules, per word, decided SETTLE seconds after it is heard (so the feed can catch up):
-1. A voice from the voice library is trusted, unless the feed says someone else holds the floor and
-   has not shown that voice's owner anywhere near: then it is a diarization slip and the feed wins.
-2. An unknown voice takes the name of whoever holds the floor in the official feed.
-3. With no feed, an unknown voice stays "Unidentified member".
+Identity, per word, is decided SETTLE seconds after it is heard (so the feed can catch up):
+- With an official floor log, `identity.Evidence` fuses the aligned log, the voice labels, the
+  chair's calls and the call list into a posterior over the people plausible at that moment.
+  When a turn closes, its name is decided again over all its words with everything known by then,
+  and it gets a status (confirmed / probable / unconfirmed), a confidence, a reason and up to three
+  candidates. Unconfirmed turns are shown as "Unidentified member" (speaker_key "unknown").
+- Without a log (our own debates, the Spanish demo): the voice library, rehearsed scripts and
+  broadcast cues, as before; a voice nobody can name stays "Unidentified member".
 
 A handover needs MIN_WORDS words from the new person, or the feed confirming it, so a stray
 word does not split a turn. Long speeches are cut into passages (~70 s, at a sentence end)
@@ -17,6 +20,7 @@ import re
 from collections import deque
 from dataclasses import dataclass, field
 
+from . import identity as ident
 from .feeds import FloorEntry, ParliamentLiveLog, key
 
 SETTLE = 2.5          # seconds to wait for the feed before placing a word
@@ -66,6 +70,11 @@ class Turn:
     words: int = 0
     segments: list[Segment] = field(default_factory=list)
 
+    status: str | None = None          # confirmed | probable | unconfirmed (set when the turn closes)
+    confidence: float | None = None
+    reason: str | None = None
+    candidates: list = field(default_factory=list)
+
     def add(self, seg: Segment):
         self.text += seg.text
         self.t_end = max(self.t_end, seg.t)
@@ -75,14 +84,19 @@ class Turn:
 
 class TurnBuilder:
     def __init__(self, session, feed: ParliamentLiveLog | None, voices: set[str], next_id, side_of,
-                 on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=()):
+                 on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=(),
+                 roster: dict | None = None, chair_name: str = "Mr Speaker"):
         self.session = session
         self.participant_parties = participant_parties or {}
         self.moderator = moderator
         self.speaker_cues = speaker_cues
         self.feed = feed
+        self.chair_name = chair_name
+        # person key -> {"member_id", "role", "party", ...} from the Members API, filled by the server
+        self.roster = roster if roster is not None else {}
 
         self.voices = {key(v): v for v in voices}
+        self.evidence = ident.Evidence(feed, self.voices, chair_name) if feed is not None else None
         self.next_id = next_id
         self.side_of = side_of
         self.on_open = on_open
@@ -120,6 +134,27 @@ class TurnBuilder:
     def chair(self) -> Identity:
         return Identity(name="Mr Speaker", kind="chair", source="annunciator")
 
+    def identity_for(self, person: str, source: str = "annunciator") -> Identity:
+        """The Identity of a posterior key ('chair', 'unknown' or a person key)."""
+        if person == "unknown":
+            return Identity(name="Unidentified member", kind="unknown", source="none")
+        if person == "chair":
+            return self.chair()
+        p = self.evidence.person(person) if self.evidence else None
+        if p is not None and p.entry is not None:
+            who = Identity.from_entry(p.entry)
+            who.source = source
+        elif person in self.voices:
+            who = self.voice_identity(person)
+        else:
+            who = Identity(name=p.name if p else person, kind="member", source=source)
+        extra = self.roster.get(who.key) or {}
+        who.member_id = who.member_id or extra.get("member_id")
+        who.role = who.role or extra.get("role")
+        who.party = who.party or extra.get("party")
+        who.constituency = who.constituency or extra.get("constituency")
+        return who
+
     def resolve(self, seg: Segment, now: float, commit: bool = True) -> Identity:
         if self.script and self.assign:
             return self.scripted_identity(seg)
@@ -128,6 +163,9 @@ class TurnBuilder:
                 moderator = name == self.moderator
                 return Identity(name=name, kind="chair" if moderator else "member", source="broadcast_cue",
                                 role="Moderator" if moderator else "Candidate", party=self.participant_parties.get(name))
+        if self.evidence is not None:
+            k, _ = self.evidence.posterior(seg.t, seg.voice, now, seg.chair_run).best()
+            return self.identity_for(k)
         official = self.feed.holder_at(seg.t, now) if self.feed else None
         vk = key(seg.voice) if seg.voice else ""
         if self.feed and official is None:
@@ -218,7 +256,12 @@ class TurnBuilder:
     def add(self, voice: str | None, text: str, t: float):
         if self.script:
             self.follow_script(voice, text, t)
-        self.chair_run = self.chair_run + len(text.split()) if key(voice or "") == "speaker" else 0
+        if self.evidence is not None:
+            self.evidence.observe(t, voice, text)
+            chair_voice = self.evidence.is_chair_label(voice)
+        else:
+            chair_voice = key(voice or "") == "speaker"
+        self.chair_run = self.chair_run + len(text.split()) if chair_voice else 0
         self.buffer.append(Segment(t, voice, text, self.chair_run))
 
     async def advance(self, now: float, settle: float = SETTLE):
@@ -243,6 +286,12 @@ class TurnBuilder:
 
     async def _place(self, seg: Segment, now: float):
         who = self.resolve(seg, now)
+        ev = self.evidence
+        if ev is not None and seg.voice and not ev.is_chair_label(seg.voice):
+            # a voice label learns who it is where the aligned log is unambiguous
+            held, dist, _, _ = ev.holder(seg.t, now)
+            if held is not None and held.kind == "member" and dist >= ident.EDGE + 1:
+                ev.learn(seg.voice, key(held.name), len(seg.text.split()))
         if who.kind != "unknown":
             self.heard[who.key] = seg.t
         self.last_seg_t = seg.t
@@ -285,13 +334,14 @@ class TurnBuilder:
         if not turn.text.strip():
             return []
         was_chair = turn.who.kind == "chair"
-        parts = self._repair(turn, now)
+        parts = [x for part in self._repair(turn, now) for x in self._resplit(part, now)]
         carried: list[Segment] = []
         if continue_as and was_chair and parts and parts[-1].who.key == continue_as.key:
             carried = parts.pop().segments
         for part in parts:
             if not part.text.strip():
                 continue
+            self._decide(part, now)
             part.continues = part.continues or (self.last_key == part.who.key and part.who.kind != "chair")
             self.last_key = part.who.key
             await self.on_close(self.event(part, reason), part)
@@ -303,11 +353,13 @@ class TurnBuilder:
         if the log shows nobody new, give it to whoever held the floor in the middle of it."""
         if turn.who.kind != "chair" or not self.feed or turn.words <= 6:
             return [turn]
-        # the log usually lags the speech by a few seconds; never look past what was published by `now`
-        entry = next((e for e in self.feed.entries
-                      if e.kind == "member" and turn.t_start < e.t + 2 and e.t <= min(turn.t_end + 6, now)), None)
+        # the log is on our clock (aligned); never look past what was published by `now`
+        line = self.evidence.timeline(now) if self.evidence else [(e.t, e) for e in self.feed.entries if e.t <= now]
+        found = next(((tau, e) for tau, e in line
+                      if e.kind == "member" and turn.t_start < tau + 2 and tau <= turn.t_end + 6), None)
+        entry = found[1] if found else None
         if entry:
-            cut = min(entry.t, turn.t_end) + 0.5
+            cut = min(found[0], turn.t_end) + 0.5
             head = [x for x in turn.segments if x.t < cut and not self._lagged(x, entry)]
             tail = [x for x in turn.segments if x not in head]
             if sum(len(x.text.split()) for x in tail) >= 4:
@@ -319,10 +371,91 @@ class TurnBuilder:
         if re.match(r"^\W*(order|the ayes|the noes|division|i call|mr speaker)", turn.text.strip(), re.I) \
                 and turn.words <= 3 * CHAIR_MAX_WORDS:
             return [turn]
-        holder = self.feed.holder_at((turn.t_start + turn.t_end) / 2, turn.t_end + SETTLE)
+        mid = (turn.t_start + turn.t_end) / 2
+        holder = self.evidence.holder(mid, turn.t_end + SETTLE)[0] if self.evidence else \
+            self.feed.holder_at(mid, turn.t_end + SETTLE)
         if holder and holder.kind == "member":
             turn.who = Identity.from_entry(holder)
         return [turn]
+
+    def _resplit(self, turn: Turn, now: float) -> list[Turn]:
+        """Words were placed a few seconds after they were heard; by the time the turn closes more is
+        known (the log's clock offset, what each voice is). Where the best name now changes inside the
+        turn, for at least MIN_WORDS words on each side, it becomes two turns."""
+        if self.evidence is None or len(turn.segments) < 2:
+            return [turn]
+        horizon = now if now != float("inf") else turn.t_end + SETTLE
+        blocks: list[list] = []
+        for seg in turn.segments:
+            k, _ = self.evidence.posterior(seg.t, seg.voice, horizon, seg.chair_run).best()
+            if blocks and blocks[-1][0] == k:
+                blocks[-1][1].append(seg)
+            else:
+                blocks.append([k, [seg]])
+        words = lambda segs: sum(len(x.text.split()) for x in segs)
+        merged: list[list] = []
+        for k, segs in blocks:        # short blocks are noise: they join the block before them
+            if merged and (words(segs) < MIN_WORDS or merged[-1][0] == k):
+                merged[-1][1].extend(segs)
+            else:
+                merged.append([k, list(segs)])
+        if len(merged) > 1 and words(merged[0][1]) < MIN_WORDS:
+            merged[1][1][:0] = merged[0][1]
+            merged.pop(0)
+        if len(merged) <= 1:
+            return [turn]
+        out = []
+        for i, (k, segs) in enumerate(merged):
+            part = self._turn(turn.id if i == 0 else self.next_id(segs[0].t), self.identity_for(k), segs)
+            part.continues = turn.continues if i == 0 else False
+            out.append(part)
+        return out
+
+    def _decide(self, turn: Turn, now: float):
+        """Name, status, confidence, reason and candidates of a closing turn, over all its words."""
+        if self.evidence is None:
+            self._decide_without_log(turn)
+            return
+        horizon = now if now != float("inf") else turn.t_end + SETTLE
+        post, logged = self.evidence.turn_posterior(turn.segments, horizon)
+        best, p = post.best()
+        named = sorted(((k, v) for k, v in post.p.items() if k != "unknown"), key=lambda kv: -kv[1])
+        turn.candidates = [self._candidate(k, v) for k, v in named[:3] if v >= 0.02]
+        reasons = post.reasons.get(best, [])
+        if best == "unknown" or p < ident.P_PROBABLE:
+            if turn.who.kind != "unknown":
+                turn.who = self.identity_for("unknown")
+            turn.status, turn.confidence = "unconfirmed", round(p if best != "unknown" else (named[0][1] if named else 0.0), 2)
+            turn.reason = "no reliable signal" if not named else f"unsure: {' + '.join(post.reasons.get(named[0][0], [])[:2]) or 'weak evidence'}"
+            return
+        if best != (turn.who.key if turn.who.kind != "chair" else "chair"):
+            turn.who = self.identity_for(best, "annunciator" if "official log" in reasons else "fusion")
+        elif "official log" not in reasons and turn.who.source == "annunciator":
+            turn.who.source = "fusion"
+        confirmed = p >= ident.P_CONFIRMED and (logged >= ident.LOG_SHARE or (best == "chair" and "chair voice" in reasons))
+        turn.status = "confirmed" if confirmed else "probable"
+        turn.confidence = round(p, 2)
+        turn.reason = " + ".join(reasons[:2]) or "best guess"
+
+    def _decide_without_log(self, turn: Turn):
+        who = turn.who
+        if who.kind == "unknown":
+            turn.status, turn.confidence, turn.reason = "unconfirmed", 0.0, "no reliable signal"
+        elif who.source == "broadcast_cue":
+            turn.status, turn.confidence, turn.reason = "confirmed", 0.95, "broadcast cue"
+        elif who.source == "script":
+            turn.status, turn.confidence, turn.reason = "probable", 0.7, "debate script"
+        elif who.source == "voice":
+            turn.status, turn.confidence, turn.reason = "probable", 0.75, "voice only"
+        else:
+            turn.status, turn.confidence, turn.reason = "probable", 0.6, "best guess"
+        if who.kind != "unknown":
+            turn.candidates = [{"name": who.name, "member_id": who.member_id, "p": turn.confidence}]
+
+    def _candidate(self, k: str, p: float) -> dict:
+        who = self.identity_for(k)
+        return {"name": self.chair_name if who.kind == "chair" else who.name, "member_id": who.member_id,
+                "p": round(p, 2), **({"kind": "chair"} if who.kind == "chair" else {})}
 
     @staticmethod
     def _lagged(seg: Segment, entry) -> bool:
@@ -341,10 +474,16 @@ class TurnBuilder:
         await self.close(reason, now + SETTLE)
 
     def event(self, turn: Turn, reason: str = "") -> dict:
+        if turn.status is None:
+            self._decide(turn, float("inf"))
         who = turn.who
         return {"type": "turn", "id": turn.id, "session": self.session, "speaker": who.name,
                 "party": "Speaker" if who.kind == "chair" and not self.moderator else who.party, "member_id": who.member_id,
-                "name_source": {"annunciator": "annunciator", "voice": "voice_reference", "broadcast_cue": "broadcast_cue"}.get(who.source, "unknown"),
+                "name_source": {"annunciator": "annunciator", "voice": "voice_reference", "broadcast_cue": "broadcast_cue",
+                                "fusion": "fusion", "script": "script"}.get(who.source, "unknown"),
                 "t_start": round(turn.t_start, 1), "t_end": round(turn.t_end, 1), "text": turn.text.strip(),
-                "pass": 1, "role": who.role, "constituency": who.constituency, "side": self.side_of(who),
-                "speaker_key": who.key, "continues": turn.continues, "closed_by": reason}
+                "pass": 1, "role": who.role or (self.roster.get(who.key) or {}).get("role"),
+                "constituency": who.constituency, "side": self.side_of(who),
+                "speaker_key": who.key, "continues": turn.continues, "closed_by": reason,
+                "speaker_status": turn.status, "speaker_confidence": turn.confidence,
+                "speaker_reason": turn.reason, "speaker_candidates": turn.candidates}

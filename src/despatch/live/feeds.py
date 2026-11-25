@@ -108,8 +108,16 @@ class ParliamentLiveLog(FloorFeed):
         super().__init__()
         self.event_id = event_id
         self.start = utc(clip_start_utc)
+        self.call_list: list[str] = []   # who is down to speak, in order (GetShareVideo `stacks`)
 
     async def load(self, client: httpx.AsyncClient) -> "ParliamentLiveLog":
+        if not self.call_list:
+            try:
+                res = await client.get(f"https://www.parliamentlive.tv/Event/GetShareVideo/{self.event_id}", timeout=20)
+                res.raise_for_status()
+                self.call_list = [s["iasDisplayAs"] for s in res.json().get("stacks") or [] if s.get("iasDisplayAs")]
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+                pass
         res = await client.get(f"https://parliamentlive.tv/Event/Logs/{self.event_id}", timeout=20)
         res.raise_for_status()
         rows = re.findall(r'data-time="([^"]+)".*?<header class="stack-item">(.*?)</header>', res.text, re.S)
