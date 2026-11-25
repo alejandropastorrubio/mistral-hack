@@ -85,10 +85,20 @@ async def _extract_chat(system: str, user: str, model: str, reasoning: str | Non
     return await _chat_structured(system, user, TurnAnalysis, model, reasoning)
 
 
+REASONING_MODELS = ("mistral-large", "magistral")
+
+
+def token_budget(model: str, max_tokens: int) -> int:
+    """Los modelos que razonan antes de contestar (mistral-large-latest, magistral) gastan miles de
+    tokens pensando: con el presupuesto de un modelo normal se cortan (finish_reason=length)."""
+    return max(max_tokens, 20000) if model.startswith(REASONING_MODELS) else max_tokens
+
+
 async def structured(system: str, user: str, schema: type[M], model: str = DEFAULT_MODEL,
                      reasoning: str | None = DEFAULT_REASONING, temperature: float = 0.1,
                      max_tokens: int = 4000, retries: int = 2) -> M:
     """Una llamada con structured output a cualquier esquema Pydantic (qa, compromisos, capítulos)."""
+    max_tokens = token_budget(model, max_tokens)
     for attempt in range(retries + 1):
         try:
             return await _chat_structured(system, user, schema, model, reasoning, temperature, max_tokens)

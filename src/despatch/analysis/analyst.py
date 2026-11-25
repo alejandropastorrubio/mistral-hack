@@ -59,6 +59,9 @@ class SessionAnalyst:
                 ids = self.qa._published.setdefault(ev["answer_turn_id"], [])
                 if kind == "qa" and ev["id"] not in ids:
                     ids.append(ev["id"])
+                if kind == "qa":
+                    self.qa._last[ev["id"]] = {k: ev.get(k) for k in ("question_turn_id", "asker", "answerer",
+                                                                      "evasion_type", "question_quote", "answer_quote")}
                 elif kind == "qa.retract" and ev["id"] in ids:
                     ids.remove(ev["id"])
             if self.commitments and kind in ("commitment", "commitment.retract"):

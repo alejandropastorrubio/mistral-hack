@@ -61,7 +61,8 @@ _OPENERS = re.compile(
     r"|(?:what|why|when|where|which|who|whom|whose|how)\b"
     r"|to ask\b"                                   # tabled questions ("To ask His Majesty's Government...")
     # Spanish / Catalan / Portuguese / French / Italian / German interrogatives
-    r"|(?:qu[eé]|por\s+qu[eé]|c[oó]mo|cu[aá]ndo|cu[aá]nt[oa]s?|d[oó]nde|qui[eé]n(?:es)?|cu[aá]l(?:es)?)\b"
+    # (accented forms only: unaccented "que", "como", "cuando" are conjunctions)
+    r"|(?:qué|por\s+qué|cómo|cuándo|cuánt[oa]s?|dónde|quién(?:es)?|cuál(?:es)?)\b"
     r"|(?:pourquoi|comment|quand|combien|est-ce que)\b"
     r"|(?:perch[eé]|quando|quanto|come mai)\b"
     r"|(?:warum|wann|wie viele|wieso|weshalb)\b"
@@ -173,7 +174,7 @@ Write asked, given and evasion_explanation in {lang}. evasion_explanation: one n
 class QATracker:
     def __init__(self, session: str, house: HouseContext | None = None, briefing: str = "",
                  model: str = DEFAULT_MODEL, reasoning: str | None = DEFAULT_REASONING,
-                 window: int = 10, max_candidates: int = 3, min_answer_words: int = 3,
+                 window: int = 10, max_candidates: int = 3, min_answer_words: int = 5,
                  substantial_words: int = 25):
         self.session = session
         self.house = house or house_context("", "en")
@@ -189,6 +190,7 @@ class QATracker:
         self._cache: dict[str, tuple[tuple, str, list[QAFinding]]] = {}   # run start -> (cands, text, findings)
         self._published: dict[str, list[str]] = {}                        # run start -> qa ids
         self._locks: dict[str, asyncio.Lock] = {}
+        self._last: dict[str, dict] = {}                                  # qa id -> what was last published
 
     # -- state --------------------------------------------------------------------------------
     def observe(self, turn: dict) -> None:
@@ -254,8 +256,13 @@ class QATracker:
             ids = [e["id"] for e in events]
             stale = [i for i in self._published.get(key, []) if i not in ids]
             self._published[key] = ids
+            for i in stale:
+                self._last.pop(i, None)
+            changed = [e for e in events if self._last.get(e["id"]) != _core(e)]
+            for e in changed:
+                self._last[e["id"]] = _core(e)
             session = turn.get("session", self.session)
-            return events + [QARetract(id=i, session=session, answer_turn_id=key).model_dump() for i in stale]
+            return changed + [QARetract(id=i, session=session, answer_turn_id=key).model_dump() for i in stale]
 
     def prompt(self, cands: list[dict], run: list[dict]) -> tuple[str, str]:
         system = SYSTEM.format(house=self.house.prompt_block(), lang=self.house.language)
@@ -332,6 +339,12 @@ class QATracker:
             return hit[0]
         sentences = question_sentences(q.get("text", ""))
         return sentences[-1] if sentences else ""
+
+
+def _core(event: dict) -> dict:
+    """What makes a qa event worth republishing (not the growing list of answer turns or the time)."""
+    return {k: event[k] for k in ("question_turn_id", "asker", "answerer", "evasion_type", "question_quote",
+                                  "answer_quote")}
 
 
 def _clip(text: str, limit: int) -> str:

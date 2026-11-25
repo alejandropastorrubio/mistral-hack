@@ -114,7 +114,7 @@ async def test_qa_candidates_and_walk_back():
     long = " ".join(["word"] * 30)
     seq = [T("t_a", "A", "Why did you do it?", 0, 1, side="opposition"),
            T("t_b", "B", long, 1, 2), T("t_c", "A", "And what about this", 2, 3, side="opposition"),
-           T("t_d", "B", "Because it is right.", 3, 4)]
+           T("t_d", "B", "Because it is the right thing.", 3, 4)]
     q3 = QATracker(S)
     for t in seq:
         q3.observe(t)
@@ -151,6 +151,19 @@ async def test_qa_events_quotes_ids_and_retract():
     out = await q.analyse(more)
     assert out == [{"type": "qa.retract", "id": "qa_00001000_00011000", "session": S,
                     "answer_turn_id": "t_00011000"}], out
+
+
+async def test_qa_identical_rejudgement_is_not_republished():
+    REPLIES[QAAnalysis] = QAAnalysis(pairs=[QAFinding(
+        question_turn_id="t_00001000", asked="a", question_quote="cut welfare", given="g",
+        answer_quote="get the welfare bill down", evasion_type="General", evasion_explanation="e")])
+    q = QATracker(S)
+    for t in pmqs():
+        q.observe(t)
+    assert len(await q.analyse(pmqs()[2])) == 1
+    more = T("t_00031000", "Andy Burnham", "We are making progress immediately on all of it.", 31, 35)
+    q.observe(more)
+    assert await q.analyse(more) == []             # same judgement after the run grew: nothing new
 
 
 async def test_qa_invented_quote_is_not_published():
