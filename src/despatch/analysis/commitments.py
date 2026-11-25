@@ -33,7 +33,9 @@ CUES = re.compile(
     r"intend to|plan to|commit|undertake|pledge|promise|have committed|are committed)\b"
     r"|\b(?:will|shall)\s+(?:ensure|make sure|write|publish|meet|look|come back|bring forward|set out|"
     r"consider|review|introduce|legislate|fund|invest|report|update|raise|arrange|take (?:it|that|this))\b"
-    r"|\bhappy to\b|\bcommitted to\b|\bundertake to\b"
+    r"|\bhappy to\b|\bcommit(?:ted)? to\b|\bundertake to\b|\blook(?:ing)? forward to\b|\bhope to\b"
+    r"|\b(?:can|could|would)\s+(?:commit|bring forward|introduce|publish|legislate)\b"
+    r"|\b(?:we|i) (?:are|am) (?:launching|introducing|bringing forward|publishing|setting up|creating|appointing)\b"
     r"|\b(?:vamos|voy) a\b|\bme comprometo\b|\bnos comprometemos\b|\bproponemos\b|\bqueremos\b"
     r"|\b\w{2,}(?:aremos|eremos|iremos|aré|eré|iré)\b"                          # es/pt futures
     r"|\b(?:nous allons|je vais|je m'engage|nous nous engageons)\b|\b\w{2,}(?:erons|irons)\b"   # fr
@@ -59,7 +61,8 @@ organisation or campaign they speak for, WILL do a specific thing in the future.
 - campaign pledges ("we will cut VAT to 4%");
 - official targets the speaker owns and restates ("we have committed to halve X by 2030");
 - conditional or hedged offers, marked soft ("if he seeks a meeting, I will help arrange one").
-NOT commitments: what has already been done or is merely ongoing; values, slogans and rhetoric \
+NOT commitments: what has already been done, approved or announced before (even if it takes \
+effect later), or is merely ongoing ("we will continue to do so"); values, slogans and rhetoric \
 ("we will give hope to young people", "we will always stand by them", "we will not let them down"); \
 predictions about others; demands that someone else act ("the Government must..."); questions; \
 explicit refusals ("I cannot guarantee when"); reporting someone else's promise without owning it.
@@ -74,9 +77,12 @@ report, response, strategy, data or statement; come to the House with a statemen
 take away and examine, raise with colleagues to see what can be done), "other" (any other action).
 - due: the deadline or timing exactly as stated ("next month", "early next year", "by 2030", \
 "on Friday"), or null if none was given.
-- firmness: "firm" when unconditional and specific ("I will write to her", "we will publish it \
-next month"); "soft" when hedged, conditional or vague in substance ("we will look into it", "I \
-will consider", "we hope to", "if appropriate", "as soon as we can", "I am sure the Minister will").
+- firmness is about WHAT is promised, not the grammar. "firm": an unconditional promise of a \
+specific, checkable action or outcome ("I will write to her", "we will publish it next month", "a \
+Minister will meet him", "we will cut VAT to 4%"). "soft": hedged, conditional, or vague in \
+substance, so that nothing checkable is promised: "I will look into it", "I will reflect on it", \
+"we will consider", "we will see if", "we hope to", "if appropriate", "as soon as we can", "I am \
+sure the Minister will", "I will support the industry", "I will work with him on that".
 Return "commitments": [] when there are none.
 """
 

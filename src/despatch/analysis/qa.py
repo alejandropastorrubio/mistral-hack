@@ -127,33 +127,41 @@ STEP 1 - PAIRING. Keep a candidate only if it contains a genuine question or req
 the answerer, or to the government, side or role they answer for, that this answer responds to or \
 was expected to respond to. Skip rhetorical questions inside a speech that expect no reply, \
 questions put to someone else, procedural formulas (a question number, "if he will list his \
-official engagements", "if she will make a statement") and the chair calling the next speaker. A \
-question put to the answerer that the answer ignores IS a pair (label it Dodging). One entry per \
-question turn at most. If nothing qualifies, return "pairs": [].
+official engagements", "if she will make a statement") and the chair calling the next speaker. \
+A candidate marked "already replied to by X" was answered by someone else: keep it only if it was \
+clearly put to this answerer too (e.g. a moderator's question to every candidate). If THE ANSWER \
+is mainly a new question or speech of its own put to someone else (a new questioner taking the \
+floor), it answers nothing: return []. A question put to the answerer that the answer ignores IS a \
+pair. One entry per question turn at most. If nothing qualifies, return "pairs": [].
 
 STEP 2 - For each pair write `asked` (the operative request; with several sub-questions, the main \
 one, usually the final explicit ask) and `given` (what the answer provides on that request).
 
-STEP 3 - Label with exactly ONE CLARITY evasion type:
-- "Explicit": the requested information is stated clearly and directly (a clear yes or no, the \
-figure, the date, the specific commitment asked for, "I agree").
-- "Implicit": the requested information is given but not explicitly; it has to be inferred (e.g. \
-answering "will you rule it out?" by describing a policy that rules it out).
-- "General": addresses the request only in vague terms, without the specificity asked for (no date \
-when asked "when", no figure when asked "how many", "we will do everything we can").
-- "Partial/half-answer": gives only part of what was asked, answers one sub-question and leaves \
-the others, or offers a different or watered-down version of what was requested.
-- "Dodging": ignores the request altogether and talks about something else.
-- "Deflection": starts on the topic but shifts to a different point (often attacking the asker or \
-their side, or praising its own record) instead of giving the requested information.
-- "Declining to answer": acknowledges the question but refuses to answer, or says it cannot be \
-answered now (not commenting, a process is under way, a decision will come later).
-- "Claims ignorance": says they do not know or do not have the information (often offering to find \
-out or write later).
+STEP 3 - Label with exactly ONE CLARITY evasion type. Judge the core request, not every detail:
+- "Explicit": the requested information or position is stated explicitly: a clear yes or no, "I \
+agree", "I will" + the action asked for, the assessment, figure or date requested, a direct \
+rejection of the premise ("we have built a million homes"). Extra material around it does not \
+change the label. Answering a broad question ("what is your assessment", "what is your balance") \
+with a direct assessment is Explicit.
+- "Implicit": the information or position is given, but indirectly and has to be inferred: yes \
+implied by describing the action, no implied by pointing to an alternative ("apply for a debate"), \
+the premise rejected by citing contrary facts, a cause conveyed while talking about remedies.
+- "General": engages the request but too vaguely to give what was asked: no date when asked when, \
+no figure when asked how many, "we will do everything we can", "in due course".
+- "Partial/half-answer": gives only part of what was asked: one sub-question answered and another \
+left, or a different or watered-down version of the request (a Minister instead of the Prime \
+Minister, a local census instead of a national one).
+- "Dodging": does not engage with the subject of the request at all and talks about something else.
+- "Deflection": engages the subject at first but turns to a different point instead of giving the \
+requested information: attacking the asker or their side, praising its own record, changing the \
+question.
+- "Declining to answer": openly does not answer now: refuses, will not comment, cannot guarantee, \
+a decision or reply will come later, or asks to be allowed to continue first.
+- "Claims ignorance": says they do not know, are not aware, or do not have the information.
 - "Clarification": does not answer and asks what the question means.
-Tie-breaks: thanking or praising the asker is not an answer. A specific promise to do what was \
-asked is Explicit. Prefer Deflection over Dodging when the answer engages the topic first. When a \
-question asks for agreement with a statement, a clear "I agree" or "no" is Explicit.
+Tie-breaks: thanking or praising the asker is not an answer. Use Dodging only when the answer never \
+touches the subject. When the answer gives the requested position indirectly, prefer Implicit over \
+Deflection. If they say they are not aware of the facts the question rests on, use Claims ignorance.
 
 QUOTES: question_quote is copied verbatim from the question turn and answer_quote verbatim from the \
 answer (for Dodging or Deflection, the words said instead). 5-40 words each, never translated, \
@@ -262,11 +270,20 @@ class QATracker:
             parts.append("EARLIER TURNS FOR CONTEXT (oldest first):\n" + "\n".join(
                 f"[{t['id']}] {_label(t)}: {t.get('text', '')[-500:]}" for t in context))
         parts.append("CANDIDATE QUESTION TURNS (oldest first):\n" + "\n\n".join(
-            f"[{c['id']}] {_label(c)}:\n\"\"\"{c.get('text', '')[-2500:]}\"\"\"" for c in reversed(cands)))
+            f"[{c['id']}] {_label(c)}{self._replied(c, run)}:\n\"\"\"{_clip(c.get('text', ''), 2500)}\"\"\""
+            for c in reversed(cands)))
         answer = " ".join(t.get("text", "") for t in run)
         parts.append(f"THE ANSWER by {_label(run[-1])} (turns {', '.join(t['id'] for t in run)}):\n"
-                     f"\"\"\"{answer[-4000:]}\"\"\"")
+                     f"\"\"\"{_clip(answer, 5000)}\"\"\"")
         return system, "\n\n".join(parts)
+
+    def _replied(self, cand: dict, run: list[dict]) -> str:
+        """' (already replied to by X at [id])' when a third person spoke at length in between."""
+        who, asker = _who_key(run[-1]), _who_key(cand)
+        for t in self._turns[self._index[cand["id"]] + 1:self._index[run[0]["id"]]]:
+            if not is_chair(t) and _who_key(t) not in (who, asker) and _words(t.get("text", "")) >= self.substantial_words:
+                return f" (already replied to by {t.get('speaker')} at [{t['id']}])"
+        return ""
 
     async def _ask(self, cands: list[dict], run: list[dict]) -> list[QAFinding]:
         system, user = self.prompt(cands, run)
@@ -315,6 +332,14 @@ class QATracker:
             return hit[0]
         sentences = question_sentences(q.get("text", ""))
         return sentences[-1] if sentences else ""
+
+
+def _clip(text: str, limit: int) -> str:
+    """Long turns keep their beginning (where answers usually start) and their end."""
+    if len(text) <= limit:
+        return text
+    head = int(limit * 0.65)
+    return text[:head] + " [...] " + text[-(limit - head):]
 
 
 def _t(turn: dict, offset: int) -> float:
