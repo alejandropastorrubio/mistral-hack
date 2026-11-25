@@ -86,7 +86,7 @@
   }
   const displayName = (p, key) => (key === "unknown" ? "Unidentified member" : p?.name || "Unknown");
   const surname = (n) => (n || "").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms|Lord)\s+/, "").split(/\s+/).pop();
-  function initials(name) { return (name || "?").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms) /, "").split(/\s+/).map((w) => w[0]).slice(0, 2).join(""); }
+  function initials(name) { if (!name || /^Unidentified|^Unknown/.test(name)) return "?"; return name.replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms) /, "").split(/\s+/).map((w) => w[0]).slice(0, 2).join(""); }
   function avatar(p, size = "") {
     const img = p?.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<span class="ini">${esc(initials(p?.name))}</span>`;
     return `<span class="ava ${size}" style="--ring:${partyColour(p)}">${img}</span>`;
@@ -391,9 +391,12 @@
     claims.forEach((c) => { const v = verdictOf(c); if (v) verdicts[v] = (verdicts[v] || 0) + 1; });
     const last = turns.filter((e) => e.insight?.headline).sort((a, b) => b.turn.t_start - a.turn.t_start)[0];
     const words = turns.reduce((n, e) => n + (e.turn.text || "").split(/\s+/).length, 0);
-    const dodged = turns.filter((e) => ["partial", "not_addressed"].includes(e.insight?.answer)).length;
+    // questions left unanswered, rated the same way as the Answers tab
+    const dodged = window.MarxExtras
+      ? window.MarxExtras.answers().filter((x) => x.at.speaker_key === key && x.quality === "clear_non_reply").length
+      : turns.filter((e) => e.insight?.answer === "not_addressed").length;
     const topics = [...new Set(claims.map((c) => c.topic))].slice(0, 3);
-    return { speeches: turns.length, points: claims.length, verdicts, last, words, dodged, topics };
+    return { speeches: turns.filter((e) => !e.turn.continues).length, points: claims.length, verdicts, last, words, dodged, topics };
   }
   function renderHolder() {
     const h = S.holder;
@@ -411,7 +414,7 @@
     if (!chair && s2.speeches) {
       const v = s2.verdicts;
       const vv = ["supported", "contradicted", "misleading", "context"].filter((k) => v[k]).map((k) => `<span class="mini v-${k}">${v[k]} ${LABEL[k].toLowerCase()}</span>`).join(" ");
-      rows.push(["Today", `${s2.speeches} speech${s2.speeches > 1 ? "es" : ""}, ${s2.points} point${s2.points === 1 ? "" : "s"}${s2.dodged ? `, ${s2.dodged} answer${s2.dodged > 1 ? "s" : ""} dodged` : ""}${vv ? `<br>${vv}` : ""}`]);
+      rows.push(["Today", `${s2.speeches} speech${s2.speeches > 1 ? "es" : ""}, ${s2.points} point${s2.points === 1 ? "" : "s"}${s2.dodged ? `, ${s2.dodged} question${s2.dodged > 1 ? "s" : ""} not answered` : ""}${vv ? `<br>${vv}` : ""}`]);
     }
     if (st && CFG?.question) rows.push(["Position", `<span class="stance ${st.group}${st.lean ? " lean" : ""}">${esc(st.label)}</span> ${esc(pos.reason || "")}`]);
     if (s2.last) rows.push(["Latest", esc(s2.last.insight.headline)]);
@@ -456,17 +459,24 @@
       const t = e.turn;
       if (!t || t.side === "chair" || t.speaker_key === "unknown") continue;
       const r = by.get(t.speaker_key) || { key: t.speaker_key, turn: t, speeches: 0, words: 0, ans: {}, v: {} };
-      r.speeches++; r.words += (t.text || "").split(/\s+/).length;
-      if (["direct", "partial", "not_addressed"].includes(e.insight?.answer)) r.ans[e.insight.answer] = (r.ans[e.insight.answer] || 0) + 1;
+      if (!t.continues) r.speeches++;   // a speech resumed after an interruption is the same speech
+      r.words += (t.text || "").split(/\s+/).length;
+      if (!window.MarxExtras && ["direct", "partial", "not_addressed"].includes(e.insight?.answer)) r.ans[e.insight.answer] = (r.ans[e.insight.answer] || 0) + 1;
       e.claims.map((c) => S.claims.get(c)).filter(Boolean).forEach((c) => { const v = verdictOf(c); if (v && v !== "checking" && v !== "unverified") r.v[v] = (r.v[v] || 0) + 1; });
       by.set(t.speaker_key, r);
+    }
+    // same ratings as the Answers tab (CLARITY pairs, or the Reader's rating for older sittings)
+    const AS = { clear_reply: "direct", ambivalent: "partial", clear_non_reply: "not_addressed" };
+    for (const x of window.MarxExtras?.answers() || []) {
+      const r = by.get(x.at.speaker_key);
+      if (r && AS[x.quality]) r.ans[AS[x.quality]] = (r.ans[AS[x.quality]] || 0) + 1;
     }
     const rows = [...by.values()].sort((a, b) => b.words - a.words).slice(0, 6);
     $("q-text").textContent = "Scorecard";
     $("groups").innerHTML = rows.length ? `<ul class="score">${rows.map((r) => {
       const p = profileFor(r.key, r.turn);
       const ans = r.ans.direct || r.ans.partial || r.ans.not_addressed
-        ? `<span>Answers: <b class="ok">${r.ans.direct || 0} direct</b>, <b class="part">${r.ans.partial || 0} partial</b>, <b class="no">${r.ans.not_addressed || 0} dodged</b></span>` : "";
+        ? `<span>Answers: <b class="ok">${r.ans.direct || 0} direct</b>, <b class="part">${r.ans.partial || 0} partial</b>, <b class="no">${r.ans.not_addressed || 0} not answered</b></span>` : "";
       const vs = ["supported", "contradicted", "misleading", "context"].filter((k) => r.v[k]).map((k) => `<span class="mini v-${k}">${r.v[k]} ${LABEL[k].toLowerCase()}</span>`).join(" ");
       return `<li>${avatar(p, "sm")}<div><b>${esc(p?.name || r.turn.speaker)}</b> <span class="muted">${r.speeches} speech${r.speeches > 1 ? "es" : ""}</span>${ans}${vs ? `<span>Fact-checks: ${vs}</span>` : ""}</div></li>`;
     }).join("")}</ul>`
@@ -1170,6 +1180,7 @@
     updateMode();
   }
   window.MarxCore = { S, esc, ukTime, seekTo: (t) => seekTo(t), verdictOf, toast: (...a) => toast(...a), showView,
+    scorecard: () => { if (!CFG?.question) renderScorecard(); },
     profileFor, displayName, avatar, badge, surname, hhmm, pointText, session: () => SESSION, config: () => CFG };
   function note(text) { const n = $("screen-note"); n.textContent = text; n.hidden = !text; }
   setInterval(tick, 700);

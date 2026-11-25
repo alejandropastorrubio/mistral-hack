@@ -44,6 +44,9 @@
   const FROM_READER = { direct: "clear_reply", partial: "ambivalent", not_addressed: "clear_non_reply" };
 
   const turnOf = (id) => S.turns.get(id)?.turn;
+  // clip long speech text on a word boundary and say so with an ellipsis
+  const head = (s, n = 260) => (s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + "…");
+  const tail = (s, n = 260) => (s.length <= n ? s : "…" + s.slice(-n).replace(/^\S*\s+/, ""));
   const nameOf = (t) => (t ? C.displayName(C.profileFor(t.speaker_key, t), t.speaker_key) : "Someone");
   const at = (t) => (t == null ? "" : C.hhmm(t));
   const goBtn = (t, label = "Go to the moment") =>
@@ -71,8 +74,9 @@
     const all = answers();
     const counts = { all: all.length, clear_non_reply: 0, ambivalent: 0, clear_reply: 0 };
     all.forEach((x) => { counts[x.quality] = (counts[x.quality] || 0) + 1; });
-    $("n-answers").textContent = all.length ? `${counts.clear_non_reply}/${all.length}` : "";
-    $("n-answers").title = all.length ? `${counts.clear_non_reply} of ${all.length} questions not answered` : "";
+    $("n-answers").textContent = all.length || "";
+    $("n-answers").classList.toggle("warn", counts.clear_non_reply > 0);
+    $("n-answers").title = all.length ? `${all.length} questions, ${counts.clear_non_reply} not answered` : "";
     if ($("view-answers").hidden) return;
     $("answers-empty").hidden = all.length > 0;
     const shown = X.answerFilter === "all" ? all : all.filter((x) => x.quality === X.answerFilter);
@@ -82,8 +86,8 @@
       shown.slice().reverse().map((x) => {
         const q = QUALITY[x.quality] || { label: "Not rated", cls: "" };
         const asker = x.asker || nameOf(x.qt), answerer = x.answerer || nameOf(x.at);
-        const qText = x.q || (x.qt ? x.qt.text.slice(-260) : "");
-        const aText = x.a || (x.at ? x.at.text.slice(0, 260) : "");
+        const qText = x.q || (x.qt ? tail(x.qt.text) : "");
+        const aText = x.a || (x.at ? head(x.at.text) : "");
         return `<article class="qa ${q.cls}">
           <header><span class="q-badge ${q.cls}">${esc(q.label)}</span>${x.type && EVASION[x.type] ? `<span class="q-type">${esc(EVASION[x.type])}</span>` : ""}<span class="q-when">${esc(at(x.at.t_start))}</span></header>
           <div class="qa-pair">
@@ -102,8 +106,8 @@
     const row = (t) => {
       const k = t.speaker_key || "unknown";
       if (!rows.has(k)) rows.set(k, { key: k, turn: t, secs: 0, turns: 0, longest: 0, claims: 0,
-        v: { supported: 0, contradicted: 0, misleading: 0, context: 0 }, asked: 0, unanswered: 0,
-        replies: 0, dodged: 0, promises: 0, interrupted: 0, interrupts: 0, first: t.t_start });
+        v: { supported: 0, contradicted: 0, misleading: 0, context: 0 },
+        asked: { clear_reply: 0, ambivalent: 0, clear_non_reply: 0 }, gave: { clear_reply: 0, ambivalent: 0, clear_non_reply: 0 }, promises: 0, interrupted: 0, interrupts: 0, first: t.t_start });
       return rows.get(k);
     };
     for (const e of S.turns.values()) {
@@ -121,8 +125,9 @@
       }
     }
     for (const x of answers()) {
-      if (x.qt && x.qt.side !== "chair") { const r = row(x.qt); r.asked += 1; if (x.quality === "clear_non_reply") r.unanswered += 1; }
-      const r = row(x.at); r.replies += 1; if (x.quality === "clear_non_reply") r.dodged += 1;
+      if (!(x.quality in QUALITY)) continue;
+      if (x.qt && x.qt.side !== "chair") row(x.qt).asked[x.quality] += 1;
+      row(x.at).gave[x.quality] += 1;
     }
     for (const c of X.commitments.values()) { const t = turnOf(c.turn_id); if (t) row(t).promises += 1; }
     for (const j of X.interjections.values()) {
@@ -131,8 +136,9 @@
         if (hit) hit[field] += 1;
       }
     }
-    return [...rows.values()].filter((r) => r.secs > 0 || r.asked || r.replies).sort((a, b) => b.secs - a.secs);
+    return [...rows.values()].filter((r) => r.secs > 0 || sum(r.asked) || sum(r.gave)).sort((a, b) => b.secs - a.secs);
   }
+  const sum = (o) => Object.values(o).reduce((n, v) => n + v, 0);
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
   function renderSpeakers() {
     if ($("view-speakers").hidden) return;
@@ -143,18 +149,21 @@
     $("scoreboard").innerHTML = !rows.length ? "" : `<table class="board">
       <caption>Speaking time and record in this sitting. Unnamed voices are grouped as "Unidentified".</caption>
       <thead><tr><th scope="col">Speaker</th><th scope="col">Time</th><th scope="col" class="num">Speeches</th>
-        <th scope="col">Claims checked</th><th scope="col" class="num" title="Questions they answered / were asked to answer">Answered</th>
-        <th scope="col" class="num" title="Questions they asked that were not answered">Unanswered asks</th><th scope="col" class="num">Promises</th></tr></thead>
+        <th scope="col">Claims</th><th scope="col" title="How they answered the questions put to them">Their answers</th>
+        <th scope="col" title="How the questions they asked were answered">Their questions</th><th scope="col" class="num">Promises</th></tr></thead>
       <tbody>${rows.map((r) => {
         const p = C.profileFor(r.key, r.turn), share = Math.round((r.secs / total) * 100);
-        const answered = r.replies ? `${r.replies - r.dodged}/${r.replies}` : "–";
+        const qa = (o) => (sum(o)
+          ? `${v(o.clear_reply, "v-supported", "answered")}${v(o.ambivalent, "v-misleading", "partly answered")}${v(o.clear_non_reply, "v-contradicted", "not answered")}<span class="of">of ${sum(o)}</span>`
+          : "–");
+        const checked = r.v.supported + r.v.contradicted + r.v.misleading + r.v.context;
         return `<tr>
           <th scope="row"><button type="button" class="who-btn" data-seek="${r.first}">${C.avatar(p, "sm")}<span><b>${esc(C.displayName(p, r.key))}</b><small>${esc(p?.party || r.turn.party || "")}</small></span></button></th>
           <td><div class="share" style="--w:${share}%"><span>${mmss(r.secs)}</span><small>${share}%</small></div></td>
           <td class="num">${r.turns}</td>
-          <td>${r.claims ? `${v(r.v.supported, "v-supported", "true")}${v(r.v.contradicted, "v-contradicted", "false")}${v(r.v.misleading, "v-misleading", "misleading")}${v(r.v.context, "v-context", "need context")}<span class="of">${r.claims} claims</span>` : "–"}</td>
-          <td class="num">${answered}</td>
-          <td class="num">${r.asked ? `${r.unanswered}/${r.asked}` : "–"}</td>
+          <td>${r.claims ? `${v(r.v.supported, "v-supported", "true")}${v(r.v.contradicted, "v-contradicted", "false")}${v(r.v.misleading, "v-misleading", "misleading")}${v(r.v.context, "v-context", "need context")}<span class="of">${checked ? `${checked} of ${r.claims} checked` : `${r.claims}, none checked yet`}</span>` : "–"}</td>
+          <td>${qa(r.gave)}</td>
+          <td>${qa(r.asked)}</td>
           <td class="num">${r.promises || "–"}</td></tr>`;
       }).join("")}</tbody></table>`;
   }
@@ -253,7 +262,7 @@
   });
   const store = { qa: X.qas, commitment: X.commitments, chapter: X.chapters, interjection: X.interjections };
   let pending = null;
-  function refresh() { renderAnswers(); renderSpeakers(); renderPromises(); renderAlerts(); }
+  function refresh() { renderAnswers(); renderSpeakers(); renderPromises(); renderAlerts(); C.scorecard?.(); }
 
   window.MarxExtras = {
     event(ev) {
@@ -281,6 +290,7 @@
     },
     refresh,
     chapters: () => [...X.chapters.values()],
+    answers,
   };
   fillForm();
 })();

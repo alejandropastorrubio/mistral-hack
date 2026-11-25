@@ -48,7 +48,7 @@ button { cursor: pointer; }
 .sitting svg { width: 11px; height: 11px; fill: none; stroke: var(--muted); stroke-width: 1.6; align-self: center; flex: none; }
 .business { font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
 .pipe { list-style: none; margin: 0; padding: 0; display: flex; gap: 14px; font-size: 13.5px; color: var(--muted); }
-.pipe li { display: flex; gap: 5px; align-items: baseline; }
+.pipe li { display: flex; gap: 5px; align-items: baseline; white-space: nowrap; }
 .pipe li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); align-self: center; }
 .pipe li[data-state="ok"]::before { background: var(--true); }
 .pipe li[data-state="busy"]::before { background: var(--mislead); animation: blink 1s infinite; }
@@ -176,6 +176,7 @@ button { cursor: pointer; }
 .tabs [role="tab"]:hover { color: var(--ink); }
 .count { font-weight: 600; font-size: 13.5px; color: var(--muted); background: var(--sunk); border-radius: 999px; padding: 0 7px; margin-left: 3px; }
 .count:empty { display: none; }
+.count.warn { color: #fff; background: var(--false); }
 .filter { margin-left: auto; font-size: 14.5px; color: var(--ink-2); }
 .filter button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 2px 8px; font-size: 14px; margin-left: 6px; }
 .view { flex: 1; min-height: 0; overflow: auto; position: relative; scrollbar-width: thin; }
@@ -579,7 +580,7 @@ button { cursor: pointer; }
 
 /* ---------------------------------------------------------------- extras: answers, speakers, promises, alerts */
 .tabs { overflow-x: auto; scrollbar-width: none; }
-.tabs [role="tab"] { white-space: nowrap; }
+.tabs [role="tab"] { white-space: nowrap; padding-left: 9px; padding-right: 9px; }
 .toast-warn { border-left-color: var(--mislead); }
 .id-badge { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 4px; vertical-align: 1px; cursor: help; }
 .id-probable { background: #fef0c7; color: #7a2e0e; }
