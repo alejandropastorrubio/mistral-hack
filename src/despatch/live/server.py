@@ -1069,7 +1069,10 @@ async def ingest_start(request: Request):
         return JSONResponse({"error": "this sitting has no parliamentlive.tv event"}, status_code=400)
     if kind == "file" and not cfg.has_video:
         return JSONResponse({"error": "the recording is not on disk"}, status_code=400)
-    speed = min(max(float(body.get("speed", 1.0)), 0.25), 4.0)
+    # Voxtral Realtime sends no word timestamps: a word is dated by how much audio has been sent. Faster
+    # than real time, Voxtral falls behind, every word is dated late and speaker changes land in the
+    # wrong place, so a recording plays at real time at most.
+    speed = min(max(float(body.get("speed", 1.0)), 0.25), 1.0)
     record = bool(body.get("record"))     # keep a replayable identity fixture (despatch.eval.fixtures)
 
     async def make_source(position: float) -> Source:
