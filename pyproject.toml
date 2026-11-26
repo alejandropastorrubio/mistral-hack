@@ -17,6 +17,14 @@ dependencies = [
     "mcp>=2.3.0",
 ]
 
+[project.optional-dependencies]
+# The event log and job table in Postgres (A4/A5): set DESPATCH_DATABASE_URL.
+postgres = ["psycopg[binary]>=3.2"]
+
+[dependency-groups]
+# An embedded Postgres 16 for the tests when there is no server or Docker (macOS arm64 and Linux wheels).
+pgtest = ["pgserver>=0.1.4", "psycopg[binary]>=3.2"]
+
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]

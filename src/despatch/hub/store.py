@@ -8,12 +8,13 @@ poder reconectar sin perder nada.
 from __future__ import annotations
 
 import asyncio
+import bisect
 import json
-import sqlite3
-import time
 from pathlib import Path
 
 from despatch.graph.reducer import apply_patch, as_sorted, empty
+
+from .backends import natural_key, open_log
 
 # Campos mínimos para poder colocar cada tipo en la foto (README §3).
 REQUIRED = {
@@ -36,6 +37,9 @@ def validate(event) -> str | None:
     return f"{event['type']}: falta {', '.join(missing)}" if missing else None
 
 
+SNAPSHOT_VERSION = 1                 # bump when SessionState changes shape: older snapshots are ignored
+
+
 class SessionState:
     """Foto de una sesión: lo que necesita un dashboard que se recarga."""
 
@@ -48,7 +52,9 @@ class SessionState:
 
     def apply(self, event: dict) -> None:
         kind = event["type"]
-        if kind == "turn":
+        if kind == "session.reset":          # the sitting starts again (POST /live/reset)
+            self.__init__(self.session)
+        elif kind == "turn":
             self.turns[event["id"]] = event
         elif kind == "claim":
             self.claims[event["id"]] = event
@@ -59,6 +65,18 @@ class SessionState:
             self.checks[event["claim_id"]] = event
         elif kind == "graph.patch":
             apply_patch(self.graph, event)
+
+    def dump(self) -> dict:
+        """Everything needed to rebuild this state (a snapshot row, A4)."""
+        return {"version": SNAPSHOT_VERSION, "turns": self.turns, "claims": self.claims, "checks": self.checks,
+                "graph": as_sorted(self.graph)}
+
+    @classmethod
+    def restore(cls, session: str, body: dict) -> "SessionState":
+        state = cls(session)
+        state.turns, state.claims, state.checks = dict(body["turns"]), dict(body["claims"]), dict(body["checks"])
+        apply_patch(state.graph, {"add_nodes": body["graph"]["nodes"], "add_edges": body["graph"]["edges"]})
+        return state
 
     def snapshot(self, seq: int) -> dict:
         return {
@@ -82,98 +100,144 @@ class Subscription:
 
 
 class Hub:
-    """Ordered, durable event log.
+    """Ordered, durable event log with an in-memory view of it.
 
-    `log_path` ending in `.jsonl` keeps the original append-only file; any other suffix (e.g.
-    `.sqlite3`) uses SQLite in WAL mode: every event is committed before it is fanned out, a crash
-    loses nothing, and `import_jsonl` brings an old log across once.
+    The log lives in one of the backends in `backends.py`: `database_url` (Postgres, A4) wins;
+    otherwise `log_path` ending in `.jsonl` keeps the original append-only file and any other suffix
+    (e.g. `.sqlite3`) uses SQLite in WAL mode. Every event is stored before it is fanned out, a crash
+    loses nothing, and `import_jsonl` brings an old JSONL log across once (into an empty log).
+
+    An event can carry an idempotency key (see `publish`): stored once, however often it is sent.
+    `hub.jobs` is the durable job table in the same store (A5, `jobs.py`).
     """
 
-    def __init__(self, log_path: Path | None = None, import_jsonl: Path | None = None):
-        self.events: list[dict] = []        # events[seq - 1]
+    SNAPSHOT_EVERY = 500            # events per sitting between two snapshots
+
+    def __init__(self, log_path: Path | None = None, import_jsonl: Path | None = None,
+                 database_url: str | None = None):
+        self.events: list[dict] = []        # in seq order; seqs[i] is the seq of events[i]
+        self.seqs: list[int] = []
         self.sessions: dict[str, SessionState] = {}
+        self._keys: dict[str, int] = {}     # idempotency key -> seq
         self._subs: set[Subscription] = set()
-        self._log = None
-        self._db: sqlite3.Connection | None = None
-        if not log_path:
-            return
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        if log_path.suffix == ".jsonl":
-            if log_path.exists():           # reanudar tras reiniciar el hub
-                for line in log_path.read_text().splitlines():
-                    if line.strip():
-                        self._store(json.loads(line))
-            self._log = log_path.open("a", encoding="utf-8")
-            return
-        self._db = sqlite3.connect(log_path, isolation_level=None, check_same_thread=False)
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=NORMAL")
-        self._db.execute("""CREATE TABLE IF NOT EXISTS events (
-            seq INTEGER PRIMARY KEY, session TEXT NOT NULL, type TEXT NOT NULL,
-            ref TEXT, at REAL NOT NULL, body TEXT NOT NULL)""")
-        self._db.execute("CREATE INDEX IF NOT EXISTS events_session ON events(session, seq)")
-        self._db.execute("CREATE INDEX IF NOT EXISTS events_ref ON events(session, type, ref)")
-        for (body,) in self._db.execute("SELECT body FROM events ORDER BY seq"):
-            self._store(json.loads(body))
+        self._since_snapshot: dict[str, int] = {}
+        self.backend = open_log(log_path, database_url)
+        self.jobs = self.backend.jobs
+        snapshots = {s: (seq, body) for s, (seq, body) in self.backend.snapshots().items()
+                     if body.get("version") == SNAPSHOT_VERSION}
+        for session, (_, body) in snapshots.items():
+            self.sessions[session] = SessionState.restore(session, body)
+        for seq, event, key in self.backend.load():
+            snap = snapshots.get(event.get("session"))
+            self._store(seq, event, key, apply=not snap or seq > snap[0])
         if not self.events and import_jsonl and import_jsonl.exists():
             old = [json.loads(line) for line in import_jsonl.read_text().splitlines() if line.strip()]
-            self._persist(old)
-            for event in old:
-                self._store(event)
+            self.import_events(old)
 
-    def _persist(self, events: list[dict]) -> None:
-        if not self._db or not events:
-            return
-        now, first = time.time(), self.seq + 1
-        rows = [(first + i, e["session"], e["type"], str(e.get("id") or e.get("claim_id") or ""), now,
-                 json.dumps(e, ensure_ascii=False)) for i, e in enumerate(events)]
-        with self._db:
-            self._db.execute("BEGIN")
-            self._db.executemany("INSERT INTO events(seq, session, type, ref, at, body) VALUES (?,?,?,?,?,?)", rows)
+    @property
+    def _db(self):                          # the SQLite connection, for code that used to reach it
+        return getattr(self.backend, "db", None)
 
     def close(self) -> None:
-        if self._db:
-            self._db.close()
-        if self._log:
-            self._log.close()
+        for session in list(self._since_snapshot):
+            self.snapshot(session)
+        self.backend.close()
 
     def session_events(self, session: str) -> list[dict]:
         return [e for e in self.events if e.get("session") == session]
 
     @property
     def seq(self) -> int:
-        return len(self.events)
+        return self.seqs[-1] if self.seqs else 0
 
-    def publish(self, events: list[dict]) -> list[int]:
-        """Valida todos y luego los publica en orden (todo o nada)."""
+    def publish(self, events: list[dict], keys: list[str | None] | None = None) -> list[int]:
+        """Valida todos y luego los publica en orden (todo o nada).
+
+        `keys[i]` is an optional idempotency key for `events[i]`; an event with a `rev` gets
+        `session:type:id:rev`. An event whose key is already stored is not stored or fanned out
+        again; its seq in the result is the one of the first copy."""
         for event in events:
             if (error := validate(event)) is not None:
                 raise ValueError(error)
-        self._persist(events)               # durable first, then visible
-        seqs = []
-        for event in events:
-            seq = self._store(event)
-            if self._log:
-                self._log.write(json.dumps(event, ensure_ascii=False) + "\n")
-            for sub in self._subs:
-                if sub.wants(event):
-                    sub.queue.put_nowait((seq, event))
-            seqs.append(seq)
-        if self._log:
-            self._log.flush()
-        return seqs
+        keys = list(keys) if keys else [None] * len(events)
+        if len(keys) != len(events):
+            raise ValueError("one key per event")
+        keys = [k or natural_key(e) for e, k in zip(events, keys)]
+        self._catch_up()
+        fresh, plan = [], []                # plan[i]: index in `fresh`, or None for a known key
+        for event, key in zip(events, keys):
+            if key and (key in self._keys or any(k == key for _, k in fresh)):
+                plan.append(None)
+                continue
+            plan.append(len(fresh))
+            fresh.append((event, key))
+        seqs: list[int | None] = []
+        if fresh:
+            missed, seqs = self.backend.append(fresh, self.seq)     # durable first, then visible
+            self._absorb(missed)
+            for (event, key), seq in zip(fresh, seqs):
+                if seq is not None:                 # None: another process stored that key first
+                    self._store(seq, event, key)
+        return [seqs[i] if i is not None and seqs[i] is not None else self._keys.get(key)
+                for i, key in zip(plan, keys)]
 
-    def _store(self, event: dict) -> int:
+    def import_events(self, events: list[dict], keys: list[str | None] | None = None, batch: int = 1000) -> int:
+        """Bring events from an old log across as they were (not validated again); events whose key is
+        already stored are skipped, so an interrupted import can simply be run again. Returns how many
+        were stored."""
+        keys = list(keys) if keys else [None] * len(events)
+        rows = [(e, k) for e, k in zip(events, keys) if not k or k not in self._keys]
+        stored = 0
+        for i in range(0, len(rows), batch):
+            self._catch_up()
+            chunk = rows[i:i + batch]
+            missed, seqs = self.backend.append(chunk, self.seq)
+            self._absorb(missed)
+            for (event, key), seq in zip(chunk, seqs):
+                if seq is not None:
+                    self._store(seq, event, key)
+                    stored += 1
+        return stored
+
+    def _store(self, seq: int, event: dict, key: str | None = None, apply: bool = True) -> int:
         self.events.append(event)
+        self.seqs.append(seq)
+        if key:
+            self._keys[key] = seq
         session = self.sessions.get(event["session"])
         if session is None:
             session = self.sessions[event["session"]] = SessionState(event["session"])
-        session.apply(event)
-        return self.seq
+        if apply:
+            session.apply(event)
+            n = self._since_snapshot[event["session"]] = self._since_snapshot.get(event["session"], 0) + 1
+            if n >= self.SNAPSHOT_EVERY:
+                self.snapshot(event["session"])
+        for sub in self._subs:
+            if sub.wants(event):
+                sub.queue.put_nowait((seq, event))
+        return seq
+
+    def _absorb(self, rows) -> None:
+        for seq, event, key in rows:
+            if seq > self.seq:
+                self._store(seq, event, key)
+
+    def _catch_up(self) -> None:
+        """Apply what other processes stored (Postgres); a no-op for single-writer backends."""
+        if self.backend.shared:
+            self._absorb(self.backend.catch_up(self.seq))
+
+    def snapshot(self, session: str) -> None:
+        """Keep this sitting's state, so a restart applies only the events after it."""
+        state = self.sessions.get(session)
+        if state is not None:
+            self.backend.save_snapshot(session, self.seq, state.dump())
+        self._since_snapshot.pop(session, None)
 
     def since(self, seq: int, sub: Subscription) -> list[tuple[int, dict]]:
         """Eventos posteriores a `seq` que le interesan a `sub` (para reconectar)."""
-        return [(i, e) for i, e in enumerate(self.events[seq:], start=seq + 1) if sub.wants(e)]
+        start = bisect.bisect_right(self.seqs, seq)
+        return [(s, e) for s, e in zip(self.seqs[start:], self.events[start:]) if sub.wants(e)]
 
     def resume(self, since: int | None, sub: Subscription) -> tuple[list[tuple[int, dict]], int]:
         """Lo pendiente para quien (re)conecta y el seq a partir del cual seguir en directo.
@@ -181,6 +245,7 @@ class Hub:
         Un `since` mayor que el seq actual viene de un hub anterior reiniciado sin --log: todo
         lo de este hub es nuevo para ese cliente, así que se le manda desde el principio.
         """
+        self._catch_up()
         if since is None:
             return [], self.seq
         since = 0 if since > self.seq else max(since, 0)
@@ -190,6 +255,7 @@ class Hub:
     def subscribe(self, types: set[str] | None, session: str | None) -> Subscription:
         sub = Subscription(types, session)
         self._subs.add(sub)
+        self.backend.start_listener(self._catch_up)     # Postgres: events from other processes too
         return sub
 
     def unsubscribe(self, sub: Subscription) -> None:
