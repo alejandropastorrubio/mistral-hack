@@ -49,6 +49,15 @@ def similarity(ours: str, theirs: str) -> float:
     return round(weight / total, 3)
 
 
+def strong(ours: str, theirs: str) -> bool:
+    """Enough overlap to say the earlier check was of *this* claim, not just the same topic: at least three shared
+    content words, or a shared figure and two words. Only then may a negative rating become "Already corrected"
+    (on 50 labelled claims, 2-word overlaps put a check of the opposite claim on a true statement)."""
+    shared = _terms(ours) & _terms(theirs)
+    figures = sum(w[0].isdigit() for w in shared)
+    return len(shared) >= 3 or (figures >= 1 and len(shared) >= 2)
+
+
 def claim_text(claim: dict) -> str:
     return str(claim.get("argument") or claim.get("quote") or "")
 
@@ -66,7 +75,8 @@ def parse_google(data: dict, ours: str, as_of: date | None) -> list[dict]:
                 continue
             publisher = (review.get("publisher") or {}).get("name") or (review.get("publisher") or {}).get("site") or "Fact-checker"
             out.append({"source": "claimreview", "publisher": publisher, "url": review["url"], "date": day, "rating": rating[:80],
-                        "claim": str(item.get("text") or "")[:300], "similarity": sim, "corrected": bool(CORRECTED.search(rating))})
+                        "claim": str(item.get("text") or "")[:300], "similarity": sim,
+                        "corrected": bool(CORRECTED.search(rating)) and strong(ours, item.get("text") or review.get("title") or "")})
     return out
 
 
@@ -80,9 +90,19 @@ async def google(client: httpx.AsyncClient, claim: dict) -> list[dict]:
     return parse_google(res.json(), ours, session_date(str(claim.get("session") or "")))
 
 
+BYLINE = re.compile(r"^(#|>|By [^•]+•|\d{1,2} \w+ \d{4}\b|Full Fact\b|.*[–-] Full Fact$)")
+PAIR = re.compile(r"##\s*What was claimed\s*(.+?)\s*##\s*Our verdict\s*(.+?)(?=\s*(?:##|>|$))", re.S)
+
+
+def claim_pairs(text: str) -> list[tuple[str, str]]:
+    """Full Fact's "What was claimed" / "Our verdict" boxes (an article can check several claims)."""
+    return [(" ".join(a.split()), " ".join(b.split())) for a, b in PAIR.findall(str(text or ""))]
+
+
 def verdict_line(text: str) -> str:
     """The sentence of a Full Fact article that gives its finding (it comes in the first paragraphs)."""
-    head = " ".join(str(text or "").split())[:1600]
+    lines = [line.strip() for line in str(text or "").splitlines() if line.strip() and not BYLINE.match(line.strip())]
+    head = " ".join(" ".join(lines).split())[:1600]
     sentences = re.split(r"(?<=[.!?])\s+", head)
     for s in sentences:
         if CORRECTED.search(s) or re.search(r"\b(is true|is correct|is right|depends on|according to one measure|broadly right)\b", s, re.I):
@@ -100,12 +120,14 @@ def parse_exa_fullfact(data: dict, ours: str, as_of: date | None) -> list[dict]:
         if as_of and (not day or day > as_of.isoformat()):
             continue
         title = re.sub(r"\s*[–-]\s*Full Fact\s*$", "", str(item.get("title") or ""))
-        sim = similarity(ours, title)
+        # the boxed claim that best matches ours, else the headline and the article's opening finding
+        options = [(claimed, verdict) for claimed, verdict in claim_pairs(item.get("text"))] or [(title, verdict_line(item.get("text")))]
+        claimed, rating = max(options, key=lambda o: similarity(ours, o[0]))
+        sim = max(similarity(ours, claimed), similarity(ours, title))
         if sim < MIN_SIMILARITY:
             continue
-        rating = verdict_line(item.get("text"))
-        out.append({"source": "fullfact", "publisher": "Full Fact", "url": url, "date": day, "rating": rating, "claim": title[:300],
-                    "similarity": sim, "corrected": bool(CORRECTED.search(rating))})
+        out.append({"source": "fullfact", "publisher": "Full Fact", "url": url, "date": day, "rating": rating[:240], "claim": claimed[:300],
+                    "similarity": sim, "corrected": bool(CORRECTED.search(rating)) and strong(ours, claimed)})
     return out
 
 
