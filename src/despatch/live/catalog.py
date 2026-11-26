@@ -342,19 +342,32 @@ class Importer:
         sid = job["id"]
         video = f"import_{sid}.mp4"
         to_t = from_t + minutes * 60
-        hms = lambda s: f"{int(s // 3600):02d}:{int(s % 3600 // 60):02d}:{int(s % 60):02d}"
+        import shutil
         import static_ffmpeg
+        from .ingest import audio_rendition, event_info, play, video_rendition
         static_ffmpeg.add_paths()
-        cmd = [str(ROOT / ".venv/bin/yt-dlp"), "--newline", "-f", "bv*[height<=576]+ba/bv*+ba/b",
-               "--download-sections", f"*{hms(from_t)}-{hms(to_t)}", "--merge-output-format", "mp4",
-               "-o", str(VIDEO_DIR / video), "--force-overwrites", f"{BASE}/Event/Index/{event_id}"]
         try:
             VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+            # The same HLS archive and clock the live ingest uses: second 0 is the event's video_start, the
+            # clock of the official speaker log. (yt-dlp's --download-sections counts from another origin:
+            # a clip of a statement came back three hours later in the day.)
+            async with httpx.AsyncClient(follow_redirects=True, headers={"User-Agent": "Marx/0.1"}) as client:
+                info = await event_info(client, event_id)
+                stream = await play(client, event_id)
+                master = (await client.get(stream["master"], timeout=15)).text
+            video_url = video_rendition(stream["master"], master) or stream["master"]
+            audio_url = audio_rendition(stream["master"], master)
+            origin = datetime.fromisoformat(info["video_start"].replace("Z", "+00:00")) if info.get("video_start") else begin - timedelta(seconds=from_t)
+            seek = max(0.0, (begin - origin).total_seconds())
+            cmd = [shutil.which("ffmpeg") or "ffmpeg", "-hide_banner", "-nostdin", "-y",
+                   "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10",
+                   "-ss", f"{seek:.2f}", "-i", video_url, "-ss", f"{seek:.2f}", "-i", audio_url,
+                   "-t", f"{to_t - from_t:.2f}", "-map", "0:v:0?", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", str(VIDEO_DIR / video)]
             proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
                                                         stderr=asyncio.subprocess.STDOUT)
             async for raw in proc.stdout:
                 line = raw.decode(errors="ignore")
-                m = re.search(r"time=(\d+):(\d+):(\d+)", line)   # ffmpeg progress while cutting the section
+                m = re.search(r"time=(\d+):(\d+):(\d+)", line)   # ffmpeg progress
                 if m:
                     done = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
                     job["progress"] = min(0.99, done / (to_t - from_t))

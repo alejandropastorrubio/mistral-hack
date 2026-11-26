@@ -31,7 +31,7 @@ RETRIEVER = os.getenv("DESPATCH_RETRIEVER", "official")
 DEEP_FALLBACK = os.getenv("DESPATCH_DEEP_FALLBACK", "1") == "1"
 SPECULATIVE_SEARCH = os.getenv("DESPATCH_SPECULATIVE_SEARCH", "1") == "1"
 # E4: a second, independent checker on the full editor pass, and a judge when the two disagree.
-DUAL_CHECK = os.getenv("DESPATCH_DUAL_CHECK", "1") == "1"
+DUAL_CHECK = os.getenv("DESPATCH_DUAL_CHECK", "0") == "1"   # off until a hand-labelled set shows it helps (57% vs 57% on 21 claims)
 SECOND_MODEL = os.getenv("DESPATCH_SECOND_MODEL", "mistral-medium-latest")
 JUDGE_MODEL = os.getenv("DESPATCH_JUDGE_MODEL", REVIEW_MODEL)
 TRUSTED_DOMAINS = ("gov.uk", "parliament.uk", "ons.gov.uk", "obr.uk", "ifs.org.uk", "europa.eu", "gov.ie", "un.org", "instituteforgovernment.org.uk")

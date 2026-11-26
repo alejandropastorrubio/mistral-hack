@@ -112,6 +112,21 @@ def audio_rendition(master_url: str, master_text: str) -> str:
     return url
 
 
+def video_rendition(master_url: str, master_text: str, max_height: int = 576) -> str | None:
+    """URL of the best video variant no taller than `max_height` (the smallest if none is)."""
+    lines = master_text.splitlines()
+    variants = []
+    for i, line in enumerate(lines[:-1]):
+        if line.startswith("#EXT-X-STREAM-INF") and "RESOLUTION=" in line:
+            h = int(line.split("RESOLUTION=", 1)[1].split("x", 1)[1].split(",", 1)[0])
+            bw = int(line.split("BANDWIDTH=", 1)[1].split(",", 1)[0]) if "BANDWIDTH=" in line else 0
+            variants.append((h, bw, urljoin(master_url, lines[i + 1].strip())))
+    if not variants:
+        return None
+    fitting = [v for v in variants if v[0] <= max_height]
+    return (max(fitting) if fitting else min(variants))[2]
+
+
 def with_start(url: str, start: datetime) -> str:
     parts = urlsplit(url)
     q = dict(parse_qsl(parts.query))
