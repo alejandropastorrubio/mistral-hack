@@ -115,8 +115,13 @@ def tidy(p: RuleProposal, sentence: str) -> Rule:
     # a word that is also a person's name belongs to people only
     names = {x.lower() for x in p.people}
     keywords = [k for k in p.keywords if k.lower() not in names]
+    # recipients named in the sentence ("... to desk@example.org") become an email channel
+    emails = list(dict.fromkeys(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", sentence)))
+    channels = [{"kind": "email", "to": emails}] if emails else []
+    keywords = [k for k in keywords if k not in emails]
     rule = Rule(name=p.name, sentence=sentence, keywords=keywords, organisations=p.organisations, people=p.people,
-                topics=p.topics, triggers=triggers or ["mention"], include_partial=p.include_partial, urgency=p.urgency)
+                topics=p.topics, triggers=triggers or ["mention"], include_partial=p.include_partial, urgency=p.urgency,
+                channels=channels)
     return rule.normalise()
 
 
@@ -134,4 +139,7 @@ async def propose(sentence: str, llm: Llm | None = None) -> dict:
         log.warning("alerts: could not read the sentence with Mistral: %s", type(error).__name__)
         proposal, source = fallback(sentence), "fallback"
     rule = tidy(proposal, sentence)
-    return {"rule": rule.to_dict(), "explanation": proposal.explanation, "source": source}
+    draft = rule.to_dict()
+    for k in ("id", "created_at", "updated_at", "muted_until"):
+        draft.pop(k, None)          # a draft is not a rule yet: saving it creates one
+    return {"rule": draft, "explanation": proposal.explanation, "source": source}

@@ -165,6 +165,14 @@ class NaturalLanguage(unittest.TestCase):
         self.assertEqual(rule["triggers"], ["dodge", "false_claim"])
         self.assertEqual(rule["urgency"], "digest")
         self.assertTrue(rule["sentence"].startswith("Tell me when Reeves"))
+        self.assertNotIn("id", rule)                                    # saving a draft creates a rule
+
+    def test_recipients_in_the_sentence(self):
+        async def fake_llm(system, user, schema):
+            return RuleProposal(name="x", keywords=["welfare", "desk@example.org"], triggers=["dodge"], urgency="digest")
+        rule = run(propose("Dodges on welfare, a summary to desk@example.org and ed@example.co.uk", llm=fake_llm))["rule"]
+        self.assertEqual(rule["channels"], [{"kind": "email", "to": ["desk@example.org", "ed@example.co.uk"]}])
+        self.assertEqual(rule["keywords"], ["welfare"])
 
     def test_empty_triggers_default_from_filters(self):
         async def fake_llm(system, user, schema):
