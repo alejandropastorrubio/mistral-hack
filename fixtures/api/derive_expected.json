@@ -1,0 +1,706 @@
+{
+ "pmqs": {
+  "verdicts": {
+   "c_00300800_1": null,
+   "c_00300800_2": null,
+   "c_00300800_3": null,
+   "c_00329800_1": null,
+   "c_00329800_2": "unverified",
+   "c_00329800_3": "unverified",
+   "c_00329800_4": null,
+   "c_00376800_1": null,
+   "c_00410700_1": null,
+   "c_00410700_2": "supported",
+   "c_00410700_3": null,
+   "c_00410700_4": "unverified",
+   "c_00537500_1": null,
+   "c_00466300_1": "unverified",
+   "c_00466300_2": null,
+   "c_00466300_3": "unverified",
+   "c_00466300_4": "unverified",
+   "c_00466300_5": "unverified",
+   "c_00544300_1": null,
+   "c_00544300_2": "unverified",
+   "c_00614800_1": "supported",
+   "c_00630800_1": null,
+   "c_00630800_2": "unverified",
+   "c_00630800_3": "unverified",
+   "c_00717600_1": "unverified",
+   "c_00717600_2": null,
+   "c_00717600_3": null,
+   "c_00717600_4": null,
+   "c_00778800_1": "unverified",
+   "c_00778800_2": "context",
+   "c_00778800_3": "unverified",
+   "c_00778800_4": null,
+   "c_00850200_1": null,
+   "c_00850200_2": null,
+   "c_00876100_1": null,
+   "c_00876100_2": "unverified",
+   "c_00876100_3": "unverified",
+   "c_00876100_4": null,
+   "c_00944600_1": null,
+   "c_00944600_2": null,
+   "c_00944600_3": "unverified",
+   "c_01016200_1": "unverified",
+   "c_01016200_2": null,
+   "c_01016200_3": null,
+   "c_01016200_4": null,
+   "c_01146300_1": null,
+   "c_01146300_2": "unverified",
+   "c_01146300_3": "supported",
+   "c_01146300_4": "supported",
+   "c_01146300_5": "misleading",
+   "c_01146300_6": null,
+   "c_01169900_1": "unverified",
+   "c_01169900_2": null,
+   "c_01169900_3": null,
+   "c_01183936_1": null,
+   "c_01183936_2": null,
+   "c_01183936_3": null,
+   "c_01183936_4": null,
+   "c_01183936_5": null,
+   "c_01183936_6": null,
+   "c_01183936_7": "context",
+   "c_01239636_1": null,
+   "c_01239636_2": "supported",
+   "c_01239636_3": null,
+   "c_01239636_4": null,
+   "c_01281036_1": null,
+   "c_01281036_2": "supported",
+   "c_01281036_3": null,
+   "c_01281036_4": "contradicted",
+   "c_01330900_1": null,
+   "c_01330900_2": null,
+   "c_01330900_3": null,
+   "c_01330900_4": null,
+   "c_01330900_5": "checking",
+   "c_01330900_6": "checking"
+  },
+  "answers": [
+   {
+    "id": "r_t_00329800",
+    "quality": "clear_reply",
+    "type": null,
+    "why": "",
+    "q": null,
+    "a": null,
+    "qt": "t_00300800",
+    "at": "t_00329800",
+    "asker": null,
+    "answerer": null
+   },
+   {
+    "id": "qa_00376800_00410700",
+    "quality": "ambivalent",
+    "type": "General",
+    "why": "The answer engages the topic but does not explicitly confirm or deny cutting welfare.",
+    "q": "will the Prime Minister cut welfare this Parliament?",
+    "a": "I will do everything that I can as quickly as possible to get the welfare bill down",
+    "qt": "t_00376800",
+    "at": "t_00410700",
+    "asker": "Kemi Badenoch",
+    "answerer": "Andy Burnham"
+   },
+   {
+    "id": "qa_00537500_00544300",
+    "quality": "ambivalent",
+    "type": "Deflection",
+    "why": "The answer shifts focus to criticizing the Opposition's position rather than addressing the characterization of Labour.",
+    "q": "Isn't this more proof that the Labour Party is just the welfare party?",
+    "a": "she only ever stands at that dispatch box asking for cuts. That's all she ever asks for.",
+    "qt": "t_00537500",
+    "at": "t_00544300",
+    "asker": "Kemi Badenoch",
+    "answerer": "Andy Burnham"
+   },
+   {
+    "id": "qa_00778800_00876100",
+    "quality": "ambivalent",
+    "type": "Dodging",
+    "why": "The answer shifts to welfare reform and does not address the NEET rate comparison.",
+    "q": "When we were in government, between 2011 and 2021, the NEET rate actually fell by 7%.",
+    "a": "We need to bring down the welfare bill because we cannot afford it. But he doesn't understand, Mr Speaker.",
+    "qt": "t_00778800",
+    "at": "t_00876100",
+    "asker": "Kemi Badenoch",
+    "answerer": "Andy Burnham"
+   },
+   {
+    "id": "qa_00850200_00876100",
+    "quality": "ambivalent",
+    "type": "Dodging",
+    "why": "The answer discusses welfare reform generally but does not address the specific accusation of misunderstanding.",
+    "q": "But, Mr Speaker, Mr Speaker, he wants to pretend that he actually understands. What he wants is the vibes of welfare",
+    "a": "We need to bring down the welfare bill because we cannot afford it. But he doesn't understand, Mr Speaker.",
+    "qt": "t_00850200",
+    "at": "t_00876100",
+    "asker": "Kemi Badenoch",
+    "answerer": "Andy Burnham"
+   },
+   {
+    "id": "qa_00876100_00944600",
+    "quality": "ambivalent",
+    "type": "Dodging",
+    "why": "The answer shifts to a different topic without addressing the welfare clarification request.",
+    "q": "Can the",
+    "a": "we are about helping young people into work. We are about giving young people hope",
+    "qt": "t_00876100",
+    "at": "t_00944600",
+    "asker": "Andy Burnham",
+    "answerer": "Kemi Badenoch"
+   },
+   {
+    "id": "qa_01016200_01096200",
+    "quality": "ambivalent",
+    "type": "Dodging",
+    "why": "The answer attacks the government's schemes without addressing the acceptance of support.",
+    "q": "Yes, we do want people to accept the support that's on offer, and that is clear and that is in the report.",
+    "a": "He says that he wants to give, and he says that he wants to give, he says that he wants to give young people a better life.",
+    "qt": "t_01016200",
+    "at": "t_01096200",
+    "asker": "Andy Burnham",
+    "answerer": "Kemi Badenoch"
+   },
+   {
+    "id": "qa_01096200_01169900",
+    "quality": "ambivalent",
+    "type": "Dodging",
+    "why": "The answer does not address the specific request for clarification on who would lose out.",
+    "q": "I asked the Prime Minister earlier to clear up the confusion about who would lose out. He couldn't do so.",
+    "a": "We will not let a lost generation be the letdown generation. We are acting to deal with these issues",
+    "qt": "t_01096200",
+    "at": "t_01169900",
+    "asker": "Kemi Badenoch",
+    "answerer": "Andy Burnham"
+   },
+   {
+    "id": "qa_01146300_01169900",
+    "quality": "ambivalent",
+    "type": "Deflection",
+    "why": "The answer deflects by highlighting positive metrics instead of directly addressing the claim about the government not working.",
+    "q": "Isn't the truth, Mr. Speaker, that it is the Labour Party and this Labour government that isn't working?",
+    "a": "",
+    "qt": "t_01146300",
+    "at": "t_01169900",
+    "asker": "Kemi Badenoch",
+    "answerer": "Andy Burnham"
+   },
+   {
+    "id": "qa_01239636_01281036",
+    "quality": "ambivalent",
+    "type": "Implicit",
+    "why": "The agreement and commitment are conveyed indirectly through describing actions and plans rather than a direct yes or explicit pledge.",
+    "q": "Movember, does the Prime Minister agree with me that as three out of four suicides are by men, we must challenge the idea that men should simply man up and keep worries to themselves without asking for help? Will he join me in paying tribute to",
+    "a": "We're launching the first ever men's health strategy, which will put more funding into the kind of projects that he's mentioned",
+    "qt": "t_01239636",
+    "at": "t_01281036",
+    "asker": "Jon Pearce",
+    "answerer": "Andy Burnham"
+   }
+  ],
+  "scoreboard": [
+   {
+    "key": "andyburnham",
+    "turn": "t_00329800",
+    "secs": 488.2,
+    "speeches": 9,
+    "words": 857,
+    "longest": 75.0,
+    "claims": 37,
+    "verdicts": {
+     "supported": 3,
+     "contradicted": 1,
+     "misleading": 0,
+     "context": 1
+    },
+    "asked": {
+     "clear_reply": 0,
+     "ambivalent": 2,
+     "clear_non_reply": 0
+    },
+    "gave": {
+     "clear_reply": 1,
+     "ambivalent": 7,
+     "clear_non_reply": 0
+    },
+    "promises": 7,
+    "interrupts": 0,
+    "interrupted": 0,
+    "first": 329.8
+   },
+   {
+    "key": "kemibadenoch",
+    "turn": "t_00376800",
+    "secs": 413.20000000000016,
+    "speeches": 7,
+    "words": 772,
+    "longest": 78.20000000000005,
+    "claims": 25,
+    "verdicts": {
+     "supported": 2,
+     "contradicted": 0,
+     "misleading": 1,
+     "context": 1
+    },
+    "asked": {
+     "clear_reply": 0,
+     "ambivalent": 6,
+     "clear_non_reply": 0
+    },
+    "gave": {
+     "clear_reply": 0,
+     "ambivalent": 2,
+     "clear_non_reply": 0
+    },
+    "promises": 0,
+    "interrupts": 0,
+    "interrupted": 0,
+    "first": 376.8
+   },
+   {
+    "key": "unknown",
+    "turn": "t_00371400",
+    "secs": 64.20000000000005,
+    "speeches": 2,
+    "words": 179,
+    "longest": 62.5,
+    "claims": 6,
+    "verdicts": {
+     "supported": 0,
+     "contradicted": 0,
+     "misleading": 0,
+     "context": 0
+    },
+    "asked": {
+     "clear_reply": 0,
+     "ambivalent": 0,
+     "clear_non_reply": 0
+    },
+    "gave": {
+     "clear_reply": 0,
+     "ambivalent": 0,
+     "clear_non_reply": 0
+    },
+    "promises": 0,
+    "interrupts": 0,
+    "interrupted": 0,
+    "first": 371.4
+   },
+   {
+    "key": "jonpearce",
+    "turn": "t_01239636",
+    "secs": 39.30000000000018,
+    "speeches": 1,
+    "words": 110,
+    "longest": 39.30000000000018,
+    "claims": 4,
+    "verdicts": {
+     "supported": 1,
+     "contradicted": 0,
+     "misleading": 0,
+     "context": 0
+    },
+    "asked": {
+     "clear_reply": 0,
+     "ambivalent": 1,
+     "clear_non_reply": 0
+    },
+    "gave": {
+     "clear_reply": 0,
+     "ambivalent": 0,
+     "clear_non_reply": 0
+    },
+    "promises": 0,
+    "interrupts": 0,
+    "interrupted": 0,
+    "first": 1239.6
+   },
+   {
+    "key": "terryjermy",
+    "turn": "t_00300800",
+    "secs": 26.5,
+    "speeches": 1,
+    "words": 67,
+    "longest": 26.5,
+    "claims": 3,
+    "verdicts": {
+     "supported": 0,
+     "contradicted": 0,
+     "misleading": 0,
+     "context": 0
+    },
+    "asked": {
+     "clear_reply": 1,
+     "ambivalent": 0,
+     "clear_non_reply": 0
+    },
+    "gave": {
+     "clear_reply": 0,
+     "ambivalent": 0,
+     "clear_non_reply": 0
+    },
+    "promises": 0,
+    "interrupts": 0,
+    "interrupted": 0,
+    "first": 300.8
+   }
+  ],
+  "speakerStats": {
+   "terryjermy": {
+    "speeches": 1,
+    "points": 3,
+    "verdicts": {},
+    "lastHeadline": "Jermy asks Burnham to commit to UK food production",
+    "unanswered": 0,
+    "topics": [
+     "Agriculture"
+    ]
+   },
+   "andyburnham": {
+    "speeches": 9,
+    "points": 37,
+    "verdicts": {
+     "unverified": 9,
+     "supported": 3,
+     "context": 1,
+     "contradicted": 1
+    },
+    "lastHeadline": "Burnham pays tribute to men's health groups and announces strategy",
+    "unanswered": 0,
+    "topics": [
+     "Agriculture",
+     "Welfare",
+     "Education"
+    ]
+   },
+   "unknown": {
+    "speeches": 2,
+    "points": 6,
+    "verdicts": {
+     "checking": 2
+    },
+    "lastHeadline": "Unidentified member attacks Brexit deal and calls for new agreement",
+    "unanswered": 0,
+    "topics": [
+     "Other",
+     "Europe",
+     "Economy"
+    ]
+   },
+   "kemibadenoch": {
+    "speeches": 7,
+    "points": 25,
+    "verdicts": {
+     "unverified": 10,
+     "context": 1,
+     "supported": 2,
+     "misleading": 1
+    },
+    "lastHeadline": "Badenoch attacks Labour on economy and youth unemployment",
+    "unanswered": 0,
+    "topics": [
+     "Welfare",
+     "Education",
+     "Energy"
+    ]
+   },
+   "jonpearce": {
+    "speeches": 1,
+    "points": 4,
+    "verdicts": {
+     "supported": 1
+    },
+    "lastHeadline": "Pearce asks PM to back men's mental health action",
+    "unanswered": 0,
+    "topics": [
+     "Cost of living",
+     "NHS & health"
+    ]
+   }
+  },
+  "positions": [
+   [
+    "terryjermy",
+    {
+     "position": "lean_for",
+     "reason": "Urges action on UK food production",
+     "quote": "commit to domestic UK food production"
+    }
+   ],
+   [
+    "andyburnham",
+    {
+     "position": "lean_for",
+     "reason": "Supports men's health initiatives and funding",
+     "quote": "We're launching the first ever men's health strategy, which will put more funding into the kind of projects that he's mentioned."
+    }
+   ],
+   [
+    "kemibadenoch",
+    {
+     "position": "lean_against",
+     "reason": "Criticises Labour's economic record and youth policies",
+     "quote": "Labour Party and this Labour government that isn't working"
+    }
+   ],
+   [
+    "jonpearce",
+    {
+     "position": "lean_for",
+     "reason": "Supports PM's growth/youth policies",
+     "quote": ""
+    }
+   ],
+   [
+    "unknown",
+    {
+     "position": "lean_against",
+     "reason": "Criticises Brexit deal, calls for change",
+     "quote": "ditch the whole trade and corporation agreement and get a new deal"
+    }
+   ]
+  ],
+  "evasion": {
+   "Deflection": "Turned to another subject",
+   "Dodging": "Dodged the question",
+   "General": "Too general to answer it",
+   "Implicit": "Answered by implication"
+  }
+ },
+ "edge": {
+  "verdicts": {
+   "c_early": "supported",
+   "c_1": "contradicted",
+   "c_2": null,
+   "c_3": "checking",
+   "c_4": "supported",
+   "c_5": "checking",
+   "c_6": "unverified",
+   "c_7": "checking",
+   "c_8": "supported"
+  },
+  "answers": [
+   {
+    "id": "qa_1",
+    "quality": "ambivalent",
+    "type": "Partial/half-answer",
+    "why": "Only part",
+    "q": "Will he cut welfare?",
+    "a": "We will do everything",
+    "qt": "t_1",
+    "at": "t_2",
+    "asker": "Kemi Badenoch",
+    "answerer": "Andy Burnham"
+   },
+   {
+    "id": "qa_6",
+    "quality": "clear_reply",
+    "type": "Explicit",
+    "why": null,
+    "q": null,
+    "a": null,
+    "qt": null,
+    "at": "t_3",
+    "asker": null,
+    "answerer": null
+   },
+   {
+    "id": "r_t_5",
+    "quality": "clear_non_reply",
+    "type": null,
+    "why": "Talked about something else",
+    "q": null,
+    "a": null,
+    "qt": "t_4",
+    "at": "t_5",
+    "asker": null,
+    "answerer": null
+   },
+   {
+    "id": "qa_2",
+    "quality": "clear_non_reply",
+    "type": "Declining to answer",
+    "why": null,
+    "q": null,
+    "a": null,
+    "qt": "t_7",
+    "at": "t_8",
+    "asker": "Ed Davey",
+    "answerer": "Andy Burnham"
+   }
+  ],
+  "scoreboard": [
+   {
+    "key": "andy",
+    "turn": "t_2",
+    "secs": 150,
+    "speeches": 4,
+    "words": 105,
+    "longest": 30,
+    "claims": 4,
+    "verdicts": {
+     "supported": 2,
+     "contradicted": 0,
+     "misleading": 0,
+     "context": 0
+    },
+    "asked": {
+     "clear_reply": 0,
+     "ambivalent": 0,
+     "clear_non_reply": 0
+    },
+    "gave": {
+     "clear_reply": 1,
+     "ambivalent": 1,
+     "clear_non_reply": 2
+    },
+    "promises": 1,
+    "interrupts": 0,
+    "interrupted": 1,
+    "first": 140
+   },
+   {
+    "key": "kemi",
+    "turn": "t_1",
+    "secs": 60,
+    "speeches": 2,
+    "words": 42,
+    "longest": 30,
+    "claims": 3,
+    "verdicts": {
+     "supported": 0,
+     "contradicted": 1,
+     "misleading": 0,
+     "context": 0
+    },
+    "asked": {
+     "clear_reply": 0,
+     "ambivalent": 1,
+     "clear_non_reply": 1
+    },
+    "gave": {
+     "clear_reply": 0,
+     "ambivalent": 0,
+     "clear_non_reply": 0
+    },
+    "promises": 0,
+    "interrupts": 1,
+    "interrupted": 1,
+    "first": 100
+   },
+   {
+    "key": "eddavey",
+    "turn": "t_7",
+    "secs": 60,
+    "speeches": 2,
+    "words": 27,
+    "longest": 30,
+    "claims": 2,
+    "verdicts": {
+     "supported": 1,
+     "contradicted": 0,
+     "misleading": 0,
+     "context": 0
+    },
+    "asked": {
+     "clear_reply": 0,
+     "ambivalent": 0,
+     "clear_non_reply": 1
+    },
+    "gave": {
+     "clear_reply": 0,
+     "ambivalent": 0,
+     "clear_non_reply": 0
+    },
+    "promises": 0,
+    "interrupts": 1,
+    "interrupted": 0,
+    "first": 320
+   }
+  ],
+  "speakerStats": {
+   "andy": {
+    "speeches": 4,
+    "points": 4,
+    "verdicts": {
+     "supported": 2,
+     "checking": 1,
+     "unverified": 1
+    },
+    "lastHeadline": "Burnham defends welfare record",
+    "unanswered": 2,
+    "topics": [
+     "Welfare",
+     "Economy",
+     "NHS"
+    ]
+   },
+   "lindsayhoyle": {
+    "speeches": 2,
+    "points": 0,
+    "verdicts": {},
+    "lastHeadline": null,
+    "unanswered": 0,
+    "topics": []
+   },
+   "kemi": {
+    "speeches": 2,
+    "points": 3,
+    "verdicts": {
+     "contradicted": 1,
+     "checking": 1
+    },
+    "lastHeadline": "Badenoch presses again",
+    "unanswered": 0,
+    "topics": [
+     "Welfare"
+    ]
+   },
+   "": {
+    "speeches": 1,
+    "points": 0,
+    "verdicts": {},
+    "lastHeadline": null,
+    "unanswered": 0,
+    "topics": []
+   },
+   "eddavey": {
+    "speeches": 2,
+    "points": 2,
+    "verdicts": {
+     "checking": 1,
+     "supported": 1
+    },
+    "lastHeadline": null,
+    "unanswered": 0,
+    "topics": [
+     "Welfare"
+    ]
+   }
+  },
+  "positions": [
+   [
+    "kemi",
+    {
+     "position": "lean_against",
+     "reason": "",
+     "quote": ""
+    }
+   ],
+   [
+    "andy",
+    {
+     "position": "lean_for",
+     "reason": "",
+     "quote": ""
+    }
+   ]
+  ],
+  "evasion": {
+   "Declining to answer": "Declined to answer",
+   "Explicit": "Answered directly",
+   "Partial/half-answer": "Answered only part of it"
+  }
+ }
+}

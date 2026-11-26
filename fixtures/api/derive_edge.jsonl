@@ -1,0 +1,65 @@
+{"type": "turn", "id": "t_old", "speaker": "Old Speaker", "speaker_key": "old", "side": "government", "t_start": 1, "t_end": 31, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_old", "turn_id": "t_old", "speaker": "Old Speaker", "speaker_key": "old", "topic": "X", "topic_id": "x", "argument": "Said x", "t_audio": 1, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "session.reset", "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_early", "turn_id": "t_2", "speaker": "Andy Burnham", "speaker_key": "andy", "topic": "Welfare", "topic_id": "welfare", "argument": "Said that welfare fell", "t_audio": 141, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_2", "turn_id": "t_2", "headline": "Burnham defends welfare record", "kind": "answer", "responds_to": "t_1", "answer": "direct", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_0", "speaker": "Lindsay Hoyle", "speaker_key": "lindsayhoyle", "side": "chair", "t_start": 90, "t_end": 120, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_1", "speaker": "Kemi Badenoch", "speaker_key": "kemi", "side": "opposition", "t_start": 100, "t_end": 130, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_2", "speaker": "Andy Burnham", "speaker_key": "andy", "side": "government", "t_start": 140, "t_end": 170, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_3", "speaker": "Andy Burnham", "speaker_key": "andy", "side": "government", "t_start": 175, "t_end": 205, "continues": true, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_4", "speaker": "Kemi Badenoch", "speaker_key": "kemi", "side": "opposition", "t_start": 210, "t_end": 240, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_5", "speaker": "Andy Burnham", "speaker_key": "andy", "side": "government", "t_start": 250, "t_end": 280, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_6", "speaker": "Unknown", "speaker_key": "", "side": "opposition", "t_start": 300, "t_end": 0, "text": "", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_7", "speaker": "Ed Davey", "speaker_key": "eddavey", "side": "opposition", "t_start": 320, "t_end": 350, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_8", "speaker": "Andy Burnham", "speaker_key": "andy", "side": "government", "t_start": 360, "t_end": 390, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_9", "speaker": "Lindsay Hoyle", "speaker_key": "lindsayhoyle", "side": "chair", "t_start": 395, "t_end": 425, "text": "  Order.  ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_10", "speaker": "Ed Davey", "speaker_key": "eddavey", "side": "opposition", "t_start": 400, "t_end": 430, "text": " leading space and\ttabs ", "session": "2026-11-18-pmqs"}
+{"type": "turn", "id": "t_11", "speaker": "Andy Burnham", "speaker_key": "andy", "side": "government", "t_start": 430, "t_end": 460, "text": "words words words words words words words words words words words words words words words words words words words words ", "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_1", "turn_id": "t_1", "speaker": "Kemi Badenoch", "speaker_key": "kemi", "topic": "Welfare", "topic_id": "welfare", "argument": "Said that c_1", "t_audio": 101, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_2", "turn_id": "t_1", "speaker": "Kemi Badenoch", "speaker_key": "kemi", "topic": "Welfare", "topic_id": "welfare", "argument": "Said that c_2", "t_audio": 102, "checkable": false, "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_3", "turn_id": "t_2", "speaker": "Andy Burnham", "speaker_key": "andy", "topic": "Economy", "topic_id": "welfare", "argument": "Said that c_3", "t_audio": 142, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_4", "turn_id": "t_2", "speaker": "Andy Burnham", "speaker_key": "andy", "topic": "NHS", "topic_id": "welfare", "argument": "Said that c_4", "t_audio": 143, "prechecked": true, "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_5", "turn_id": "t_4", "speaker": "Kemi Badenoch", "speaker_key": "kemi", "topic": "Welfare", "topic_id": "welfare", "argument": "Said that c_5", "t_audio": 211, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_6", "turn_id": "t_5", "speaker": "Andy Burnham", "speaker_key": "andy", "topic": "Housing", "topic_id": "welfare", "argument": "Said that c_6", "t_audio": 251, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_7", "turn_id": "t_7", "speaker": "Ed Davey", "speaker_key": "eddavey", "topic": "Welfare", "topic_id": "welfare", "argument": "Said that c_7", "t_audio": 321, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_8", "turn_id": "t_7", "speaker": "Ed Davey", "speaker_key": "eddavey", "topic": "Welfare", "topic_id": "welfare", "argument": "Said that c_8", "t_audio": 322, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "claim", "id": "c_9", "turn_id": "t_8", "speaker": "Andy Burnham", "speaker_key": "andy", "topic": "Welfare", "topic_id": "welfare", "argument": "Said that c_9", "t_audio": 361, "checkable": true, "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_1", "status": "contradicted", "final": true, "summary": "ONS says otherwise", "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_3", "status": "unverified", "summary": "Checking sources.", "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_4", "status": "supported", "summary": "Matches ONS", "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_5", "status": "misleading", "final": false, "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_6", "status": "weird-status", "final": true, "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_7", "status": "context", "summary": "Search in progress", "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_8", "status": "supported", "final": true, "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_early", "status": "supported", "final": true, "session": "2026-11-18-pmqs"}
+{"type": "check", "claim_id": "c_9", "status": "contradicted", "final": true, "session": "2026-11-18-pmqs"}
+{"type": "claim.retract", "id": "c_9", "session": "2026-11-18-pmqs"}
+{"type": "claim.retract", "id": "c_never", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_1", "turn_id": "t_1", "headline": "Badenoch asks about welfare", "kind": "question", "position": "against", "position_reason": "Opposes cuts", "position_quote": "no to cuts", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_2", "turn_id": "t_2", "position": "for", "position_reason": "Backs the plan", "position_quote": "we will deliver", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_5", "turn_id": "t_5", "responds_to": "t_4", "answer": "not_addressed", "answer_note": "Talked about something else", "position": "unclear", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_7", "turn_id": "t_7", "responds_to": "t_0", "answer": "partial", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_8", "turn_id": "t_8", "responds_to": "t_7", "answer": "not_applicable", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_4", "turn_id": "t_4", "headline": "Badenoch presses again", "position": "lean_against", "position_reason": "", "position_quote": "", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_10", "turn_id": "t_10", "responds_to": "t_nowhere", "answer": "partial", "position": "not_stated", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_11", "turn_id": "t_11", "responds_to": "t_10", "answer": "partial", "answer_note": "Half of it", "position": "lean_for", "session": "2026-11-18-pmqs"}
+{"type": "insight", "id": "t_1", "turn_id": "t_1", "position": "undecided", "session": "2026-11-18-pmqs"}
+{"type": "qa", "id": "qa_1", "question_turn_id": "t_1", "answer_turn_id": "t_2", "asker": "Kemi Badenoch", "answerer": "Andy Burnham", "question_quote": "Will he cut welfare?", "answer_quote": "We will do everything", "answer_quality": "ambivalent", "evasion_type": "Partial/half-answer", "evasion_explanation": "Only part", "session": "2026-11-18-pmqs"}
+{"type": "qa", "id": "qa_2", "question_turn_id": "t_7", "answer_turn_id": "t_8", "asker": "Ed Davey", "answerer": "Andy Burnham", "answer_quality": "clear_non_reply", "evasion_type": "Declining to answer", "session": "2026-11-18-pmqs"}
+{"type": "qa", "id": "qa_3", "question_turn_id": "t_10", "answer_turn_id": "t_11", "answer_quality": "not-a-quality", "evasion_type": "General", "session": "2026-11-18-pmqs"}
+{"type": "qa", "id": "qa_4", "question_turn_id": "t_4", "answer_turn_id": "t_missing", "answer_quality": "clear_reply", "session": "2026-11-18-pmqs"}
+{"type": "qa", "id": "qa_5", "question_turn_id": "t_4", "answer_turn_id": "t_5", "answer_quality": "clear_reply", "evasion_type": "Claims ignorance", "session": "2026-11-18-pmqs"}
+{"type": "qa.retract", "id": "qa_5", "session": "2026-11-18-pmqs"}
+{"type": "qa", "id": "qa_6", "question_turn_id": "t_missing", "answer_turn_id": "t_3", "answer_quality": "clear_reply", "evasion_type": "Explicit", "session": "2026-11-18-pmqs"}
+{"type": "commitment", "id": "cm_1", "turn_id": "t_2", "speaker": "Andy Burnham", "summary": "Cut waiting lists", "firmness": "firm", "t": 150, "session": "2026-11-18-pmqs"}
+{"type": "commitment", "id": "cm_2", "turn_id": "t_0", "speaker": "Lindsay Hoyle", "summary": "Order", "t": 91, "session": "2026-11-18-pmqs"}
+{"type": "commitment", "id": "cm_3", "turn_id": "t_missing", "summary": "Ghost", "session": "2026-11-18-pmqs"}
+{"type": "commitment", "id": "cm_4", "turn_id": "t_8", "speaker": "Andy Burnham", "summary": "Retracted", "t": 362, "session": "2026-11-18-pmqs"}
+{"type": "commitment.retract", "id": "cm_4", "session": "2026-11-18-pmqs"}
+{"type": "interjection", "id": "ij_1", "by": "Kemi Badenoch", "target": "andy", "t": 170, "session": "2026-11-18-pmqs"}
+{"type": "interjection", "id": "ij_2", "by": "eddavey", "target": "Kemi Badenoch", "t": 215, "session": "2026-11-18-pmqs"}
+{"type": "interjection", "id": "ij_3", "by": "Nobody Known", "t": 216, "session": "2026-11-18-pmqs"}
+{"type": "interjection", "id": "ij_4", "by": "Kemi Badenoch", "target": "Ed Davey", "t": 330, "session": "2026-11-18-pmqs"}
+{"type": "interjection.retract", "id": "ij_4", "session": "2026-11-18-pmqs"}
+{"type": "speaker", "id": "andy", "name": "Andy Burnham", "party": "Labour", "role": "Prime Minister", "session": "2026-11-18-pmqs"}
+{"type": "speaker", "id": "andy", "constituency": "Makerfield", "session": "2026-11-18-pmqs"}
