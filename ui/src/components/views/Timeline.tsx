@@ -13,6 +13,8 @@ import { store, useLive, type TurnEntry } from "../../lib/store";
 import { useUi } from "../../lib/ui";
 import { Verdict, When, Who } from "../common";
 import CheckDetail from "../CheckDetail";
+import { RecordPanel, SaidBeforeTag } from "../SaidBefore";
+import { useSyncSaidBefore } from "../../lib/memory";
 
 const SHOWN_POINTS = 4;
 
@@ -28,11 +30,14 @@ function Proof({ c }: { c: Claim }) {
 }
 
 function PointItem({ c, open, off, onToggle }: { c: Claim; open: boolean; off: boolean; onToggle: () => void }) {
+  const [record, setRecord] = useState(false);
   return (
     <li className={`pt${open ? " open" : ""}${off ? " off" : ""}`} data-claim={c.id} data-topic={c.topic_id}>
       <button className="pt-row" type="button" aria-expanded={open} onClick={onToggle}>
         <span className="pt-text">{pointText(c, store.points)}</span><Verdict status={verdictOf(store, c)} />
       </button>
+      <SaidBeforeTag claimId={c.id} open={record} onToggle={() => setRecord((x) => !x)} />
+      {record && <RecordPanel claimId={c.id} />}
       {open && <Proof c={c} />}
     </li>
   );
@@ -180,7 +185,8 @@ function useHere(floor: React.RefObject<HTMLDivElement | null>) {
 
 export default function Timeline() {
   const s = useLive();
-  const { open, more, speech, topic } = useUi();
+  const { open, more, speech, topic, session } = useUi();
+  useSyncSaidBefore(session, s.claims.size);    // "said this before" tags on points (G4)
   const floor = useRef<HTMLDivElement>(null);
   const cfg = config();
   useHere(floor);

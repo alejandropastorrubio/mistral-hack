@@ -2,6 +2,7 @@
 import type { Speaker, Turn, VerdictShown } from "../types";
 import { displayName, hhmm, initials, LABEL, partyColour, roleLine, type Profile } from "../lib/format";
 import { player } from "../lib/player";
+import { profileHref } from "../lib/memory";
 
 export function Avatar({ p, size = "" }: { p: Partial<Speaker> | Profile | null | undefined; size?: "" | "sm" | "lg" }) {
   return (
@@ -49,7 +50,13 @@ export function Who({ p, speakerKey, turn, sub, size = "" }: { p: Profile | null
     <div className="who">
       <Avatar p={p} size={size} />
       <div className="who-text">
-        <span className="who-name">{displayName(p, speakerKey)}{turn && <IdBadge turn={turn as Turn} />}</span>
+        <span className="who-name">
+          {speakerKey && speakerKey !== "unknown" && turn?.side !== "chair"
+            ? <a className="who-link" href={profileHref(speakerKey, new URLSearchParams(location.search).get("session") || undefined)} target="_blank" rel="noopener"
+                title="Their profile across every sitting">{displayName(p, speakerKey)}</a>
+            : displayName(p, speakerKey)}
+          {turn && <IdBadge turn={turn as Turn} />}
+        </span>
         <span className="who-role">{sub ?? roleLine(p, turn)}</span>
       </div>
     </div>

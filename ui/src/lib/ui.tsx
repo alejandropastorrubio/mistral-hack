@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SessionConfig } from "../types";
 
-export const VIEWS = ["timeline", "topics", "checks", "answers", "speakers", "promises", "alerts", "transcript", "briefing"] as const;
+export const VIEWS = ["timeline", "topics", "checks", "answers", "speakers", "promises", "alerts", "transcript", "briefing", "memory"] as const;
 export type ViewName = (typeof VIEWS)[number];
 
 export interface Toast { id: number; kind: "info" | "alert" | string; content: ReactNode; onClick?: () => void; out?: boolean }

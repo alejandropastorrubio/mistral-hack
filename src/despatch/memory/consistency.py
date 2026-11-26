@@ -229,9 +229,12 @@ async def record(memory, session: str, claim_id: str, parliament=None, check: bo
     if c.member_id and parliament is not None:
         terms = _hansard_terms(c)
         try:
-            out["hansard"] = await parliament.hansard(int(c.member_id), terms, before=c.date, take=3)
-            if not out["hansard"] and c.topic:
-                out["hansard"] = await parliament.hansard(int(c.member_id), c.topic, before=c.date, take=3)
+            found = await parliament.hansard(int(c.member_id), terms, before=c.date, take=6)
+            if not found and c.topic:
+                found = await parliament.hansard(int(c.member_id), c.topic, before=c.date, take=6)
+            # Hansard's search ORs the words and ranks loosely: keep what shares at least two of the point's words
+            subject = words(_point(c) + " " + c.quote)
+            out["hansard"] = [h for h in found if len(words(h["text"]) & subject) >= 2][:3]
         except (httpx.HTTPError, ValueError) as exc:
             out["notes"].append(f"Hansard search unavailable ({type(exc).__name__}).")
         try:
@@ -248,7 +251,7 @@ async def record(memory, session: str, claim_id: str, parliament=None, check: bo
                   for e in out["earlier"]]
     comparable += [{"text": h["text"], "date": h["date"], "where": f"Hansard, {h.get('debate') or 'debate'}",
                     "source": "hansard", "link": h["url"]}
-                   for h in out["hansard"] if jaccard(h["text"], _point(c) + " " + c.quote) >= 0.06][:2]
+                   for h in out["hansard"]][:2]
     if check and comparable:
         current = {"text": f"{_point(c)} “{c.quote}”" if c.quote else _point(c), "date": c.date, "where": f"Marx, {c.title}"}
         out["consistency"] = await compare(current, comparable[:4], cache_dir, llm=llm)
