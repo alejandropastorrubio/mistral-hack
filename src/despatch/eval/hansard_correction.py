@@ -27,11 +27,27 @@ def sessions_in(hub: Path) -> list[str]:
     return [s for (s,) in db.execute("SELECT DISTINCT session FROM events WHERE type='turn'")]
 
 
-async def measure(turns: list[dict], cfg) -> dict:
+def derived_in(hub: Path, session: str) -> dict:
+    """Claims, Q→A pairs and commitments of a sitting as the log last left them (so the re-derivation is counted)."""
+    db = sqlite3.connect(f"file:{hub}?mode=ro", uri=True)
+    out = {"claims": {}, "qas": {}, "commitments": {}}
+    kinds = {"claim": "claims", "qa": "qas", "commitment": "commitments"}
+    for (body,) in db.execute("SELECT body FROM events WHERE session=? ORDER BY seq", (session,)):
+        e = json.loads(body)
+        if e["type"] == "session.reset":
+            out = {k: {} for k in out}
+        elif e["type"] in kinds:
+            out[kinds[e["type"]]][e["id"]] = e
+        elif e["type"].endswith(".retract") and e["type"][:-8] in kinds:
+            out[kinds[e["type"][:-8]]].pop(e.get("id"), None)
+    return {k: list(v.values()) for k, v in out.items()}
+
+
+async def measure(turns: list[dict], cfg, derived: dict | None = None) -> dict:
     record = await hansard_pass.fetch_record(cfg.date, house_of(cfg.house), hansard_pass.CACHE)
     if not record:
         return {"published": False}
-    events, report = hansard_pass.plan({"turns": turns, "session": cfg.id}, record, tuple(cfg.government_parties))
+    events, report = hansard_pass.plan({"turns": turns, "session": cfg.id, **(derived or {})}, record, tuple(cfg.government_parties))
     words_record = await hansard_for(cfg.date, None, ROOT / "_local/eval", house_of(cfg.house))
     before, _ = score(turns, words_record)
     fixed = [{**t, "speaker_status": "confirmed" if t.get("speaker_status") == "official" else t.get("speaker_status")}
@@ -58,7 +74,7 @@ async def main():
             turns = load_turns(hub, session)
             if not cfg or not turns or not cfg.uk_commons and "lords" not in cfg.house.lower():
                 continue
-            results[f"{hub.stem}:{session}"] = await measure(turns, cfg)
+            results[f"{hub.stem}:{session}"] = await measure(turns, cfg, derived_in(hub, session))
     if args.fixtures:
         from despatch.eval.fixtures import all_fixtures, replay
         for fx in all_fixtures():
