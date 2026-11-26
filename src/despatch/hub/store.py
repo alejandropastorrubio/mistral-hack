@@ -132,10 +132,7 @@ class Hub:
             self._store(seq, event, key, apply=not snap or seq > snap[0])
         if not self.events and import_jsonl and import_jsonl.exists():
             old = [json.loads(line) for line in import_jsonl.read_text().splitlines() if line.strip()]
-            if old:                         # as they were: an old log is not validated again
-                _, seqs = self.backend.append([(e, None) for e in old], 0)
-                for seq, event in zip(seqs, old):
-                    self._store(seq, event)
+            self.import_events(old)
 
     @property
     def _db(self):                          # the SQLite connection, for code that used to reach it
@@ -183,6 +180,24 @@ class Hub:
                     self._store(seq, event, key)
         return [seqs[i] if i is not None and seqs[i] is not None else self._keys.get(key)
                 for i, key in zip(plan, keys)]
+
+    def import_events(self, events: list[dict], keys: list[str | None] | None = None, batch: int = 1000) -> int:
+        """Bring events from an old log across as they were (not validated again); events whose key is
+        already stored are skipped, so an interrupted import can simply be run again. Returns how many
+        were stored."""
+        keys = list(keys) if keys else [None] * len(events)
+        rows = [(e, k) for e, k in zip(events, keys) if not k or k not in self._keys]
+        stored = 0
+        for i in range(0, len(rows), batch):
+            self._catch_up()
+            chunk = rows[i:i + batch]
+            missed, seqs = self.backend.append(chunk, self.seq)
+            self._absorb(missed)
+            for (event, key), seq in zip(chunk, seqs):
+                if seq is not None:
+                    self._store(seq, event, key)
+                    stored += 1
+        return stored
 
     def _store(self, seq: int, event: dict, key: str | None = None, apply: bool = True) -> int:
         self.events.append(event)

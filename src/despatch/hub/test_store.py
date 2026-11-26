@@ -317,6 +317,31 @@ class PostgresContract(Contract, unittest.TestCase):
         self.assertEqual(len(set(taken)), 20)
 
 
+class Migration(unittest.TestCase):
+    def test_imports_jsonl_and_sqlite_once(self):
+        from despatch.hub.migrate import migrate
+        url = pgtest.fresh_database()
+        if not url:
+            self.skipTest(pgtest.WHY_NOT)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        jsonl, db = Path(folder.name) / "old.jsonl", Path(folder.name) / "hub-8080.sqlite3"
+        Hub(jsonl).publish([turn("t_1"), claim("c_1")])
+        source = Hub(db, import_jsonl=jsonl)
+        source.publish([check("c_1", "supported"), {"type": "speaker", "id": "jane", "session": "other"},
+                        {"type": "claim", "id": "c_9", "session": S, "turn_id": "t_1"}])
+        expected = source.state()
+        source.close()
+        report = migrate([db], url, log=lambda _: None)
+        self.assertEqual((report["stored"], report["seq"]), (5, 5))
+        self.assertEqual(migrate([db], url, log=lambda _: None)["stored"], 0, "running it again stores nothing")
+        hub = Hub(database_url=url)
+        self.addCleanup(hub.close)
+        self.assertEqual(hub.state(), expected)
+        self.assertEqual(set(hub.backend.snapshots()), {S, "other"})
+        self.assertEqual(hub.publish([turn("t_2")]), [6], "the live log carries on after the imported one")
+
+
 class MemoryContract(unittest.TestCase):
     """The memory job store follows the same rules (a hub without a log)."""
 

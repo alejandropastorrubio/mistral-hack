@@ -57,9 +57,11 @@ from despatch.analysis.analyst import OWN as ANALYST_OWN, SessionAnalyst  # noqa
 from despatch.analysis.house import house_context_for  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
+from despatch.hub.jobs import Runner, event_key, will_retry  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
 
 from . import catalog  # noqa: E402
+from . import work as live_work  # noqa: E402
 from .auto_briefing import AutoBriefer  # noqa: E402
 from .briefing_export import BriefingStore, clip_url, docx_name, to_docx, uk_hhmm  # noqa: E402
 from .ingest import FileSource, IngestManager, ParliamentSource, Source, WebSocketSource, event_info  # noqa: E402
@@ -212,7 +214,7 @@ class Runtime:
             bus.send(event)
             return
         try:
-            hub.publish([event])
+            hub.publish([event], [event_key(event)])   # inside a durable job: stored once however often it runs
         except Exception as error:   # a bad event must never stop the live chain
             log.warning("rejected %s: %s", event.get("type"), error)
             return
@@ -458,8 +460,8 @@ class Runtime:
         self.analyzer.observe(event)
         if os.getenv("DESPATCH_IDENTITY_ONLY", "0") == "1":   # recording identity fixtures: no analysis calls
             return
-        self.spawn(self.analyse(event))
-        self.spawn(self.read(event))
+        live_work.submit(work, "analyse", self.cfg.id, hub.seq, turn=event)   # durable jobs (A5)
+        live_work.submit(work, "read", self.cfg.id, hub.seq, turn=event)
         self.spawn(self.analyse_more(event))
 
     async def analyse_more(self, turn: dict):
@@ -483,6 +485,8 @@ class Runtime:
         try:
             events = await self.analyzer.analyse(turn)
         except Exception as error:
+            if will_retry():         # a durable job with attempts left: try again later
+                raise
             log.warning("analysis failed for %s: %s", turn["id"], error)
             self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"], "analysis": "failed"})
             return
@@ -517,7 +521,7 @@ class Runtime:
                 log.warning("points failed for %s: %s", turn["id"], error)
             for topic in {c["topic_id"] for c in claims}:
                 self.topic_claims[topic] = self.topic_claims.get(topic, 0) + sum(c["topic_id"] == topic for c in claims)
-                self.spawn(self.brief(topic))
+                live_work.submit(work, "brief", self.cfg.id, hub.seq, topic=topic)
 
     async def precheck(self, claim: dict, verdict: dict):
         base = {"type": "check", "id": "k_" + claim["id"][2:], "claim_id": claim["id"], "t_audio": claim["t_audio"]}
@@ -546,6 +550,8 @@ class Runtime:
             self.publish({"type": "topic", "id": topic_id, "label": claims[-1]["topic"], "claims": len(claims),
                           "t": claims[-1]["t_audio"], **card.model_dump()})
         except Exception as error:
+            if will_retry():
+                raise
             log.warning("topic card failed for %s: %s", topic_id, error)
         finally:
             self.topic_running.discard(topic_id)
@@ -560,6 +566,8 @@ class Runtime:
             try:
                 reading = await self.reader.read(turn, previous, own)
             except Exception as error:
+                if will_retry():
+                    raise
                 log.warning("reading failed for %s: %s", turn["id"], error)
                 return
             self.stats["insight_s"] = round(time.perf_counter() - started, 1)
@@ -692,7 +700,8 @@ class Runtime:
 
 
 # ------------------------------------------------------------------------------------ app
-hub = Hub(HUB_LOG, import_jsonl=HUB_JSONL)
+hub = Hub(HUB_LOG, import_jsonl=HUB_JSONL, database_url=os.getenv("DESPATCH_DATABASE_URL") or None)   # A4
+work = Runner(hub.jobs, owner=f"live:{os.uname().nodename}:{PORT}")   # A5: durable jobs in the same store
 bus = Bus()
 runtimes: dict[str, Runtime] = {}
 http_client: httpx.AsyncClient | None = None
@@ -705,13 +714,16 @@ background: set[asyncio.Task] = set()
 async def lifespan(app):
     global http_client
     http_client = httpx.AsyncClient(headers=UA, follow_redirects=True)
+    live_work.install(work, runtime)
+    background.add(asyncio.create_task(work.run()))   # resumes what a previous run left pending
     if os.getenv("DESPATCH_FACTCHECK", "1") == "1":
         async def factcheck():
             await asyncio.sleep(1.0)        # let uvicorn start serving /hub first
             from despatch.factcheck import worker
-            await worker.main()
+            await worker.main(runner=work)
         background.add(asyncio.create_task(factcheck()))
     yield
+    await work.stop()                       # running jobs go back to pending for the next start
     for session in list(ingest.jobs):
         await ingest.stop(session)
     for task in list(background) + [t for rt in runtimes.values() for t in rt.jobs]:
@@ -814,6 +826,7 @@ async def reset(session: str = DEFAULT):
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     old = runtimes.pop(session, None)
+    live_work.drop(work, session)
     if old:
         for task in list(old.jobs):
             task.cancel()
@@ -839,6 +852,7 @@ async def restore(session: str = DEFAULT):
     if not mine:
         return JSONResponse({"error": "the snapshot has nothing for this sitting"}, status_code=404)
     old = runtimes.pop(session, None)
+    live_work.drop(work, session)
     if old:
         for task in list(old.jobs):
             task.cancel()

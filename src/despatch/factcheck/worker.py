@@ -20,6 +20,7 @@ from pypdf import PdfReader
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
 from . import exa, library, spain, verify
 from despatch.live.sessions import SPAIN_DEBATE
+from despatch.hub import jobs
 from .prechecked import fingerprint, load_prechecked
 
 load_dotenv()
@@ -533,7 +534,11 @@ async def publish_final(client: httpx.AsyncClient, check: dict, claim: dict, rea
 
 
 async def publish(client: httpx.AsyncClient, check: dict):
-    response = await client.post(f"{HUB}/events", json=check, timeout=10)
+    # Inside a durable check job (A5) the hub stores each update once, and the final verdict exactly
+    # once, however many times the job runs after a crash or a retry.
+    key = jobs.event_key(check, "final" if check.get("final") is True else None)
+    response = await client.post(f"{HUB}/events", json=check, timeout=10,
+                                 headers={"Idempotency-Key": key} if key else None)
     response.raise_for_status()
 
 
@@ -640,6 +645,8 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
     except asyncio.CancelledError:
         raise
     except Exception as error:
+        if jobs.will_retry():        # a durable job with attempts left: the runner tries again with backoff
+            raise
         logger.warning("%s remains unverified: %s: %s", claim.get("id"), type(error).__name__, str(error)[:300])
         check.update(status="unverified", summary="Fact-check unavailable; no verdict was reached.", conclusion="", final=True)
         check.pop("confidence", None)
@@ -655,7 +662,12 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
             await asyncio.gather(speculative, return_exceptions=True)
 
 
-async def main():
+CURSOR = f"factcheck:{HUB}"     # how far this worker has read the hub's claims, kept in the job store
+
+
+async def main(runner: "jobs.Runner | None" = None):
+    """Listen for claims and check them. With a `runner` (the live server passes its own) each claim
+    becomes a durable `check` job and the stream position is kept, so a restart resumes both."""
     from despatch.live.sessions import BUILT_IN
     prechecked.update(load_prechecked(os.getenv("DESPATCH_PRECHECKED_FILE", "")))
     if not os.getenv("MISTRAL_API_KEY"):
@@ -666,6 +678,17 @@ async def main():
     last_seq = None
     async with httpx.AsyncClient(headers={"User-Agent": "DespatchFactCheck/0.1"}) as client:
         asyncio.create_task(library.preload(client, fetch_cached))
+        if runner is not None:
+            async def check_job(job):
+                await process(client, mistral, job.payload["claim"], semaphore)
+            runner.register("check", check_job, int(os.getenv("DESPATCH_CHECK_JOBS", "12")))
+            last_seq = runner.store.cursor(CURSOR)
+            try:                  # a cursor from another log (replaced, or reset) would replay every claim
+                hub_seq = (await client.get(f"{HUB}/state", params={"session": "-"}, timeout=10)).json()["seq"]
+                if last_seq is not None and last_seq > hub_seq:
+                    last_seq = None
+            except (httpx.HTTPError, ValueError, KeyError):
+                pass
         while True:
             try:
                 params = {"types": "claim"} | ({"since": str(last_seq)} if last_seq is not None else {})
@@ -678,6 +701,8 @@ async def main():
                             continue
                         if line.startswith(": connected") and last_seq is None:
                             last_seq = int(line.split()[-1]) if line.split()[-1].isdigit() else None
+                            if runner is not None and last_seq is not None:
+                                runner.store.set_cursor(CURSOR, last_seq)
                             continue
                         if not line.startswith("data:"):
                             continue
@@ -693,6 +718,11 @@ async def main():
                             if seen.get(key) == digest:
                                 continue  # same claim replayed after a reconnect
                             seen[key] = digest
+                            if runner is not None:     # durable: one job per claim version, older versions dropped
+                                prefix = f"check:{claim['session']}:{claim['id']}:"
+                                runner.supersede(prefix, keep=prefix + digest[:16])
+                                runner.submit("check", prefix + digest[:16], {"claim": claim}, claim["session"])
+                                continue
                             if key in tasks and not tasks[key].done():
                                 tasks[key].cancel()
                             task = asyncio.create_task(process(client, mistral, claim, semaphore))
@@ -700,6 +730,9 @@ async def main():
                             task.add_done_callback(lambda finished, key=key: tasks.pop(key, None) if tasks.get(key) is finished else None)
                         except (ValueError, KeyError, TypeError):
                             logger.warning("Ignoring invalid claim event")
+                        finally:
+                            if runner is not None and last_seq is not None:
+                                runner.store.set_cursor(CURSOR, last_seq)   # after the job is written
             except (httpx.HTTPError, OSError) as error:
                 logger.warning("Hub disconnected: %s; retrying", error)
                 await asyncio.sleep(2)
