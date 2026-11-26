@@ -14,10 +14,11 @@ import Promises from "./views/Promises";
 import Alerts, { AlertsCount, AlertWatcher } from "./views/Alerts";
 import Transcript from "./views/Transcript";
 import Briefing from "./views/Briefing";
+import Memory from "./views/Memory";
 
 const TITLES: Record<ViewName, string> = {
   timeline: "Timeline", topics: "Topics", checks: "Fact-checks", answers: "Answers", speakers: "Speakers",
-  promises: "Promises", alerts: "Alerts", transcript: "Transcript", briefing: "Briefing",
+  promises: "Promises", alerts: "Alerts", transcript: "Transcript", briefing: "Briefing", memory: "Search all sittings",
 };
 
 function RightNow() {
@@ -95,6 +96,7 @@ export default function Main() {
       <View name="alerts"><Alerts /></View>
       <View name="briefing"><Briefing /></View>
       <View name="transcript"><Transcript /></View>
+      <View name="memory"><Memory /></View>
       <AlertWatcher />
     </main>
   );

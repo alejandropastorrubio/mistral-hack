@@ -59,6 +59,7 @@ from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.jobs import Runner, event_key, will_retry  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
+from despatch.memory.api import mount as memory_mount  # noqa: E402
 
 from . import catalog  # noqa: E402
 from . import work as live_work  # noqa: E402
@@ -737,6 +738,9 @@ api.mount("/hub", create_app(hub))
 from despatch.api import install as install_public_api  # noqa: E402
 
 install_public_api(api, hub, all_sessions, port=PORT)
+
+# Memory across sittings (G1-G5, D6): search, chat with citations, profiles, consistency, evasion
+memory_mount(api, hub, ROOT, PORT)
 
 
 async def runtime(session: str) -> Runtime:

@@ -16,6 +16,7 @@ import Drawer from "./components/Drawer";
 import Tour from "./components/Tour";
 import QuoteGuide from "./components/QuoteGuide";
 import SharedBriefing from "./components/SharedBriefing";
+import ProfilePage from "./components/Profile";
 
 const DEFAULT_SESSION = "2026-11-18-pmqs";
 
@@ -25,6 +26,9 @@ export default function App() {
   // ?brief=<session>: the shared briefing on its own page, without the live dashboard
   const brief = urlParams.get("brief");
   if (brief) return <SharedBriefing session={brief} version={urlParams.get("v") || undefined} print={urlParams.has("print")} />;
+  // ?profile=<speaker key>: an MP's record across every sitting (G3)
+  const profile = urlParams.get("profile");
+  if (profile) return <ProfilePage speaker={profile} from={urlParams.get("from") || undefined} />;
   return <Dashboard />;
 }
 

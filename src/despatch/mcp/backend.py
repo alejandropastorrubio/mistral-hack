@@ -19,7 +19,7 @@ import httpx
 
 from despatch.api.service import MarxData, NotFound
 
-SEARCH_PATH = "/live/search"     # TODO(lead): align with the search agent's endpoint when merged
+SEARCH_PATH = "/live/search"     # served by despatch.memory (q, session, speaker, limit)
 ALERTS_PATH = "/live/alerts"     # TODO(lead): align with the alerts agent's endpoint when merged
 
 
