@@ -41,7 +41,29 @@ def build(hub, root: Path, port: int | str) -> tuple[Memory, Parliament]:
     return memory, Parliament(base / "parliament")
 
 
-def router(memory: Memory, parliament: Parliament, cache_dir: Path) -> APIRouter:
+def contradiction_event(out: dict) -> dict | None:
+    """A verified contradiction (both quotes found in both texts) as a `consistency` event for alerts (F2)."""
+    k, c = out.get("consistency") or {}, out.get("claim") or {}
+    if k.get("relation") != "contradiction" or not k.get("verified_quotes") or not c.get("session"):
+        return None
+    earlier = k.get("earlier") or {}
+    return {"type": "consistency", "id": f"cons_{c['id']}", "session": c["session"], "claim_id": c["id"],
+            "speaker": c.get("speaker"), "speaker_key": c.get("speaker_key"), "topic": c.get("topic"),
+            "verdict": "contradicts their own record", "quote": k.get("current_quote"),
+            "record": k.get("earlier_quote"), "record_where": earlier.get("where"), "record_date": earlier.get("date"),
+            "summary": k.get("explanation") or "", "link": c.get("link")}
+
+
+def publish_contradiction(hub, out: dict) -> None:
+    ev = contradiction_event(out)
+    if hub is None or ev is None:
+        return
+    if any(e.get("type") == "consistency" and e.get("id") == ev["id"] for e in hub.session_events(ev["session"])):
+        return                                      # cached results are asked for again: publish once
+    hub.publish([ev])
+
+
+def router(memory: Memory, parliament: Parliament, cache_dir: Path, hub=None) -> APIRouter:
     r = APIRouter()
 
     @r.get("/live/search")
@@ -112,6 +134,7 @@ def router(memory: Memory, parliament: Parliament, cache_dir: Path) -> APIRouter
             return JSONResponse({"error": f"could not build the record ({type(exc).__name__}: {exc})"}, status_code=502)
         if out is None:
             return JSONResponse({"error": "no such point in the index"}, status_code=404)
+        publish_contradiction(hub, out)
         return out
 
     @r.get("/live/evasion")
@@ -126,5 +149,5 @@ def router(memory: Memory, parliament: Parliament, cache_dir: Path) -> APIRouter
 def mount(app, hub, root: Path, port: int | str) -> Memory:
     """Add the memory endpoints to the live server (before its static files are mounted at /)."""
     memory, parliament = build(hub, root, port)
-    app.include_router(router(memory, parliament, root / "_local/memory"))
+    app.include_router(router(memory, parliament, root / "_local/memory", hub))
     return memory
