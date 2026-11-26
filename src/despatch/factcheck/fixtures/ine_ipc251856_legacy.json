@@ -1,0 +1,5 @@
+{"COD":"IPC251856", "Nombre":"Nacional. Índice general. Variación anual. ", "FK_Unidad":135, "FK_Escala":1, "Data":[{"Fecha":1759269600000, "FK_TipoDato":1, "FK_Periodo":10, "Anyo":2025, "Valor":3.1, "Secreto":false}
+,{"Fecha":1761951600000, "FK_TipoDato":1, "FK_Periodo":11, "Anyo":2025, "Valor":3.0, "Secreto":false}
+,{"Fecha":1764543600000, "FK_TipoDato":1, "FK_Periodo":12, "Anyo":2025, "Valor":2.9, "Secreto":false}
+]
+}

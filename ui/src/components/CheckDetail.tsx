@@ -1,6 +1,6 @@
 // The verdict detail under a point (E4-E7): verdict, confidence, disagreement between checkers, sources with
 // "quote found" marks, the correction history, and a link to "How Marx decides".
-import type { Check, Claim, Source, VerdictShown } from "../types";
+import type { Check, Claim, PriorCheck, Source, VerdictShown } from "../types";
 import { verdictOf } from "../lib/derive";
 import { LABEL, MEANING, ukFormat } from "../lib/format";
 import { store } from "../lib/store";
@@ -80,6 +80,28 @@ export function Corrections({ history }: { history?: Check["history"] }) {
   </>;
 }
 
+/** E3: "Already corrected on 9 May 2024" when an earlier fact-check found the claim wrong, else "Already checked on …". */
+export function priorBadge(p: PriorCheck): string {
+  const d = p.date ? new Date(`${p.date}T12:00:00Z`) : null;
+  const when = d && !Number.isNaN(d.getTime()) ? ` on ${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}` : "";
+  return `${p.corrected ? "Already corrected" : "Already checked"}${when}`;
+}
+
+export function PriorChecks({ items }: { items?: PriorCheck[] }) {
+  if (!items?.length) return null;
+  return <>
+    <h4>Checked before</h4>
+    <ul className="cd-prior">
+      {items.map((p) => (
+        <li key={p.url}>
+          <span className={`cd-prior-badge${p.corrected ? " corrected" : ""}`}>{priorBadge(p)}</span>{" "}
+          by <a href={p.url} target="_blank" rel="noopener">{p.publisher}</a>{p.rating ? `: ${p.rating}` : ""}
+        </li>
+      ))}
+    </ul>
+  </>;
+}
+
 export default function CheckDetail({ c }: { c: Claim }) {
   const v = verdictOf(store, c);
   const k = store.checks.get(c.id);
@@ -109,6 +131,7 @@ export default function CheckDetail({ c }: { c: Claim }) {
         <p className="concl">Checking against official sources…</p>
         <p className="summ">Official documents and statistics are searched as soon as the point is made. The verdict appears here.</p>
       </> : <p className="summ">An opinion, question or commitment, not a factual claim, so it is not fact-checked.</p>}
+      <PriorChecks items={k?.already_checked} />
       <Corrections history={k?.history} />
       {c.quote && <><h4>What they said</h4><blockquote>“{c.quote}”</blockquote></>}
       {!!c.context?.length && <><h4>Explained</h4><dl>{c.context.map((x) => <div key={x.term}><dt>{x.term}:</dt> <dd>{x.explanation}</dd></div>)}</dl></>}

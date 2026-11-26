@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 from pypdf import PdfReader
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
-from . import exa, library, priority, spain, verify
+from . import debunked, exa, factsheet, library, priority, spain, verify
 from despatch.live.sessions import SPAIN_DEBATE
 from .prechecked import fingerprint, load_prechecked
 
@@ -28,6 +28,7 @@ SEARCH_MODEL = os.getenv("DESPATCH_SEARCH_MODEL", "mistral-medium-latest")
 EDITOR_MODEL = os.getenv("DESPATCH_EDITOR_MODEL", "mistral-medium-latest")
 REVIEW_MODEL = os.getenv("DESPATCH_REVIEW_MODEL", "mistral-large-4")
 RETRIEVER = os.getenv("DESPATCH_RETRIEVER", "official")
+OFFICIAL = os.getenv("DESPATCH_OFFICIAL", "1") == "1"     # E1/E2: fact sheets and official series and records
 DEEP_FALLBACK = os.getenv("DESPATCH_DEEP_FALLBACK", "1") == "1"
 SPECULATIVE_SEARCH = os.getenv("DESPATCH_SPECULATIVE_SEARCH", "1") == "1"
 # E4: a second, independent checker on the full editor pass, and a judge when the two disagree.
@@ -446,6 +447,17 @@ async def panel_verdict(mistral, claim: dict, payload: str, evidence: list[dict]
     return scored(verdict, "judge", claim, a=a.status, b=b.status, judge=verdict.status)
 
 
+async def official_evidence(client: httpx.AsyncClient, claim: dict) -> list[dict]:
+    """E1/E2: the sitting's fact sheet (instant) or live official series and Parliament records, within a few seconds."""
+    if not OFFICIAL:
+        return []
+    try:
+        return await asyncio.wait_for(factsheet.evidence(client, claim), timeout=float(os.getenv("DESPATCH_OFFICIAL_BUDGET_S", "6")))
+    except Exception as error:      # noqa: BLE001 - never block a check on these
+        logger.info("%s: official sources unavailable (%s)", claim.get("id"), type(error).__name__)
+        return []
+
+
 def payload_for(claim: dict, turn: dict | None, evidence: list[dict]) -> str:
     sources = [{key: source.get(key) for key in ("label", "url", "publisher", "date", "text")} for source in evidence]
     return json.dumps({"sitting": str(claim.get("session") or "")[:10], "claim": {key: claim.get(key) for key in ("speaker", "party", "argument", "quote", "numbers", "topic")},
@@ -459,10 +471,10 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
         candidates = prefetched if prefetched is not None else await (exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim))
         primary = []
     else:
-        candidates, primary, votes, divisions = await asyncio.gather(
+        candidates, primary, votes, divisions, sheets = await asyncio.gather(
             gov_search(client, claim), library.library_evidence(client, fetch_cached, claim),
-            parliament_votes(client, claim), library.divisions(client, claim))
-        primary = divisions + ([votes] if votes else []) + primary
+            parliament_votes(client, claim), library.divisions(client, claim), official_evidence(client, claim))
+        primary = primary + divisions + ([votes] if votes else []) + sheets
     discovery_done = time.perf_counter()
     if retriever != "web":
         candidates = (extra or [])[:5] + candidates[:3]
@@ -480,7 +492,7 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
         evidence = [{**source, "text": relevant_excerpt(source["text"], claim, width=1800, maximum=5)} for source in found[:8]]
         result = guard_verdict(await run_deep_editor(mistral, payload_for(claim, turn, evidence)), evidence, full, claim)
     else:
-        evidence = primary[:6] + [{**source, "text": relevant_excerpt(source["text"], claim, width=1000, maximum=2)} for source in found[:6 if extra else 2]]
+        evidence = primary[:8] + [{**source, "text": relevant_excerpt(source["text"], claim, width=1000, maximum=2)} for source in found[:6 if extra else 2]]
         if quick:
             result = scored(guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence)), evidence, full, claim), "quick", claim)
             logger.info("%s timings quick editor=%.2fs status=%s", claim.get("id"), time.perf_counter() - fetched_done, result.status)
@@ -574,6 +586,18 @@ async def check_spanish_claim(client, mistral, claim, turn, report_sources):
     return result
 
 
+async def attach_prior(check: dict, prior: asyncio.Task | None, wait: float = 0.0) -> None:
+    """E3: earlier fact-checks of the same claim, once the lookup is back (waits at most `wait` seconds)."""
+    if prior is None:
+        return
+    try:
+        found = await asyncio.wait_for(asyncio.shield(prior), wait) if wait else (prior.result() if prior.done() else None)
+    except (asyncio.TimeoutError, Exception):      # noqa: BLE001
+        found = None
+    if found:
+        check["already_checked"] = found
+
+
 async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: asyncio.Semaphore):
     if claim.get("checkable") is not True:
         return
@@ -582,10 +606,12 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
     check.update(worth.event_fields())
     if history := corrections.history((claim["session"], claim["id"])):
         check["history"] = history
-    speculative = None
+    speculative = prior = None
     started = time.perf_counter()
     try:
         await publish(client, check.copy())
+        if debunked.enabled() and claim["session"] != SPAIN_DEBATE.id:
+            prior = asyncio.create_task(debunked.already_checked(client, claim))
         ready = prechecked.get(fingerprint(claim))
         if ready is not None:
             check.update(ready, final=True)
@@ -621,6 +647,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
                 logger.warning("%s: quick assessment failed: %s: %s", claim.get("id"), type(error).__name__, str(error)[:300])
                 verdict = Verdict(status="unverified", summary="Quick assessment unavailable.", conclusion="")
         apply_verdict(check, verdict, final=RETRIEVER == "web")
+        await attach_prior(check, prior, wait=0.0 if RETRIEVER != "web" else 10.0)
         await (publish_final(client, check, claim) if RETRIEVER == "web" else publish(client, check.copy()))
         logger.info("%s: quick %s in %.1fs", claim["id"], verdict.status, time.perf_counter() - started)
         if RETRIEVER == "web":
@@ -640,6 +667,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
                 if verdict.status in {"supported", "contradicted", "misleading"}:
                     verdict = as_context(verdict)
         apply_verdict(check, verdict, final=True)
+        await attach_prior(check, prior, wait=10.0)
         await publish_final(client, check, claim)
         logger.info("%s: %s final in %.1fs (%d sources)", claim["id"], verdict.status, time.perf_counter() - started, len(verdict.sources))
     except asyncio.CancelledError:
@@ -654,6 +682,8 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         except httpx.HTTPError:
             logger.warning("Could not publish failure status to hub")
     finally:
+        if prior and not prior.done():
+            prior.cancel()
         if speculative:
             if not speculative.done():
                 speculative.cancel()
