@@ -1,0 +1,45 @@
+{
+"results": [
+{
+"value": {
+"id": 1962200,
+"askingMemberId": 4513,
+"askingMember": null,
+"house": "Commons",
+"memberHasInterest": true,
+"dateTabled": "2026-11-19T00:00:00",
+"dateForAnswer": "2026-11-23T00:00:00",
+"uin": "44993",
+"questionText": "To ask the Secretary of State for Work and Pensions, what recent assessment he has made of trends in the level of unemployment in the East Grinstead and Uckfield Constituency.",
+"answeringBodyId": 29,
+"answeringBodyName": "Department for Work and Pensions",
+"isWithdrawn": false,
+"isNamedDay": false,
+"groupedQuestions": [],
+"answerIsHolding": false,
+"answerIsCorrection": false,
+"answeringMemberId": 4979,
+"answeringMember": null,
+"correctingMemberId": null,
+"correctingMember": null,
+"dateAnswered": "2026-11-24T00:00:00",
+"answerText": "The information requested on trends in levels of unemployment is published and available at: https://www.nomisweb.co.uk/default.asp and the guidance for users can be found at:https://www.nomisweb.co.uk/home/newuser.asp. The estimated unemployment levels a...",
+"originalAnswerText": "",
+"comparableAnswerText": "",
+"dateAnswerCorrected": null,
+"dateHoldingAnswer": null,
+"attachmentCount": 0,
+"heading": "Unemployment: East Grinstead and Uckfield",
+"attachments": [],
+"groupedQuestionsDates": []
+},
+"links": [
+{
+"rel": "self",
+"href": "/Questions/1962200",
+"method": "GET"
+}
+]
+}
+]
+}

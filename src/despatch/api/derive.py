@@ -55,6 +55,7 @@ class Sitting:
         self.turns: dict[str, Entry] = {}
         self.claims: dict[str, dict] = {}
         self.checks: dict[str, dict] = {}
+        self.reviews: dict[str, dict] = {}
         self.points: dict[str, dict] = {}
         self.topics: dict[str, dict] = {}
         self.divisions: dict[str, dict] = {}
@@ -108,6 +109,8 @@ class Sitting:
                 e.claims = [x for x in e.claims if x != ev["id"]]
         elif kind == "check":
             self.checks[ev["claim_id"]] = ev
+        elif kind == "check.review":      # E8: an editor confirmed or overrode the verdict
+            self.reviews[ev["claim_id"]] = ev
         elif kind == "briefing":
             self.briefing = ev
         elif kind == "points":
@@ -161,6 +164,9 @@ def verdict_of(s: Sitting, c: dict) -> str | None:
     if not k or pending(k):
         return "checking"
     status = k.get("status")
+    review = s.reviews.get(c["id"])
+    if review and review.get("original_status") == status:   # the editor's decision, while it is about this verdict
+        status = review.get("status")
     return status if isinstance(status, str) and status in LABEL else "unverified"
 
 

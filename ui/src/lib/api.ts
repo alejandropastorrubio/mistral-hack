@@ -121,3 +121,7 @@ export function listen(session: string, on: {
 }
 
 export const goToSession = (id: string, extra = "") => { location.search = `?session=${encodeURIComponent(id)}${extra}`; };
+
+/** E8: an editor confirms the verdict or replaces it (status) before it reaches briefings and alerts. */
+export const reviewVerdict = async (body: { session: string; claim_id: string; decision: "confirm" | "override"; status?: string; note?: string; reviewer?: string }) =>
+  json<{ claim_id: string; status: string }>(await post("/live/review", body));

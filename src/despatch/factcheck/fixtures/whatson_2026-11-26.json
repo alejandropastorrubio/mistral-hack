@@ -1,0 +1,86 @@
+[
+{
+"Type": "Select & Joint Committees",
+"Category": "Oral evidence",
+"Description": null,
+"StartTime": "09:30"
+},
+{
+"Type": "General Committee",
+"Category": "Debate",
+"Description": null,
+"StartTime": "11:30"
+},
+{
+"Type": "General Committee",
+"Category": "Debate",
+"Description": null,
+"StartTime": "14:00"
+},
+{
+"Type": "Main Chamber",
+"Category": "Oral questions",
+"Description": "Business, Innovation, Science and Trade (including Topical Questions)",
+"StartTime": "09:30"
+},
+{
+"Type": "Westminster Hall",
+"Category": "Westminster Hall debate",
+"Description": "Access to stroke services in remote areas",
+"StartTime": "13:30"
+},
+{
+"Type": "Main Chamber",
+"Category": "Business Statement",
+"Description": "Business Questions to the Leader of the House",
+"StartTime": ""
+},
+{
+"Type": "Westminster Hall",
+"Category": "Westminster Hall debate",
+"Description": "Islamophobia Awareness Month",
+"StartTime": "15:00"
+},
+{
+"Type": "Main Chamber",
+"Category": "Ministerial statement",
+"Description": "Ofgem January Price Cap",
+"StartTime": ""
+},
+{
+"Type": "Main Chamber",
+"Category": "Ministerial statement",
+"Description": "Update on the Government response to the Peter Mandelson Humble Address motion ",
+"StartTime": ""
+},
+{
+"Type": "Main Chamber",
+"Category": "Select Committee Statement",
+"Description": "Select Committee Statement on the Second Report of the Transport Committee, Scrutiny of the draft Heathrow Expansion National Policy Statement, HC 482 ",
+"StartTime": ""
+},
+{
+"Type": "Main Chamber",
+"Category": "Select Committee Statement",
+"Description": "Select Committee Statement on the Fifth report of the Justice Committee, access to Justice: Access to Legal Services, HC 802",
+"StartTime": ""
+},
+{
+"Type": "Main Chamber",
+"Category": "Backbench Business",
+"Description": "General debate on inequalities in cancer care ",
+"StartTime": ""
+},
+{
+"Type": "Main Chamber",
+"Category": "Backbench Business",
+"Description": "General debate on lifelong sex education",
+"StartTime": ""
+},
+{
+"Type": "Main Chamber",
+"Category": "Adjournment",
+"Description": "Housing targets and the protection of Green Belt land on the urban peripheries of Castle Point constituency ",
+"StartTime": ""
+}
+]

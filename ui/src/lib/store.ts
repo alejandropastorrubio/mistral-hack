@@ -5,7 +5,7 @@
 // whenever anything shown on its card changes, so timeline cards can skip re-rendering otherwise.
 import { useSyncExternalStore } from "react";
 import type {
-  Briefing, Caption, Check, Claim, Commitment, Division, FloorEntry, Insight, Interjection, LiveChapter,
+  Review, Briefing, Caption, Check, Claim, Commitment, Division, FloorEntry, HansardRecord, Insight, Interjection, LiveChapter,
   LiveEvent, LiveState, Point, Qa, Speaker, Status, Topic, Turn,
 } from "../types";
 import { keyOf, turnIndex } from "./format";
@@ -26,6 +26,9 @@ export class LiveStore {
   turns = new Map<string, TurnEntry>();
   claims = new Map<string, Claim>();
   checks = new Map<string, Check>();
+  /** E8: an editor's decision on a verdict (confirm or override), by claim */
+  reviews = new Map<string, Review>();
+  editorMode = false;
   points = new Map<string, Point>();
   topics = new Map<string, Topic>();
   divisions = new Map<string, Division>();
@@ -39,6 +42,8 @@ export class LiveStore {
   caption: LiveCaption = emptyCaption();
   handoffs = new Map<string, Handoff>();
   briefing: Briefing | null = null;
+  /** the Hansard correction pass, once the official record is out (B4/C1) */
+  hansard: HansardRecord | null = null;
   business = "";
   now = { text: "", kind: "", turn: -1 };
   voting = false;
@@ -92,20 +97,22 @@ export class LiveStore {
   reset() {
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
-    for (const m of [this.speakers, this.turns, this.claims, this.checks, this.points, this.topics, this.divisions,
+    for (const m of [this.speakers, this.turns, this.claims, this.checks, this.reviews, this.points, this.topics, this.divisions,
       this.qas, this.commitments, this.chapters, this.interjections, this.handoffs, this.seenAt, this.took, this.revs, this.fresh]) m.clear();
     this.holder = null; this.coverage = []; this.status = null; this.caption = emptyCaption();
-    this.briefing = null; this.business = ""; this.now = { text: "", kind: "", turn: -1 }; this.voting = false;
+    this.briefing = null; this.hansard = null; this.business = ""; this.now = { text: "", kind: "", turn: -1 }; this.voting = false;
     this.changed();
   }
 
   hydrate(st: LiveState) {
     this.hydrating = true;
     if (st.briefing) this.briefing = st.briefing;
+    if (st.hansard) this.hansard = st.hansard;
     st.speakers.forEach((s) => this.speakers.set(s.id, s));
     st.turns.forEach((t) => { this.entry(t.id).turn = t; this.bump(t.id); });
     st.claims.forEach((c) => this.addClaim(c));
-    st.checks.forEach((k) => this.checks.set(k.claim_id, k));
+    st.checks.forEach((k) => { this.checks.set(k.claim_id, k); if (k.review) this.reviews.set(k.claim_id, k.review); });
+    this.editorMode = !!(st as { editor_mode?: boolean }).editor_mode;
     Object.values(st.points || {}).forEach((pts) => Object.entries(pts).forEach(([cid, p]) => this.points.set(cid, p)));
     (st.topics || []).forEach((t) => this.topics.set(t.id, t));
     [...st.insights].sort((a, b) => turnIndex(a.turn_id) - turnIndex(b.turn_id)).forEach((i) => this.applyInsight(i));
@@ -149,6 +156,16 @@ export class LiveStore {
         if (t.id === this.caption.turn && t.closed_by !== "passage") this.handOff();
         break;
       }
+      case "turn.update": {
+        const u = ev as Omit<Partial<Turn>, "type"> & { type: "turn.update"; id: string };
+        const e = this.turns.get(u.id);
+        if (!e?.turn) return;
+        const { type: _type, ...fields } = u;
+        e.turn = { ...e.turn, ...fields };
+        this.bump(u.id);
+        break;
+      }
+      case "hansard": this.hansard = ev as HansardRecord; break;
       case "claim": {
         const c = ev as Claim;
         this.addClaim(c);
@@ -173,6 +190,13 @@ export class LiveStore {
           }
           this.bump(c.turn_id);
         }
+        break;
+      }
+      case "check.review": {
+        const r = ev as unknown as Review & { claim_id: string };
+        this.reviews.set(r.claim_id, r);
+        const c = this.claims.get(r.claim_id);
+        if (c) this.bump(c.turn_id);
         break;
       }
       case "briefing": this.briefing = ev as Briefing; break;

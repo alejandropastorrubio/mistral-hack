@@ -10,7 +10,10 @@ export function verdictOf(s: LiveStore, c: Claim): VerdictShown | null {
   if (!checkable(c)) return null;
   const k = s.checks.get(c.id);
   if (!k || pending(k)) return "checking";
-  return (k.status in LABEL ? k.status : "unverified") as VerdictShown;
+  const r = s.reviews.get(c.id);
+  // E8: the editor's decision replaces the verdict shown, while it is about the verdict now published
+  const status = r && r.original_status === k.status && r.status ? r.status : k.status;
+  return (status in LABEL ? status : "unverified") as VerdictShown;
 }
 
 // -- answers (D1) ------------------------------------------------------------------------------

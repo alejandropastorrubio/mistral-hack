@@ -62,7 +62,7 @@ from despatch.hub.jobs import Runner, event_key, will_retry  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
 from despatch.memory.api import mount as memory_mount  # noqa: E402
 
-from . import catalog  # noqa: E402
+from . import catalog, editor  # noqa: E402
 from . import work as live_work  # noqa: E402
 from .auto_briefing import AutoBriefer  # noqa: E402
 from .briefing_export import BriefingStore, clip_url, docx_name, to_docx, uk_hhmm  # noqa: E402
@@ -117,13 +117,20 @@ def fold(events: list[dict]) -> dict:
     """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
     st = {"turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
           "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None,
-          "qas": {}, "commitments": {}, "chapters": {}, "interjections": {}}
+          "qas": {}, "commitments": {}, "chapters": {}, "interjections": {}, "hansard": None, "reviews": {}}
     for ev in events:
         kind = ev["type"]
         if kind == "session.reset":
             st = fold([])
         elif kind == "turn":
             st["turns"][ev["id"]] = ev
+        elif kind == "turn.update":       # B4: Hansard's speaker and text alongside ours
+            if ev["id"] in st["turns"]:
+                st["turns"][ev["id"]] = {**st["turns"][ev["id"]], **{k: v for k, v in ev.items() if k != "type"}}
+        elif kind == "hansard":
+            st["hansard"] = ev
+        elif kind == "check.review":      # E8: an editor confirmed or overrode a verdict
+            st["reviews"][ev["claim_id"]] = ev
         elif kind == "claim":
             st["claims"][ev["id"]] = ev
         elif kind == "claim.retract":
@@ -725,6 +732,8 @@ async def lifespan(app):
             from despatch.factcheck import worker
             await worker.main(runner=work)
         background.add(asyncio.create_task(factcheck()))
+    if os.getenv("DESPATCH_HANSARD_POLL", "1800") not in ("", "0"):     # B4: correct recent sittings once Hansard is out
+        background.add(asyncio.create_task(hansard_poller().run()))
     yield
     await work.stop()                       # running jobs go back to pending for the next start
     for session in list(ingest.jobs):
@@ -749,6 +758,19 @@ alerts = AlertService(hub, root=ROOT / "_local/alerts", sittings=all_sessions,
                       followed=lambda: {rt.cfg.parliamentlive_event: s for s, rt in runtimes.items()
                                         if rt.cfg.live and rt.cfg.parliamentlive_event})
 api.include_router(alerts.router)
+
+
+def hansard_poller():
+    from .hansard_pass import Poller
+
+    async def get_state(session: str) -> dict:
+        return await state(session)
+
+    async def publish(events: list[dict]):
+        hub.publish(events)
+
+    return Poller(sessions=lambda: all_sessions().values(), get_state=get_state, publish=publish,
+                  rebrief=compose_briefing, every_s=float(os.getenv("DESPATCH_HANSARD_POLL", "1800")))
 
 
 async def runtime(session: str) -> Runtime:
@@ -776,11 +798,12 @@ async def state(session: str = DEFAULT):
     st = fold([e for e in hub.events if e.get("session") == session])
     rt = runtimes.get(session)
     return {"session": session, "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
-            "claims": list(st["claims"].values()), "checks": list(st["checks"].values()),
+            "claims": list(st["claims"].values()), "checks": editor.with_reviews(st["checks"], st["reviews"]),
+            "editor_mode": editor.editor_mode(),
             "speakers": list(st["speakers"].values()), "insights": list(st["insights"].values()),
             "points": st["points"], "topics": list(st["topics"].values()),
             "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
-            "briefing": st["briefing"],
+            "briefing": st["briefing"], "hansard": st["hansard"],
             "qas": list(st["qas"].values()), "commitments": list(st["commitments"].values()),
             "chapters_live": sorted(st["chapters"].values(), key=lambda c: c.get("t_start") or 0),
             "interjections": list(st["interjections"].values()),
@@ -933,7 +956,8 @@ async def compose_briefing(session: str, auto: bool = False) -> dict:
             lines.append(f"  position: {ins['position']} ({ins.get('position_reason', '')})")
         for c in claims:
             k = st["checks"].get(c["id"])
-            verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]" if k and k.get("final") is not False and k["status"] != "unverified" else ""
+            status = editor.effective(k, st["reviews"].get(c["id"]))      # E8: in editor mode, reviewed verdicts only
+            verdict = f" [fact-check: {status}: {k.get('conclusion') or k.get('summary', '')}]" if status and status != "unverified" else ""
             lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
         lines.append(f"  speech: {t['text'][:900]}")
     for d in st["divisions"].values():
@@ -960,6 +984,22 @@ async def compose_briefing(session: str, auto: bool = False) -> dict:
              "clip_start_utc": cfg.clip_start_utc, **data, "clips": clips[:6]}
     event = briefings.save(event)
     rt.publish(event)
+    return event
+
+
+@api.post("/live/review")
+async def review(request: Request):
+    """E8: an editor confirms or overrides a verdict: {session, claim_id, decision, status?, note?, reviewer?}."""
+    body = await request.json()
+    session = str(body.get("session") or "")
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    st = fold([e for e in hub.events if e.get("session") == session])
+    try:
+        event = editor.review_event(session, body, st["checks"].get(str(body.get("claim_id") or "")))
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
+    hub.publish([event])
     return event
 
 

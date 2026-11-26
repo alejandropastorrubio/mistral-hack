@@ -309,8 +309,14 @@ def match_event(rule: Rule, event: dict, ctx: SittingContext) -> list[Match]:
                                  t_end=ctx.turn(event.get("answer_turn_id")).get("t_end"),
                                  speaker=event.get("answerer"), quote=clip(event.get("answer_quote"), 220), term=hit))
 
-    elif kind == "check" and "false_claim" in trig and event.get("claim_id"):
-        if event.get("status") in ("contradicted", "misleading") and event.get("final") is not False \
+    elif kind in ("check", "check.review") and "false_claim" in trig and event.get("claim_id"):
+        # E8: in editor mode only a verdict an editor confirmed or set raises an alert; an editor's
+        # override of a false verdict to anything else never does (same dedupe key either way)
+        from despatch.live.editor import editor_mode
+        reviewed = kind == "check.review"
+        if not reviewed and editor_mode():
+            return out
+        if event.get("status") in ("contradicted", "misleading") and (reviewed or event.get("final") is not False) \
                 and event["claim_id"] not in ctx.retracted:
             claim = ctx.claims.get(event["claim_id"]) or {}
             ok, hit = _filters_ok(rule, (claim.get("speaker"),),

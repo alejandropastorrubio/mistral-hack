@@ -52,6 +52,29 @@ export interface Turn {
   speaker_confidence?: number;
   speaker_reason?: string;
   speaker_candidates?: Candidate[];
+  // B4/C1: set by the Hansard correction pass once the official record is out
+  record?: "official" | string;
+  official_text?: string;
+  official_url?: string;
+  /** word-level edits between our text and Hansard's */
+  differences?: number;
+  speaker_source?: "hansard" | string;
+  previous_speaker?: string | null;
+  official_speakers?: { name: string; share: number }[];
+}
+
+/** The sitting's transcript after the Hansard pass: "Official Hansard text · N differences". */
+export interface HansardRecord {
+  type?: "hansard";
+  record: "official" | string;
+  differences: number;
+  turns_aligned: number;
+  turns: number;
+  speakers_changed: number;
+  speakers_confirmed?: number;
+  words_reattributed?: number;
+  url?: string | null;
+  applied_at?: string;
 }
 
 export interface ContextNote { term: string; explanation: string }
@@ -91,9 +114,20 @@ export interface Check {
   confidence?: number;
   /** Set when the two independent checkers disagreed and a judge decided. */
   disagreement?: { a: Verdict | string; b: Verdict | string; judge_reason?: string } | null;
+  /** E3: earlier fact-checks of the same claim (ClaimReview, Full Fact). */
+  already_checked?: PriorCheck[];
+  /** E8: a person confirmed or overrode the verdict. */
+  review?: Review | null;
+  /** D8: how check-worthy the claim is (0..1) and why; under load the highest is checked first. */
+  priority?: number;
+  priority_reasons?: string[];
   /** Earlier final verdicts this one replaced, oldest first. `at` is an ISO time. */
   history?: { status: Verdict | string; conclusion?: string; at: string; reason?: string }[];
 }
+
+export interface PriorCheck { source?: string; publisher: string; url: string; date?: string | null; rating?: string; claim?: string; similarity?: number; corrected?: boolean }
+
+export interface Review { claim_id?: string; current?: boolean; decision: "confirm" | "override" | string; status?: Verdict | string; note?: string; reviewer?: string; at?: string; original_status?: string }
 
 export interface Point { point: string; kind?: string }
 
@@ -277,6 +311,7 @@ export interface LiveState {
   floor: FloorEntry[];
   divisions: Division[];
   briefing?: Briefing | null;
+  hansard?: HansardRecord | null;
   qas?: Qa[];
   commitments?: Commitment[];
   chapters_live?: LiveChapter[];
@@ -292,10 +327,13 @@ export type LiveEvent =
   | FloorEntry
   | (Speaker & { type: "speaker" })
   | Turn
+  | (Omit<Partial<Turn>, "type"> & { type: "turn.update"; id: string })
+  | (HansardRecord & { type: "hansard" })
   | Claim
   | { type: "claim.retract"; id: string }
   | Check
   | (Briefing & { type: "briefing" })
+  | ({ type: "check.review" } & Review & { claim_id: string })
   | { type: "points"; turn_id: string; points: Record<string, Point> }
   | (Topic & { type: "topic" })
   | (Insight & { type: "insight" })

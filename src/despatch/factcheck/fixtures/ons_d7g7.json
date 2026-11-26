@@ -1,0 +1,150 @@
+{
+"description": {
+"cdid": "D7G7",
+"title": "CPI ANNUAL RATE 00: ALL ITEMS 2015=100",
+"unit": "%",
+"releaseDate": "2026-11-18T00:00:00.000Z"
+},
+"months": [
+{
+"date": "2025 SEP",
+"value": "3.8",
+"label": "2025 SEP",
+"year": "2025",
+"month": "September",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2025-10-21T23:00:00.000Z"
+},
+{
+"date": "2025 OCT",
+"value": "3.6",
+"label": "2025 OCT",
+"year": "2025",
+"month": "October",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2025-11-19T00:00:00.000Z"
+},
+{
+"date": "2025 NOV",
+"value": "3.2",
+"label": "2025 NOV",
+"year": "2025",
+"month": "November",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2025-12-17T00:00:00.000Z"
+},
+{
+"date": "2025 DEC",
+"value": "3.4",
+"label": "2025 DEC",
+"year": "2025",
+"month": "December",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-01-21T00:00:00.000Z"
+},
+{
+"date": "2026 JAN",
+"value": "3.0",
+"label": "2026 JAN",
+"year": "2026",
+"month": "January",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-02-18T00:00:00.000Z"
+},
+{
+"date": "2026 FEB",
+"value": "3.0",
+"label": "2026 FEB",
+"year": "2026",
+"month": "February",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-03-20T00:00:00.000Z"
+},
+{
+"date": "2026 MAR",
+"value": "3.3",
+"label": "2026 MAR",
+"year": "2026",
+"month": "March",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-04-21T23:00:00.000Z"
+},
+{
+"date": "2026 APR",
+"value": "2.8",
+"label": "2026 APR",
+"year": "2026",
+"month": "April",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-05-19T23:00:00.000Z"
+},
+{
+"date": "2026 MAY",
+"value": "2.8",
+"label": "2026 MAY",
+"year": "2026",
+"month": "May",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-06-16T23:00:00.000Z"
+},
+{
+"date": "2026 JUN",
+"value": "2.6",
+"label": "2026 JUN",
+"year": "2026",
+"month": "June",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-07-21T23:00:00.000Z"
+},
+{
+"date": "2026 JUL",
+"value": "2.9",
+"label": "2026 JUL",
+"year": "2026",
+"month": "July",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-08-18T23:00:00.000Z"
+},
+{
+"date": "2026 AUG",
+"value": "3.1",
+"label": "2026 AUG",
+"year": "2026",
+"month": "August",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-09-15T23:00:00.000Z"
+},
+{
+"date": "2026 SEP",
+"value": "3.5",
+"label": "2026 SEP",
+"year": "2026",
+"month": "September",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-10-20T23:00:00.000Z"
+},
+{
+"date": "2026 OCT",
+"value": "3.6",
+"label": "2026 OCT",
+"year": "2026",
+"month": "October",
+"quarter": "",
+"sourceDataset": "MM23",
+"updateDate": "2026-11-18T00:00:00.000Z"
+}
+]
+}
