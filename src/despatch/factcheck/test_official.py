@@ -129,6 +129,21 @@ class Debunked(unittest.TestCase):
         self.assertTrue(found[0]["url"].startswith("https://fullfact.org/"))
         self.assertEqual(debunked.parse_exa_fullfact(data, "Child poverty has fallen since 2010", date(2024, 1, 1)), [])
 
+    def test_full_fact_claim_boxes_and_strict_corrected_badge(self):
+        text = ("Angela Rayner is wrong on tuition fees – Full Fact\n\nAbbas Panjwani\n\n10 December 2019\n\n# Angela Rayner is wrong on tuition fees\n\n"
+                " By Abbas Panjwani • 2 mins \n\n## What was claimed\n\nLabour did not triple tuition fees.\n\n## Our verdict\n\n"
+                " Incorrect. Labour tripled fees from £1,000 per year to £3,000 per year in 2006.\n\n>\n> “we didn't triple tuition fees.”")
+        data = {"results": [{"url": "https://fullfact.org/election-2019/angela-rayner-wrong-tuition-fees/", "publishedDate": "2019-12-10T00:00:00Z",
+                             "title": "Angela Rayner is wrong on tuition fees – Full Fact", "text": text}]}
+        self.assertEqual(debunked.claim_pairs(text)[0][0], "Labour did not triple tuition fees.")
+        ours = "Stated the previous Conservative government slashed youth services, cut the education maintenance allowance, and trebled tuition fees."
+        found = debunked.parse_exa_fullfact(data, ours, date(2026, 11, 18))
+        self.assertTrue(found and found[0]["rating"].startswith("Incorrect."))
+        self.assertFalse(found[0]["corrected"])          # same topic, a different (opposite) claim: no "Already corrected" badge
+        same = debunked.parse_exa_fullfact(data, "Labour did not triple tuition fees, they were £1,000", date(2026, 11, 18))
+        self.assertTrue(same[0]["corrected"])
+        self.assertFalse(debunked.verdict_line(" By Grace Rahman • Europe • 2 mins \nThe backstop is temporary.").startswith("By"))
+
     def test_off_without_keys(self):
         with patch.dict(os.environ, {"EXA_API_KEY": "", "GOOGLE_FACTCHECK_API_KEY": ""}):
             self.assertFalse(debunked.enabled())
