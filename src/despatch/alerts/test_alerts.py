@@ -460,6 +460,13 @@ class CallList(unittest.TestCase):
         self.assertTrue(out["Helen Morgan"].key.endswith(":soon"))
         self.assertEqual(out["Danny Beales"].text, "Danny Beales is down for Q8, in about 10 minutes.")
 
+    def test_business_after_questions_counts_in_hours(self):
+        rule = Rule(people=["Oliver Ryan"], triggers=["call_list"]).normalise()
+        now = datetime(2026, 11, 19, 10, 15, tzinfo=timezone.utc)
+        [m] = early_matches(rule, S, "ev", self.items, self.log_until("2026-11-19T10:15:00Z"), now)
+        # the adjournment starts at the moment of interruption: Thursday 17:00 (it began at 16:59:39 that day)
+        self.assertEqual(m.text, "Oliver Ryan is down for Adjournment: Funding for Lancashire Fire and Rescue Service, in about 7 hours.")
+
     def test_urgent_question_granted(self):
         stacks = [{"description": "Urgent Question: To ask the Secretary of State for Health on the resident doctors' strike",
                    "iasDisplayAs": "Rt Hon Wes Streeting MP (Ilford North, Labour)", "sortOrder": 1}]

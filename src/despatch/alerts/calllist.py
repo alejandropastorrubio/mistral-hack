@@ -30,6 +30,31 @@ log = logging.getLogger("despatch.alerts")
 DEFAULT_PACE = 180.0      # seconds per substantive oral question
 TOPICAL_PACE = 90.0
 NUMBER = re.compile(r"^\s*(Q|T)(\d+)\.", re.I)
+# Typical length of the other business on a call list, in minutes (Commons, rough medians): enough to
+# tell "in about 10 minutes" from "this afternoon". Headings of question time take no time themselves.
+BUSINESS = (
+    (r"^oral questions\b", 0), (r"^topical questions\b", 15), (r"^urgent question\b", 40),
+    (r"^(ministerial )?statement\b|^ministerial statement", 45), (r"^business statement\b", 50),
+    (r"^select committee statement\b", 10), (r"^(point|points) of order\b", 5), (r"^ten minute rule\b", 15),
+    (r"^adjournment\b", 30), (r"^private business\b", 1), (r"^prayers\b", 2),
+    (r"debate|bill|motion|opposition day|backbench business|estimates|lords amendments|reading", 150),
+)
+# The Commons adjournment debate starts at the moment of interruption (Standing Order 9), unless
+# business ends early: Monday 22:00, Tuesday and Wednesday 19:00, Thursday 17:00, Friday 14:30 (UK).
+INTERRUPTION = {0: (22, 0), 1: (19, 0), 2: (19, 0), 3: (17, 0), 4: (14, 30)}
+try:
+    from zoneinfo import ZoneInfo
+    UK = ZoneInfo("Europe/London")
+except Exception:  # noqa: BLE001
+    UK = timezone.utc
+
+
+def interruption(now: datetime) -> datetime | None:
+    day = now.astimezone(UK)
+    hm = INTERRUPTION.get(day.weekday())
+    if not hm:
+        return None
+    return day.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0).astimezone(timezone.utc)
 MEMBER_NAME = re.compile(r"^(?:Rt Hon\.? |The Rt Hon\.? )?(?P<name>.+?)(?: MP)?(?:,[^()]*)? \(")
 
 
@@ -68,6 +93,13 @@ def parse_stacks(stacks: list[dict]) -> list[CallItem]:
     return items
 
 
+def business_minutes(label: str) -> float:
+    for rx, minutes_ in BUSINESS:
+        if re.search(rx, label or "", re.I):
+            return float(minutes_)
+    return 20.0
+
+
 def _same_item(stack_label: str, log_label: str) -> bool:
     a, b = NUMBER.match(stack_label), NUMBER.match(log_label)
     if a and b:
@@ -99,8 +131,23 @@ def eta_seconds(items: list[CallItem], target: int, now: datetime, log: list[tup
                 start: datetime | None = None) -> float | None:
     """Seconds until item `target` is reached; None when it has passed."""
     current, since = where_now(items, log)
+    if current is not None and target < current:
+        return None
+    if items[target].kind == "heading" and re.match(r"^adjournment\b", items[target].label, re.I) and current != target:
+        moment = interruption(start or now)
+        if moment and moment > now:
+            return (moment - now).total_seconds()
     step = pace(log)
-    cost = lambda it: (TOPICAL_PACE if it.kind == "topical" else step) if it.kind in ("question", "topical") else 0.0
+    has_topicals = any(it.kind == "topical" for it in items)
+
+    def cost(it: CallItem) -> float:
+        if it.kind == "question":
+            return step
+        if it.kind == "topical":
+            return TOPICAL_PACE
+        if it.kind == "heading" and re.match(r"^topical questions\b", it.label, re.I) and has_topicals:
+            return 0.0          # the numbered topicals carry the time
+        return business_minutes(it.label) * 60
     if current is None:
         wait = max(0.0, (start - now).total_seconds()) if start else 0.0
         return wait + sum(cost(it) for it in items[:target])
@@ -117,7 +164,11 @@ def minutes(seconds: float) -> str:
     m = round(seconds / 60)
     if m <= 1:
         return "in a minute or so"
-    return f"in about {m} minutes"
+    if m < 90:
+        return f"in about {m} minutes"
+    half = round(m / 30) / 2
+    whole, frac = int(half), half - int(half)
+    return f"in about {whole}{'½' if frac else ''} hours"
 
 
 def early_matches(rule: Rule, session: str, event_id: str, items: list[CallItem], log: list[tuple[str, str]],
@@ -210,7 +261,7 @@ class CallListWatcher:
                     start = _t(value)
                     break
             session = self.session_for(ev["id"]) or f"parliamentlive:{ev['id']}"
-            title = ev.get("title") or info.get("title") or "House of Commons"
+            title = ev.get("channel") or info.get("title") or ev.get("title") or "House of Commons"
             self.engine.extra_sittings[session] = {"title": title, "date": (start or self.now()).date().isoformat(),
                                                    "parliamentlive_event": ev["id"], "clip_start_utc": video_start}
             self.last[ev["id"]] = {"items": len(items), "log": len(entries), "title": title}
