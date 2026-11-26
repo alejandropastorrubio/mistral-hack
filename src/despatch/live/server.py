@@ -113,13 +113,18 @@ def fold(events: list[dict]) -> dict:
     """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
     st = {"turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
           "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None,
-          "qas": {}, "commitments": {}, "chapters": {}, "interjections": {}}
+          "qas": {}, "commitments": {}, "chapters": {}, "interjections": {}, "hansard": None}
     for ev in events:
         kind = ev["type"]
         if kind == "session.reset":
             st = fold([])
         elif kind == "turn":
             st["turns"][ev["id"]] = ev
+        elif kind == "turn.update":       # B4: Hansard's speaker and text alongside ours
+            if ev["id"] in st["turns"]:
+                st["turns"][ev["id"]] = {**st["turns"][ev["id"]], **{k: v for k, v in ev.items() if k != "type"}}
+        elif kind == "hansard":
+            st["hansard"] = ev
         elif kind == "claim":
             st["claims"][ev["id"]] = ev
         elif kind == "claim.retract":
@@ -711,6 +716,8 @@ async def lifespan(app):
             from despatch.factcheck import worker
             await worker.main()
         background.add(asyncio.create_task(factcheck()))
+    if os.getenv("DESPATCH_HANSARD_POLL", "1800") not in ("", "0"):     # B4: correct recent sittings once Hansard is out
+        background.add(asyncio.create_task(hansard_poller().run()))
     yield
     for session in list(ingest.jobs):
         await ingest.stop(session)
@@ -721,6 +728,19 @@ async def lifespan(app):
 
 api = FastAPI(title="Marx live", lifespan=lifespan)
 api.mount("/hub", create_app(hub))
+
+
+def hansard_poller():
+    from .hansard_pass import Poller
+
+    async def get_state(session: str) -> dict:
+        return await state(session)
+
+    async def publish(events: list[dict]):
+        hub.publish(events)
+
+    return Poller(sessions=lambda: all_sessions().values(), get_state=get_state, publish=publish,
+                  rebrief=compose_briefing, every_s=float(os.getenv("DESPATCH_HANSARD_POLL", "1800")))
 
 
 async def runtime(session: str) -> Runtime:
@@ -752,7 +772,7 @@ async def state(session: str = DEFAULT):
             "speakers": list(st["speakers"].values()), "insights": list(st["insights"].values()),
             "points": st["points"], "topics": list(st["topics"].values()),
             "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
-            "briefing": st["briefing"],
+            "briefing": st["briefing"], "hansard": st["hansard"],
             "qas": list(st["qas"].values()), "commitments": list(st["commitments"].values()),
             "chapters_live": sorted(st["chapters"].values(), key=lambda c: c.get("t_start") or 0),
             "interjections": list(st["interjections"].values()),

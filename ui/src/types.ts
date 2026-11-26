@@ -52,6 +52,29 @@ export interface Turn {
   speaker_confidence?: number;
   speaker_reason?: string;
   speaker_candidates?: Candidate[];
+  // B4/C1: set by the Hansard correction pass once the official record is out
+  record?: "official" | string;
+  official_text?: string;
+  official_url?: string;
+  /** word-level edits between our text and Hansard's */
+  differences?: number;
+  speaker_source?: "hansard" | string;
+  previous_speaker?: string | null;
+  official_speakers?: { name: string; share: number }[];
+}
+
+/** The sitting's transcript after the Hansard pass: "Official Hansard text · N differences". */
+export interface HansardRecord {
+  type?: "hansard";
+  record: "official" | string;
+  differences: number;
+  turns_aligned: number;
+  turns: number;
+  speakers_changed: number;
+  speakers_confirmed?: number;
+  words_reattributed?: number;
+  url?: string | null;
+  applied_at?: string;
 }
 
 export interface ContextNote { term: string; explanation: string }
@@ -277,6 +300,7 @@ export interface LiveState {
   floor: FloorEntry[];
   divisions: Division[];
   briefing?: Briefing | null;
+  hansard?: HansardRecord | null;
   qas?: Qa[];
   commitments?: Commitment[];
   chapters_live?: LiveChapter[];
@@ -292,6 +316,8 @@ export type LiveEvent =
   | FloorEntry
   | (Speaker & { type: "speaker" })
   | Turn
+  | (Omit<Partial<Turn>, "type"> & { type: "turn.update"; id: string })
+  | (HansardRecord & { type: "hansard" })
   | Claim
   | { type: "claim.retract"; id: string }
   | Check

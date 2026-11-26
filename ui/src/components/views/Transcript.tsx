@@ -10,6 +10,7 @@ import { clipUrl, config, displayName, hhmm, profileFrom, roleLine, shortParty, 
 import { player } from "../../lib/player";
 import { store, useLive } from "../../lib/store";
 import { useUi } from "../../lib/ui";
+import { hansardLabel, OfficialText } from "../OfficialText";
 import "../transcript.css";
 
 const FRESH_MS = 8000;
@@ -39,6 +40,7 @@ const TurnRow = memo(function TurnRow({ t, who, role, words, cur, status, onCite
             <span key={x.start} className={i === cur ? "sent now" : "sent"} data-t={x.t0.toFixed(1)}>{body(x, m)}</span>
           ))}
         </p>
+        <OfficialText t={t} />
       </div>
     </div>
   );
@@ -168,10 +170,19 @@ export default function Transcript() {
   const pickClip = pick ? clipUrl(pick.turn) : null;
   return <>
     <label className="follow"><input type="checkbox" id="follow" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow live</label>
-    <p className="tr-record" id="tr-record">
-      <span className="tr-badge">Provisional</span> {RECORD.automatic}. Times are estimated from each speech.
-      <span className="tr-key"><span className="tr-prov">Grey text</span> is provisional: still being spoken.</span>
-    </p>
+    {s.hansard ? (
+      <p className="tr-record official" id="tr-record">
+        <span className="tr-badge">{hansardLabel(s.hansard)}</span> Our transcript, checked against {s.hansard.url
+          ? <a href={s.hansard.url} target="_blank" rel="noreferrer">Hansard</a> : "Hansard"}: {s.hansard.turns_aligned} of {s.hansard.turns} speeches
+        matched{s.hansard.speakers_changed ? `, ${s.hansard.speakers_changed} speaker${s.hansard.speakers_changed === 1 ? "" : "s"} corrected` : ""}.
+        Open "Official text" under a speech to read the record.
+      </p>
+    ) : (
+      <p className="tr-record" id="tr-record">
+        <span className="tr-badge">Provisional</span> {RECORD.automatic}. Times are estimated from each speech.
+        <span className="tr-key"><span className="tr-prov">Grey text</span> is provisional: still being spoken.</span>
+      </p>
+    )}
     <div className="transcript" id="transcript" ref={box} aria-describedby="tr-record"
       onClick={(ev) => {
         const target = ev.target as HTMLElement;
@@ -183,7 +194,7 @@ export default function Transcript() {
         const p = profileFrom(s.speakers, t.speaker_key, t);
         const words = highlight && (!highlight.turnId || highlight.turnId === t.id) ? highlight.words : undefined;
         return <TurnRow key={t.id} t={t} who={displayName(p, t.speaker_key)} role={roleLine(p, t)} words={words}
-          cur={curTurn === t.id ? Number(curIdx) : -1} status="automatic" onCite={onCite} />;
+          cur={curTurn === t.id ? Number(curIdx) : -1} status={t.official_text ? "official" : "automatic"} onCite={onCite} />;
       })}
       {live && (
         <div className="tr live" data-record="provisional">

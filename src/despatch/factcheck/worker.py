@@ -688,6 +688,8 @@ async def main():
                                 continue
                             if claim.get("type") != "claim" or claim.get("checkable") is not True:
                                 continue
+                            if claim.get("speaker_source") == "hansard":
+                                continue  # B4 re-attributed the speaker; the claim and its verdict are unchanged
                             key = (claim["session"], claim["id"])
                             digest = fingerprint(claim)
                             if seen.get(key) == digest:

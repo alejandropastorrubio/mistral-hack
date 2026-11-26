@@ -5,7 +5,7 @@
 // whenever anything shown on its card changes, so timeline cards can skip re-rendering otherwise.
 import { useSyncExternalStore } from "react";
 import type {
-  Briefing, Caption, Check, Claim, Commitment, Division, FloorEntry, Insight, Interjection, LiveChapter,
+  Briefing, Caption, Check, Claim, Commitment, Division, FloorEntry, HansardRecord, Insight, Interjection, LiveChapter,
   LiveEvent, LiveState, Point, Qa, Speaker, Status, Topic, Turn,
 } from "../types";
 import { keyOf, turnIndex } from "./format";
@@ -39,6 +39,8 @@ export class LiveStore {
   caption: LiveCaption = emptyCaption();
   handoffs = new Map<string, Handoff>();
   briefing: Briefing | null = null;
+  /** the Hansard correction pass, once the official record is out (B4/C1) */
+  hansard: HansardRecord | null = null;
   business = "";
   now = { text: "", kind: "", turn: -1 };
   voting = false;
@@ -95,13 +97,14 @@ export class LiveStore {
     for (const m of [this.speakers, this.turns, this.claims, this.checks, this.points, this.topics, this.divisions,
       this.qas, this.commitments, this.chapters, this.interjections, this.handoffs, this.seenAt, this.took, this.revs, this.fresh]) m.clear();
     this.holder = null; this.coverage = []; this.status = null; this.caption = emptyCaption();
-    this.briefing = null; this.business = ""; this.now = { text: "", kind: "", turn: -1 }; this.voting = false;
+    this.briefing = null; this.hansard = null; this.business = ""; this.now = { text: "", kind: "", turn: -1 }; this.voting = false;
     this.changed();
   }
 
   hydrate(st: LiveState) {
     this.hydrating = true;
     if (st.briefing) this.briefing = st.briefing;
+    if (st.hansard) this.hansard = st.hansard;
     st.speakers.forEach((s) => this.speakers.set(s.id, s));
     st.turns.forEach((t) => { this.entry(t.id).turn = t; this.bump(t.id); });
     st.claims.forEach((c) => this.addClaim(c));
@@ -149,6 +152,16 @@ export class LiveStore {
         if (t.id === this.caption.turn && t.closed_by !== "passage") this.handOff();
         break;
       }
+      case "turn.update": {
+        const u = ev as Omit<Partial<Turn>, "type"> & { type: "turn.update"; id: string };
+        const e = this.turns.get(u.id);
+        if (!e?.turn) return;
+        const { type: _type, ...fields } = u;
+        e.turn = { ...e.turn, ...fields };
+        this.bump(u.id);
+        break;
+      }
+      case "hansard": this.hansard = ev as HansardRecord; break;
       case "claim": {
         const c = ev as Claim;
         this.addClaim(c);

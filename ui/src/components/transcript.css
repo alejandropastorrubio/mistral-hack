@@ -31,3 +31,14 @@
 .tr-pick button { border: 0; border-radius: 5px; padding: 4px 9px; background: none; color: #fff; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .tr-pick button:hover, .tr-pick button:focus-visible { background: #ffffff26; }
 .tr-pick button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* the official record (B4/C1): Hansard's text alongside ours, and corrected speakers */
+.tr-record.official { border-color: var(--true); }
+.tr-record.official .tr-badge { border-color: var(--true); color: var(--true); }
+.tr-official { margin-top: 4px; font-size: 13.5px; }
+.tr-fixed { margin: 0 0 2px; color: var(--ink-2); }
+.tr-official-toggle { padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12.5px;
+  font-weight: 600; color: var(--muted); }
+.tr-official-toggle:hover { color: var(--ink); border-color: var(--line-2); }
+.tr-official-text { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--true); background: var(--sunk); color: var(--ink); }
+.tr-official-text p { margin: 0 0 6px; }
