@@ -28,9 +28,10 @@ def create_app(hub: Hub | None = None) -> Starlette:
     async def index(request: Request):
         return JSONResponse({
             "service": "despatch-hub", "events": hub.seq, "sessions": sorted(hub.sessions),
-            "endpoints": {"POST /events": "un evento o una lista, en orden",
+            "endpoints": {"POST /events": "un evento o una lista, en orden (cabecera Idempotency-Key opcional)",
                           "GET /stream": "SSE; ?types=turn,claim &session=… &since=<seq>",
                           "GET /state": "foto completa; ?session=… para una sola",
+                          "GET /jobs": "trabajo pendiente por estado (A5)",
                           "GET /live": "vista de depuración del directo"},
         })
 
@@ -40,8 +41,11 @@ def create_app(hub: Hub | None = None) -> Starlette:
         except json.JSONDecodeError:
             return JSONResponse({"error": "el cuerpo no es JSON"}, status_code=400)
         events = body if isinstance(body, list) else [body]
+        # Idempotency-Key: sending the same request twice stores its events once (A4/A5).
+        key = request.headers.get("idempotency-key")
+        keys = None if not key else [key] if len(events) == 1 else [f"{key}:{i}" for i in range(len(events))]
         try:
-            seqs = hub.publish(events)
+            seqs = hub.publish(events, keys)
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         return JSONResponse({"seq": seqs})
@@ -80,13 +84,16 @@ def create_app(hub: Hub | None = None) -> Starlette:
     async def state(request: Request):
         return JSONResponse(hub.state(request.query_params.get("session") or None))
 
+    async def jobs(request: Request):
+        return JSONResponse({"backend": hub.backend.name, "jobs": hub.jobs.counts()})
+
     async def live(request: Request):
         """Vista de depuración: turnos, claims y grafo según llegan (no es el dashboard)."""
         return FileResponse(Path(__file__).with_name("live.html"))
 
     app = Starlette(
         routes=[Route("/", index), Route("/events", post_events, methods=["POST"]),
-                Route("/stream", stream), Route("/state", state), Route("/live", live)],
+                Route("/stream", stream), Route("/state", state), Route("/jobs", jobs), Route("/live", live)],
         middleware=[Middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                                allow_headers=["*"])],
     )
