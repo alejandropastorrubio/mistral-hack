@@ -52,6 +52,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from mistralai.client import Mistral  # noqa: E402
 from mistralai.client.models import AudioFormat  # noqa: E402
 
+from despatch.alerts.api import AlertService  # noqa: E402
 from despatch.analysis import TurnAnalyzer  # noqa: E402
 from despatch.analysis.analyst import OWN as ANALYST_OWN, SessionAnalyst  # noqa: E402
 from despatch.analysis.house import house_context_for  # noqa: E402
@@ -705,6 +706,7 @@ background: set[asyncio.Task] = set()
 async def lifespan(app):
     global http_client
     http_client = httpx.AsyncClient(headers=UA, follow_redirects=True)
+    background.update(alerts.start(http_client, week_cache))   # F1–F6: one hub subscription, see despatch.alerts
     if os.getenv("DESPATCH_FACTCHECK", "1") == "1":
         async def factcheck():
             await asyncio.sleep(1.0)        # let uvicorn start serving /hub first
@@ -721,6 +723,12 @@ async def lifespan(app):
 
 api = FastAPI(title="Marx live", lifespan=lifespan)
 api.mount("/hub", create_app(hub))
+# Alerts (F1–F6, F8) keep their own store under _local/alerts/ and read every hub event once.
+alerts = AlertService(hub, root=ROOT / "_local/alerts", sittings=all_sessions,
+                      public_url=os.getenv("DESPATCH_PUBLIC_URL", f"http://127.0.0.1:{PORT}"),
+                      followed=lambda: {rt.cfg.parliamentlive_event: s for s, rt in runtimes.items()
+                                        if rt.cfg.live and rt.cfg.parliamentlive_event})
+api.include_router(alerts.router)
 
 
 async def runtime(session: str) -> Runtime:
