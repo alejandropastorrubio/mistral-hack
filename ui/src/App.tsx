@@ -54,6 +54,7 @@ function Dashboard() {
         },
         open: () => player.updateMode(),
         error: () => player.streamLost(),
+        poll: (st) => store.hydrate(st),       // A9: the stream is down, the dashboard keeps up by polling
       });
       if (!cfg.mic) api.getChapters(session).then((c) => { player.chapters = c; store.changed(); }).catch(() => {});
       api.prepare(session);

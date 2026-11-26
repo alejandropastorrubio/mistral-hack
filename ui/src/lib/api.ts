@@ -71,13 +71,53 @@ export const locateFace = async (body: { session: string; speaker: string; name:
   json<{ seat?: { x: number; y: number; h: number }; photo_quality?: number }>(await post("/live/camera/locate", body));
 export const savePhoto = async (body: { session: string; speaker: string; jpeg: string }) => (await post("/live/camera/photo", body)).ok;
 
-/** Follow the sitting's events. Returns a function that closes the stream. */
-export function listen(session: string, on: { event: (ev: LiveEvent) => void; open?: () => void; error?: () => void }) {
-  const es = new EventSource(`/live/stream?${q(session)}`);
-  es.onmessage = (m) => { try { on.event(JSON.parse(m.data)); } catch (err) { console.error(err); } };
-  es.onerror = () => on.error?.();
-  es.onopen = () => on.open?.();
-  return () => es.close();
+/** How the dashboard notices a dead stream (A9). */
+export const WATCHDOG = { checkMs: 2000, downMs: 6000, pollMs: 5000, silentMs: 60000 };
+
+/** Follow the sitting's events. Returns a function that closes the stream.
+ *
+ * A9: when the stream has been down for `downMs` the dashboard polls /live/state every `pollMs`
+ * (handed to `on.poll`) until the stream is back, so it never freezes; the browser's own reconnect
+ * sends Last-Event-ID, so nothing published meanwhile is lost. A stream that stays open but silent
+ * for `silentMs` (a proxy holding it) is reopened from the last event id. */
+export function listen(session: string, on: {
+  event: (ev: LiveEvent) => void; open?: () => void; error?: () => void;
+  poll?: (st: LiveState) => void; mode?: (mode: "stream" | "polling") => void;
+}) {
+  let es: EventSource;
+  let lastId = "", heard = Date.now(), downSince: number | null = null, polling = false, lastPoll = 0, closed = false;
+  const setPolling = (on_: boolean) => { if (polling !== on_) { polling = on_; on.mode?.(on_ ? "polling" : "stream"); } };
+  const connect = () => {
+    es = new EventSource(`/live/stream?${q(session)}${lastId ? `&since=${encodeURIComponent(lastId)}` : ""}`);
+    es.onmessage = (m) => {
+      heard = Date.now();
+      if (m.lastEventId) lastId = m.lastEventId;
+      try { on.event(JSON.parse(m.data)); } catch (err) { console.error(err); }
+    };
+    es.onerror = () => { downSince ??= Date.now(); on.error?.(); };
+    es.onopen = () => { heard = Date.now(); downSince = null; setPolling(false); on.open?.(); };
+  };
+  connect();
+  const watchdog = setInterval(() => {
+    if (closed) return;
+    const now = Date.now();
+    if (es.readyState === EventSource.OPEN) {
+      downSince = null;
+      setPolling(false);
+      if (now - heard > WATCHDOG.silentMs) { es.close(); heard = now; downSince = now; connect(); }
+      return;
+    }
+    downSince ??= now;
+    if (es.readyState === EventSource.CLOSED) connect();   // the browser gave up (e.g. a 5xx): try again ourselves
+    if (now - downSince >= WATCHDOG.downMs && on.poll) {
+      setPolling(true);
+      if (now - lastPoll >= WATCHDOG.pollMs) {
+        lastPoll = now;
+        getState(session).then((st) => { if (!closed && polling) on.poll?.(st); }).catch(() => {});
+      }
+    }
+  }, WATCHDOG.checkMs);
+  return () => { closed = true; clearInterval(watchdog); es.close(); };
 }
 
 export const goToSession = (id: string, extra = "") => { location.search = `?session=${encodeURIComponent(id)}${extra}`; };
