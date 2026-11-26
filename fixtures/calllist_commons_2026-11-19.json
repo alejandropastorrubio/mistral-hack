@@ -1,0 +1,649 @@
+{
+"source": "parliamentlive.tv GetShareVideo + Event/Logs, House of Commons 19 Nov 2026 (6411a9c4-b79a-4598-bc34-e7f88c42348d)",
+"event": {
+"id": "6411a9c4-b79a-4598-bc34-e7f88c42348d",
+"title": "House of Commons",
+"publishedStartTime": "2026-11-19T09:33:41Z",
+"actualStartTime": "2026-11-19T09:00:00Z",
+"scheduledStartTime": "2026-11-19T09:00:00Z",
+"actualEndTime": "2026-11-19T17:26:16Z"
+},
+"stacks": [
+{
+"description": "Oral questions: Cabinet Office",
+"iasDisplayAs": "",
+"sortOrder": 1
+},
+{
+"description": "Q1. How experts for the Public Control Taskforce will be recruited. (902080)",
+"iasDisplayAs": "Paul Davies MP (Colne Valley, Labour)",
+"sortOrder": 2
+},
+{
+"description": "Q2. What steps her Department has taken to tackle issues impacting the Civil Service Pension Scheme. (902081)",
+"iasDisplayAs": "Jon Pearce MP (High Peak, Labour)",
+"sortOrder": 3
+},
+{
+"description": "Q3. What steps she is taking with Cabinet colleagues to prepare for risks to national resilience from El Niño. (902082)",
+"iasDisplayAs": "Adrian Ramsay MP (Waveney Valley, Green Party)",
+"sortOrder": 4
+},
+{
+"description": "Q4. What steps she is taking with Cabinet colleagues to improve resilience to cyber attacks. (902083)",
+"iasDisplayAs": "Graeme Downie MP (Dunfermline and Dollar, Labour)",
+"sortOrder": 5
+},
+{
+"description": "Q5. What steps her Department plans to take in response to Capita not meeting June and August deadlines for clearing the backlog of Civil Service Pension Scheme cases. (902084)",
+"iasDisplayAs": "Gregory Stafford MP (Farnham and Bordon, Conservative)",
+"sortOrder": 6
+},
+{
+"description": "Q6. What steps she is taking with Cabinet colleagues to help prevent cyber attacks affecting food supply chains. (902085)",
+"iasDisplayAs": "Matt Turmaine MP (Watford, Labour)",
+"sortOrder": 7
+},
+{
+"description": "Q7. What assessment she has made with Cabinet colleagues of the adequacy of the resilience of the UK's digital infrastructure. (902086)",
+"iasDisplayAs": "Helen Morgan MP (North Shropshire, Liberal Democrat)",
+"sortOrder": 8
+},
+{
+"description": "Q8. What recent progress the Cost of Living Taskforce has made. (902087)",
+"iasDisplayAs": "Danny Beales MP (Uxbridge and South Ruislip, Labour)",
+"sortOrder": 9
+},
+{
+"description": "Q9. What steps she is taking with Cabinet colleagues to prepare for the commencement of Procurement Policy Note 024. (902090)",
+"iasDisplayAs": "Euan Stainbank MP (Falkirk, Labour)",
+"sortOrder": 10
+},
+{
+"description": "Q10. What steps she is taking to ensure the accountability of Capita for its performance in the administration of the Civil Service Pension Scheme. (902091)",
+"iasDisplayAs": "Rt Hon David Davis MP (Goole and Pocklington, Conservative)",
+"sortOrder": 11
+},
+{
+"description": "Q11. What estimate her Department has made of the length of time for Capita to clear outstanding Civil Service Pension Scheme cases. (902092)",
+"iasDisplayAs": "Mr Will Forster MP (Woking, Liberal Democrat)",
+"sortOrder": 12
+},
+{
+"description": "Q12. What steps she is taking to support pensioners impacted by Capita's management of the Civil Service Pension Scheme. (902095)",
+"iasDisplayAs": "Siân Berry MP (Brighton Pavilion, Green Party)",
+"sortOrder": 13
+},
+{
+"description": "Q13. What steps she is taking to improve national resilience. (902096)",
+"iasDisplayAs": "Tessa Munt MP (Wells and Mendip Hills, Liberal Democrat)",
+"sortOrder": 14
+},
+{
+"description": "Q14. What assessment she has made of the potential merits of insourcing administration of the Civil Service Pension Scheme. (902097)",
+"iasDisplayAs": "Shockat Adam MP (Leicester South, Independent)",
+"sortOrder": 15
+},
+{
+"description": "Q15. What steps her Department is taking to improve national security. (902099)",
+"iasDisplayAs": "Kevin Bonavia MP (Stevenage, Labour)",
+"sortOrder": 16
+},
+{
+"description": "Q16. What steps her Department is taking to improve preparedness for civil emergencies. (902100)",
+"iasDisplayAs": "Douglas McAllister MP (West Dunbartonshire, Labour)",
+"sortOrder": 17
+},
+{
+"description": "Q17. What steps she is taking to support civil servants and bereaved family members to access Civil Service pensions. (902102)",
+"iasDisplayAs": "Lloyd Hatton MP (South Dorset, Labour)",
+"sortOrder": 18
+},
+{
+"description": "Q18. What steps she is taking with Cabinet colleagues to prepare for the potential impact of El Niño on national resilience. (902103)",
+"iasDisplayAs": "Alex Sobel MP (Leeds Central and Headingley, Labour (Co-op))",
+"sortOrder": 19
+},
+{
+"description": "Q19. What steps her Department is taking to support devolution. (902104)",
+"iasDisplayAs": "Elaine Stewart MP (Ayr, Carrick and Cumnock, Labour)",
+"sortOrder": 20
+},
+{
+"description": "Topical questions: Cabinet Office",
+"iasDisplayAs": "",
+"sortOrder": 21
+},
+{
+"description": "Business Statement: Business Questions to the Leader of the House",
+"iasDisplayAs": "",
+"sortOrder": 22
+},
+{
+"description": "Select Committee Statement: Select Committee Statement on the Fifth Special Report of the Education Committee, Reading for Pleasure: Government Response, HC 810",
+"iasDisplayAs": "",
+"sortOrder": 23
+},
+{
+"description": "Backbench Business: General Debate on International Men's Day",
+"iasDisplayAs": "",
+"sortOrder": 24
+},
+{
+"description": "Backbench Business: General Debate on emerging risks of advanced Ai",
+"iasDisplayAs": "",
+"sortOrder": 25
+},
+{
+"description": "Adjournment: Funding for Lancashire Fire and Rescue Service",
+"iasDisplayAs": "Oliver Ryan MP (Burnley, Labour (Co-op))",
+"sortOrder": 26
+}
+],
+"log": [
+[
+"2026-11-19T09:33:52Z",
+"Private Business"
+],
+[
+"2026-11-19T09:34:07Z",
+"Oral questions: Cabinet Office"
+],
+[
+"2026-11-19T09:34:10Z",
+"Q1. How experts for the Public Control Taskforce will be recruited. (902080)"
+],
+[
+"2026-11-19T09:34:14Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T09:34:40Z",
+"Paul Davies MP (Colne Valley, Labour)"
+],
+[
+"2026-11-19T09:35:12Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T09:35:32Z",
+"Q2. What steps her Department has taken to tackle issues impacting the Civil Service Pension Scheme. (902081)"
+],
+[
+"2026-11-19T09:35:38Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:36:08Z",
+"Jon Pearce MP (High Peak, Labour)"
+],
+[
+"2026-11-19T09:36:53Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:37:15Z",
+"Gregory Stafford MP (Farnham and Bordon, Conservative)"
+],
+[
+"2026-11-19T09:37:48Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:38:17Z",
+"Rt Hon David Davis MP (Goole and Pocklington, Conservative)"
+],
+[
+"2026-11-19T09:38:57Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:39:36Z",
+"Mr Will Forster MP (Woking, Liberal Democrat)"
+],
+[
+"2026-11-19T09:40:02Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:40:41Z",
+"Siân Berry MP (Brighton Pavilion, Green Party)"
+],
+[
+"2026-11-19T09:41:15Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:41:59Z",
+"Lloyd Hatton MP (South Dorset, Labour)"
+],
+[
+"2026-11-19T09:42:40Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:43:24Z",
+"Chris Vince MP (Harlow, Labour (Co-op))"
+],
+[
+"2026-11-19T09:43:54Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:44:30Z",
+"Mike Wood MP (Kingswinford and South Staffordshire, Conservative)"
+],
+[
+"2026-11-19T09:44:57Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T09:45:32Z",
+"Q3. What steps she is taking with Cabinet colleagues to prepare for risks to national resilience from El Niño. (902082)"
+],
+[
+"2026-11-19T09:45:36Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T09:46:02Z",
+"Adrian Ramsay MP (Waveney Valley, Green Party)"
+],
+[
+"2026-11-19T09:46:36Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T09:47:26Z",
+"Alex Sobel MP (Leeds Central and Headingley, Labour (Co-op))"
+],
+[
+"2026-11-19T09:47:57Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T09:48:27Z",
+"Q4. What steps she is taking with Cabinet colleagues to improve resilience to cyber attacks. (902083)"
+],
+[
+"2026-11-19T09:48:32Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T09:49:04Z",
+"Graeme Downie MP (Dunfermline and Dollar, Labour)"
+],
+[
+"2026-11-19T09:49:31Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T09:50:06Z",
+"Matt Turmaine MP (Watford, Labour)"
+],
+[
+"2026-11-19T09:50:47Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T09:51:15Z",
+"Ben Obese-Jecty MP (Huntingdon, Conservative)"
+],
+[
+"2026-11-19T09:51:46Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T09:52:15Z",
+"Rt Hon Alistair Carmichael MP (Orkney and Shetland, Liberal Democrat)"
+],
+[
+"2026-11-19T09:52:29Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T09:52:40Z",
+"Q7. What assessment she has made with Cabinet colleagues of the adequacy of the resilience of the UK's digital infrastructure. (902086)"
+],
+[
+"2026-11-19T09:52:44Z",
+"Rt Hon Kanishka Narayan MP, Minister of State (Cabinet Office) (Jointly with the Department for Business, Innovation, Science and Technology) (Vale of Glamorgan, Labour)"
+],
+[
+"2026-11-19T09:53:06Z",
+"Helen Morgan MP (North Shropshire, Liberal Democrat)"
+],
+[
+"2026-11-19T09:53:47Z",
+"Rt Hon Kanishka Narayan MP, Minister of State (Cabinet Office) (Jointly with the Department for Business, Innovation, Science and Technology) (Vale of Glamorgan, Labour)"
+],
+[
+"2026-11-19T09:54:02Z",
+"Dame Chi Onwurah MP (Newcastle upon Tyne Central and West, Labour)"
+],
+[
+"2026-11-19T09:54:51Z",
+"Rt Hon Kanishka Narayan MP, Minister of State (Cabinet Office) (Jointly with the Department for Business, Innovation, Science and Technology) (Vale of Glamorgan, Labour)"
+],
+[
+"2026-11-19T09:55:20Z",
+"Dr Ben Spencer MP (Runnymede and Weybridge, Conservative)"
+],
+[
+"2026-11-19T09:55:42Z",
+"Rt Hon Kanishka Narayan MP, Minister of State (Cabinet Office) (Jointly with the Department for Business, Innovation, Science and Technology) (Vale of Glamorgan, Labour)"
+],
+[
+"2026-11-19T09:56:02Z",
+"Q8. What recent progress the Cost of Living Taskforce has made. (902087)"
+],
+[
+"2026-11-19T09:56:06Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T09:56:25Z",
+"Danny Beales MP (Uxbridge and South Ruislip, Labour)"
+],
+[
+"2026-11-19T09:57:01Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T09:57:36Z",
+"Clive Jones MP (Wokingham, Liberal Democrat)"
+],
+[
+"2026-11-19T09:57:56Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T09:58:19Z",
+"Lisa Smart MP (Hazel Grove, Liberal Democrat)"
+],
+[
+"2026-11-19T09:59:12Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T09:59:39Z",
+"Q9. What steps she is taking with Cabinet colleagues to prepare for the commencement of Procurement Policy Note 024. (902090)"
+],
+[
+"2026-11-19T09:59:44Z",
+"Mark Ferguson MP, The Parliamentary Secretary, Cabinet Office (Gateshead Central and Whickham, Labour)"
+],
+[
+"2026-11-19T10:00:15Z",
+"Euan Stainbank MP (Falkirk, Labour)"
+],
+[
+"2026-11-19T10:00:49Z",
+"Mark Ferguson MP, The Parliamentary Secretary, Cabinet Office (Gateshead Central and Whickham, Labour)"
+],
+[
+"2026-11-19T10:01:39Z",
+"Jim Shannon MP (Strangford, Democratic Unionist Party)"
+],
+[
+"2026-11-19T10:02:07Z",
+"Mark Ferguson MP, The Parliamentary Secretary, Cabinet Office (Gateshead Central and Whickham, Labour)"
+],
+[
+"2026-11-19T10:02:24Z",
+"Q13. What steps she is taking to improve national resilience. (902096)"
+],
+[
+"2026-11-19T10:02:28Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:02:56Z",
+"Tessa Munt MP (Wells and Mendip Hills, Liberal Democrat)"
+],
+[
+"2026-11-19T10:03:27Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:04:08Z",
+"Douglas McAllister MP (West Dunbartonshire, Labour)"
+],
+[
+"2026-11-19T10:04:40Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:05:15Z",
+"Q14. What assessment she has made of the potential merits of insourcing administration of the Civil Service Pension Scheme. (902097)"
+],
+[
+"2026-11-19T10:05:22Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:05:41Z",
+"Shockat Adam MP (Leicester South, Independent)"
+],
+[
+"2026-11-19T10:06:12Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:06:50Z",
+"Q15. What steps her Department is taking to improve national security. (902099)"
+],
+[
+"2026-11-19T10:06:54Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:07:12Z",
+"Kevin Bonavia MP (Stevenage, Labour)"
+],
+[
+"2026-11-19T10:07:43Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:08:12Z",
+"Q19. What steps her Department is taking to support devolution. (902104)"
+],
+[
+"2026-11-19T10:08:19Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:08:45Z",
+"Elaine Stewart MP (Ayr, Carrick and Cumnock, Labour)"
+],
+[
+"2026-11-19T10:09:12Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:09:57Z",
+"Alex Burghart MP (Brentwood and Ongar, Conservative)"
+],
+[
+"2026-11-19T10:10:30Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:11:04Z",
+"Alex Burghart MP (Brentwood and Ongar, Conservative)"
+],
+[
+"2026-11-19T10:11:36Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:12:01Z",
+"Topical questions: Cabinet Office"
+],
+[
+"2026-11-19T10:12:05Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T10:12:41Z",
+"Patrick Spencer MP (Central Suffolk and North Ipswich, Conservative)"
+],
+[
+"2026-11-19T10:13:15Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T10:13:52Z",
+"Darren Paffey MP (Southampton Itchen, Labour)"
+],
+[
+"2026-11-19T10:14:29Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:14:54Z",
+"Alex Burghart MP (Brentwood and Ongar, Conservative)"
+],
+[
+"2026-11-19T10:15:14Z",
+"Rt Hon Hamish Falconer MP, Minister of State (Cabinet Office) (Jointly with the Foreign, Commonwealth and Development Office) (Lincoln, Labour)"
+],
+[
+"2026-11-19T10:15:36Z",
+"Alex Burghart MP (Brentwood and Ongar, Conservative)"
+],
+[
+"2026-11-19T10:15:55Z",
+"Rt Hon Hamish Falconer MP, Minister of State (Cabinet Office) (Jointly with the Foreign, Commonwealth and Development Office) (Lincoln, Labour)"
+],
+[
+"2026-11-19T10:16:34Z",
+"Josh Dean MP (Hertford and Stortford, Labour)"
+],
+[
+"2026-11-19T10:16:50Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:17:18Z",
+"Lisa Smart MP (Hazel Grove, Liberal Democrat)"
+],
+[
+"2026-11-19T10:17:45Z",
+"Rt Hon Louise Haigh MP, First Secretary of State, Chancellor of the Duchy of Lancaster, and Minister for the Cabinet Office (Sheffield Heeley, Labour)"
+],
+[
+"2026-11-19T10:18:06Z",
+"Callum Anderson MP (Buckingham and Bletchley, Labour)"
+],
+[
+"2026-11-19T10:18:28Z",
+"Rt Hon Kanishka Narayan MP, Minister of State (Cabinet Office) (Jointly with the Department for Business, Innovation, Science and Technology) (Vale of Glamorgan, Labour)"
+],
+[
+"2026-11-19T10:18:41Z",
+"Rt Hon Sir Julian Smith MP (Skipton and Ripon, Conservative)"
+],
+[
+"2026-11-19T10:19:09Z",
+"Rt Hon Kanishka Narayan MP, Minister of State (Cabinet Office) (Jointly with the Department for Business, Innovation, Science and Technology) (Vale of Glamorgan, Labour)"
+],
+[
+"2026-11-19T10:19:22Z",
+"Jon Pearce MP (High Peak, Labour)"
+],
+[
+"2026-11-19T10:19:50Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:20:26Z",
+"Josh Babarinde MP (Eastbourne, Liberal Democrat)"
+],
+[
+"2026-11-19T10:20:59Z",
+"Mark Ferguson MP, The Parliamentary Secretary, Cabinet Office (Gateshead Central and Whickham, Labour)"
+],
+[
+"2026-11-19T10:21:30Z",
+"Perran Moon MP (Camborne and Redruth, Independent)"
+],
+[
+"2026-11-19T10:22:01Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:22:28Z",
+"Joe Robertson MP (Isle of Wight East, Conservative)"
+],
+[
+"2026-11-19T10:22:49Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:23:00Z",
+"Peter Swallow MP (Bracknell, Labour)"
+],
+[
+"2026-11-19T10:23:27Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:24:05Z",
+"Mr Lee Dillon MP (Newbury, Liberal Democrat)"
+],
+[
+"2026-11-19T10:24:14Z",
+"Rt Hon Hamish Falconer MP, Minister of State (Cabinet Office) (Jointly with the Foreign, Commonwealth and Development Office) (Lincoln, Labour)"
+],
+[
+"2026-11-19T10:24:18Z",
+"Danny Beales MP (Uxbridge and South Ruislip, Labour)"
+],
+[
+"2026-11-19T10:24:52Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:25:14Z",
+"Shockat Adam MP (Leicester South, Independent)"
+],
+[
+"2026-11-19T10:25:36Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:25:50Z",
+"Deirdre Costigan MP (Ealing Southall, Labour)"
+],
+[
+"2026-11-19T10:26:22Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:26:59Z",
+"Tessa Munt MP (Wells and Mendip Hills, Liberal Democrat)"
+],
+[
+"2026-11-19T10:27:33Z",
+"Rt Hon Dan Jarvis MP, Minister of State (Home Office) (Security) (Jointly with the Cabinet Office) (Barnsley North, Labour)"
+],
+[
+"2026-11-19T10:28:21Z",
+"Euan Stainbank MP (Falkirk, Labour)"
+],
+[
+"2026-11-19T10:28:43Z",
+"Sally Jameson MP, Parliamentary Secretary and Parliamentary Under-Secretary of State (Cabinet Office) (Jointly with the Ministry for Housing, Communities and Local Government) (Doncaster Central, Labour (Co-op))"
+],
+[
+"2026-11-19T10:29:11Z",
+"Jim Shannon MP (Strangford, Democratic Unionist Party)"
+],
+[
+"2026-11-19T10:29:40Z",
+"Rt Hon Kanishka Narayan MP, Minister of State (Cabinet Office) (Jointly with the Department for Business, Innovation, Science and Technology) (Vale of Glamorgan, Labour)"
+]
+]
+}

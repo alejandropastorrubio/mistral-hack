@@ -20,7 +20,7 @@ import httpx
 from despatch.api.service import MarxData, NotFound
 
 SEARCH_PATH = "/live/search"     # served by despatch.memory (q, session, speaker, limit)
-ALERTS_PATH = "/live/alerts"     # TODO(lead): align with the alerts agent's endpoint when merged
+ALERTS_PATH = "/alerts"          # served by despatch.alerts: /alerts/propose, then /alerts/rules
 
 
 class BackendError(Exception):
@@ -56,8 +56,27 @@ class LocalBackend:
                                 params={k: v for k, v in params.items() if v is not None})
 
     async def alerts_create(self, body: dict) -> Any:
-        async with httpx.AsyncClient(timeout=20) as c:
-            return await _proxy(c, "POST", self.live_base + ALERTS_PATH, "Alerts", json=body)
+        async with httpx.AsyncClient(timeout=30) as c:
+            return await create_alert(c, self.live_base, body)
+
+
+def alert_rule(draft: dict, body: dict) -> dict:
+    """An alerts rule from the alerts service's draft (/alerts/propose), narrowed by the MCP arguments."""
+    rule = dict(draft.get("rule") or draft)
+    if body.get("session"):
+        rule["sessions"] = [body["session"]]
+    if body.get("speaker"):
+        rule["people"] = sorted({*(rule.get("people") or []), body["speaker"]})
+    if body.get("webhook_url"):
+        rule["channels"] = [*(rule.get("channels") or []), {"kind": "webhook", "url": body["webhook_url"]}]
+    rule.setdefault("sentence", body.get("description") or "")
+    return rule
+
+
+async def create_alert(c: httpx.AsyncClient, base: str, body: dict) -> Any:
+    draft = await _proxy(c, "POST", base + ALERTS_PATH + "/propose", "Alerts", json={"sentence": body.get("description") or ""})
+    rule = await _proxy(c, "POST", base + ALERTS_PATH + "/rules", "Alerts", json=alert_rule(draft, body))
+    return {"rule": rule, "explanation": (draft or {}).get("explanation"), "source": (draft or {}).get("source")}
 
 
 class HttpBackend:
@@ -113,4 +132,4 @@ class HttpBackend:
                             params={k: v for k, v in params.items() if v is not None})
 
     async def alerts_create(self, body: dict) -> Any:
-        return await _proxy(self.client, "POST", self.base + ALERTS_PATH, "Alerts", json=body)
+        return await create_alert(self.client, self.base, body)

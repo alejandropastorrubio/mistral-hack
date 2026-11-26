@@ -148,7 +148,7 @@ def build_server(backend, name: str = "marx") -> MCPServer:
                             speaker: SPEAKER = None,
                             webhook_url: Annotated[str | None, Field(description="Optional https URL to notify")] = None
                             ) -> dict[str, Any]:
-        """Create an alert on analysis findings (proxy to the server's alerts API, /live/alerts)."""
+        """Create an alert from a plain sentence: the alerts service drafts the rule (/alerts/propose), then saves it."""
         body = {"description": description, "session": sitting, "speaker": speaker, "webhook_url": webhook_url}
         try:
             return await backend.alerts_create({k: v for k, v in body.items() if v is not None})

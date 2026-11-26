@@ -120,7 +120,10 @@ class InProcessTest(unittest.IsolatedAsyncioTestCase):
             seen.append((request.method, request.url.path, request.url.params.get("q"), request.content))
             if request.url.path == "/live/search":
                 return httpx.Response(200, json={"items": [{"text": "welfare", "session": S}]})
-            return httpx.Response(201, json={"id": "al_1"})
+            if request.url.path == "/alerts/propose":
+                return httpx.Response(200, json={"rule": {"keywords": ["welfare"], "triggers": ["dodge"]},
+                                                 "explanation": "dodges on welfare", "source": "mistral"})
+            return httpx.Response(200, json={"id": "al_1", **json.loads(request.content)})
 
         real = httpx.AsyncClient
         with mock.patch("despatch.mcp.backend.httpx.AsyncClient",
@@ -129,9 +132,13 @@ class InProcessTest(unittest.IsolatedAsyncioTestCase):
                 found = await self.call(c, "search", {"query": "welfare"})
                 made = await self.call(c, "alerts_create", {"description": "PM dodges on welfare", "sitting": S})
         self.assertEqual(found["items"][0]["text"], "welfare")
-        self.assertEqual(made, {"id": "al_1"})
+        self.assertEqual(made["rule"]["id"], "al_1")
+        self.assertEqual(made["explanation"], "dodges on welfare")
         self.assertEqual(seen[0][:3], ("GET", "/live/search", "welfare"))
-        self.assertEqual(json.loads(seen[1][3]), {"description": "PM dodges on welfare", "session": S})
+        self.assertEqual([x[:2] for x in seen[1:]], [("POST", "/alerts/propose"), ("POST", "/alerts/rules")])
+        self.assertEqual(json.loads(seen[1][3]), {"sentence": "PM dodges on welfare"})
+        self.assertEqual(json.loads(seen[2][3]), {"keywords": ["welfare"], "triggers": ["dodge"], "sessions": [S],
+                                                  "sentence": "PM dodges on welfare"})
 
     async def test_resources(self):
         async with Client(self.server) as c:
