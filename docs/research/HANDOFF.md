@@ -43,6 +43,9 @@ Reference with examples and client configs: [docs/api.md](../api.md).
   - Retries are held in memory, so a receiver that misses deliveries during a restart catches up through `/api/v1/events?since=`.
 - **Not protected.** `/hub/*` and `/live/*` still have no authentication. Before going public, put them behind the same `Auth`, or keep them on a private network.
 
+## Done in phase 2 (merged on this branch; details in the sections below)
+A4–A5, A9 event-log backends incl. optional Postgres, durable jobs, polling fallback · G1–G5, D6 search across sittings, ask with citations, MP profiles, "said this before" and verified contradictions, evasion rates · F1–F8 server-side alerts from a sentence with preview, call-list alerts, digests, email/Slack/webhooks, browser notifications · H5–H6 public API v1 with keys, CSV/XLSX, event webhooks, MCP server · B4/C1 Hansard correction pass · D8 check-worthiness queue · E1–E3 fact sheets, official sources with health tests, earlier fact-checks · E8 editor review (Confirm / Change verdict; `DESPATCH_EDITOR_MODE=1` keeps unreviewed verdicts out of briefings and alerts) · a hand-labelled verdict set (50 claims, `python -m despatch.factcheck.eval_set.run`).
+
 ## Known issues / next
 - Voxtral Realtime sends no word timestamps: words are dated by audio sent, so replays are capped at 1×.
 - Imports made before `ec20e86` may be time-shifted (yt-dlp sections used another clock); re-import them.
