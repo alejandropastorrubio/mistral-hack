@@ -59,7 +59,7 @@ from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
 
-from . import catalog  # noqa: E402
+from . import catalog, editor  # noqa: E402
 from .auto_briefing import AutoBriefer  # noqa: E402
 from .briefing_export import BriefingStore, clip_url, docx_name, to_docx, uk_hhmm  # noqa: E402
 from .ingest import FileSource, IngestManager, ParliamentSource, Source, WebSocketSource, event_info  # noqa: E402
@@ -113,7 +113,7 @@ def fold(events: list[dict]) -> dict:
     """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
     st = {"turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
           "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None,
-          "qas": {}, "commitments": {}, "chapters": {}, "interjections": {}, "hansard": None}
+          "qas": {}, "commitments": {}, "chapters": {}, "interjections": {}, "hansard": None, "reviews": {}}
     for ev in events:
         kind = ev["type"]
         if kind == "session.reset":
@@ -125,6 +125,8 @@ def fold(events: list[dict]) -> dict:
                 st["turns"][ev["id"]] = {**st["turns"][ev["id"]], **{k: v for k, v in ev.items() if k != "type"}}
         elif kind == "hansard":
             st["hansard"] = ev
+        elif kind == "check.review":      # E8: an editor confirmed or overrode a verdict
+            st["reviews"][ev["claim_id"]] = ev
         elif kind == "claim":
             st["claims"][ev["id"]] = ev
         elif kind == "claim.retract":
@@ -768,7 +770,8 @@ async def state(session: str = DEFAULT):
     st = fold([e for e in hub.events if e.get("session") == session])
     rt = runtimes.get(session)
     return {"session": session, "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
-            "claims": list(st["claims"].values()), "checks": list(st["checks"].values()),
+            "claims": list(st["claims"].values()), "checks": editor.with_reviews(st["checks"], st["reviews"]),
+            "editor_mode": editor.editor_mode(),
             "speakers": list(st["speakers"].values()), "insights": list(st["insights"].values()),
             "points": st["points"], "topics": list(st["topics"].values()),
             "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
@@ -923,7 +926,8 @@ async def compose_briefing(session: str, auto: bool = False) -> dict:
             lines.append(f"  position: {ins['position']} ({ins.get('position_reason', '')})")
         for c in claims:
             k = st["checks"].get(c["id"])
-            verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]" if k and k.get("final") is not False and k["status"] != "unverified" else ""
+            status = editor.effective(k, st["reviews"].get(c["id"]))      # E8: in editor mode, reviewed verdicts only
+            verdict = f" [fact-check: {status}: {k.get('conclusion') or k.get('summary', '')}]" if status and status != "unverified" else ""
             lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
         lines.append(f"  speech: {t['text'][:900]}")
     for d in st["divisions"].values():
@@ -950,6 +954,22 @@ async def compose_briefing(session: str, auto: bool = False) -> dict:
              "clip_start_utc": cfg.clip_start_utc, **data, "clips": clips[:6]}
     event = briefings.save(event)
     rt.publish(event)
+    return event
+
+
+@api.post("/live/review")
+async def review(request: Request):
+    """E8: an editor confirms or overrides a verdict: {session, claim_id, decision, status?, note?, reviewer?}."""
+    body = await request.json()
+    session = str(body.get("session") or "")
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    st = fold([e for e in hub.events if e.get("session") == session])
+    try:
+        event = editor.review_event(session, body, st["checks"].get(str(body.get("claim_id") or "")))
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
+    hub.publish([event])
     return event
 
 
