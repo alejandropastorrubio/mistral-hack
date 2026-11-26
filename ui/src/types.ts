@@ -114,6 +114,9 @@ export interface Check {
   confidence?: number;
   /** Set when the two independent checkers disagreed and a judge decided. */
   disagreement?: { a: Verdict | string; b: Verdict | string; judge_reason?: string } | null;
+  /** D8: how check-worthy the claim is (0..1) and why; under load the highest is checked first. */
+  priority?: number;
+  priority_reasons?: string[];
   /** Earlier final verdicts this one replaced, oldest first. `at` is an ISO time. */
   history?: { status: Verdict | string; conclusion?: string; at: string; reason?: string }[];
 }

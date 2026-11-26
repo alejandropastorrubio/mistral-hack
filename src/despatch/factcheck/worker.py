@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 from pypdf import PdfReader
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
-from . import exa, library, spain, verify
+from . import exa, library, priority, spain, verify
 from despatch.live.sessions import SPAIN_DEBATE
 from .prechecked import fingerprint, load_prechecked
 
@@ -537,7 +537,7 @@ async def publish(client: httpx.AsyncClient, check: dict):
     response.raise_for_status()
 
 
-quick_slots = asyncio.Semaphore(int(os.getenv("DESPATCH_QUICK_CONCURRENCY", "8")))
+quick_slots = priority.PriorityGate(int(os.getenv("DESPATCH_QUICK_CONCURRENCY", "8")))   # D8: under load, the most check-worthy first
 
 
 async def check_spanish_claim(client, mistral, claim, turn, report_sources):
@@ -578,6 +578,8 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
     if claim.get("checkable") is not True:
         return
     check = initial_check(claim)
+    worth = priority.worthiness(claim)
+    check.update(worth.event_fields())
     if history := corrections.history((claim["session"], claim["id"])):
         check["history"] = history
     speculative = None
@@ -596,20 +598,23 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
         state.raise_for_status()
         turn = next((item for item in state.json().get("turns", []) if item.get("id") == claim.get("turn_id")), None)
+        if turn and turn.get("role"):
+            worth = priority.worthiness(claim, turn.get("role"))
+            check.update(worth.event_fields())
 
         async def report_sources(sources):
             update = {**check, "summary": "Reading sources.", "sources": [{key: source[key] for key in ("label", "url", "publisher", "date") if source.get(key)} for source in sources[:6]]}
             await publish(client, update)
 
         if spanish:
-            async with semaphore:
+            async with priority.hold(semaphore, worth.score):
                 verdict = await check_spanish_claim(client, mistral, claim, turn, report_sources)
             apply_verdict(check, verdict, final=True)
             await publish_final(client, check, claim)
             return
 
         # Stage 1: quick assessment over primary documents, votes and GOV.UK (seconds). Provisional.
-        async with quick_slots:
+        async with priority.hold(quick_slots, worth.score):
             try:
                 verdict = await investigate(client, mistral, claim, turn, retriever=RETRIEVER, on_sources=report_sources, quick=RETRIEVER != "web")
             except Exception as error:
@@ -621,7 +626,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         if RETRIEVER == "web":
             return
         # Stage 2: the reasoning model re-reads the same documents plus web results (about a minute). Final.
-        async with semaphore:
+        async with priority.hold(semaphore, worth.score):
             try:
                 extra = await speculative if speculative else []
                 final = await investigate(client, mistral, claim, turn, retriever="official", extra=extra)
@@ -661,7 +666,7 @@ async def main():
     if not os.getenv("MISTRAL_API_KEY"):
         raise SystemExit("MISTRAL_API_KEY is missing")
     mistral = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
-    semaphore = asyncio.Semaphore(int(os.getenv("DESPATCH_FACTCHECK_CONCURRENCY", "6")))
+    semaphore = priority.PriorityGate(int(os.getenv("DESPATCH_FACTCHECK_CONCURRENCY", "6")))
     tasks, seen = {}, {}
     last_seq = None
     async with httpx.AsyncClient(headers={"User-Agent": "DespatchFactCheck/0.1"}) as client:
