@@ -721,6 +721,10 @@ async def lifespan(app):
 
 api = FastAPI(title="Marx live", lifespan=lifespan)
 api.mount("/hub", create_app(hub))
+# Public API v1 with webhooks, and the MCP endpoint (H5-H6): /api/v1 (docs at /docs), /mcp
+from despatch.api import install as install_public_api  # noqa: E402
+
+install_public_api(api, hub, all_sessions, port=PORT)
 
 
 async def runtime(session: str) -> Runtime:
