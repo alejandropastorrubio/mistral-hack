@@ -1,10 +1,10 @@
-# Marx: team notes (original README, in Spanish)
+# Arco: team notes (original README, in Spanish)
 
 > This was the team's working README during the hackathon: contracts between blocks, task split and the git workflow. The product README is [the one at the root](../README.md).
 
-[Watch the one-minute English hackathon demo (v2)](../demo/marx-hackathon-demo-en-v2.mp4) · [Run the Marx dashboard and guided tour](../web/README.md#arrancar)
+[Watch the one-minute English hackathon demo (v2)](../demo/arco-hackathon-demo-en-v2.mp4) · [Run the Arco dashboard and guided tour](../web/README.md#arrancar)
 
-English narration by Alice from ElevenLabs. [Original video](../demo/marx-hackathon-demo-en.mp4).
+English narration by Alice from ElevenLabs. [Original video](../demo/arco-hackathon-demo-en.mp4).
 
 [Architecture diagram and integration risks](architecture.md)
 
@@ -16,7 +16,7 @@ Escuchamos el pleno (PMQs de la Cámara de los Comunes), transcribimos quién di
 > Hackathon **Le Chonk London** (Mistral).
 > Este README es la **fuente de verdad** del equipo y de sus agentes. [PLAN.md](archive/PLAN.md) y [TECH.md](archive/TECH.md) son documentos de trabajo anteriores (TECH.md tiene las mediciones de hoy).
 
-## How Marx works
+## How Arco works
 
 ```mermaid
 flowchart TD

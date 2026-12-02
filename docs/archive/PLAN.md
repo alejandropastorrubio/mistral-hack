@@ -1,4 +1,4 @@
-# Marx — inteligencia en directo sobre los plenos para equipos políticos y consultoras
+# Arco — inteligencia en directo sobre los plenos para equipos políticos y consultoras
 
 > Le Chonk London (Mistral).
 
@@ -46,7 +46,7 @@ Tres momentos, cada uno con su pantalla:
 
 ## 3. Componentes de Mistral (cuantos más, mejor) y dónde va cada uno
 
-| Componente | Uso en Marx | Premio al que suma |
+| Componente | Uso en Arco | Premio al que suma |
 |---|---|---|
 | **Voxtral Mini Transcribe Realtime 3** (`voxtral-mini-transcribe-realtime-3`, WebSocket, `diarize: true`, `speaker_references`) | Transcripción en directo con nombre del orador (clips de 3-15 s de Burnham, Badenoch, Davey y el Speaker) | Voxtral |
 | **Voxtral Mini/Small Transcribe 3** (offline, `diarize=True`, timestamps por segmento) | Retranscripción de calidad al acabar la sesión y extracción automática de los clips de referencia | Voxtral |

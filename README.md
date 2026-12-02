@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="web/brand/marx-logo.png" alt="Marx" width="220">
+  <img src="web/brand/arco-logo.png" alt="Arco" width="220">
 </p>
 
 <h3 align="center">Live fact-checking and analysis for political debates.</h3>
 
 <p align="center">
-  <a href="demo/marx-hackathon-demo-en-v2.mp4"><b>▶ Watch the 1-minute demo</b></a> ·
+  <a href="demo/arco-hackathon-demo-en-v2.mp4"><b>▶ Watch the 1-minute demo</b></a> ·
   <a href="#quick-start">Run it</a> ·
   <a href="docs/architecture.md">Architecture</a>
 </p>
@@ -16,7 +16,7 @@
 
 Political polarisation has eroded trust in the news. In every debate each side has its own facts, clips spread within minutes, and by the time anyone checks what was really said, the story has moved on.
 
-**Marx listens to a political debate as it happens:**
+**Arco listens to a political debate as it happens:**
 - it breaks down what each speaker argues;
 - it checks the facts against official sources;
 - it shows, live, what holds up and what was dodged.

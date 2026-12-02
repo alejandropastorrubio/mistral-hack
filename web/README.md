@@ -1,4 +1,4 @@
-# Marx en directo (bloque 4)
+# Arco en directo (bloque 4)
 
 Sigue una sesión del Parlamento **en tiempo real**. No hay nada precalculado: el navegador reproduce la sesión, manda el audio al servidor y el dashboard pinta cada pieza en cuanto el pipeline la produce. Lo que ya está analizado se vuelve a ver sin coste, así que se puede avanzar y retroceder el vídeo libremente.
 
@@ -25,7 +25,7 @@ uv sync --locked --no-install-package pyaudio
 uv run --no-sync --with fastapi --with pypdf python -m despatch.live
 ```
 
-Configura `MISTRAL_API_KEY` en `.env` antes de arrancar. Abre el [recorrido de Theresa May](http://localhost:8080/?session=2019-01-15-meaningful-vote&tour=record) para seguir la cita hasta el artículo 126. El botón **Tour** recorre las ocho funciones del dashboard. El [vídeo de un minuto en inglés](../demo/marx-hackathon-demo-en-v2.mp4) se puede ver sin arrancar el servidor.
+Configura `MISTRAL_API_KEY` en `.env` antes de arrancar. Abre el [recorrido de Theresa May](http://localhost:8080/?session=2019-01-15-meaningful-vote&tour=record) para seguir la cita hasta el artículo 126. El botón **Tour** recorre las ocho funciones del dashboard. El [vídeo de un minuto en inglés](../demo/arco-hackathon-demo-en-v2.mp4) se puede ver sin arrancar el servidor.
 
 Los vídeos de cada sesión van en `_local/video/`:
 

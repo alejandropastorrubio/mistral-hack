@@ -1,4 +1,4 @@
-/* Marx dashboard.
+/* Arco dashboard.
  *
  * Plays a sitting and shows what the live pipeline works out, as it happens:
  *   /live/stream  every event of the sitting (turns, points, checks, speakers, topics...) + captions/status
@@ -1935,7 +1935,7 @@
     }; jump.hidden = false; }
     else if (debates.length) { jump.textContent = "Our live debate"; jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}&fresh`; }; jump.hidden = false; }
     $("s-sub").textContent = new Date(CFG.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    document.title = `Marx · ${CFG.title}`;
+    document.title = `Arco · ${CFG.title}`;
     if (params.has("fresh")) {
       await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
       params.delete("fresh");

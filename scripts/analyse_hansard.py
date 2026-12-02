@@ -40,12 +40,12 @@ def write_report(directory, turns, claims):
         topics[claim["topic"]].append(claim)
     title = escape(turns[0]["session"])
     parts = [f"""<!doctype html><html lang="es"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} · Marx</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} · Arco</title>
 <style>body{{max-width:58rem;margin:auto;padding:2rem;font:17px/1.55 system-ui;color:#182b35}}
 h1,h2{{line-height:1.2}}article{{border-top:1px solid #aaa;padding:1rem 0}}
 blockquote{{border-left:3px solid #327765;margin:.6rem 0;padding-left:1rem}}
 a{{color:#165f50}}summary{{cursor:pointer}}section{{padding:.4rem 0}}</style>
-<h1>Marx · {title}</h1><p>{len(turns)} extractos de Hansard · {len(claims)} argumentos de Mistral.
+<h1>Arco · {title}</h1><p>{len(turns)} extractos de Hansard · {len(claims)} argumentos de Mistral.
 Los tiempos corresponden al inicio del extracto. Las afirmaciones están pendientes de verificación externa.</p>
 <h2>Temas</h2>"""]
     for topic, group in topics.items():
