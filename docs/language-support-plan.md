@@ -226,3 +226,28 @@ Each phase is one PR (or a few small ones) against `main`. Each PR is green, sel
 - No regressions on English/UK sessions. Run the existing selftests every time.
 - Never translate verbatim quotes in place. The exact-quote guards always compare against original text.
 - Never commit secrets (`.env`, `MISTRAL_API_KEY`).
+
+## Phase 0 amendments (approved December 2026)
+
+Phase 0 ([PR #10](https://github.com/alejandropastorrubio/mistral-hack/pull/10), `docs/lang-spike-results.md`) passed for Russian. Chinese **failed** the strict fidelity gate: 1 changed figure or negation per 28 turns. The approved decision is a conditional go for both languages, with these changes. The architecture is unchanged.
+
+- **English is prewarmed, not lazy.**
+  - Warm lazy p95 was 2.17 s (ru) and 3.48 s (zh) on Small, above the 2 s limit.
+  - So English translations are generated eagerly with `mistral-small-2603` while an English viewer is subscribed (Phase 3).
+  - Pinned models: `mistral-medium-2604` for native generation, `mistral-small-2603` for translation.
+- **Phase 1 additions.**
+  - `text.py` gains `to_simplified()`, a Traditional→Simplified normaliser. Voxtral `language=zh` output drifts about 25% to Traditional, even on PRC audio. Apply it to zh transcripts and to every matching path, including quote location.
+  - `TurnBuilder` flushes a turn on a silence gap or a CJK character cap, not only on sentence punctuation. Voxtral zh realtime output has **no punctuation**.
+  - `ASR_DELAY` (`server.py:68`) becomes configurable. The measured lag is 0.9–1.4 s.
+- **Phase 3 additions.**
+  - **Deterministic numeric verifier** on every translation: parse 万/亿/万亿/млн/млрд, Russian space-grouped numbers and decimal commas on both sides. On a magnitude mismatch, retry with `mistral-medium-2604`. If it still mismatches, mark the translation failed and don't show it.
+  - **Negation rules** in the zh/ru analyzer and translator prompts: keep contrastive negations (不是…而是, 不得超过, не…а) and legal caps.
+  - A verifier test covering the failing Phase 0 cases (`6万亿元`, `zh_15`, `zh_28`).
+- **Phase 5 additions.**
+  - **Dual-language search**: a native query plus an English query, so international sources are found. Native-only Chinese search returned 0/5 international sources.
+  - Accept World Bank API JSON (`api.worldbank.org`).
+  - Treat IMF/OECD HTTP 403, Russian MinTsifry-CA TLS failures, `.gov.cn` DNS/JS-only pages and empty CJK PDF extraction as graceful "unreachable" outcomes, falling back to the search tool's snippets.
+- **Chinese release gate.**
+  - Before Phase 6 marks zh as shipped, re-run the Phase 0 zh fidelity benchmark with the Phase 1 and Phase 3 fixes. It must show zero changed figures and negations.
+  - A human bilingual reviewer must sign off.
+  - Russian is not blocked by this gate.
