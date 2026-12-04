@@ -10,13 +10,37 @@ as JSON under _local/sessions/ and loaded with the same fields.
 
 from __future__ import annotations
 
+import functools
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 VIDEO_DIR = ROOT / "_local/video"
 IMPORTED = ROOT / "_local/sessions"
+
+COUNTRY_TIMEZONES = {
+    "uk": "Europe/London",
+    "es": "Europe/Madrid",
+    "ru": "Europe/Moscow",
+    "cn": "Asia/Shanghai",
+}
+
+LANGUAGE_COUNTRIES = {
+    "en": "uk",
+    "es": "es",
+    "ru": "ru",
+    "zh": "cn",
+}
+
+
+def _normalize_participant(entry: dict) -> dict:
+    out = dict(entry)
+    name = str(out.get("name") or "")
+    if not out.get("display_name"):
+        out["display_name"] = name
+    out.setdefault("surname", None)
+    return out
 
 
 @dataclass(frozen=True)
@@ -43,24 +67,42 @@ class SessionConfig:
     context_bias: tuple[str, ...] = ()
     start_at: float = 0.0          # where the player opens
     live: bool = False             # a sitting happening now: re-read the speaker log as it grows
-    audio_language: str = "en"
+    source_language: str = "en"
+    output_languages: tuple[str, ...] = ()
+    country: str = "uk"
+    timezone: str = "Europe/London"
     uk_commons: bool = True
     speaker_cues: tuple[tuple[float, float, str], ...] = ()  # time-limited handovers verified in the recording
     portraits: dict[str, str] = field(default_factory=dict)
     participant_parties: dict[str, str] = field(default_factory=dict)
     imported: bool = False
     mic: bool = False              # our own debate, from the microphone: voices enrolled at the start
-    participants: tuple = ()       # ({"name", "side": for|against|neutral}, ...) for mic debates
+    preset: str | None = None      # named debate preset (e.g. "uk-tax")
+    participants: tuple = ()       # ({"name", "display_name", "surname", "side", ...}, ...)
     script: tuple = ()             # rehearsed speaking order (names), if any
+
+    def __post_init__(self):
+        langs = self.output_languages or ("en", self.source_language)
+        object.__setattr__(self, "output_languages", tuple(dict.fromkeys(langs)))
+        object.__setattr__(self, "participants", tuple(_normalize_participant(p) for p in self.participants))
+
+    @property
+    def audio_language(self) -> str:
+        return self.source_language
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
                 "chair": self.chair, "government_parties": list(self.government_parties),
+                "participant_parties": dict(self.participant_parties),
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "uk_commons": self.uk_commons, "start_at": self.start_at, "imported": self.imported,
                 "available": self.mic or (VIDEO_DIR / self.video).exists(),
-                "mic": self.mic, "participants": [dict(p) for p in self.participants], "script": list(self.script),
+                "mic": self.mic, "preset": self.preset,
+                "participants": [dict(p) for p in self.participants], "script": list(self.script),
+                "source_language": self.source_language, "audio_language": self.audio_language,
+                "output_languages": list(self.output_languages),
+                "country": self.country, "timezone": self.timezone,
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
     def participant(self, name: str) -> dict | None:
@@ -80,6 +122,22 @@ class SessionConfig:
         (IMPORTED / f"{self.id}.json").write_text(json.dumps(asdict(self), indent=2))
 
 
+_orig_session_init = SessionConfig.__init__
+
+
+@functools.wraps(_orig_session_init)
+def _session_init(self, *args, audio_language: str | None = None, **kwargs):
+    if audio_language is not None:
+        if "source_language" in kwargs and kwargs["source_language"] != audio_language:
+            raise ValueError(f"conflicting source_language={kwargs['source_language']!r} and audio_language={audio_language!r}")
+        kwargs.setdefault("source_language", audio_language)
+    _orig_session_init(self, *args, **kwargs)
+
+
+SessionConfig.__init__ = _session_init
+_CONFIG_FIELDS = {f.name for f in fields(SessionConfig)}
+
+
 BERCOW = ("brexit_2019-01-15.mp4", 549.8, 7.7)     # John Bercow, Speaker 2009-2019
 
 BREXIT = SessionConfig(
@@ -92,6 +150,9 @@ BREXIT = SessionConfig(
     parliamentlive_event="27d512b5-9b1d-43a4-80dd-371b0c5c1a5e",
     chair="John Bercow",
     government_parties=("Conservative",),
+    source_language="en",
+    country="uk",
+    timezone="Europe/London",
     question="Should the Commons approve Theresa May's Brexit deal?",
     stance_labels=("Backs the deal", "Opposes the deal"),
     topics=(("backstop", "Northern Ireland backstop"), ("the-deal", "The withdrawal deal"),
@@ -134,6 +195,9 @@ CAMERON = SessionConfig(
     parliamentlive_event="0efcd00b-79dd-4536-8eef-cfe29ccb6dab",
     chair="John Bercow",
     government_parties=("Conservative",),
+    source_language="en",
+    country="uk",
+    timezone="Europe/London",
     question="Should the United Kingdom remain a member of the European Union?",
     stance_labels=("Remain", "Leave"),
     topics=(("sovereignty", "Sovereignty and Parliament"), ("the-deal", "The renegotiated deal"),
@@ -168,6 +232,9 @@ PMQS = SessionConfig(
     parliamentlive_event="d0897357-58b5-4775-9162-6513214dc0ef",
     chair="Lindsay Hoyle",
     government_parties=("Labour", "Labour (Co-op)"),
+    source_language="en",
+    country="uk",
+    timezone="Europe/London",
     briefing="Prime Minister's Questions, House of Commons, Wednesday 18 November 2026. "
              "Prime Minister: Andy Burnham (Labour). Leader of the Opposition: Kemi Badenoch (Conservative).",
     vote_keywords=("Welfare", "Universal Credit", "Budget", "Finance"),
@@ -181,9 +248,14 @@ SPAIN_DEBATE = SessionConfig(
     house="Academia de Televisión · Electoral debate", date="2026-11-19",
     clip_start_utc="2026-11-19T21:00:00Z", video=SPAIN_VIDEO,
     parliamentlive_event=None, chair="María Casado", government_parties=("PSOE",),
-    audio_language="es", uk_commons=False,
+    source_language="es", country="es", timezone="Europe/Madrid", uk_commons=False,
     portraits={"Pedro Sánchez": "/portraits/sanchez.jpg", "Alberto Núñez Feijóo": "/portraits/feijoo.jpg"},
     participant_parties={"Pedro Sánchez": "PSOE", "Alberto Núñez Feijóo": "PP"},
+    participants=(
+        {"name": "Pedro Sánchez", "display_name": "Pedro Sánchez", "surname": "Sánchez", "party": "PSOE", "side": "for"},
+        {"name": "Alberto Núñez Feijóo", "display_name": "Alberto Núñez Feijóo", "surname": "Feijóo", "party": "PP", "side": "against"},
+        {"name": "María Casado", "display_name": "María Casado", "surname": "Casado", "side": "neutral"},
+    ),
     speaker_cues=((149.7, 180.2, "María Casado"), (181.5, 264.0, "Alberto Núñez Feijóo"),
                   (265.2, 268.1, "María Casado"), (268.2, 355.2, "Pedro Sánchez"),
                   (356.2, 407.8, "María Casado")),
@@ -205,13 +277,32 @@ def load_imported() -> dict[str, SessionConfig]:
     for path in sorted(IMPORTED.glob("*.json")) if IMPORTED.exists() else []:
         try:
             raw = json.loads(path.read_text())
-            raw["voice_refs"] = {k: tuple(v) for k, v in raw.get("voice_refs", {}).items()}
-            for name in ("government_parties", "stance_labels", "vote_keywords", "context_bias"):
-                raw[name] = tuple(raw.get(name) or ())
-            raw["topics"] = tuple(tuple(t) for t in raw.get("topics") or ())
-            raw["participants"] = tuple(raw.get("participants") or ())
-            raw["script"] = tuple(raw.get("script") or ())
-            out[raw["id"]] = SessionConfig(**raw)
+            if not isinstance(raw, dict):
+                continue
+            data = dict(raw)
+            if "source_language" not in data and "audio_language" in data:
+                data["source_language"] = data["audio_language"]
+            data = {k: v for k, v in data.items() if k in _CONFIG_FIELDS}
+            if "voice_refs" in data:
+                data["voice_refs"] = {k: tuple(v) for k, v in (data["voice_refs"] or {}).items()}
+            if "government_parties" in data:
+                data["government_parties"] = tuple(data["government_parties"] or ())
+            for name in ("stance_labels", "vote_keywords", "context_bias", "output_languages", "script"):
+                if name in data:
+                    if data[name] is None:
+                        data.pop(name)
+                    else:
+                        data[name] = tuple(data[name])
+            for name in ("topics", "speaker_cues"):
+                if name in data:
+                    if data[name] is None:
+                        data.pop(name)
+                    else:
+                        data[name] = tuple(tuple(t) for t in data[name])
+            if "participants" in data:
+                data["participants"] = tuple(data["participants"] or ())
+            cfg = SessionConfig(**data)
+            out[cfg.id] = cfg
         except (ValueError, TypeError, KeyError):
             continue
     return out

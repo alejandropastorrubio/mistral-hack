@@ -153,7 +153,7 @@ class Members:
             title = division.get("Title", "")
             if any(k.lower() in title.lower() for k in keywords):
                 out.append({"date": division.get("Date", "")[:10], "title": title,
-                            "vote": "Aye" if row.get("MemberVotedAye") else "No",
+                            "vote": "aye" if row.get("MemberVotedAye") else "no",
                             "ayes": division.get("AyeCount"), "noes": division.get("NoCount"),
                             "division_id": division.get("DivisionId")})
         self.votes_cache[(mid, keywords, days)] = out[:3]

@@ -8,9 +8,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 from mistralai import agents
 
-from despatch.factcheck.worker import Source, Verdict, deep_search, fetch_cached, fetch_source, guard_verdict, investigate, process, run_editor, run_fast_editor, search_results, trusted_url
+from despatch.factcheck.worker import Source, Verdict, country_for_session, deep_search, fetch_cached, fetch_source, guard_verdict, initial_check, investigate, process, run_editor, run_fast_editor, search_results, session_supported, trusted_url
 from despatch.factcheck.retrieval import gov_search, parliament_votes, query_terms, relevant_excerpt
 from despatch.factcheck.prechecked import fingerprint, load_prechecked
+from despatch.live.sessions import SessionConfig
 
 
 class Response:
@@ -191,8 +192,73 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         with patch("despatch.factcheck.worker.DEEP_FALLBACK", False), patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock, return_value=Verdict(status="context", summary="Context")):
             await process(client, None, claim, __import__("asyncio").Semaphore(1))
             self.assertEqual(publish.await_count, 3)
-            self.assertEqual(publish.await_args_list[0].args[1]["status"], "unverified")
+            self.assertEqual(publish.await_args_list[0].args[1]["status"], "checking")
+            self.assertEqual(publish.await_args_list[0].args[1]["summary"], "Checking sources.")
             self.assertEqual([call.args[1]["final"] for call in publish.await_args_list], [False, False, True])
+
+    async def test_imported_spanish_session_routes_by_country(self):
+        imported = SessionConfig(
+            id="2026-12-01-imported-es",
+            title="Imported Spanish debate",
+            house="Congreso",
+            date="2026-12-01",
+            clip_start_utc="2026-12-01T18:00:00Z",
+            video="",
+            parliamentlive_event=None,
+            chair="Moderador",
+            government_parties=("PSOE",),
+            briefing="Spanish debate.",
+            source_language="es",
+            country="es",
+            timezone="Europe/Madrid",
+            uk_commons=False,
+            imported=True,
+        )
+        claim = {"type": "claim", "id": "c_es_1", "session": imported.id, "checkable": True, "t_audio": 5}
+        response = httpx.Response(200, json={"turns": []}, request=httpx.Request("GET", "http://test/state"))
+        client = AsyncMock()
+        client.get.return_value = response
+        expected = Verdict(status="context", summary="Spanish context")
+        async def fake_spanish(_client, _mistral, _claim, _turn, report_sources):
+            await report_sources([{"label": "BOE", "url": "https://www.boe.es/example"}])
+            return expected
+        with patch("despatch.factcheck.worker.all_sessions", return_value={imported.id: imported}), \
+             patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, \
+             patch("despatch.factcheck.worker.check_spanish_claim", new_callable=AsyncMock, side_effect=fake_spanish) as spanish_mock, \
+             patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock) as uk_mock:
+            self.assertEqual(country_for_session(imported.id), "es")
+            self.assertTrue(session_supported(imported.id))
+            await process(client, None, claim, asyncio.Semaphore(1))
+        spanish_mock.assert_awaited_once()
+        uk_mock.assert_not_awaited()
+        self.assertEqual(publish.await_count, 3)
+        self.assertEqual(publish.await_args_list[0].args[1]["status"], "checking")
+        self.assertEqual(publish.await_args_list[0].args[1]["summary"], "Checking sources.")
+        self.assertEqual(publish.await_args_list[1].args[1]["status"], "checking")
+        self.assertEqual(publish.await_args_list[1].args[1]["summary"], "Reading sources.")
+        self.assertEqual(publish.await_args_list[2].args[1]["status"], "context")
+        self.assertTrue(publish.await_args_list[2].args[1]["final"])
+
+    async def test_session_supported_uses_all_sessions_not_built_in(self):
+        ru_cfg = SessionConfig(
+            id="2026-12-01-imported-ru", title="Duma", house="State Duma", date="2026-12-01",
+            clip_start_utc="2026-12-01T09:00:00Z", video="", parliamentlive_event=None,
+            chair="Speaker", government_parties=("ER",), briefing="RU",
+            source_language="ru", country="ru", timezone="Europe/Moscow", uk_commons=False, imported=True,
+        )
+        es_cfg = SessionConfig(
+            id="2026-12-01-imported-es2", title="Debate", house="TV", date="2026-12-01",
+            clip_start_utc="2026-12-01T20:00:00Z", video="", parliamentlive_event=None,
+            chair="Mod", government_parties=("PSOE",), briefing="ES",
+            source_language="es", country="es", timezone="Europe/Madrid", uk_commons=False, imported=True,
+        )
+        with patch("despatch.factcheck.worker.all_sessions", return_value={ru_cfg.id: ru_cfg, es_cfg.id: es_cfg}):
+            self.assertEqual(country_for_session(ru_cfg.id), "ru")
+            self.assertFalse(session_supported(ru_cfg.id))
+            self.assertEqual(country_for_session(es_cfg.id), "es")
+            self.assertTrue(session_supported(es_cfg.id))
+            self.assertEqual(country_for_session("unknown-session"), "uk")
+            self.assertTrue(session_supported("unknown-session"))
 
     async def test_progressive_official_then_web_checks(self):
         claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True}

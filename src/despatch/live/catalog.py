@@ -95,7 +95,7 @@ async def agenda(client: httpx.AsyncClient, event_id: str) -> dict:
         items[-1]["end_t"] = log.entries[-1].t + 60
     # keep business items, drop numbered oral questions folded into their heading
     shown = [i for i in items if i["speakers"]]
-    return {"event": event_id, "video_start": start.isoformat(), "items": shown}
+    return {"event": event_id, "video_start": start.isoformat(), "timezone": "Europe/London", "items": shown}
 
 
 def speaker_on(day: str) -> tuple[str, tuple | None]:

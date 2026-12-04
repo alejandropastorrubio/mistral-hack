@@ -33,13 +33,14 @@ import sys
 import time
 from array import array
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from dotenv import load_dotenv
 
-from .sessions import DEFAULT, ROOT, VIDEO_DIR, SessionConfig, all_sessions
+from .sessions import COUNTRY_TIMEZONES, DEFAULT, LANGUAGE_COUNTRIES, ROOT, VIDEO_DIR, SessionConfig, all_sessions
 
 load_dotenv(ROOT / ".env")
 PORT = int(os.getenv("DESPATCH_PORT", "8080"))
@@ -69,6 +70,17 @@ ASR_DELAY = 0.5           # Voxtral target_streaming_delay (0.48 s): a word was 
 UA = {"User-Agent": "Arco/0.1 (hackathon prototype)"}
 HUB_LOG = ROOT / f"_local/live/hub-{PORT}.jsonl"     # one log per server, so two servers never mix
 EPHEMERAL = {"caption", "status"}
+
+
+def uses_uk_tax_preset(cfg: SessionConfig) -> bool:
+    return cfg.mic and cfg.preset == "uk-tax" and cfg.country.lower() == "uk" and cfg.source_language.lower() == "en"
+
+
+def _session_tz(name: str):
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        return dt_timezone.utc
 
 
 def ffmpeg() -> str:
@@ -242,7 +254,7 @@ class Runtime:
         st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
         for c in st["claims"].values():
             k = st["checks"].get(c["id"])
-            if c.get("checkable") and (k is None or k.get("final") is False or k.get("summary") == "Checking sources."):
+            if c.get("checkable") and (k is None or k.get("final") is False or k.get("status") == "checking"):
                 self.publish(dict(c))
 
     async def start(self):
@@ -401,7 +413,7 @@ class Runtime:
         for speaker in fold([e for e in hub.events if e.get("session") == self.cfg.id])["speakers"].values():
             mid = speaker.get("member_id")
             if mid and speaker.get("kind") != "chair":
-                votes[speaker["id"]] = "Aye" if mid in ayes else "No" if mid in noes else "Did not vote"
+                votes[speaker["id"]] = "aye" if mid in ayes else "no" if mid in noes else "absent"
         verdict = "approved" if d.get("AyeCount", 0) > d.get("NoCount", 0) else "rejected"
         self.reader.events.append(f"{entry.utc[11:16]} {d.get('Title')}: Ayes {d.get('AyeCount')}, Noes {d.get('NoCount')}, {verdict}.")
         self.reader.summary = f"The House {verdict} {d.get('Title')} by {d.get('AyeCount')} to {d.get('NoCount')}."
@@ -439,7 +451,7 @@ class Runtime:
             data = ev.model_dump()
             if data["type"] == "claim":
                 data = {**data, "speaker_key": turn["speaker_key"], "side": turn["side"]}
-                if self.cfg.mic:
+                if uses_uk_tax_preset(self.cfg):
                     from .debate_facts import match
                     verdict = match(data)
                     if verdict:      # researched beforehand: the open-web checker can skip it
@@ -470,7 +482,7 @@ class Runtime:
     async def precheck(self, claim: dict, verdict: dict):
         base = {"type": "check", "id": "k_" + claim["id"][2:], "claim_id": claim["id"], "t_audio": claim["t_audio"]}
         await asyncio.sleep(0.3)
-        self.publish({**base, "status": "unverified", "summary": "Checking sources.", "sources": [], "final": False})
+        self.publish({**base, "status": "checking", "summary": "Checking sources.", "sources": [], "final": False})
         await asyncio.sleep(4 + (hash(claim["id"]) % 5))
         self.publish({**base, **verdict, "final": True})
 
@@ -551,7 +563,7 @@ class Runtime:
         end_reason = "stream stopped"
         await self.reveal(position)
         async with await client.audio.realtime.connect(
-                model="voxtral-mini-transcribe-realtime-3", diarize=True, language=self.cfg.audio_language,
+                model="voxtral-mini-transcribe-realtime-3", diarize=True, language=self.cfg.source_language,
                 speaker_references=self.voices or None, context_bias=list(self.cfg.context_bias) or None,
                 audio_format=AudioFormat(encoding="pcm_s16le", sample_rate=RATE),
                 target_streaming_delay_ms=480) as upstream:
@@ -798,7 +810,8 @@ async def briefing(session: str = DEFAULT):
         return JSONResponse({"error": "Not enough has been said yet. Play more of the sitting first."}, status_code=400)
     from .reader import write_briefing
     start = utc(rt.cfg.clip_start_utc)
-    hhmm = lambda t: (start + timedelta(seconds=t)).strftime("%H:%M")
+    tz = _session_tz(rt.cfg.timezone)
+    hhmm = lambda t: (start + timedelta(seconds=t)).astimezone(tz).strftime("%H:%M")
     lines = []
     for t in turns:
         if t["side"] == "chair":
@@ -815,7 +828,7 @@ async def briefing(session: str = DEFAULT):
             lines.append(f"  position: {ins['position']} ({ins.get('position_reason', '')})")
         for c in claims:
             k = st["checks"].get(c["id"])
-            verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]" if k and k.get("final") is not False and k["status"] != "unverified" else ""
+            verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]" if k and k.get("final") is not False and k["status"] not in ("unverified", "checking") else ""
             lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
         lines.append(f"  speech: {t['text'][:900]}")
     for d in st["divisions"].values():
@@ -833,6 +846,9 @@ async def briefing(session: str = DEFAULT):
     return event
 
 
+COUNTRY_SOURCE_LABELS = {"uk": "UK", "es": "Spanish", "ru": "Russian", "cn": "Chinese"}
+
+
 @api.post("/live/mic")
 async def create_mic_debate(request: Request):
     """Set up our own debate: motion, two sides, participants with a short voice sample each."""
@@ -841,6 +857,17 @@ async def create_mic_debate(request: Request):
     people = [p for p in body.get("participants", []) if p.get("name", "").strip()]
     if not people:
         return JSONResponse({"error": "Add at least one participant."}, status_code=400)
+    source_language = (body.get("source_language") or body.get("language") or "en").strip().lower()
+    if source_language not in LANGUAGE_COUNTRIES:
+        return JSONResponse({"error": f"Unsupported language: {source_language}"}, status_code=400)
+    country = (body.get("country") or LANGUAGE_COUNTRIES[source_language]).strip().lower()
+    if country not in COUNTRY_TIMEZONES:
+        return JSONResponse({"error": f"Unsupported country: {country}"}, status_code=400)
+    tz = (body.get("timezone") or COUNTRY_TIMEZONES[country]).strip()
+    output_languages = tuple(body["output_languages"]) if body.get("output_languages") else ()
+    preset = (body.get("preset") or "").strip() or None
+    if preset == "uk-tax" and not (country == "uk" and source_language == "en"):
+        preset = None
     now = datetime.now(timezone.utc)
     labels = (body.get("for_label") or "For").strip(), (body.get("against_label") or "Against").strip()
     question = (body.get("question") or "").strip() or None
@@ -851,22 +878,31 @@ async def create_mic_debate(request: Request):
     for p in people:
         name = p["name"].strip()
         side = p.get("side") if p.get("side") in ("for", "against", "neutral") else "neutral"
-        participants.append({"name": name, "side": side})
+        entry = {"name": name, "side": side}
+        if p.get("display_name"):
+            entry["display_name"] = str(p["display_name"]).strip()
+        if p.get("surname"):
+            entry["surname"] = str(p["surname"]).strip()
+        participants.append(entry)
         if p.get("wav"):
             (folder / f"{key(name)}.wav").write_bytes(base64.b64decode(p["wav"]))
     who = "; ".join(f"{p['name']} argues {labels[0] if p['side'] == 'for' else labels[1] if p['side'] == 'against' else 'neither side (moderator)'}"
                     for p in participants)
     script = tuple(n.strip() for n in body.get("script") or [] if n.strip() in {p["name"] for p in participants})
+    source_label = COUNTRY_SOURCE_LABELS.get(country, country.upper())
     cfg = SessionConfig(
         script=script,
         id=sid, title=(body.get("title") or question or "Live debate").strip()[:80], house="Live debate",
         date=now.date().isoformat(), clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video="",
         parliamentlive_event=None, chair="", government_parties=(labels[0],),
+        source_language=source_language, output_languages=output_languages, country=country, timezone=tz,
+        uk_commons=False, preset=preset,
         briefing=f"A live debate recorded on {now:%d %B %Y}. Motion: {question or 'not set'}. Participants: {who}. "
-                 "Facts should be checked against UK official sources as of today.",
+                 f"Facts should be checked against {source_label} and international official sources as of today.",
         question=question, stance_labels=labels, mic=True, participants=tuple(participants), imported=True)
     cfg.save()
-    return {"session": sid, "voices": sum(1 for p in people if p.get("wav"))}
+    return {"session": sid, "voices": sum(1 for p in people if p.get("wav")),
+            "source_language": source_language, "country": country, "timezone": tz}
 
 
 # -- camera (mic debates only): where each speaker sits, zoom and profile photo (see camera.py) --------

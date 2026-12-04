@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
 from . import exa, library, spain
-from despatch.live.sessions import SPAIN_DEBATE
+from despatch.live.sessions import SPAIN_DEBATE, all_sessions
 from .prechecked import fingerprint, load_prechecked
 
 load_dotenv()
@@ -393,9 +393,24 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
     return guard_verdict(review, evidence)
 
 
+SUPPORTED_COUNTRIES = {"uk", "es"}
+
+
+def country_for_session(session_id: str | None) -> str:
+    if not session_id:
+        return "uk"
+    cfg = all_sessions().get(session_id)
+    return (cfg.country if cfg else "uk").lower()
+
+
+def session_supported(session_id: str | None) -> bool:
+    cfg = all_sessions().get(session_id) if session_id else None
+    return cfg is None or cfg.uk_commons or cfg.country.lower() in SUPPORTED_COUNTRIES
+
+
 def initial_check(claim: dict) -> dict:
     suffix = claim["id"][2:] if claim["id"].startswith("c_") else claim["id"]
-    return {"type": "check", "id": "k_" + suffix, "claim_id": claim["id"], "session": claim["session"], "status": "unverified",
+    return {"type": "check", "id": "k_" + suffix, "claim_id": claim["id"], "session": claim["session"], "status": "checking",
             "summary": "Checking sources.", "conclusion": "", "sources": [], "final": False, "t_audio": claim.get("t_audio", 0)}
 
 
@@ -460,7 +475,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
             await publish(client, check.copy())
             logger.info("%s: explicitly reviewed precomputed result", claim["id"])
             return
-        spanish = claim["session"] == SPAIN_DEBATE.id
+        spanish = country_for_session(claim.get("session")) == "es"
         if DEEP_FALLBACK and not spanish:
             speculative = asyncio.create_task(exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim))
         state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
@@ -468,7 +483,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         turn = next((item for item in state.json().get("turns", []) if item.get("id") == claim.get("turn_id")), None)
 
         async def report_sources(sources):
-            update = {**check, "summary": "Reading sources.", "sources": [{key: source[key] for key in ("label", "url", "publisher", "date") if source.get(key)} for source in sources[:6]]}
+            update = {**check, "status": "checking", "summary": "Reading sources.", "sources": [{key: source[key] for key in ("label", "url", "publisher", "date") if source.get(key)} for source in sources[:6]]}
             await publish(client, update)
 
         if spanish:
@@ -524,7 +539,6 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
 
 
 async def main():
-    from despatch.live.sessions import BUILT_IN
     prechecked.update(load_prechecked(os.getenv("DESPATCH_PRECHECKED_FILE", "")))
     if not os.getenv("MISTRAL_API_KEY"):
         raise SystemExit("MISTRAL_API_KEY is missing")
@@ -551,8 +565,7 @@ async def main():
                             continue
                         try:
                             claim = json.loads(line[5:].strip())
-                            config = BUILT_IN.get(claim.get("session"))
-                            if config and not config.uk_commons and config.id != SPAIN_DEBATE.id:
+                            if not session_supported(claim.get("session")):
                                 continue
                             if claim.get("type") != "claim" or claim.get("checkable") is not True:
                                 continue

@@ -13,7 +13,45 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const params = new URLSearchParams(location.search);
   const observer = params.has("watch");
-  const UK = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const TIME_FORMATTERS = new Map();
+  function timeFormatter(tz) {
+    const zone = tz || "UTC";
+    if (!TIME_FORMATTERS.has(zone)) {
+      try {
+        TIME_FORMATTERS.set(zone, new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }));
+      } catch {
+        TIME_FORMATTERS.set(zone, new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }));
+      }
+    }
+    return TIME_FORMATTERS.get(zone);
+  }
+  const VOTE_LABEL = { aye: "Aye", no: "No", absent: "Did not vote" };
+  const RECENT_VOTE_LABEL = { aye: "Voted aye", no: "Voted no", absent: "Did not vote" };
+  const FLAGGED_VERDICT = { contradicted: "contradicted", misleading: "misleading", context: "context" };
+  const LANG_COUNTRY = { en: "uk", es: "es", ru: "ru", zh: "cn" };
+  function voteCode(v) {
+    const s = String(v || "").toLowerCase();
+    if (s === "aye") return "aye";
+    if (s === "no") return "no";
+    return "absent";
+  }
+  function benchLabels(cfg) {
+    if (!cfg) return ["Government benches", "Opposition benches"];
+    if (cfg.mic) {
+      const [forLabel, againstLabel] = cfg.stance_labels || ["For", "Against"];
+      return [forLabel || "For", againstLabel || "Against"];
+    }
+    if (cfg.uk_commons) return ["Government benches", "Opposition benches"];
+    const govParties = (cfg.government_parties || []).filter(Boolean);
+    const govSet = new Set(govParties);
+    const otherParties = [...new Set([
+      ...Object.values(cfg.participant_parties || {}),
+      ...(cfg.participants || []).map((p) => p?.party),
+    ].filter((p) => p && !govSet.has(p)))];
+    const left = govParties.length ? govParties.join(" / ") : (cfg.stance_labels?.[0] || "For");
+    const right = otherParties.length ? otherParties.join(" / ") : (govParties.length ? "Opposition" : (cfg.stance_labels?.[1] || "Against"));
+    return [left, right];
+  }
 
   const ICON = {
     supported: '<path d="M2.5 6.5l2.3 2.3L9.5 3.8"/>',
@@ -93,10 +131,10 @@
   }
   function ukTime(t) {
     if (!CFG) return "--:--:--";
-    if (!CFG.uk_commons) return new Date(Math.max(0, t) * 1000).toISOString().slice(11, 19);
-    return UK.format(new Date(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000));
+    if (!CFG.uk_commons && !CFG.mic) return new Date(Math.max(0, t) * 1000).toISOString().slice(11, 19);
+    return timeFormatter(CFG.timezone).format(new Date(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000));
   }
-  const hhmm = (t) => CFG?.uk_commons === false ? ukTime(t).replace(/^00:/, "") : ukTime(t).slice(0, 5);
+  const hhmm = (t) => CFG && !CFG.uk_commons && !CFG.mic ? ukTime(t).replace(/^00:/, "") : ukTime(t).slice(0, 5);
   const trim = (s, n) => { s = (s || "").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; };
   const ATTRIB = /^(stated|said|asked|argued|claimed|noted|described|warned|announced|cited|expressed|highlighted|suggested|emphasi[sz]ed|referred to|acknowledged|thanked|called|urged|asserted|confirmed|criticised|criticized|questioned|pointed out|insisted|explained|reiterated|committed|accused|praised|welcomed|rejected|defended|mentioned|added|observed|recalled|indicated)\s+(that\s+|whether\s+|if\s+|for\s+)?/i;
   function pointText(c) {
@@ -107,9 +145,10 @@
   }
   function pending(k) {
     if (!k) return true;
+    if (k.status === "checking") return true;
     if (k.final === false) return true;
     if (k.final === true) return false;
-    return /^Checking sources\.?$/.test(k.summary || "") || /in progress/i.test(k.summary || "");
+    return false;
   }
   const checkable = (c) => c.checkable || c.prechecked;
   function verdictOf(c) {
@@ -392,7 +431,11 @@
     const extraPosts = (p?.posts || []).slice(1, 3).map((x) => x.name.split(",")[0]);
     if (extraPosts.length && !chair && !hasVotes && rows.length < 5) rows.push(["Also", esc(extraPosts.join("; "))]);
     if (p?.committees?.length && !chair && !hasVotes && rows.length < 5) rows.push(["Committees", esc(p.committees.slice(0, 2).join("; "))]);
-    const votes = (p?.recent_votes || []).slice(0, rows.length > 3 ? 0 : rows.length > 2 ? 2 : 3).map((v) => `<li><span class="d">${new Date(v.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span><span class="t" title="${esc(v.title)}">${esc(cleanTitle(v.title))}</span><span class="vote ${v.vote === "Aye" ? "aye" : "no"}">${v.vote === "Aye" ? "Voted aye" : "Voted no"}</span></li>`).join("");
+    const votes = (p?.recent_votes || []).slice(0, rows.length > 3 ? 0 : rows.length > 2 ? 2 : 3).map((v) => {
+      const code = voteCode(v.vote);
+      const cls = code === "aye" ? "aye" : code === "no" ? "no" : "dnv";
+      return `<li><span class="d">${new Date(v.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span><span class="t" title="${esc(v.title)}">${esc(cleanTitle(v.title))}</span><span class="vote ${cls}">${esc(RECENT_VOTE_LABEL[code])}</span></li>`;
+    }).join("");
     const html = `
       <div class="ns-top">${avatar(p, "lg")}
         <div class="ns-id"><span class="ns-label">Speaking since ${hhmm(h.t)}</span>
@@ -476,13 +519,15 @@
   function renderResult(d) {
     const total = (d.ayes || 0) + (d.noes || 0) || 1;
     let matched = 0, compared = 0;
-    const rows = Object.entries(d.votes || {}).filter(([k]) => S.positions.has(k)).map(([k, vote]) => {
+    const rows = Object.entries(d.votes || {}).filter(([k]) => S.positions.has(k)).map(([k, rawVote]) => {
+      const vote = voteCode(rawVote);
       const pos = S.positions.get(k).position;
-      const expected = pos.endsWith("for") ? "Aye" : pos.endsWith("against") ? "No" : null;
-      const counted = expected && vote !== "Did not vote";
+      const expected = pos.endsWith("for") ? "aye" : pos.endsWith("against") ? "no" : null;
+      const counted = expected && vote !== "absent";
       if (counted) { compared++; if (expected === vote) matched++; }
       const p = profileFor(k);
-      return `<li>${avatar(p, "sm")}<span>${esc(p?.name || k)}</span><span class="vote ${vote === "Aye" ? "aye" : vote === "No" ? "no" : "dnv"}">${esc(vote)}</span>${counted ? (expected === vote ? '<span class="ok">as read live</span>' : '<span class="miss">not as read</span>') : ""}</li>`;
+      const cls = vote === "aye" ? "aye" : vote === "no" ? "no" : "dnv";
+      return `<li>${avatar(p, "sm")}<span>${esc(p?.name || k)}</span><span class="vote ${cls}">${esc(VOTE_LABEL[vote])}</span>${counted ? (expected === vote ? '<span class="ok">as read live</span>' : '<span class="miss">not as read</span>') : ""}</li>`;
     }).join("");
     $("result").hidden = false;
     $("result").innerHTML = `
@@ -631,7 +676,7 @@
     L.push("", "## Each side's case");
     b.sides.forEach((x) => L.push(`- ${x.side}: ${x.case} Strongest: ${x.strongest} Weakest: ${x.weakest}`));
     if (b.unanswered.length) { L.push("", "## Questions not answered"); b.unanswered.forEach((u) => L.push(`- ${u.asked_by} to ${u.asked_to}: ${u.question}`)); }
-    if (b.flagged.length) { L.push("", "## Claims that did not stand up"); b.flagged.forEach((f) => L.push(`- ${f.speaker} (${f.verdict}): ${f.claim} ${f.why}`)); }
+    if (b.flagged.length) { L.push("", "## Claims that did not stand up"); b.flagged.forEach((f) => L.push(`- ${f.speaker} (${LABEL[FLAGGED_VERDICT[f.verdict]] || f.verdict}): ${f.claim} ${f.why}`)); }
     if (b.commitments.length) { L.push("", "## Commitments"); b.commitments.forEach((c) => L.push(`- ${c.speaker}: ${c.commitment}`)); }
     if (b.quotes.length) { L.push("", "## Lines to quote"); b.quotes.forEach((q) => L.push(`- ${q.speaker}: "${q.quote}"`)); }
     if (b.watch_next.length) { L.push("", "## Follow up"); b.watch_next.forEach((w) => L.push(`- ${w}`)); }
@@ -655,7 +700,8 @@
       const side = c.side === "government" ? "gov" : "opp";
       tally[side] = tally[side] || {}; tally[side][v] = (tally[side][v] || 0) + 1;
     }
-    const sideName = (k) => CFG.mic ? (k === "gov" ? CFG.stance_labels[0] : CFG.stance_labels[1]) : (k === "gov" ? "Government" : "Opposition");
+    const [leftBench, rightBench] = benchLabels(CFG);
+    const sideName = (k) => CFG.uk_commons && !CFG.mic ? (k === "gov" ? "Government" : "Opposition") : (k === "gov" ? leftBench : rightBench);
     const tallyHtml = ["gov", "opp"].filter((k) => tally[k]).map((k) => `<div class="b-tally"><span>${esc(sideName(k))}</span>${
       ["supported", "contradicted", "misleading", "context"].filter((v) => tally[k][v]).map((v) => `<b class="v-${v}">${tally[k][v]} ${LABEL[v].toLowerCase()}</b>`).join("")}</div>`).join("");
     const colour = (i) => (i === 0 ? "var(--for)" : i === 1 ? "var(--against)" : "var(--muted)");
@@ -667,7 +713,7 @@
         ${tallyHtml ? `<div class="b-tallies">${tallyHtml}</div>` : ""}
         <div class="b-sides">${b.sides.slice(0, 2).map((x, i) => `<section style="--c:${colour(i)}"><h3>${esc(x.side)}</h3><p>${esc(x.case)}</p>
           <p class="b-sw"><span>Best moment</span>${esc(x.strongest)}</p><p class="b-sw"><span>Weak spot</span>${esc(x.weakest)}</p></section>`).join("")}</div>
-        ${b.flagged.length ? `<h3 class="b-h">Facts that did not hold up</h3><ul class="b-facts">${b.flagged.map((f) => `<li><span class="verdict v-${/false|contradict/i.test(f.verdict) ? "contradicted" : /mislead/i.test(f.verdict) ? "misleading" : "context"}">${esc(/false|contradict/i.test(f.verdict) ? "False" : /mislead/i.test(f.verdict) ? "Misleading" : "Needs context")}</span><div><b>${esc(f.speaker)}</b> “${esc(f.claim)}”<span>${esc(f.why)}</span></div></li>`).join("")}</ul>` : ""}
+        ${b.flagged.length ? `<h3 class="b-h">Facts that did not hold up</h3><ul class="b-facts">${b.flagged.map((f) => { const v = FLAGGED_VERDICT[f.verdict] || "context"; return `<li><span class="verdict v-${v}">${esc(LABEL[v])}</span><div><b>${esc(f.speaker)}</b> “${esc(f.claim)}”<span>${esc(f.why)}</span></div></li>`; }).join("")}</ul>` : ""}
         ${b.quotes.length ? `<h3 class="b-h">Lines of the day</h3><div class="b-quotes">${b.quotes.slice(0, 3).map((q) => `<blockquote>“${esc(q.quote)}”<cite>${esc(q.speaker)}</cite></blockquote>`).join("")}</div>` : ""}
         <details class="b-more"><summary>More detail: key moments, questions dodged, commitments, follow-ups</summary>
           <ol class="b-moments">${b.key_moments.map((m) => `<li><span class="b-time">${esc(m.time)}</span><b>${esc(m.speaker)}</b> ${esc(m.what)}</li>`).join("")}</ol>
@@ -1591,7 +1637,7 @@
       if (!res.ok) throw new Error(data.error || res.statusText);
       if (!data.items.length) { agenda.innerHTML = '<p class="hint">Nobody spoke in this event\'s log, so there is nothing to analyse.</p>'; return; }
       const startMs = Date.parse(data.video_start);
-      const at = (t) => UK.format(new Date(startMs + t * 1000)).slice(0, 5);
+      const at = (t) => timeFormatter(data.timezone || CFG?.timezone).format(new Date(startMs + t * 1000)).slice(0, 5);
       const minsOf = (i) => Math.max(1, Math.round(((i.end_t ?? i.t + 1200) - i.t) / 60));
       agenda.innerHTML = `<h4>${esc(b.dataset.title)}: order of business</h4><ul>${data.items.map((i, n) => `<li><b>${esc(i.label.replace(/^Debate - /, ""))}</b>
           <p>${at(i.t)}, about ${minsOf(i)} min, ${i.speakers.length} speaker${i.speakers.length > 1 ? "s" : ""}: ${esc(i.speakers.slice(0, 5).join(", "))}${i.speakers.length > 5 ? "…" : ""}</p>
@@ -1650,10 +1696,20 @@
     };
     people.append(li);
   }
+  let micPreset = null;
+  $("m-lang").onchange = () => {
+    micPreset = null;
+    const mapped = LANG_COUNTRY[$("m-lang").value];
+    if (mapped) $("m-country").value = mapped;
+  };
+  $("m-country").onchange = () => { micPreset = null; };
+  $("m-question").oninput = () => { micPreset = null; };
   $("m-add").onclick = () => addPerson("", people.children.length % 2 ? "against" : "for");
   $("m-preset").onclick = () => {
     $("m-question").value = "Should taxes go up to pay for public services?";
     $("m-for").value = "Raise taxes"; $("m-against").value = "Don't raise taxes";
+    $("m-lang").value = "en"; $("m-country").value = "uk";
+    micPreset = "uk-tax";
     people.innerHTML = "";
     [["Alex", "for"], ["Rodrigo", "against"], ["Bernardo", "against"]].forEach(([n, side]) => addPerson(n, side));
     $("m-script").value = "Alex, Rodrigo, Alex, Bernardo, Alex, Rodrigo, Alex, Bernardo, Alex, Rodrigo";
@@ -1664,7 +1720,8 @@
     const participants = [...people.children].map((li) => ({ name: li.querySelector("input").value, side: li.querySelector("select").value, wav: li.dataset.wav || null }));
     $("m-status").textContent = "Creating the debate…";
     const res = await fetch("/live/mic", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: $("m-question").value, for_label: $("m-for").value, against_label: $("m-against").value, participants,
+      body: JSON.stringify({ question: $("m-question").value, for_label: $("m-for").value, against_label: $("m-against").value,
+        source_language: $("m-lang").value, country: $("m-country").value, preset: micPreset, participants,
         script: $("m-script").value.split(",").map((x) => x.trim()).filter(Boolean) }) });
     const data = await res.json();
     if (!res.ok) { $("m-status").textContent = data.error || "Could not create it."; return; }
@@ -1941,7 +1998,14 @@
       params.delete("fresh");
       history.replaceState(null, "", `${location.pathname}?${params}`);
     }
+    const [leftBench, rightBench] = benchLabels(CFG);
+    const benches = document.querySelector(".benches");
+    if (benches && benches.children.length >= 2) {
+      benches.children[0].textContent = leftBench;
+      benches.children[1].textContent = rightBench;
+    }
     if (CFG.mic) {
+      $("clock").title = `Local time (${CFG.timezone || "UTC"})`;
       $("holder").innerHTML = '<p class="empty">Whoever is speaking appears here, recognised by their voice.</p>';
       $("s-sub").textContent = `Live debate, ${new Date(CFG.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
       $("s-business").textContent = CFG.question || "";
@@ -1955,11 +2019,11 @@
     }
     if (!CFG.available) note("This sitting's video is not downloaded yet. Choose another one from the sittings menu.");
     if (!CFG.uk_commons) {
-      document.querySelector(".benches").children[0].textContent = "PSOE";
-      document.querySelector(".benches").children[1].textContent = "PP";
       $("clock").title = "Elapsed video time";
       $("holder").textContent = "The current speaker appears here as the debate plays.";
       $("now-text").textContent = "Press Start live analysis to transcribe the debate and follow the arguments.";
+    } else if (CFG.timezone && CFG.country !== "uk") {
+      $("clock").title = `Time in the chamber (${CFG.timezone})`;
     }
     video.src = CFG.video;
     // ?t=end opens where the analysis stopped: pressing play carries on live from there

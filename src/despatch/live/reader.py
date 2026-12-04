@@ -103,7 +103,7 @@ class Unanswered(BaseModel):
 class Flagged(BaseModel):
     speaker: str
     claim: str
-    verdict: str
+    verdict: Literal["contradicted", "misleading", "context"]
     why: str = Field(description="Max 18 words, from the fact-check conclusion")
 
 
