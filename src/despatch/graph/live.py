@@ -48,6 +48,8 @@ from .summarizers import FallbackSummarizer
 
 HERE = Path(__file__).resolve().parent
 VIEWER = HERE / "viewer" / "index.html"
+# the dashboard's Marx/Arco lever, shared so one setting names both pages (missing outside a checkout: the viewer falls back to its own text)
+BRAND_JS = HERE.parents[2] / "web" / "brand.js"
 DEMO = HERE / "demo" / "e2e_synthetic_turns.jsonl"
 
 
@@ -297,8 +299,10 @@ class Live:
             elif path.startswith("/state"):
                 body = json.dumps(self.snapshot(), ensure_ascii=False).encode()
                 ctype = "application/json"
-            elif path in ("/", "/index.html"):
+            elif path.split("?", 1)[0] in ("/", "/index.html"):
                 body, ctype = VIEWER.read_bytes(), "text/html; charset=utf-8"
+            elif path.split("?", 1)[0] == "/brand.js" and BRAND_JS.is_file():
+                body, ctype = BRAND_JS.read_bytes(), "text/javascript; charset=utf-8"
             else:
                 writer.write(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
                 await writer.drain()

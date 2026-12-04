@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arco Live Map</title>
+<title>Marx Live Map</title>
+<script src="/brand.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,650&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -25,6 +26,10 @@
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body); min-height: 100vh; }
 .eyebrow { font: 500 11px/1.2 var(--font-body); text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+.brand-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); margin-left: auto; align-self: center; }
+.brand-switch button { border: 0; background: none; color: var(--muted); font: 500 12px/1.2 var(--font-body); padding: 3px 10px; border-radius: 999px; cursor: pointer; }
+.brand-switch button:hover { color: var(--ink); }
+.brand-switch button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .mono { font-family: var(--font-mono); font-size: 12px; }
 
 /* ---- header ---- */
@@ -117,8 +122,9 @@ h1 { font: 650 26px/1.1 var(--font-display); margin: 0; letter-spacing: -.01em; 
 <body>
 <header>
   <div class="top">
-    <span class="eyebrow">Arco · Block 3 · Live map</span>
+    <span class="eyebrow"><span data-brand-name>Marx</span> · Block 3 · Live map</span>
     <h1>Who said what, on which subject</h1>
+    <span class="brand-switch" id="brand-switch" role="group" aria-label="Product name" title="Show the map as Marx or Arco"><button type="button" data-brand="marx" aria-pressed="true">Marx</button><button type="button" data-brand="arco" aria-pressed="false">Arco</button></span>
   </div>
   <div class="pills">
     <span class="pill live" id="live"><i></i><span id="mode">connecting…</span></span>

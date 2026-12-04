@@ -1,4 +1,5 @@
-/* Brand lever: which name the dashboard shows. Presentation only: logo, favicon, page title.
+/* Brand lever: which name the dashboard and the live map viewer show. Presentation only:
+ * logo, favicon, page title and any element marked data-brand-name.
  *
  *   BRAND_LEVER = 0  ->  Marx
  *   BRAND_LEVER = 1  ->  Arco
@@ -31,6 +32,7 @@
     if (icon) icon.href = current.icon;
     const logo = document.getElementById("brand-logo");
     if (logo) { logo.src = current.logo; logo.alt = current.id; }
+    document.querySelectorAll("[data-brand-name]").forEach((el) => { el.textContent = current.name; });
     document.querySelectorAll("#brand-switch [data-brand]").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(btn.dataset.brand === current.id));
     });
