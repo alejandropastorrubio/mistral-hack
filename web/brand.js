@@ -9,7 +9,7 @@
 (() => {
   "use strict";
 
-  const BRAND_LEVER = 1;
+  const BRAND_LEVER = 0;
 
   const BRANDS = [
     { id: "marx", name: "Marx", logo: "brand/marx-logo.svg", icon: "brand/marx-icon.svg" },
@@ -20,7 +20,7 @@
 
   let stored = null;
   try { stored = localStorage.getItem(KEY); } catch { /* storage blocked: use the lever */ }
-  let current = byId(new URLSearchParams(location.search).get("brand")) || byId(stored) || BRANDS[BRAND_LEVER] || BRANDS[1];
+  let current = byId(new URLSearchParams(location.search).get("brand")) || byId(stored) || BRANDS[BRAND_LEVER] || BRANDS[0];
 
   function apply() {
     const others = BRANDS.filter((b) => b !== current).map((b) => b.name);
