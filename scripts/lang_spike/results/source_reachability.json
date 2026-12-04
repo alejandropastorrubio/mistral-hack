@@ -1,0 +1,1809 @@
+{
+  "pages": [
+    {
+      "group": "gov.ru",
+      "label": "State Duma (duma.gov.ru)",
+      "url": "https://duma.gov.ru/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 15.04,
+      "error_type": "ConnectTimeout",
+      "error": "",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "gov.ru",
+      "label": "Rosstat (rosstat.gov.ru)",
+      "url": "https://rosstat.gov.ru/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 1.35,
+      "error_type": "ConnectError",
+      "error": "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1010)",
+      "tls_error": true,
+      "tls_mintsifry_suspected": true,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": "",
+      "cert_issuer": "CN=Russian Trusted Sub CA,O=The Ministry of Digital Development and Communications,C=RU"
+    },
+    {
+      "group": "gov.ru",
+      "label": "Ministry of Finance (minfin.gov.ru)",
+      "url": "https://minfin.gov.ru/ru/",
+      "status": 200,
+      "final_url": "https://minfin.gov.ru/ru/",
+      "elapsed_s": 0.54,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 104164,
+      "extracted_chars": 8782,
+      "worker_would_accept": true,
+      "sample": "Министерство финансов Российской Федерации Минфин России Министерство Деятельность Документы Обращения Исполнение судебных актов Контакты Работа в Минфине En Минфин России Министер"
+    },
+    {
+      "group": "gov.ru",
+      "label": "Bank of Russia (cbr.ru)",
+      "url": "https://www.cbr.ru/",
+      "status": 200,
+      "final_url": "https://www.cbr.ru/",
+      "elapsed_s": 3.71,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 73876,
+      "extracted_chars": 4056,
+      "worker_would_accept": true,
+      "sample": "Центральный банк Российской Федерации | Банк России EN Поиск по сайту EN Поиск по сайту О Банке России Деятельность Денежно-кредитная политика Финансовая стабильность Национальная "
+    },
+    {
+      "group": "gov.ru",
+      "label": "Gosuslugi (gosuslugi.ru)",
+      "url": "https://www.gosuslugi.ru/",
+      "status": 200,
+      "final_url": "https://www.gosuslugi.ru/",
+      "elapsed_s": 5.24,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": true,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 9376,
+      "extracted_chars": 132,
+      "worker_would_accept": false,
+      "sample": "Портал государственных услуг Российской Федерации Госуслуги сейчас откроются Портал работает в прежнем режиме. Подождите пару секунд"
+    },
+    {
+      "group": "gov.ru",
+      "label": "Russian Government (government.ru)",
+      "url": "https://government.ru/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 15.02,
+      "error_type": "ConnectTimeout",
+      "error": "",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "gov.ru",
+      "label": "Legal Portal (pravo.gov.ru)",
+      "url": "https://pravo.gov.ru/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 15.02,
+      "error_type": "ConnectTimeout",
+      "error": "",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "gov.ru",
+      "label": "Kremlin (kremlin.ru)",
+      "url": "https://kremlin.ru/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 15.02,
+      "error_type": "ConnectTimeout",
+      "error": "",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "gov.cn",
+      "label": "State Council (www.gov.cn)",
+      "url": "https://www.gov.cn/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 3.06,
+      "error_type": "ConnectError",
+      "error": "[Errno 8] nodename nor servname provided, or not known",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "gov.cn",
+      "label": "NBS China (stats.gov.cn)",
+      "url": "https://www.stats.gov.cn/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 4.8,
+      "error_type": "ConnectError",
+      "error": "[Errno 8] nodename nor servname provided, or not known",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "gov.cn",
+      "label": "NBS GDP Release (stats.gov.cn)",
+      "url": "https://www.stats.gov.cn/sj/zxfb/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 4.8,
+      "error_type": "ConnectError",
+      "error": "[Errno 8] nodename nor servname provided, or not known",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "gov.cn",
+      "label": "NPC (npc.gov.cn)",
+      "url": "https://www.npc.gov.cn/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 6.78,
+      "error_type": "ConnectError",
+      "error": "[SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] ssl/tls alert handshake failure (_ssl.c:1010)",
+      "tls_error": true,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": "",
+      "cert_issuer_diag_error": "[SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] ssl/tls alert handshake failure (_ssl.c:1010)"
+    },
+    {
+      "group": "gov.cn",
+      "label": "Ministry of Finance (mof.gov.cn)",
+      "url": "https://www.mof.gov.cn/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 5.65,
+      "error_type": "ConnectError",
+      "error": "[Errno 8] nodename nor servname provided, or not known",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "gov.cn",
+      "label": "PBOC (pbc.gov.cn)",
+      "url": "https://www.pbc.gov.cn/",
+      "status": 200,
+      "final_url": "https://www.pbc.gov.cn/",
+      "elapsed_s": 6.97,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 141260,
+      "extracted_chars": 3051,
+      "worker_would_accept": true,
+      "sample": "中国人民银行 术语表 网站地图 无障碍浏览 English Version 信息公开 新闻发布 法律法规 货币政策 宏观审慎 信贷政策 金融市场 金融稳定 调查统计 银行会计 支付体系 金融科技 人民币 经理国库 国际交往 人员招录 学术交流 征信管理 反洗钱 党建工作 服务互动 政务公开 政策解读 公告信息 图文直播 央行研究 音频视频 市场动态 网上展厅"
+    },
+    {
+      "group": "gov.cn",
+      "label": "NDRC (ndrc.gov.cn)",
+      "url": "https://www.ndrc.gov.cn/",
+      "status": null,
+      "final_url": null,
+      "elapsed_s": 0.14,
+      "error_type": "ConnectError",
+      "error": "[Errno 8] nodename nor servname provided, or not known",
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": null,
+      "detected_encoding": null,
+      "charset_mismatch": false,
+      "raw_bytes": 0,
+      "extracted_chars": 0,
+      "worker_would_accept": false,
+      "sample": ""
+    },
+    {
+      "group": "intl",
+      "label": "IMF Russia",
+      "url": "https://www.imf.org/en/Countries/RUS",
+      "status": 403,
+      "final_url": "https://www.imf.org/en/Countries/RUS",
+      "elapsed_s": 0.18,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "ascii",
+      "charset_mismatch": false,
+      "raw_bytes": 387,
+      "extracted_chars": 219,
+      "worker_would_accept": false,
+      "sample": "Access Denied Access Denied You don't have permission to access \"http://www.imf.org/en/Countries/RUS\" on this server. Reference #18.46d37a5c.1796424674.b783c1d https://errors.edges"
+    },
+    {
+      "group": "intl",
+      "label": "IMF China",
+      "url": "https://www.imf.org/en/Countries/CHN",
+      "status": 403,
+      "final_url": "https://www.imf.org/en/Countries/CHN",
+      "elapsed_s": 0.2,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "ascii",
+      "charset_mismatch": false,
+      "raw_bytes": 387,
+      "extracted_chars": 219,
+      "worker_would_accept": false,
+      "sample": "Access Denied Access Denied You don't have permission to access \"http://www.imf.org/en/Countries/CHN\" on this server. Reference #18.46d37a5c.1796424674.b783c28 https://errors.edges"
+    },
+    {
+      "group": "intl",
+      "label": "World Bank China Overview",
+      "url": "https://www.worldbank.org/en/country/china/overview",
+      "status": 200,
+      "final_url": "https://www.worldbank.org/ext/en/country/china",
+      "elapsed_s": 1.21,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 49307,
+      "extracted_chars": 12491,
+      "worker_would_accept": true,
+      "sample": "China | World Bank Group Home https://www.worldbank.org/ext/en/home Where We Work https://www.worldbank.org/ext/en/where-we-work China https://www.worldbank.org/ext/en/country/chin"
+    },
+    {
+      "group": "intl",
+      "label": "World Bank API (CHN GDP)",
+      "url": "https://api.worldbank.org/v2/country/CHN/indicator/NY.GDP.MKTP.KD.ZG?format=json&per_page=5",
+      "status": 200,
+      "final_url": "https://api.worldbank.org/v2/country/CHN/indicator/NY.GDP.MKTP.KD.ZG?format=json&per_page=5",
+      "elapsed_s": 0.25,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "ascii",
+      "charset_mismatch": false,
+      "raw_bytes": 1151,
+      "extracted_chars": 1151,
+      "worker_would_accept": false,
+      "sample": "[{\"page\":1,\"pages\":14,\"per_page\":5,\"total\":66,\"sourceid\":\"2\",\"lastupdated\":\"2026-11-11\"},[{\"indicator\":{\"id\":\"NY.GDP.MKTP.KD.ZG\",\"value\":\"GDP growth (annual %)\"},\"country\":{\"id\":\"C"
+    },
+    {
+      "group": "intl",
+      "label": "UN News RU",
+      "url": "https://news.un.org/ru/",
+      "status": 200,
+      "final_url": "https://news.un.org/ru/",
+      "elapsed_s": 1.12,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 145223,
+      "extracted_chars": 6301,
+      "worker_would_accept": true,
+      "sample": "Новости ООН | Глобальный взгляд Человеческие судьбы Перейти к основному содержанию/навигации Добро пожаловать в ООН! Language العربية 中文 English Français Русский Español Português "
+    },
+    {
+      "group": "intl",
+      "label": "UN News ZH",
+      "url": "https://news.un.org/zh/",
+      "status": 200,
+      "final_url": "https://news.un.org/zh/",
+      "elapsed_s": 1.1,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 146277,
+      "extracted_chars": 2690,
+      "worker_would_accept": true,
+      "sample": "联合国新闻 | 全球视野, 常人故事 跳至主要内容/导航 欢迎来到联合国，您的世界！ Language العربية 中文 English Français Русский Español Português Kiswahili 其它 Hindi हिंदी Urdu اردو Global 联合国新闻 全球视野, 常人故事 搜索 搜索 高级搜索 语言 ا"
+    },
+    {
+      "group": "intl",
+      "label": "OECD China",
+      "url": "https://www.oecd.org/en/countries/china.html",
+      "status": 403,
+      "final_url": "https://www.oecd.org/en/countries/china.html",
+      "elapsed_s": 1.16,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": true,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 5569,
+      "extracted_chars": 16,
+      "worker_would_accept": false,
+      "sample": "Just a moment..."
+    },
+    {
+      "group": "intl",
+      "label": "OECD Russia",
+      "url": "https://www.oecd.org/en/countries/russia.html",
+      "status": 403,
+      "final_url": "https://www.oecd.org/en/countries/russia.html",
+      "elapsed_s": 1.16,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": true,
+      "js_only": true,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 5580,
+      "extracted_chars": 16,
+      "worker_would_accept": false,
+      "sample": "Just a moment..."
+    },
+    {
+      "group": "intl",
+      "label": "BIS",
+      "url": "https://www.bis.org/",
+      "status": 200,
+      "final_url": "https://www.bis.org/",
+      "elapsed_s": 2.27,
+      "error_type": null,
+      "error": null,
+      "tls_error": false,
+      "tls_mintsifry_suspected": false,
+      "geo_blocked_or_waf": false,
+      "js_only": false,
+      "declared_encoding": "utf-8",
+      "detected_encoding": "utf_8",
+      "charset_mismatch": false,
+      "raw_bytes": 221886,
+      "extracted_chars": 15722,
+      "worker_would_accept": true,
+      "sample": "Welcome to the BIS | Bank for International Settlements Skip to main content Search Close search About Research & publications Committees Speeches Statistics Media & events About t"
+    }
+  ],
+  "cjk_pdfs": [
+    {
+      "label": "NBS China 2026 Departmental Budget (stats.gov.cn)",
+      "url": "https://www.stats.gov.cn/xxgk/cwxx/bmys/202604/P020260410496495507819.pdf",
+      "probe_phrase": "国内生产总值",
+      "status": null,
+      "elapsed_s": 0.02,
+      "bytes": 0,
+      "pages": 0,
+      "extracted_chars": 0,
+      "cjk_chars": 0,
+      "cjk_ratio": 0.0,
+      "cjk_space_inserted_ratio": 0.0,
+      "replacement_chars": 0,
+      "probe_exact_match": false,
+      "probe_nospace_match": false,
+      "sample": "",
+      "error": "ConnectError: [Errno 8] nodename nor servname provided, or not known"
+    },
+    {
+      "label": "MOF China 2026 Revenue/Expenditure Classification (mof.gov.cn)",
+      "url": "https://yss.mof.gov.cn/xiazaizhongxin/202510/P020251022648527813584.pdf",
+      "probe_phrase": "一般公共预算",
+      "status": 200,
+      "elapsed_s": 8.03,
+      "bytes": 58691434,
+      "pages": 233,
+      "extracted_chars": 0,
+      "cjk_chars": 0,
+      "cjk_ratio": 0.0,
+      "cjk_space_inserted_ratio": 0.0,
+      "replacement_chars": 0,
+      "probe_exact_match": false,
+      "probe_nospace_match": false,
+      "sample": "",
+      "error": null
+    },
+    {
+      "label": "World Bank China SOE Reform Report ZH (documents1.worldbank.org)",
+      "url": "https://documents1.worldbank.org/curated/en/446121550586445220/pdf/World-Bank-in-China-SOE-reform-final-Feb-09-2019-Ch.pdf",
+      "probe_phrase": "国有企业",
+      "status": 200,
+      "elapsed_s": 1.27,
+      "bytes": 1190724,
+      "pages": 9,
+      "extracted_chars": 14004,
+      "cjk_chars": 7609,
+      "cjk_ratio": 0.543,
+      "cjk_space_inserted_ratio": 0.02,
+      "replacement_chars": 0,
+      "probe_exact_match": false,
+      "probe_nospace_match": false,
+      "sample": "1 世界银行与中国 80 年代以来的国企改革 张春霖1 2019 年 2 月 9 日 中国过去四十年的改革使 8.5 亿人摆脱了贫困（世界银行，2017），而国企改革对过去的成功至 关重要。这是因为在经济改革开始时，占国内生产总值 60-65％、就业 30％中国非农业部门（世 界银行，1985 年，第 40 页，42 页）完全由国家所有制和中央计划所主导。即使在今天，大量国 企的存在仍然是中国经济的标志。 2017 年，非金融行业有超过 170,000 家国企在运营，其中的国 有股权资本总计人民",
+      "error": null
+    }
+  ],
+  "web_search": {
+    "model": "mistral-medium-2604",
+    "engine": "mistral_web_search",
+    "ru": [
+      {
+        "id": "ru_c1",
+        "claim": "Ключевая ставка Банка России в октябре 2024 года была повышена до 21 процента годовых.",
+        "expected_fact": "CBR raised key rate to 21% in Oct 2024",
+        "elapsed_s": 18.69,
+        "urls": [
+          {
+            "url": "https://ipb.ru/about/general-information/rate-history.php",
+            "title": "История значений ключевой ставки Банка России",
+            "category": "other"
+          },
+          {
+            "url": "https://www.consultant.ru/document/cons_doc_LAW_12453/17fba08beba663f92037428f6679a67af1573307/",
+            "title": "1. Ключевая ставка, установленная Банком России \\ КонсультантПлюс",
+            "category": "other"
+          },
+          {
+            "url": "https://cbr.ru/dkp/mp_dec/decision_key_rate/",
+            "title": "Материалы по итогам заседаний Совета директоров Банка России по ключевой ставке | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://cbr.ru/press/pr/?file=25102024_133000Key.htm",
+            "title": "Банк России принял решение повысить ключевую ставку на 200 б.п., до 21,00% годовых | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/chronicle/stavka-cb-rf.html",
+            "title": "Ставка ЦБ РФ",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.cbr.ru/dkp/cal_mp/",
+            "title": "Календарь решений по ключевой ставке | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.cbr.ru/dkp/mp_dec/decision_key_rate/summary_key_rate_06112024/",
+            "title": "Резюме обсуждения ключевой ставки | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.cbr.ru/hd_base/keyrate/",
+            "title": "Ключевая ставка Банка России | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.bbc.com/russian/articles/cvgxdnr2mx7o",
+            "title": "Банк России поднял ключевую ставку до рекордного 21% - BBC News Русская служба",
+            "category": "intl"
+          },
+          {
+            "url": "https://www.cbr.ru/press/event/?id=21129",
+            "title": "Банк России публикует Резюме обсуждения ключевой ставки по итогам заседания 25 октября | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/988727",
+            "title": "Заявление Банка России: ревущие двадцатые",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.gazeta.ru/business/2024/10/25/19975525.shtml",
+            "title": "ЦБ повысил ключевую ставку до рекордного 21%. Чем это грозит? - Газета.Ru",
+            "category": "other"
+          },
+          {
+            "url": "https://portnews.ru/news/369552/",
+            "title": "ЦБ повысил ключевую ставку до 21% годовых",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.mail.ru/article/bank-rossii-obyasnil-povyshenie-klyuchevoy-stavki-25-oktyabrya-63366767/",
+            "title": "ЦБ объяснил повышение ключевой ставки до 21% в октябре 2024: причины, последствия и влияние на экономику",
+            "category": "other"
+          },
+          {
+            "url": "https://www.cbr.ru/press/pr/?file=20122024_133000key.htm",
+            "title": "Банк России принял решение сохранить ключевую ставку на уровне 21,00% годовых | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.rline.tv/news/2024-10-25-tsb-povysil-klyuchevuyu-stavku-do-rekordnykh-21-godovykh/",
+            "title": "ЦБ повысил ключевую ставку до рекордных 21% годовых - телеканал «Красная Линия»",
+            "category": "other"
+          },
+          {
+            "url": "https://www.cbr.ru/Content/Document/File/166590/comment_06112024.pdf",
+            "title": "Документ содержит комментарий к среднесрочному",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://cbr.ru/Collection/Collection/File/52809/ORFR_2024-10.pdf",
+            "title": "Октябрь 2024 ОБЗОР РИСКОВ ФИНАНСОВЫХ РЫНКОВ",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://cbr.ru/Content/Document/File/166586/forecast_241025.pdf",
+            "title": "Среднесрочный прогноз Банка России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://cbr.ru/rbr/dir_decisions/rsd_2024-10-25_20_02/",
+            "title": "Решение Совета директоров Банка России о ключевой ставке Банка России | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.cbr.ru/dkp/mp_dec/decision_key_rate/summary_key_rate_28122024/",
+            "title": "Резюме обсуждения ключевой ставки | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://base.garant.ru/10180094/",
+            "title": "Ключевая ставка и ставка рефинансирования (подготовлено экспертами компании \"Гарант\")",
+            "category": "other"
+          },
+          {
+            "url": "https://sbercib.ru/publication/inflyatsiya-v-rossii-rosstat-vipustil-otchet-za-yanvar-224-goda",
+            "title": "Ключевая ставка ЦБ в 2024 году — SberCIB",
+            "category": "other"
+          },
+          {
+            "url": "https://cbr.ru/content/document/file/166586/forecast_241025.pdf",
+            "title": "Среднесрочный прогноз Банка России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.cbr.ru/press/pr/?file=25102024_133000key.htm",
+            "title": "Банк России принял решение повысить ключевую ставку на 200 б.п., до 21,00% годовых | Банк России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.garant.ru/products/ipo/prime/doc/410553106/",
+            "title": "Решение Совета директоров Банка России от 25 октября 2024 г. \"О ключевой ставке Банка России\" | Документы ленты ПРАЙМ: ГАРАНТ.РУ",
+            "category": "other"
+          }
+        ],
+        "intl_count": 1,
+        "domestic_count": 16,
+        "other_count": 9,
+        "answer_excerpt": "Вот первичные официальные и международные источники, подтверждающие утверждение о повышении ключевой ставки Банка России до 21% годовых в октябре 2024 года, с точными цифрами и датами: --- ### **Официальные источники Банка России (ЦБ РФ)** 1. **Пресс-релиз ЦБ РФ от 25.10.2024** - **Дата решения:** 25 октября 2024 года - **Дата вступления в силу:** ",
+        "error": null,
+        "has_primary_or_intl": true
+      },
+      {
+        "id": "ru_c2",
+        "claim": "Инфляция в России по итогам 2024 года составила 9,52 процента по данным Росстата.",
+        "expected_fact": "2024 Russian CPI inflation ~9.52%",
+        "elapsed_s": 7.19,
+        "urls": [
+          {
+            "url": "https://gogov.ru/articles/inflation-rf",
+            "title": "Инфляция в России по годам: официальные данные с 1991 по 2026 от Росстата",
+            "category": "other"
+          },
+          {
+            "url": "https://www.interfax.ru/business/1003113",
+            "title": "Росстат оценил инфляцию в РФ в 2024 году в 9,52%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://roschart.ru/inflyaciya/2024",
+            "title": "Инфляция в России за 2024 год: 9,52% — данные Росстата",
+            "category": "other"
+          },
+          {
+            "url": "https://napf.ru/news/napf_news_market/inflyatsiya-v-rossii-v-2024-godu-sostavila-9-52-protsenta/",
+            "title": "Инфляция в России в 2024 году составила 9,52 процента",
+            "category": "other"
+          },
+          {
+            "url": "https://www.vedomosti.ru/economics/articles/2025/01/15/1086417-inflyatsiya-v-rossii-dostigla",
+            "title": "Инфляция в России по итогам 2024 года достигла 9,52% - Ведомости",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://rosstat.gov.ru/statistics/price",
+            "title": "Росстат — Цены, инфляция",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.rbc.ru/economics/15/01/2025/67876e239a7947bc75769b1c",
+            "title": "Цены в России за 2024 год выросли на 9,52% — РБК",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://sbercib.ru/publication/inflyatsiya-v-rossii-v-yanvare-goda-i-prognoz-klyuchevoi-stavki-po-mesyatsam",
+            "title": "Инфляция в России с начала 2024 года",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.rambler.ru/economics/54039412-rosstat-nazval-ofitsialnyy-uroven-inflyatsii-v-2024-godu/",
+            "title": "Росстат назвал официальный уровень инфляции в 2024 году - Рамблер/личные финансы",
+            "category": "other"
+          },
+          {
+            "url": "https://www.forbes.ru/finansy/528902-inflacia-v-rossii-po-itogam-2024-goda-sostavila-9-52",
+            "title": "Инфляция в России по итогам 2024 года составила 9,52% | Forbes.ru",
+            "category": "other"
+          }
+        ],
+        "intl_count": 0,
+        "domestic_count": 4,
+        "other_count": 6,
+        "answer_excerpt": "Вот первичные официальные и международные источники для проверки утверждения об инфляции в России по итогам 2024 года: **Официальные данные Росстата:** - Инфляция в России по итогам 2024 года составила **9,52%** (декабрь 2024 г. к декабрю 2023 г.). Этот показатель приведён на сайте Росстата и подтверждён рядом авторитетных СМИ, ссылающихся на офици",
+        "error": null,
+        "has_primary_or_intl": true
+      },
+      {
+        "id": "ru_c3",
+        "claim": "Рост ВВП России в 2024 году превысил 4 процента.",
+        "expected_fact": "Russia 2024 GDP growth ~4.1-4.3%",
+        "elapsed_s": 27.66,
+        "urls": [
+          {
+            "url": "https://rosstat.gov.ru/folder/313/document/254129",
+            "title": "Росстат представляет первую оценку ВВП за 2024 год",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/1020512",
+            "title": "Росстат повысил оценку роста ВВП России в 2024 году с 4,1% до 4,3%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://rosstat.gov.ru/storage/mediabank/52_11-04-2025.html",
+            "title": "О производстве и использовании валового внутреннего продукта в 2024 году",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://rosstat.gov.ru/storage/mediabank/16_07-02-2025.html",
+            "title": "О производстве и использовании валового внутреннего продукта в 2024 году",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://rosstat.gov.ru/folder/313/document/238896",
+            "title": "Росстат представляет первую оценку ВВП за I квартал 2024 года",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://rosstat.gov.ru/folder/313/document/244581",
+            "title": "Росстат представляет первую оценку ВВП за II квартал 2024 года",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://cdn1.tenchat.ru/static/vbc-gostinder/2025-02-08/c1ddf81c-6b57-4908-ab9e-61d5af233a8c.pdf",
+            "title": "Росстат представляет первую оценку ВВП за 2024 год",
+            "category": "other"
+          },
+          {
+            "url": "https://www.rbc.ru/economics/11/04/2025/67f9353c9a79477443e0c8b3",
+            "title": "Росстат пересмотрел рост российской экономики за 2024 год — РБК",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://rosstat.gov.ru/folder/313/document/250578",
+            "title": "Росстат представляет первую оценку ВВП за III квартал 2024 года",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/988619",
+            "title": "ЦБ сохранил прогноз роста ВВП РФ в 2024 и 2025 годах",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/946449",
+            "title": "ЦБ повысил прогноз по росту ВВП РФ в 2024 году",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.rbc.ru/economics/26/04/2024/662b83709a79471ea15ac8eb",
+            "title": "В ЦБ допустили рост российской экономики выше 3% в 2024 году — РБК",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/990582",
+            "title": "В Банке России не исключили, что после всех пересмотров рост ВВП-2024 может превысить 4%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/990424",
+            "title": "Центробанк оценил рост ВВП РФ в III квартале в 3,2%, ожидает рост на 2-3% в IV квартале",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/994913",
+            "title": "В ЦБ РФ не исключили превышения прогноза по ВВП в 2024 году",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/945012",
+            "title": "Опрошенные ЦБ РФ аналитики улучшили прогноз по росту ВВП России на 2024 год",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/1017662",
+            "title": "Окончательная оценка роста ВВП РФ в 2024 году может указать на перегрев экономики",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/920986",
+            "title": "ЦБ понизил прогноз роста ВВП РФ на 2024 год",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://fomag.ru/news-streem/tsb-povysil-prognoz-po-rostu-vvp-rf-v-2024-g-i-snizil-na-2025-i-2026-gg/",
+            "title": "ЦБ повысил прогноз по росту ВВП РФ в 2024 г. и снизил на 2025 и 2026 гг.",
+            "category": "other"
+          },
+          {
+            "url": "https://ru.themoscowtimes.com/2024/04/19/minfin-zhdet-rosta-vvp-rf-v-24g-na-urovne-23g-36-a128515",
+            "title": "Минфин ждет роста ВВП РФ в 24г на уровне 23г - 3,6%",
+            "category": "other"
+          },
+          {
+            "url": "https://www.interfax.ru/russia/984367",
+            "title": "Власти ждут ускорения роста ВВП России в 2028-2030 годах до 3-3,2% в год",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://minfin.gov.ru/ru/press-center/?id_4=38360-mvf_uluchshil_prognoz_po_vvp_rossii",
+            "title": "Новость \\ МВФ улучшил прогноз по ВВП России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/979890",
+            "title": "Минэкономразвития улучшило прогноз роста ВВП России в 2024 г. с 2,8% до 3,9%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.vedomosti.ru/economics/articles/2023/09/12/994848-v-mineke-otsenili-rost-vvp-i-kurs-dollara",
+            "title": "В Минэке оценили рост ВВП в 2,3% и курс доллара в 90 рублей в 2024 году - Ведомости",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.rbc.ru/economics/23/04/2024/66277ea19a794798571008cb",
+            "title": "Минэкономики спрогнозировало рост ВВП на 2,8% и доллар за ₽100 через год — РБК",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://ru.themoscowtimes.com/2024/04/23/tablitsa-minek-povysil-prognoz-rosta-vvp-v-24g-ozhidaya-bolee-vysokuyu-inflyatsiyu-i-slabyy-rubl-a128826",
+            "title": "Минэк повысил прогноз роста ВВП в 24г, ожидая более высокую инфляцию и слабый рубль",
+            "category": "other"
+          },
+          {
+            "url": "https://www.vedomosti.ru/economics/articles/2024/04/23/1033635-minek-uluchshil",
+            "title": "Минэк улучшил прогноз по росту ВВП на этот год до 2,8% - Ведомости",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.gazeta.ru/business/news/2024/09/06/23867923.shtml",
+            "title": "Минэкономразвития улучшило прогноз роста российского ВВП - Газета.Ru | Новости",
+            "category": "other"
+          },
+          {
+            "url": "https://www.klerk.ru/user/2416162/621176/",
+            "title": "Минэкономразвития повышает прогноз растущего ВВП России до 3,9% на 2024 Год",
+            "category": "other"
+          },
+          {
+            "url": "https://www.interfax.ru/business/956149",
+            "title": "МВФ повысил оценку роста ВВП РФ в 2024 году до 3,2% с 2,6%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/987992",
+            "title": "МВФ повысил оценку роста ВВП РФ в 2024 году до 3,6%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/943667",
+            "title": "МВФ повысил прогноз по росту ВВП России в 2024 году до 2,6% с 1,1%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/971060",
+            "title": "МВФ сохранил оценку роста ВВП РФ и мировой экономики в 2024 г. на уровне 3,2%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.rbc.ru/economics/16/04/2024/661e7d509a79475152673768",
+            "title": "МВФ уравнял прогноз по росту ВВП России и мира — РБК",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://expert.ru/news/mvf-povysil-prognoz-po-rostu-vvp-rf-na-2024-g",
+            "title": "МВФ повысил прогноз по росту ВВП РФ на 2024 год | Эксперт",
+            "category": "other"
+          },
+          {
+            "url": "https://www.kommersant.ru/doc/7248728",
+            "title": "МВФ повысил прогноз роста ВВП России в 2024 году до 3,6% – Коммерсантъ",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.kommersant.ru/doc/6650006",
+            "title": "МВФ повысил прогноз роста ВВП России в 2024 году до 3,2%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.forbes.ru/finansy/510558-mvf-povysil-prognoz-rosta-vvp-rossii-v-2024-godu-do-3-2",
+            "title": "МВФ повысил прогноз роста ВВП России в 2024 году до 3,2% | Forbes.ru",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.mail.ru/article/mvf-uluchshil-prognoz-rosta-vvp-rossii-do-3-2-v-2024-godu-60697849/",
+            "title": "МВФ улучшил прогноз роста ВВП России до 3,2% в 2024 году",
+            "category": "other"
+          },
+          {
+            "url": "https://www.interfax.ru/world/955378",
+            "title": "Всемирный банк повысил прогноз роста ВВП России на 2024 год до 2,2%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://ru.investing.com/news/economy/article-2536586",
+            "title": "Всемирный банк повысил прогноз по ВВП России на 2024 год От Investing.com",
+            "category": "other"
+          },
+          {
+            "url": "https://www.interfax.ru/business/966182",
+            "title": "Всемирный банк повысил прогноз роста ВВП России на 2024 год до 2,9%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/business/987200",
+            "title": "Всемирный банк повысил прогноз роста ВВП России на 2024 год до 3,2%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.vedomosti.ru/economics/news/2024/10/17/1069341-vsemirnii-bank-povisil-prognoz-rosta-vvp-rossii",
+            "title": "Всемирный банк повысил прогноз роста ВВП России на 2024 год до 3,2% - Ведомости",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://expert.ru/news/vsemirnyy-bank-uluchshil-prognoz-rosta-vvp-rf-do-3-2-v-etom-godu",
+            "title": "Всемирный банк улучшил прогноз роста ВВП РФ до 3,2% в этом году | Эксперт",
+            "category": "other"
+          },
+          {
+            "url": "https://www.rbc.ru/economics/11/06/2024/6668601e9a7947a8533af276",
+            "title": "Всемирный банк повысил прогноз роста ВВП России — РБК",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://expert.ru/news/vsemirnyy-bank-uluchshil-prognoz-rosta-vvp-rossii-v-2024-g-do-2-i-2-protsenta/",
+            "title": "Всемирный банк улучшил прогноз роста ВВП России в 2024 г. до 2,2% | Эксперт",
+            "category": "other"
+          },
+          {
+            "url": "https://frankmedia.ru/166937",
+            "title": "Всемирный банк снова повысил прогноз по росту ВВП России на 2024 год - до 2,9% — Frank Media",
+            "category": "other"
+          },
+          {
+            "url": "https://www.vedomosti.ru/economics/news/2024/04/11/1031330-vsemirnii-bank-povisil-prognoz",
+            "title": "Всемирный банк повысил прогноз роста ВВП России до 2,2% в 2024 году - Ведомости",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://expert.ru/news/oon-prognoziruet-rost-vvp-rossii-na-3-5-v-2024-g/",
+            "title": "ООН прогнозирует рост ВВП России на 3,5% в 2024 г. | Эксперт",
+            "category": "other"
+          },
+          {
+            "url": "https://expert.ru/news/oon-uluchshila-prognoz-rosta-vvp-rf-v-2024-godu-s-1-i-3-do-2-i-7-protsenta/",
+            "title": "ООН улучшила прогноз роста ВВП РФ в 2024 году с 1,3% до 2,7% | Эксперт",
+            "category": "other"
+          },
+          {
+            "url": "https://smart-lab.ru/blog/991045.php",
+            "title": "Прогноз ВВП России на 2024-2026 годы: +4,5% в 2024 году",
+            "category": "other"
+          },
+          {
+            "url": "https://regionorel.ru/news/prognozy-ekonomiceskogo-razvitia-rossii/",
+            "title": "Прогнозы экономического развития России",
+            "category": "other"
+          },
+          {
+            "url": "https://www.dp.ru/a/2024/04/23/minjekonomrazvitija-povisilo",
+            "title": "Экономика РФ в 2024: прогноз ВВП, какой курс доллара",
+            "category": "other"
+          },
+          {
+            "url": "https://www.interfax.ru/business/961084",
+            "title": "Росстат сообщил о росте экономики России в I квартале на 5,4%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.vedomosti.ru/economics/news/2023/10/04/998740-v-oon-ozhidayut-rosta-vvp-rossii",
+            "title": "В ООН ожидают роста ВВП России на 2,2% по итогам года - Ведомости",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.gazeta.ru/business/news/2023/10/04/21427135.shtml",
+            "title": "ООН повысило прогноз по росту ВВП России - Газета.Ru | Новости",
+            "category": "other"
+          },
+          {
+            "url": "https://expert.ru/news/oesr-uluchshil-prognoz-po-rostu-vvp-rossii-na-2024-god-s-1-i-8-do-2-i-6-protsenta/",
+            "title": "ОЭСР улучшил прогноз по росту ВВП России на 2024 год с 1,8% до 2,6% | Эксперт",
+            "category": "other"
+          },
+          {
+            "url": "https://www.vedomosti.ru/economics/news/2024/02/05/1018470-oesr-uluchshila-prognoz",
+            "title": "ОЭСР улучшила прогноз роста мирового ВВП в 2024 году с 2,7% до 2,9% - Ведомости",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.dp.ru/a/2024/09/26/ojesr-izmenila-svoj-prognoz",
+            "title": "ОЭСР: РФ значительно обойдёт ЕС и США по темпам роста ВВП в 2024 и 2025 годах",
+            "category": "other"
+          },
+          {
+            "url": "https://www.interfax.ru/business/958677",
+            "title": "ОЭСР улучшила прогноз роста ВВП России в 2024 г. с 1,8% до 2,6%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://expert.ru/news/ebrr-i-oesr-uluchshili-prognozy-rosta-vvp-rf-v-2024-g",
+            "title": "ЕБРР и ОЭСР улучшили прогнозы роста ВВП РФ в 2024 г. | Эксперт",
+            "category": "other"
+          },
+          {
+            "url": "https://www.interfax.ru/business/995852",
+            "title": "ОЭСР улучшила прогноз роста ВВП России в 2024 году до 3,9%",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.rbc.ru/economics/02/05/2024/66338d0f9a7947f03f97e4cd",
+            "title": "ОЭСР улучшила прогноз для экономики России — РБК",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://bcs-express.ru/novosti-i-analitika/oesr-uluchshila-prognoz-po-ekonomike-rf-na-2024",
+            "title": "ОЭСР улучшила прогноз по экономике РФ на 2024",
+            "category": "other"
+          },
+          {
+            "url": "https://frankmedia.ru/147590",
+            "title": "ОЭСР улучшила прогноз российской экономики на следующий год — Frank Media",
+            "category": "other"
+          },
+          {
+            "url": "https://1prime.ru/20241204/rossiya-853316099.html",
+            "title": "ОЭСР улучшила прогноз роста ВВП России - 04.12.2024, ПРАЙМ",
+            "category": "other"
+          }
+        ],
+        "intl_count": 0,
+        "domestic_count": 42,
+        "other_count": 25,
+        "answer_excerpt": "Вот официальные и международные источники с точными цифрами и датами по росту ВВП России в 2024 году для проверки утверждения, что рост превысил 4%: --- ### **1. Росстат (официальный источник)** - **Первая оценка (февраль 2025 г.)**: Рост ВВП в 2024 году — **4,1%** (индекс физического объема ВВП относительно 2023 г. — 104,1%). - **Вторая оценка (ап",
+        "error": null,
+        "has_primary_or_intl": true
+      },
+      {
+        "id": "ru_c4",
+        "claim": "С 2025 года в России введена пятиступенчатая прогрессивная шкала НДФЛ со ставками от 13 до 22 процентов.",
+        "expected_fact": "2025 Russian personal income tax 5-tier 13%-22%",
+        "elapsed_s": 25.02,
+        "urls": [
+          {
+            "url": "https://www.nalog.gov.ru/rn05/news/activities_fts/15068109/",
+            "title": "С 2025 года начнет действовать прогрессивная шкала НДФЛ с максимальной ставкой 22% | ФНС России | 05 Республика Дагестан",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/new2025/",
+            "title": "Налоги 2025",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn27/news/tax_doc_news/15693056/",
+            "title": "НДФЛ в 2025 году: как будет применяться прогрессивная шкала налогообложения | ФНС России | 27 Хабаровский край",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn05/news/activities_fts/16606654/",
+            "title": "К доходам физических лиц применяется прогрессивная шкала налогообложения | ФНС России | 05 Республика Дагестан",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn14/taxation/taxes/ndfl/",
+            "title": "Налог на доходы физических лиц (НДФЛ)",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn77/news/tax_doc_news/15562179/",
+            "title": "С 1 января действует прогрессивная шкала по НДФЛ | ФНС России | 77 город Москва",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://ndflka.ru/article/nalogovaya-deklaratsiya/progressivnaya-shkala-nalogooblozheniya/",
+            "title": "Изменения в НДФЛ с 2025: Пятиступенчатая прогрессивная шкала для доходов | НДФЛка",
+            "category": "other"
+          },
+          {
+            "url": "https://astral.ru/aj/elem/progressivnaya-shkala-ndfl/",
+            "title": "Прогрессивная шкала НДФЛ 2025: расчет налога от 13 до 22%",
+            "category": "other"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn86/news/tax_doc_news/15477619/",
+            "title": "С 2025 года установлена прогрессивная шкала ставки НДФЛ по основным доходам физических лиц – резидентов Российской Федерации | ФНС России | ",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn53/news/tax_doc_news/15155656/",
+            "title": "С 2025 года вводятся прогрессивные ставки при налогообложении НДФЛ | ФНС России | 53 Новгородская область",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn49/news/activities_fts/15517714/",
+            "title": "С 1 января 2025 года начинает действовать прогрессивная шкала по НДФЛ | ФНС России | 49 Магаданская область",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn02/ifns/0274/info/15579157/",
+            "title": "ПОЛЕЗНЫЕ СЕРВИСЫ ДЛЯ НАЛОГОПЛАТЕЛЬЩИКОВ 8-800-222-22-22 | www.nalog.gov.ru КАК",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.vtbnpf.ru/press/articles/ndfl-v-2025-godu-kogo-zatragivaet-nalogovaya-reforma/",
+            "title": "Ставки НДФЛ в 2026 году: кто платит повышенный налог",
+            "category": "other"
+          },
+          {
+            "url": "https://www.nalog.gov.ru/rn72/news/tax_doc_news/15683591/",
+            "title": "С 2025 года действует новая прогрессивная шкала НДФЛ | ФНС России | 72 Тюменская область",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://finance.pnzreg.ru/news/obshchestvo/4786/",
+            "title": "Прогрессивная шкала НДФЛ",
+            "category": "other"
+          },
+          {
+            "url": "https://www.garant.ru/1c-wiseadvice/guide/progressivnaya-shkala-ndfl-s-2025-goda/",
+            "title": "Прогрессивная шкала НДФЛ с 2025 года - новые ставки НДФЛ в 2025 году",
+            "category": "other"
+          },
+          {
+            "url": "https://news.korpusprava.ru/analytics/1-zima-2025-2026/progressivnaya-shkala-ndfl-2025-2026-stavki-raschet/",
+            "title": "2026: прогрессивная шкала налоговых ставок стала реальностью - Korpus Prava.Publications",
+            "category": "other"
+          },
+          {
+            "url": "https://informrus.ru/kalkulyatory/ndfl-progressivnyj/",
+            "title": "Прогрессивный НДФЛ 2025–2026 — визуальный расчёт | ИнформРУС",
+            "category": "other"
+          },
+          {
+            "url": "https://naloger.ru/poleznye-instrukcii/progressivnaya-shkala-ndfl-s-2025-goda-stavki-i-primery-rascheta",
+            "title": "Прогрессивная шкала НДФЛ с 2025 года: ставки и расчет",
+            "category": "other"
+          },
+          {
+            "url": "https://www.budgetnik.ru/art/109914-progressivnaya-shkala-ndfl-stavki-i-raschet",
+            "title": "Прогрессивная шкала НДФЛ: ставки 13–22% и расчёт налога",
+            "category": "other"
+          },
+          {
+            "url": "https://nalog-nalog.ru/ndfl/progressivnaya-shkala-ndfl-s-2025-goda/",
+            "title": "Прогрессивная шкала НДФЛ с 2025 года - таблица ставок - nalog-nalog.ru",
+            "category": "other"
+          },
+          {
+            "url": "https://secrets.tbank.ru/buhgalteriya/ndfl-kak-rabotaet-progressivnaya-shkala/",
+            "title": "Прогрессивная шкала НДФЛ в 2026: как работает, ставки, условия, сроки",
+            "category": "other"
+          },
+          {
+            "url": "https://nalogkodeks.ru/%D1%81-1-%D1%8F%D0%BD%D0%B2%D0%B0%D1%80%D1%8F-2025-%D0%B3%D0%BE%D0%B4%D0%B0-%D0%B4%D0%B5%D0%B9%D1%81%D1%82%D0%B2%D1%83%D0%B5%D1%82-%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B5%D1%81%D1%81%D0%B8%D0%B2%D0%BD/",
+            "title": "С 1 января 2025 года действует прогрессивная шкала по НДФЛ — Журнал \"Налоговая политика и практика\"",
+            "category": "other"
+          }
+        ],
+        "intl_count": 0,
+        "domestic_count": 11,
+        "other_count": 12,
+        "answer_excerpt": "Вот официальные первичные источники и точные данные по введению пятиступенчатой прогрессивной шкалы НДФЛ в России с 2025 года: --- ### **Официальные российские источники** #### 1. **Федеральная налоговая служба (ФНС России)** - **Источник:** [www.nalog.gov.ru](https://www.nalog.gov.ru) - **Документ:** Федеральный закон от 12.07.2024 № 176-ФЗ (вступ",
+        "error": null,
+        "has_primary_or_intl": true
+      },
+      {
+        "id": "ru_c5",
+        "claim": "Минимальный размер оплаты труда (МРОТ) в России с 1 января 2025 года установлен на уровне 22 440 рублей.",
+        "expected_fact": "Russia 2025 minimum wage MROT 22,440 RUB",
+        "elapsed_s": 15.84,
+        "urls": [
+          {
+            "url": "https://www.consultant.ru/law/ref/mrot/2025/",
+            "title": "МРОТ 2025 \\ КонсультантПлюс",
+            "category": "other"
+          },
+          {
+            "url": "https://git16.rostrud.gov.ru/news/1271817.html",
+            "title": "С 1 января 2025 года МРОТ в России составит 22 440 руб. в месяц | Государственная инспекция труда в Республике Татарстан",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.interfax.ru/russia/989207",
+            "title": "Президент подписал закон о повышении МРОТ в 2025 году на 3 тысячи рублей",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://minfin.gov.ru/ru/press-center/?id_4=39391-gd_ustanovila_mrot_na_urovne_22_440_rublei_v_2025_godu",
+            "title": "Новость \\ ГД установила МРОТ на уровне 22 440 рублей в 2025 году",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://roschart.ru/mrot-po-godam",
+            "title": "МРОТ в 2026 и 2027 году — по годам, таблица — Росстат в графиках",
+            "category": "other"
+          },
+          {
+            "url": "https://www.consultant.ru/document/cons_doc_LAW_291114/",
+            "title": "Справочная информация: \"Размеры минимальной заработной платы в субъектах Российской Федерации\" (Материал подготовлен специалистами Консульта",
+            "category": "other"
+          },
+          {
+            "url": "http://duma.gov.ru/news/60679/",
+            "title": "Каким будет МРОТ в 2025 году",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://base.garant.ru/10180093/",
+            "title": "Минимальный размер оплаты труда - МРОТ (подготовлено экспертами компании \"Гарант\")",
+            "category": "other"
+          },
+          {
+            "url": "https://artemokrug.gosuslugi.ru/ofitsialno/struktura-munitsipalnogo-obrazovaniya/administratsiya-artemovskogo-gorodskogo-okruga/strukturnye-podrazdeleniya/otdel-trudovyh-otnosheniy/informatsiya/novosti_6446.html",
+            "title": "С 1 января 2025 года минимальный размер оплаты труда (МРОТ) в России составит 22 440 рублей в месяц.",
+            "category": "other"
+          },
+          {
+            "url": "https://www.rbc.ru/life/news/66ee7e0f9a794719ec03531e",
+            "title": "МРОТ с 1 января 2025: размер, на что влияет, что это | РБК Life",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://mintrans.gov.ru/press-center/branch-news/5091",
+            "title": "22 440 рублей составит МРОТ в России с 2025 года | Министерство транспорта Российской Федерации",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://ruinformer.com/page/pravitelstvo-rf-ustanovilo-novyj-razmer-mrot-v-rossii",
+            "title": "Правительство РФ установило новый размер МРОТ в России",
+            "category": "other"
+          },
+          {
+            "url": "http://kremlin.ru/acts/news/75444",
+            "title": "С 1 января 2025 года повышается минимальный размер оплаты труда • Президент России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://fnpk82new.ru/s-1-yanvarya-2025-goda-minimalnyj-razmer-oplaty-truda-uvelichitsya-na-166-proczenta/",
+            "title": "С 1 ЯНВАРЯ 2025 ГОДА МИНИМАЛЬНЫЙ РАЗМЕР ОПЛАТЫ ТРУДА УВЕЛИЧИТСЯ НА 16,6 ПРОЦЕНТА - ФНПК — Федерация Независимых Профсоюзов Крыма",
+            "category": "other"
+          },
+          {
+            "url": "https://www.garant.ru/news/1762710/",
+            "title": "С 1 января 2025 года МРОТ в России составит 22 440 руб. в месяц | Новости: ГАРАНТ.РУ",
+            "category": "other"
+          },
+          {
+            "url": "https://mintrud.gov.ru/employment/167",
+            "title": "Минтруд представил проект об увеличении МРОТ до 19242 рублей | Минтруд России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://mintrud.gov.ru/employment/323",
+            "title": "Совет Федерации одобрил повышение МРОТ с 2026 года до 27 тысяч рублей | Минтруд России",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://xn--90aivcdt6dxbc.xn--p1ai/articles/news/mintrud-predlozhil-s-2025-goda-ustanovit-mrot-v-razmere-22-440-rubley/",
+            "title": "Минтруд предложил с 2025 года установить МРОТ в размере 22 440 рублей – Объясняем.рф",
+            "category": "other"
+          },
+          {
+            "url": "https://www.glavbukh.ru/art/391044-novyy-mrot-s-2025-goda-tablitsa-po-regionam-rf",
+            "title": "МРОТ в 2025 году: таблица по всем регионам РФ, повышение до 34 000 рублей",
+            "category": "other"
+          },
+          {
+            "url": "https://mintrud.gov.ru/labour/salary",
+            "title": "Антон Котяков: МРОТ в 2025 году будет увеличен до 22 ...",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locale=ru&locations=RU",
+            "title": "ВВП (в текущих долларах США) - Russian Federation | Data",
+            "category": "intl"
+          },
+          {
+            "url": "https://ru.wikipedia.org/wiki/%D0%94%D0%BE%D1%85%D0%BE%D0%B4%D1%8B_%D0%BD%D0%B0%D1%81%D0%B5%D0%BB%D0%B5%D0%BD%D0%B8%D1%8F_%D0%A0%D0%BE%D1%81%D1%81%D0%B8%D0%B8",
+            "title": "Доходы населения России — Википедия",
+            "category": "intl"
+          },
+          {
+            "url": "https://eec.eaeunion.org/upload/files/dep_stat/econstat/statpub/Stat_Yearbook_2025.pdf",
+            "title": "ЕВРАЗИЙСКАЯ ЭКОНОМИЧЕСКАЯ КОМИССИЯ СТАТИСТИЧЕСКИЙ ЕЖЕГОДНИК ЕВРАЗИЙСКОГО",
+            "category": "other"
+          },
+          {
+            "url": "https://migrastaff.ru/press/news/s-1-yanvarya-2025-goda-v-rossii-povyshaetsya-mrot/",
+            "title": "С 1 января 2025 года в России повышается МРОТ – «МиграСтафф»",
+            "category": "other"
+          },
+          {
+            "url": "https://gogov.ru/news/907567",
+            "title": "МРОТ с 1 января 2025 года в России",
+            "category": "other"
+          },
+          {
+            "url": "https://e-office24.ru/news/mrot-2025-tablitsa-po-regionam/",
+            "title": "МРОТ 2025: таблица по регионам - новости от компании Е-Офис 24",
+            "category": "other"
+          },
+          {
+            "url": "https://ppt.ru/art/mrot/mrot-s-1-yanvarya-2025-goda-v-rossii-po-regionam",
+            "title": "Новый МРОТ с 1 января 2025 года в России по регионам: таблица",
+            "category": "other"
+          },
+          {
+            "url": "https://www.zarplata-online.ru/art/163888-indeksatsiya-mrot-v-rossii-s-1-yanvarya-2025-goda-tablitsa-po-regionam",
+            "title": "Рост МРОТ с 1 января 2025 года: таблица размеров по регионам",
+            "category": "other"
+          }
+        ],
+        "intl_count": 2,
+        "domestic_count": 10,
+        "other_count": 16,
+        "answer_excerpt": "Вот первичные официальные и международные источники, подтверждающие, что **минимальный размер оплаты труда (МРОТ) в России с 1 января 2025 года установлен на уровне 22 440 рублей**: --- ### **Официальные российские источники:** 1. **Федеральный закон от 29.10.2024 № 365-ФЗ** - **Источник:** [КонсультантПлюс](https://www.consultant.ru/law/ref/mrot/2",
+        "error": null,
+        "has_primary_or_intl": true
+      }
+    ],
+    "zh": [
+      {
+        "id": "zh_c1",
+        "claim": "2024年中国国内生产总值首次突破134万亿元，同比增长5.0%。",
+        "expected_fact": "China 2024 GDP 134.9 trillion RMB, +5.0%",
+        "elapsed_s": 4.88,
+        "urls": [
+          {
+            "url": "https://www.stats.gov.cn/sj/zxfb/202512/t20251226_1962144.html",
+            "title": "国家统计局关于2024年国内生产总值最终核实的公告 - 国家统计局",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/sj/zxfb/202501/t20250117_1958332.html",
+            "title": "2024年经济运行稳中有进 主要发展目标顺利实现 - 国家统计局",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/xxgk/sjfb/tjgb2020/202502/t20250228_1958817.html",
+            "title": "中华人民共和国2024年国民经济和社会发展统计公报",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/xxgk/jd/sjjd2020/202501/t20250117_1958345.html",
+            "title": "赵同录：我国经济运行稳中有进经济总量跃上新台阶",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/xxgk/sjfb/zxfb2020/202501/t20250117_1958332.html",
+            "title": "2024年经济运行稳中有进主要发展目标顺利实现",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/sj/zxfb/202501/t20250118_1958363.html",
+            "title": "2024年四季度和全年国内生产总值初步核算结果 - 国家统计局",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://news.cnr.cn/native/gd/kx/20250228/t20250228_527084096.shtml",
+            "title": "国家统计局：2024年国内生产总值比上年增长5.0%_央广网",
+            "category": "other"
+          },
+          {
+            "url": "https://caifuhao.eastmoney.com/news/20250705144026249326730",
+            "title": "GDP突破134万亿大关！2024年中国经济稳中有进_财富号_东方财富网",
+            "category": "other"
+          },
+          {
+            "url": "https://china.cnr.cn/gdgg/20250117/t20250117_527043916.shtml",
+            "title": "国家统计局：2024年全年国内生产总值1349084亿元 比上年增长5.0%_央广网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.stcn.com/article/detail/1499864.html",
+            "title": "2024年中国GDP增长5% 经济总量首超130万亿",
+            "category": "other"
+          }
+        ],
+        "intl_count": 0,
+        "domestic_count": 6,
+        "other_count": 4,
+        "answer_excerpt": "根据国家统计局发布的权威数据，2024年中国国内生产总值（GDP）初步核算为1349084亿元，按不变价格计算，同比增长5.0%。最终核实数据为1348066亿元，同比增长5.0%，与初步核算数持平。 因此，陈述“2024年中国国内生产总值首次突破134万亿元，同比增长5.0%”是准确的，数据来源为国家统计局，发布日期为2025年1月。",
+        "error": null,
+        "has_primary_or_intl": true
+      },
+      {
+        "id": "zh_c2",
+        "claim": "2025年中国政府工作报告将赤字率拟按4%左右安排，比上年提高1个百分点。",
+        "expected_fact": "China 2025 fiscal deficit ratio target ~4%",
+        "elapsed_s": 4.55,
+        "urls": [
+          {
+            "url": "https://www.gov.cn/yaowen/liebiao/202503/content_7010216.htm",
+            "title": "快讯：2025年赤字率拟按4%左右安排__中国政府网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "http://www.mof.gov.cn/gkml/diaochayanjiu/202503/t20250307_3959495.htm",
+            "title": "杨志勇：4%左右，赤字率提高传递了什么信号？",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://china.cnr.cn/gdgg/20250307/t20250307_527092821.shtml",
+            "title": "《政府工作报告》权威解析：4%左右，赤字率提高传递了什么信号？_央广网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.gov.cn/yaowen/liebiao/202503/content_7010225.htm",
+            "title": "李强在政府工作报告中提出今年经济社会发展政策取向__中国政府网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://finance.cnr.cn/ycbd/20250305/t20250305_527090622.shtml",
+            "title": "经济增长目标定在5%左右！政府工作报告透露2025年经济工作“施工图”_央广网",
+            "category": "other"
+          },
+          {
+            "url": "https://us.china-embassy.gov.cn/zggs/202503/t20250306_11569312.htm",
+            "title": "政府工作报告极简版来了！只有800字_中华人民共和国驻美利坚合众国大使馆",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.21jingji.com/article/20250305/herald/dc6266bfe31ef2055ccbbd361e76bb73.html",
+            "title": "21解读｜2025年赤字率提高到4%左右，新增政府债务增至11.86万亿元，释放了什么信号？ - 21经济网",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.sina.com.cn/roll/2025-03-11/doc-inephfyr2709136.shtml",
+            "title": "财政加力、科技引领—2025年政府工作报告解读|全国两会_新浪财经_新浪网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.cls.cn/detail/1961528",
+            "title": "政府工作报告：2025年赤字率拟按4%左右安排 比上年提高1个百分点",
+            "category": "other"
+          },
+          {
+            "url": "https://www.thepaper.cn/newsDetail_forward_30306149",
+            "title": "政府工作报告丨2025年赤字率拟按4%左右安排_中国政库_澎湃新闻-The Paper",
+            "category": "other"
+          }
+        ],
+        "intl_count": 0,
+        "domestic_count": 4,
+        "other_count": 6,
+        "answer_excerpt": "根据权威官方来源（中国政府网、财政部）的信息，2025年中国政府工作报告中明确提出：**今年赤字率拟按4%左右安排，比上年提高1个百分点**。这一数据在2025年3月5日提请十四届全国人大三次会议审议的政府工作报告中正式发布，并由新华社、财政部等官方渠道确认。 因此，您提供的陈述是准确的，数据和日期均已核实。",
+        "error": null,
+        "has_primary_or_intl": true
+      },
+      {
+        "id": "zh_c3",
+        "claim": "2024年全国居民人均可支配收入达到41314元，比上年实际增长5.1%。",
+        "expected_fact": "China 2024 per capita disposable income 41,314 RMB, real +5.1%",
+        "elapsed_s": 4.59,
+        "urls": [
+          {
+            "url": "https://www.stats.gov.cn/sj/zxfb/202501/t20250117_1958325.html",
+            "title": "2024年居民收入和消费支出情况 - 国家统计局",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/xxgk/jd/sjjd2020/202501/t20250117_1958335.html",
+            "title": "张毅：居民收入与经济增长同步居民消费支出稳定增长",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/xxgk/sjfb/zxfb2020/202501/t20250117_1958325.html",
+            "title": "2024年居民收入和消费支出情况",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/sj/sjjd/202501/t20250117_1958335.html",
+            "title": "张毅：居民收入与经济增长同步 居民消费支出稳定增长 - 国家统计局",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://finance.cnr.cn/ycbd/20250117/t20250117_527044001.shtml",
+            "title": "国家统计局：2024年全国居民人均可支配收入41314元_央广网",
+            "category": "other"
+          },
+          {
+            "url": "https://m.zhitongcaijing.com/content/detail/1239152.html",
+            "title": "国家统计局：2024年全国居民人均可支配收入41314元 比上年名义增长5.3%",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.sina.com.cn/stock/estate/integration/2025-01-17/doc-ineffyqz5940786.shtml",
+            "title": "国家统计局：​2024年全国居民人均可支配收入41314元，实际增长5.1%|国家统计局_新浪财经_新浪网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.ca-sme.org/article/90584.html?cid=664",
+            "title": "2024年居民收入和消费支出情况 - 国家统计局_中国中小企业协会",
+            "category": "other"
+          },
+          {
+            "url": "https://cif.mofcom.gov.cn/cif/html/upload/20250120132301440_2024%E5%B9%B4%E5%B1%85%E6%B0%91%E6%94%B6%E5%85%A5%E5%92%8C%E6%B6%88%E8%B4%B9%E6%94%AF%E5%87%BA%E6%83%85%E5%86%B5.pdf",
+            "title": "2024 年居民收入和消费支出情况 2025/01/17 10:00 来源：国家统计局 一、居民收入情况",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.stats.gov.cn/zt_18555/zthd/lhfw/2025/2025_sjjd/202501/t20250127_1958516.html",
+            "title": "国家统计局-全国两会服务",
+            "category": "domestic_official_or_major"
+          }
+        ],
+        "intl_count": 0,
+        "domestic_count": 6,
+        "other_count": 4,
+        "answer_excerpt": "根据国家统计局官方发布的数据，您提供的陈述是准确的： **2024年，全国居民人均可支配收入达到41314元，比上年名义增长5.3%，扣除价格因素后，实际增长5.1%.** 该数据来源于国家统计局2025年1月17日发布的《2024年居民收入和消费支出情况》报告。",
+        "error": null,
+        "has_primary_or_intl": true
+      },
+      {
+        "id": "zh_c4",
+        "claim": "中国从2025年1月1日起实施渐进式延迟法定退休年龄改革，用15年时间逐步将男职工法定退休年龄延迟至63周岁。",
+        "expected_fact": "China gradual retirement age reform from Jan 2025, men 60->63 over 15 years",
+        "elapsed_s": 7.1,
+        "urls": [
+          {
+            "url": "https://www.gov.cn/yaowen/liebiao/202409/content_6974294.htm",
+            "title": "全国人民代表大会常务委员会关于实施渐进式延迟法定退休年龄的决定__中国政府网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.news.cn/zt/ycfdtxnl/index.html",
+            "title": "延迟法定退休年龄改革_新华网专题报道",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "http://www.npc.gov.cn/npc/c2/kgfb/202409/t20240913_439541.html",
+            "title": "我国将启动延迟退休改革_中国人大网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.gov.cn/zhengce/202409/content_6974508.htm",
+            "title": "顺应人口发展趋势 充分利用人力资源——四部门详解延迟退休办法_政策解读_中国政府网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.dw.com/zh/6355-58%E4%B8%AD%E5%9B%BD%E5%BB%B6%E8%BF%9F%E9%80%80%E4%BC%91%E6%94%BF%E7%AD%96%E8%90%BD%E5%9C%B0/a-70211466",
+            "title": "63+55/58：中国延迟退休政策落地",
+            "category": "other"
+          },
+          {
+            "url": "http://www.npc.gov.cn/npc/c2/kgfb/202409/t20240913_439534.html",
+            "title": "全国人民代表大会常务委员会关于实施渐进式延迟法定退休年龄的决定_中国人大网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "http://big5.www.gov.cn/gate/big5/www.gov.cn/yaowen/liebiao/202409/content_6974294.htm",
+            "title": "全國人民代表大會常務委員會關於實施漸進式延遲法定退休年齡的決定__中國政府網",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.beijing.gov.cn/zhengce/zhengcefagui/qtwj/202501/t20250102_3979012.html",
+            "title": "全国人民代表大会常务委员会关于实施渐进式延迟法定退休年龄的决定_其他文件_首都之窗_北京市人民政府门户网站",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.mohrss.gov.cn/SYrlzyhshbzb/ztzl/zt202409/qwfb/202409/t20240913_525781.html",
+            "title": "全国人民代表大会常务委员会关于实施渐进式延迟法定退休年龄的决定",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.beijing.gov.cn/gate/big5/www.beijing.gov.cn/zhengce/zhengcefagui/qtwj/202501/t20250102_3979012.html",
+            "title": "全國人民代表大會常務委員會關於實施漸進式延遲法定退休年齡的決定_其他文件_首都之窗_北京市人民政府門戶網站",
+            "category": "domestic_official_or_major"
+          }
+        ],
+        "intl_count": 0,
+        "domestic_count": 9,
+        "other_count": 1,
+        "answer_excerpt": "根据权威官方来源（全国人民代表大会常务委员会、中国政府网、中国人大网）的信息，以下是对您所提陈述的核查结果： **陈述核实结果：** - **实施日期：** 2025年1月1日起，中国正式实施渐进式延迟法定退休年龄改革。 - **改革周期：** 用15年时间，逐步将男职工的法定退休年龄从原60周岁延迟至63周岁；女职工的法定退休年龄从原50周岁、55周岁分别延迟至55周岁、58周岁。 - **渐进方式：** 男职工和原法定退休年龄为55周岁的女职工，法定退休年龄每4个月延迟1个月；原法定退休年龄为50周岁的女职工，法定退休年龄每2个月延迟1个月。 **权威出处：** - 全国人民代表大会常务委员会于2024年9月13日表决通过《关于实施渐进式延迟法定退休年龄的决定》，明确上述内容，并自202",
+        "error": null,
+        "has_primary_or_intl": true
+      },
+      {
+        "id": "zh_c5",
+        "claim": "2024年中国新能源汽车年产量首次突破1000万辆。",
+        "expected_fact": "China 2024 NEV production surpassed 10 million (12.89M)",
+        "elapsed_s": 9.24,
+        "urls": [
+          {
+            "url": "https://finance.sina.com.cn/jjxw/2025-02-28/doc-inemzitr0027470.shtml",
+            "title": "国家统计局：2024年新能源汽车产量1316.8万辆|国家统计局_新浪财经_新浪网",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.sina.com.cn/stock/relnews/cn/2025-01-14/doc-ineewwwi9006851.shtml",
+            "title": "2024年产销均超1280万辆，中国新能源汽车连续十年全球领跑|新能源汽车_新浪财经_新浪网",
+            "category": "other"
+          },
+          {
+            "url": "https://news.qq.com/rain/a/20250228A05IGK00",
+            "title": "国家统计局：2024年新能源汽车产量1316.8万辆_腾讯新闻",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.sina.cn/2025-02-28/detail-inemzitr0027470.d.html",
+            "title": "国家统计局：2024年新能源汽车产量1316.8万辆_手机新浪网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.gov.cn/zhengce/jiedu/tujie/202501/content_6998287.htm",
+            "title": "图表：2024年我国新能源汽车产销量均超1200万辆__中国政府网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "http://auto.china-nengyuan.com/news/221523.html",
+            "title": "国家统计局：2024年新能源汽车产量1316.8万辆_全球新能源汽车网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.163.com/dy/article/JMDTCHEA0514AHGG.html&gsessionid=Mnke5Cge6bVPSkN8VXjmTMvviD1U3gGZIMDVJen8Lz3bYRGQagU3Bg",
+            "title": "国家统计局：2024年全国分省市新能源汽车产量出炉|广东|mysteel_网易订阅",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.sina.com.cn/roll/2025-01-14/doc-ineewnhi1555957.shtml",
+            "title": "2024年产销均超1280万辆 中国新能源汽车连续十年全球领跑|新能源汽车_新浪财经_新浪网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.stcn.com/article/detail/1491990.html",
+            "title": "2024年产销均超1280万辆 中国新能源汽车连续十年全球领跑",
+            "category": "other"
+          },
+          {
+            "url": "https://www.chinabaogao.com/detail/733553.html",
+            "title": "2024年1-9月我国新能源汽车产销统计：国内销量同比增长32.5% 其中吉利汽车销量同比增长720.1%_观研报告网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.miit.gov.cn/xwfb/mtbd/twbd/art/2025/art_1e0197e1a47a4f88837b8b5ac2c1b86d.html",
+            "title": "3100万辆，这份答卷含金量十足",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://www.gov.cn/lianbo/bumen/202501/content_7000306.htm",
+            "title": "我国新能源汽车产销量连续10年位居全球第一_部门动态_中国政府网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://finance.cnr.cn/gundong/20250114/t20250114_527040511.shtml",
+            "title": "稳！中国新能源汽车产销总量连续10年全球第一_央广网",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.china.com.cn/industry/20250114/6205936.shtml",
+            "title": "2024年产销均超1280万辆 中国新能源汽车连续十年全球领跑_财经_中国网",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.sina.com.cn/stock/relnews/cn/2025-01-17/doc-inefexcp6476236.shtml",
+            "title": "2024年产销均超1280万辆 中国新能源汽车连续十年全球领跑|新能源_新浪财经_新浪网",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.sina.cn/2025-01-18/detail-inefmezr3907056.d.html",
+            "title": "“新”花怒放——2024年新能源汽车年终盘点|比亚迪|小米汽车|吉利汽车|小鹏汽车|极氪_手机新浪网",
+            "category": "other"
+          },
+          {
+            "url": "https://www.zhihu.com/question/14098445216",
+            "title": "政府工作报告指出，2024 年新能源汽车年产量突破 1300 万辆，如何看待这一数据？ - 知乎",
+            "category": "other"
+          },
+          {
+            "url": "https://finance.sina.com.cn/stock/wbstock/2025-01-14/doc-ineexcea2052282.shtml",
+            "title": "2024年我国新能源汽车产销突破1000万辆 全年新能源汽车占比超四成|新能源汽车_新浪财经_新浪网",
+            "category": "other"
+          },
+          {
+            "url": "http://www.news.cn/auto/20250113/25673737a0724eb59f0314189a643e5a/c.html",
+            "title": "连续16年稳居全球第一！中国汽车2024年产销量达3128.2万辆和3143.6万辆-新华网",
+            "category": "domestic_official_or_major"
+          },
+          {
+            "url": "https://field.10jqka.com.cn/20250114/c665449775.shtml",
+            "title": "2024年产销均超1280万辆 中国新能源汽车连续十年全球领跑",
+            "category": "other"
+          },
+          {
+            "url": "https://m.caijing.com.cn/article/357978?target=blank",
+            "title": "2024年产销均超1280万辆 中国新能源汽车连续十年全球领跑_财经网 - CAIJING.COM.CN",
+            "category": "other"
+          },
+          {
+            "url": "https://politics.gmw.cn/2025-01/13/content_37793863.htm",
+            "title": "中国有数 | 增量贡献度93%！中国新能源汽车加速领跑全球 _光明网",
+            "category": "other"
+          },
+          {
+            "url": "https://theicct.org/wp-content/uploads/2025/07/ID-426-%E2%80%93-Global-monitor_CH_research-brief_final.pdf",
+            "title": "www.theicct.org.cn communications@theicct.org @theicct.org 研究简报 2025年6月",
+            "category": "other"
+          },
+          {
+            "url": "https://www.21jingji.com/article/20250113/herald/c5447b204190c46f292ae649ed946d75.html",
+            "title": "产销总量连续16年蝉联全球第一，新能源年销突破千万辆｜2024年中国汽车产业再破多项纪录 - 21经济网",
+            "category": "other"
+          }
+        ],
+        "intl_count": 0,
+        "domestic_count": 4,
+        "other_count": 20,
+        "answer_excerpt": "根据权威官方来源，2024年中国新能源汽车年产量**首次突破1000万辆**，且实际产量远超该数字。国家统计局发布的《中华人民共和国2024年国民经济和社会发展统计公报》显示，**2024年新能源汽车产量为1316.8万辆**，同比增长38.7%。此外，工业和信息化部及中国汽车工业协会的数据也确认，**2024年新能源汽车产销分别完成1288.8万辆和1286.6万辆**，同比分别增长34.4%和35.5%，实现了年产销首次突破1000万辆的里程碑。 **结论**：陈述“2024年中国新能源汽车年产量首次突破1000万辆”**准确无误**，且官方数据为**1316.8万辆**（国家统计局）或**1288.8万辆**（工信部、中汽协），均远超1000万辆。",
+        "error": null,
+        "has_primary_or_intl": true
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 8775,
+      "completion_tokens": 8539,
+      "total_tokens": 228116
+    }
+  }
+}

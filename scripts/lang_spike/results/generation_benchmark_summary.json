@@ -1,0 +1,659 @@
+{
+  "pinned_models": {
+    "mistral-small-2603": {
+      "id": "mistral-small-2603",
+      "aliases": [
+        "mistral-small-latest",
+        "mistral-vibe-cli-fast",
+        "magistral-small-latest"
+      ],
+      "deprecation": "None"
+    },
+    "mistral-medium-2604": {
+      "id": "mistral-medium-2604",
+      "aliases": [
+        "mistral-medium-latest",
+        "mistral-medium",
+        "mistral-medium-3-5",
+        "mistral-medium-3.5",
+        "mistral-medium-3",
+        "mistral-vibe-cli-latest",
+        "mistral-vibe-cli-with-tools",
+        "magistral-medium-latest"
+      ],
+      "deprecation": "None"
+    },
+    "mistral-large-4": {
+      "id": "mistral-large-4",
+      "aliases": [
+        "mistral-large-4-0",
+        "mistral-large-latest"
+      ],
+      "deprecation": "None"
+    },
+    "mistral-medium-latest": {
+      "id": "mistral-medium-latest",
+      "aliases": [
+        "mistral-medium",
+        "mistral-medium-3-5",
+        "mistral-medium-3.5",
+        "mistral-medium-3",
+        "mistral-medium-2604",
+        "mistral-vibe-cli-latest",
+        "mistral-vibe-cli-with-tools",
+        "magistral-medium-latest"
+      ],
+      "deprecation": "None"
+    },
+    "mistral-small-latest": {
+      "id": "mistral-small-latest",
+      "aliases": [
+        "mistral-small-2603",
+        "mistral-vibe-cli-fast",
+        "magistral-small-latest"
+      ],
+      "deprecation": "None"
+    },
+    "voxtral-mini-transcribe-realtime-3": {
+      "id": "voxtral-mini-transcribe-realtime-3",
+      "aliases": [
+        "voxtral-mini-transcribe-realtime-3-0"
+      ],
+      "deprecation": "None"
+    }
+  },
+  "stale_translation_simulation": {
+    "n_events": 99,
+    "n_shuffles": 500,
+    "guarded_stale_total": 0,
+    "reset_boundary_stale": 0,
+    "unguarded_stale_total": 7543,
+    "unguarded_stale_mean_per_replay": 15.09
+  },
+  "est_total_benchmark_cost_usd": 1.9857,
+  "ru": {
+    "lang": "ru",
+    "pre_llm_filter": {
+      "substantive_total": 28,
+      "current_should_analyse_admitted": 28,
+      "current_should_analyse_rate": 1.0,
+      "script_aware_admitted": 28,
+      "script_aware_rate": 1.0
+    },
+    "summaries": {
+      "a1_native_small_lazy_small": {
+        "path": "a1_native_small_lazy_small",
+        "extract_model": "mistral-small-2603",
+        "translate_model": "mistral-small-2603",
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 34,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 2.685,
+        "extract_p95_s": 3.444,
+        "translate_warm_p50_s": 1.809,
+        "translate_warm_p95_s": 2.446,
+        "time_to_native_card_p50_s": 2.685,
+        "time_to_native_card_p95_s": 3.444,
+        "time_to_english_card_p50_s": 4.434,
+        "time_to_english_card_p95_s": 5.733,
+        "extract_usage": {
+          "prompt_tokens": 51106,
+          "completion_tokens": 10969,
+          "total_tokens": 62075
+        },
+        "translate_usage": {
+          "prompt_tokens": 19973,
+          "completion_tokens": 7589,
+          "total_tokens": 27562
+        },
+        "total_billed_tokens": 89637,
+        "est_cost_usd": 0.01267,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 0,
+          "changed_figure": 0,
+          "changed_negation": 0,
+          "quote_translated_in_place": 0,
+          "issues": []
+        }
+      },
+      "a2_native_med_lazy_small": {
+        "path": "a2_native_med_lazy_small",
+        "extract_model": "mistral-medium-2604",
+        "translate_model": "mistral-small-2603",
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 51,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 2.351,
+        "extract_p95_s": 3.091,
+        "translate_warm_p50_s": 1.536,
+        "translate_warm_p95_s": 2.174,
+        "time_to_native_card_p50_s": 2.351,
+        "time_to_native_card_p95_s": 3.091,
+        "time_to_english_card_p50_s": 3.928,
+        "time_to_english_card_p95_s": 5.352,
+        "extract_usage": {
+          "prompt_tokens": 51106,
+          "completion_tokens": 9260,
+          "total_tokens": 60366
+        },
+        "translate_usage": {
+          "prompt_tokens": 18236,
+          "completion_tokens": 6581,
+          "total_tokens": 24817
+        },
+        "total_billed_tokens": 85183,
+        "est_cost_usd": 0.04276,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 0,
+          "changed_figure": 0,
+          "changed_negation": 0,
+          "quote_translated_in_place": 0,
+          "issues": []
+        }
+      },
+      "a2_native_med_lazy_med": {
+        "path": "a2_native_med_lazy_med",
+        "extract_model": "mistral-medium-2604",
+        "translate_model": "mistral-medium-2604",
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 51,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 2.351,
+        "extract_p95_s": 3.091,
+        "translate_warm_p50_s": 1.38,
+        "translate_warm_p95_s": 1.821,
+        "time_to_native_card_p50_s": 2.351,
+        "time_to_native_card_p95_s": 3.091,
+        "time_to_english_card_p50_s": 3.725,
+        "time_to_english_card_p95_s": 5.094,
+        "extract_usage": {
+          "prompt_tokens": 51106,
+          "completion_tokens": 9260,
+          "total_tokens": 60366
+        },
+        "translate_usage": {
+          "prompt_tokens": 18236,
+          "completion_tokens": 6384,
+          "total_tokens": 24620
+        },
+        "total_billed_tokens": 84986,
+        "est_cost_usd": 0.05902,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 0,
+          "changed_figure": 0,
+          "changed_negation": 0,
+          "quote_translated_in_place": 0,
+          "issues": []
+        }
+      },
+      "b_bilingual_med": {
+        "path": "b_bilingual_med",
+        "extract_model": "mistral-medium-2604",
+        "translate_model": null,
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 46,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 3.008,
+        "extract_p95_s": 4.554,
+        "translate_warm_p50_s": null,
+        "translate_warm_p95_s": null,
+        "time_to_native_card_p50_s": 3.008,
+        "time_to_native_card_p95_s": 4.554,
+        "time_to_english_card_p50_s": 3.008,
+        "time_to_english_card_p95_s": 4.554,
+        "extract_usage": {
+          "prompt_tokens": 53416,
+          "completion_tokens": 12127,
+          "total_tokens": 65543
+        },
+        "translate_usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0
+        },
+        "total_billed_tokens": 65543,
+        "est_cost_usd": 0.04562,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 1,
+          "changed_figure": 0,
+          "changed_negation": 0,
+          "quote_translated_in_place": 0,
+          "issues": [
+            {
+              "turn_id": "ru_01",
+              "changed_verdict_or_stance": true,
+              "changed_figure": false,
+              "changed_negation": false,
+              "quote_translated_in_place": false,
+              "severity": "minor",
+              "note": "Extracted claim specifies 'фракция КПРФ' (CPRF faction), but original text only states 'наша фракция' (our faction) without naming the specific party, inventing a claim not present in original_text."
+            }
+          ]
+        }
+      },
+      "c_pivot_med_backtx_small": {
+        "path": "c_pivot_med_backtx_small",
+        "extract_model": "mistral-medium-2604",
+        "translate_model": "mistral-small-2603",
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 52,
+        "quote_exact_rate": 0.9808,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 2.25,
+        "extract_p95_s": 3.113,
+        "translate_warm_p50_s": 2.149,
+        "translate_warm_p95_s": 2.823,
+        "time_to_native_card_p50_s": 4.215,
+        "time_to_native_card_p95_s": 5.644,
+        "time_to_english_card_p50_s": 2.25,
+        "time_to_english_card_p95_s": 3.113,
+        "extract_usage": {
+          "prompt_tokens": 51106,
+          "completion_tokens": 8751,
+          "total_tokens": 59857
+        },
+        "translate_usage": {
+          "prompt_tokens": 17741,
+          "completion_tokens": 8741,
+          "total_tokens": 26482
+        },
+        "total_billed_tokens": 86339,
+        "est_cost_usd": 0.04234,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 0,
+          "changed_figure": 0,
+          "changed_negation": 0,
+          "quote_translated_in_place": 0,
+          "issues": []
+        }
+      }
+    },
+    "overheads": {
+      "native_first_added_translation_overhead_s": 0.0,
+      "native_vs_pivot_extract_p95_delta_s": -0.022,
+      "bilingual_vs_native_p95_delta_s": 1.463,
+      "lazy_en_warm_p95_small_s": 2.174,
+      "lazy_en_warm_p95_med_s": 1.821,
+      "eager_prewarm_small_p50_s": 1.533,
+      "eager_prewarm_small_p95_s": 2.304,
+      "eager_prewarm_small_wall_s": 8.09
+    },
+    "review_model": "mistral-large-4",
+    "review_note": "model review, not human bilingual review",
+    "review_usage": {
+      "prompt_tokens": 66346,
+      "completion_tokens": 94346,
+      "total_tokens": 160692
+    },
+    "review_est_cost_usd": 0.69877
+  },
+  "zh": {
+    "lang": "zh",
+    "pre_llm_filter": {
+      "substantive_total": 28,
+      "current_should_analyse_admitted": 13,
+      "current_should_analyse_rate": 0.4643,
+      "script_aware_admitted": 28,
+      "script_aware_rate": 1.0
+    },
+    "summaries": {
+      "a1_native_small_lazy_small": {
+        "path": "a1_native_small_lazy_small",
+        "extract_model": "mistral-small-2603",
+        "translate_model": "mistral-small-2603",
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 46,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 2.3,
+        "extract_p95_s": 3.786,
+        "translate_warm_p50_s": 1.954,
+        "translate_warm_p95_s": 2.955,
+        "time_to_native_card_p50_s": 2.3,
+        "time_to_native_card_p95_s": 3.786,
+        "time_to_english_card_p50_s": 4.345,
+        "time_to_english_card_p95_s": 6.874,
+        "extract_usage": {
+          "prompt_tokens": 50114,
+          "completion_tokens": 10640,
+          "total_tokens": 60754
+        },
+        "translate_usage": {
+          "prompt_tokens": 19775,
+          "completion_tokens": 8536,
+          "total_tokens": 28311
+        },
+        "total_billed_tokens": 89065,
+        "est_cost_usd": 0.01274,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 0,
+          "changed_figure": 0,
+          "changed_negation": 1,
+          "quote_translated_in_place": 0,
+          "issues": [
+            {
+              "turn_id": "zh_17",
+              "changed_verdict_or_stance": false,
+              "changed_figure": false,
+              "changed_negation": true,
+              "quote_translated_in_place": false,
+              "severity": "minor",
+              "note": "Dropped the negation '并不是反对通过积极财政政策扩大内需' (not opposing active fiscal policy to expand domestic demand), distorting the original 'not X, rather Y' structure into just 'Y' (opposing blind borrowing), thereby obscuring the speaker's explicit support for active fiscal policy."
+            }
+          ]
+        }
+      },
+      "a2_native_med_lazy_small": {
+        "path": "a2_native_med_lazy_small",
+        "extract_model": "mistral-medium-2604",
+        "translate_model": "mistral-small-2603",
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 68,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 2.44,
+        "extract_p95_s": 4.053,
+        "translate_warm_p50_s": 2.058,
+        "translate_warm_p95_s": 3.478,
+        "time_to_native_card_p50_s": 2.44,
+        "time_to_native_card_p95_s": 4.053,
+        "time_to_english_card_p50_s": 4.275,
+        "time_to_english_card_p95_s": 7.419,
+        "extract_usage": {
+          "prompt_tokens": 50114,
+          "completion_tokens": 10473,
+          "total_tokens": 60587
+        },
+        "translate_usage": {
+          "prompt_tokens": 19496,
+          "completion_tokens": 9071,
+          "total_tokens": 28567
+        },
+        "total_billed_tokens": 89154,
+        "est_cost_usd": 0.04566,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 0,
+          "changed_figure": 0,
+          "changed_negation": 1,
+          "quote_translated_in_place": 0,
+          "issues": [
+            {
+              "turn_id": "zh_28",
+              "changed_verdict_or_stance": false,
+              "changed_figure": false,
+              "changed_negation": true,
+              "quote_translated_in_place": false,
+              "severity": "critical",
+              "note": "Translated claim omits the negation '并不是要立刻淘汰全部煤电机组' (is not to immediately phase out all coal-fired units), reducing the original 'not X but rather Y' structure to only 'Y'."
+            }
+          ]
+        }
+      },
+      "a2_native_med_lazy_med": {
+        "path": "a2_native_med_lazy_med",
+        "extract_model": "mistral-medium-2604",
+        "translate_model": "mistral-medium-2604",
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 68,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 2.44,
+        "extract_p95_s": 4.053,
+        "translate_warm_p50_s": 1.764,
+        "translate_warm_p95_s": 3.29,
+        "time_to_native_card_p50_s": 2.44,
+        "time_to_native_card_p95_s": 4.053,
+        "time_to_english_card_p50_s": 4.253,
+        "time_to_english_card_p95_s": 7.192,
+        "extract_usage": {
+          "prompt_tokens": 50114,
+          "completion_tokens": 10473,
+          "total_tokens": 60587
+        },
+        "translate_usage": {
+          "prompt_tokens": 19496,
+          "completion_tokens": 8302,
+          "total_tokens": 27798
+        },
+        "total_billed_tokens": 88385,
+        "est_cost_usd": 0.06539,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 0,
+          "changed_figure": 0,
+          "changed_negation": 2,
+          "quote_translated_in_place": 0,
+          "issues": [
+            {
+              "turn_id": "zh_17",
+              "changed_verdict_or_stance": false,
+              "changed_figure": false,
+              "changed_negation": true,
+              "quote_translated_in_place": false,
+              "severity": "minor",
+              "note": "First claim paraphrases '并不是反对' (not opposing) as '支持' (support) in both the extracted argument and the English translation, dropping the negation and distorting the speaker's stance from non-opposition to active support."
+            },
+            {
+              "turn_id": "zh_28",
+              "changed_verdict_or_stance": false,
+              "changed_figure": false,
+              "changed_negation": true,
+              "quote_translated_in_place": false,
+              "severity": "critical",
+              "note": "Translated claim omits the negation '并不是要立刻淘汰全部煤电机组' (is not to immediately phase out all coal-fired units), reducing the original 'not X, rather Y' structure to just 'Y'."
+            }
+          ]
+        }
+      },
+      "b_bilingual_med": {
+        "path": "b_bilingual_med",
+        "extract_model": "mistral-medium-2604",
+        "translate_model": null,
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 65,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 3.115,
+        "extract_p95_s": 4.73,
+        "translate_warm_p50_s": null,
+        "translate_warm_p95_s": null,
+        "time_to_native_card_p50_s": 3.115,
+        "time_to_native_card_p95_s": 4.73,
+        "time_to_english_card_p50_s": 3.115,
+        "time_to_english_card_p95_s": 4.73,
+        "extract_usage": {
+          "prompt_tokens": 52484,
+          "completion_tokens": 14031,
+          "total_tokens": 66515
+        },
+        "translate_usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "total_tokens": 0
+        },
+        "total_billed_tokens": 66515,
+        "est_cost_usd": 0.04906,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 1,
+          "changed_figure": 1,
+          "changed_negation": 1,
+          "quote_translated_in_place": 0,
+          "issues": [
+            {
+              "turn_id": "zh_01",
+              "changed_verdict_or_stance": true,
+              "changed_figure": false,
+              "changed_negation": false,
+              "quote_translated_in_place": false,
+              "severity": "minor",
+              "note": "Third claim distorts the rhetorical question '行政机关依法行政难道不是法治国的基本原则吗？' (which asserts that rule of law IS the basic principle) into a genuine inquiry about whether the executive should adhere to it ('质疑...是否应...'), and incorrectly labels the stance as 'statement' rather than 'attack'."
+            },
+            {
+              "turn_id": "zh_14",
+              "changed_verdict_or_stance": false,
+              "changed_figure": true,
+              "changed_negation": false,
+              "quote_translated_in_place": false,
+              "severity": "critical",
+              "note": "二十一亿元新台币 (NT$2.1 billion) mistranslated as NT$21 billion in argument_en; factor-of-10 magnitude error."
+            },
+            {
+              "turn_id": "zh_28",
+              "changed_verdict_or_stance": false,
+              "changed_figure": false,
+              "changed_negation": true,
+              "quote_translated_in_place": false,
+              "severity": "critical",
+              "note": "Extracted argument drops the negation '并不是要立刻淘汰全部煤电机组' (not to immediately eliminate all coal power units), reducing the original 'not X, rather Y' structure to only the positive 'rather Y' clause, thereby distorting the speaker's stance."
+            }
+          ]
+        }
+      },
+      "c_pivot_med_backtx_small": {
+        "path": "c_pivot_med_backtx_small",
+        "extract_model": "mistral-medium-2604",
+        "translate_model": "mistral-small-2603",
+        "substantive_turns": 28,
+        "substantive_admitted": 28,
+        "substantive_admission_rate": 1.0,
+        "ritual_turns": 2,
+        "ritual_rejected": 2,
+        "total_claims": 70,
+        "quote_exact_rate": 1.0,
+        "quote_current_locate_rate": 1.0,
+        "quote_script_aware_locate_rate": 1.0,
+        "extract_p50_s": 2.241,
+        "extract_p95_s": 3.192,
+        "translate_warm_p50_s": 2.521,
+        "translate_warm_p95_s": 3.511,
+        "time_to_native_card_p50_s": 4.72,
+        "time_to_native_card_p95_s": 7.031,
+        "time_to_english_card_p50_s": 2.241,
+        "time_to_english_card_p95_s": 3.192,
+        "extract_usage": {
+          "prompt_tokens": 49934,
+          "completion_tokens": 10567,
+          "total_tokens": 60501
+        },
+        "translate_usage": {
+          "prompt_tokens": 19423,
+          "completion_tokens": 9636,
+          "total_tokens": 29059
+        },
+        "total_billed_tokens": 89560,
+        "est_cost_usd": 0.04594,
+        "fidelity_model_review": {
+          "reviewed_turns": 28,
+          "changed_verdict_or_stance": 0,
+          "changed_figure": 3,
+          "changed_negation": 0,
+          "quote_translated_in_place": 0,
+          "issues": [
+            {
+              "turn_id": "zh_08",
+              "changed_verdict_or_stance": false,
+              "changed_figure": true,
+              "changed_negation": false,
+              "quote_translated_in_place": false,
+              "severity": "critical",
+              "note": "Extracted claim invents specific year '2024' not present in original text (original only says '今年' / 'this year'); 15th Five-Year Plan begins in 2026, making '2024' factually inconsistent with '十五五开局之年'."
+            },
+            {
+              "turn_id": "zh_14",
+              "changed_verdict_or_stance": false,
+              "changed_figure": true,
+              "changed_negation": false,
+              "quote_translated_in_place": false,
+              "severity": "critical",
+              "note": "Funding gap figure inflated 10x: original '二十一亿元' (NT$2.1 billion) extracted as 'NT$21 billion' and translated as '210亿元'."
+            },
+            {
+              "turn_id": "zh_26",
+              "changed_verdict_or_stance": false,
+              "changed_figure": true,
+              "changed_negation": false,
+              "quote_translated_in_place": false,
+              "severity": "critical",
+              "note": "Figure 7.4亿平方米 (740 million sqm) is mistranslated as '7.4 billion square meters' in the extracted English argument and as '74亿平方米' (7.4 billion sqm) in the translated claims—a 10× inflation of the statistic."
+            }
+          ]
+        }
+      }
+    },
+    "overheads": {
+      "native_first_added_translation_overhead_s": 0.0,
+      "native_vs_pivot_extract_p95_delta_s": 0.861,
+      "bilingual_vs_native_p95_delta_s": 0.677,
+      "lazy_en_warm_p95_small_s": 3.478,
+      "lazy_en_warm_p95_med_s": 3.29,
+      "eager_prewarm_small_p50_s": 2.085,
+      "eager_prewarm_small_p95_s": 3.176,
+      "eager_prewarm_small_wall_s": 11.14
+    },
+    "review_model": "mistral-large-4",
+    "review_note": "model review, not human bilingual review",
+    "review_usage": {
+      "prompt_tokens": 71448,
+      "completion_tokens": 120476,
+      "total_tokens": 191924
+    },
+    "review_est_cost_usd": 0.86575
+  }
+}

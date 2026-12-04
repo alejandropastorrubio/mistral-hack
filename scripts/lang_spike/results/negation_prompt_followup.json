@@ -1,0 +1,193 @@
+{
+  "phase1_baseline_bugs": {
+    "ru": {
+      "total_claims": 51,
+      "total_context_notes": 34,
+      "context_notes_dropped_by_current_term_key": 26,
+      "context_drop_rate": 0.7647,
+      "non_ascii_topic_ids": 0,
+      "topic_ids_collapsed_to_other": 0
+    },
+    "zh": {
+      "total_claims": 68,
+      "total_context_notes": 48,
+      "context_notes_dropped_by_current_term_key": 47,
+      "context_drop_rate": 0.9792,
+      "non_ascii_topic_ids": 0,
+      "topic_ids_collapsed_to_other": 0
+    }
+  },
+  "zh_negation_prompt_followup": {
+    "path": "a2_native_med_lazy_small_negation_rule",
+    "extract_model": "mistral-medium-2604",
+    "translate_model": "mistral-small-2603",
+    "substantive_turns": 28,
+    "substantive_admitted": 28,
+    "substantive_admission_rate": 1.0,
+    "ritual_turns": 2,
+    "ritual_rejected": 2,
+    "total_claims": 66,
+    "quote_exact_rate": 1.0,
+    "quote_current_locate_rate": 1.0,
+    "quote_script_aware_locate_rate": 1.0,
+    "extract_p50_s": 2.292,
+    "extract_p95_s": 3.64,
+    "translate_warm_p50_s": 1.934,
+    "translate_warm_p95_s": 2.902,
+    "time_to_native_card_p50_s": 2.292,
+    "time_to_native_card_p95_s": 3.64,
+    "time_to_english_card_p50_s": 4.168,
+    "time_to_english_card_p95_s": 6.523,
+    "extract_usage": {
+      "prompt_tokens": 52904,
+      "completion_tokens": 10509,
+      "total_tokens": 63413
+    },
+    "translate_usage": {
+      "prompt_tokens": 19554,
+      "completion_tokens": 9003,
+      "total_tokens": 28557
+    },
+    "total_billed_tokens": 91970,
+    "est_cost_usd": 0.04684,
+    "fidelity_model_review": {
+      "reviewed_turns": 28,
+      "changed_verdict_or_stance": 0,
+      "changed_figure": 1,
+      "changed_negation": 1,
+      "quote_translated_in_place": 0,
+      "issues": [
+        {
+          "turn_id": "zh_10",
+          "changed_verdict_or_stance": false,
+          "changed_figure": true,
+          "changed_negation": false,
+          "quote_translated_in_place": false,
+          "severity": "critical",
+          "note": "6万亿元 (6 trillion yuan) mistranslated as 60,000 billion yuan (60 trillion), a 10x overstatement."
+        },
+        {
+          "turn_id": "zh_15",
+          "changed_verdict_or_stance": false,
+          "changed_figure": false,
+          "changed_negation": true,
+          "quote_translated_in_place": false,
+          "severity": "critical",
+          "note": "The negation '不得突破全国人大批准的10万亿元化债限额' (must not exceed the 10 trillion yuan debt resolution limit approved by the NPC) is dropped from the extracted argument and quote, removing the legal cap and distorting the original restriction."
+        }
+      ]
+    }
+  },
+  "review_usage": {
+    "prompt_tokens": 14910,
+    "completion_tokens": 22519,
+    "total_tokens": 37429
+  },
+  "review_est_cost_usd": 0.16493,
+  "total_followup_cost_usd": 0.21177,
+  "zh_17_and_zh_28_samples": {
+    "zh_17": {
+      "ext": [
+        {
+          "argument": "表示并非反对通过积极财政政策扩大内需，而是反对在缺乏透明绩效评估和独立审计监督的情况下继续向低效重复项目盲目举债。",
+          "quote": "我们并不是反对通过积极财政政策扩大内需，而是反对在缺乏透明绩效评估和独立审计监督的情况下继续向低效重复项目盲目举债。",
+          "topic": "Economy",
+          "topic_id": "economy",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "context": [],
+          "_quote_exact": true,
+          "_quote_current_locate": true,
+          "_quote_script_aware_locate": true,
+          "_quote_resolved": "我们并不是反对通过积极财政政策扩大内需，而是反对在缺乏透明绩效评估和独立审计监督的情况下继续向低效重复项目盲目举债。"
+        }
+      ],
+      "tx": [
+        {
+          "claim_index": 0,
+          "argument_translated": "Stated that they are not opposed to expanding domestic demand through proactive fiscal policy, but rather oppose blind borrowing for inefficient and repetitive projects in the absence of transparent performance evaluation and independent audit oversight.",
+          "topic_translated": "Economy",
+          "quote_companion": "We are not opposed to expanding domestic demand through proactive fiscal policy; rather, we oppose blind borrowing for inefficient and repetitive projects in the absence of transparent performance evaluation and independent audit oversight.",
+          "context": [
+            {
+              "term": "积极财政政策",
+              "explanation_translated": "proactive fiscal policy"
+            },
+            {
+              "term": "内需",
+              "explanation_translated": "domestic demand"
+            },
+            {
+              "term": "绩效评估",
+              "explanation_translated": "performance evaluation"
+            },
+            {
+              "term": "审计监督",
+              "explanation_translated": "audit oversight"
+            }
+          ]
+        }
+      ]
+    },
+    "zh_28": {
+      "ext": [
+        {
+          "argument": "指出推动能源绿色转型并非立即淘汰全部煤电机组，而是在保障电网高峰负荷安全的前提下稳步提升清洁能源并网消纳能力。",
+          "quote": "推动能源绿色转型并不是要立刻淘汰全部煤电机组，而是在保障电网高峰负荷安全的前提下稳步提升风光水核清洁能源的并网消纳能力。",
+          "topic": "Energy",
+          "topic_id": "energy",
+          "stance": "statement",
+          "numbers": [],
+          "checkable": false,
+          "context": [
+            {
+              "term": "能源绿色转型",
+              "kind": "concept",
+              "explanation": "指从传统化石能源向可再生能源和低碳能源的系统性转变，是中国应对气候变化和实现碳中和目标的重要战略方向。",
+              "confidence": "high"
+            },
+            {
+              "term": "煤电机组",
+              "kind": "concept",
+              "explanation": "以煤炭为燃料的发电设备，是中国电力系统中重要的基荷电源，但碳排放较高。",
+              "confidence": "high"
+            },
+            {
+              "term": "并网消纳能力",
+              "kind": "jargon",
+              "explanation": "指电网接纳和消耗清洁能源（如风能、光伏、水能、核能）发电量的能力，反映电网对可再生能源的适应性和调节能力。",
+              "confidence": "high"
+            }
+          ],
+          "_quote_exact": true,
+          "_quote_current_locate": true,
+          "_quote_script_aware_locate": true,
+          "_quote_resolved": "推动能源绿色转型并不是要立刻淘汰全部煤电机组，而是在保障电网高峰负荷安全的前提下稳步提升风光水核清洁能源的并网消纳能力。"
+        }
+      ],
+      "tx": [
+        {
+          "claim_index": 0,
+          "argument_translated": "Argued that advancing green energy transformation does not mean immediately phasing out all coal-fired power units, but rather steadily enhancing the grid integration and consumption capacity of clean energy sources—including wind, solar, hydro, and nuclear—under the prerequisite of ensuring grid safety during peak load.",
+          "topic_translated": "Energy",
+          "quote_companion": "Pushing forward green energy transformation is not about immediately eliminating all coal-fired power units; instead, it is about steadily improving the grid integration and consumption capacity of clean energy sources like wind, solar, hydro, and nuclear while ensuring grid safety during peak load.",
+          "context": [
+            {
+              "term": "能源绿色转型",
+              "explanation_translated": "Refers to the systematic shift from traditional fossil fuels to renewable and low-carbon energy sources, a key strategic direction for China in addressing climate change and achieving carbon neutrality goals."
+            },
+            {
+              "term": "煤电机组",
+              "explanation_translated": "Power generation equipment fueled by coal, serving as an important baseload power source in China’s power system but with high carbon emissions."
+            },
+            {
+              "term": "并网消纳能力",
+              "explanation_translated": "Refers to the grid’s ability to accept and consume electricity generated from clean energy sources (e.g., wind, photovoltaic, hydro, nuclear), reflecting the grid’s adaptability and regulatory capacity for renewable energy."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

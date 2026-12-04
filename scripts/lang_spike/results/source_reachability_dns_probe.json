@@ -1,0 +1,62 @@
+{
+  "dns_cname_findings": [
+    {
+      "host": "www.gov.cn",
+      "default_resolver": "empty/NXDOMAIN",
+      "dns_8_8_8_8": "www.gov.cn.bsgslb.cn -> 154.85.94.18",
+      "direct_ip_https": {
+        "status": 200,
+        "bytes": 68577,
+        "charset_header": null,
+        "detected_encoding": "utf_8",
+        "js_only": false
+      }
+    },
+    {
+      "host": "www.stats.gov.cn",
+      "default_resolver": "empty/NXDOMAIN",
+      "dns_8_8_8_8": "0417861b351234d9.qaxcloudwaf.com -> 124.232.185.72",
+      "direct_ip_https": {
+        "status": 200,
+        "bytes": 142243,
+        "charset_header": null,
+        "detected_encoding": "utf_8",
+        "waf": "QiAnXin Cloud WAF (WZWS-RAY)",
+        "js_only": false
+      }
+    },
+    {
+      "host": "www.mof.gov.cn",
+      "default_resolver": "empty/NXDOMAIN",
+      "dns_8_8_8_8": "www.mof.gov.cn.wscvip.cn -> 138.113.225.8",
+      "direct_ip_https": {
+        "status": 200,
+        "bytes": 2534,
+        "charset_header": null,
+        "detected_encoding": "ascii",
+        "js_only": true,
+        "note": "JS browserRedirect() stub"
+      }
+    }
+  ],
+  "nbs_2026_budget_pdf_via_8_8_8_8": {
+    "url": "https://www.stats.gov.cn/xxgk/cwxx/bmys/202604/P020260410496495507819.pdf",
+    "bytes": 520904,
+    "pages": 26,
+    "extracted_chars": 13680,
+    "cjk_chars": 6831,
+    "cjk_ratio": 0.499,
+    "cjk_space_inserted_ratio": 0.065,
+    "probe_exact_国内生产总值": true,
+    "probe_nospace_国内生产总值": true,
+    "sample": "国家统计局本级预算 （2026） — 1 — 目 录 第一部分 国家统计局本级概况 一、主要职能 二、单位构成 第二部分 国家统计局本级 2026 年预算表 一、部门收支总表 二、部门收入总表 三、部门支出总表 四、财政拨款收支总表 五、一般公共预算支出表 六、一般公共预算基本支出表 七、财政拨款预算“三公”经费支出表 第三部分 国家统计局本级 2026 年预算情况说明 第四部分 附件 — 2 — 第一部分 国家统计局本级概况 一、主要"
+  },
+  "worldbank_zh_pdf_space_break_check": {
+    "sample_shows_broken_words": [
+      "至 关重要",
+      "世 界银行"
+    ],
+    "exact_match_至关重要_in_sample": false,
+    "nospace_match_至关重要_in_sample": true
+  }
+}

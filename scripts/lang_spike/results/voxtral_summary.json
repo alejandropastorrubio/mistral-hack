@@ -1,0 +1,225 @@
+{
+  "model": "voxtral-mini-transcribe-realtime-3",
+  "total_streamed_audio_s": 1055.0,
+  "est_realtime_cost_usd": 0.1407,
+  "punctuation_and_script_drift": {
+    "ru_base": {
+      "chars": 2165,
+      "punctuation_count": 61,
+      "trad_variant_chars": 0,
+      "tail_flush_lag_s": 2.81,
+      "first_event_s": 2.876
+    },
+    "zh_tw_base": {
+      "chars": 707,
+      "punctuation_count": 0,
+      "trad_variant_chars": 97,
+      "tail_flush_lag_s": 1.5,
+      "first_event_s": 1.269
+    },
+    "zh_prc_base": {
+      "chars": 540,
+      "punctuation_count": 0,
+      "trad_variant_chars": 134,
+      "tail_flush_lag_s": 0.93,
+      "first_event_s": 1.397
+    },
+    "ru_bias": {
+      "chars": 1634,
+      "punctuation_count": 50,
+      "trad_variant_chars": 0,
+      "tail_flush_lag_s": 1.15,
+      "first_event_s": 1.305
+    },
+    "zh_tw_bias": {
+      "chars": 715,
+      "punctuation_count": 0,
+      "trad_variant_chars": 212,
+      "tail_flush_lag_s": 0.82,
+      "first_event_s": 1.718
+    },
+    "zh_prc_bias": {
+      "chars": 213,
+      "punctuation_count": 0,
+      "trad_variant_chars": 8,
+      "tail_flush_lag_s": 1.06,
+      "first_event_s": 1.29
+    }
+  },
+  "quality": {
+    "ru_duma_wer_vs_voxtral_small": 0.0646,
+    "zh_prc_102_165_raw_cer_base": 0.4439,
+    "zh_prc_102_165_raw_cer_bias": 0.1837,
+    "zh_prc_102_165_t2s_cer_base": 0.1378,
+    "zh_prc_102_165_t2s_cer_bias": 0.1429,
+    "zh_tw_0_92_raw_cer_base": 0.1011,
+    "zh_tw_0_92_raw_cer_bias": 0.3963,
+    "zh_tw_0_92_t2s_cer_base": 0.0957,
+    "zh_tw_0_92_t2s_cer_bias": 0.1011
+  },
+  "context_bias_term_hits_t2s_normalized": {
+    "ru_0_120s": {
+      "base": 3,
+      "bias": 4,
+      "total": 10,
+      "detail_base": {
+        "Государственная Дума": false,
+        "Коломейцев": false,
+        "Матвеев": false,
+        "131-й закон": false,
+        "Красноярского края": true,
+        "местное самоуправление": false,
+        "Самарской Губернской Думы": true,
+        "единая система публичной власти": false,
+        "сельских советов": true,
+        "поселенческий уровень": false
+      },
+      "detail_bias": {
+        "Государственная Дума": false,
+        "Коломейцев": false,
+        "Матвеев": false,
+        "131-й закон": true,
+        "Красноярского края": true,
+        "местное самоуправление": false,
+        "Самарской Губернской Думы": true,
+        "единая система публичной власти": false,
+        "сельских советов": true,
+        "поселенческий уровень": false
+      }
+    },
+    "zh_tw_full": {
+      "base": 4,
+      "bias": 7,
+      "total": 13,
+      "detail_base": {
+        "朝小野大": true,
+        "视法律于无物": false,
+        "本席": false,
+        "卓荣泰": false,
+        "翁晓玲": false,
+        "立法院": true,
+        "行政院": true,
+        "NCC组织法": true,
+        "翁柏宗": false,
+        "代理主委": false,
+        "原住民禁伐补偿条例": false,
+        "公粮收购": false,
+        "健保点值": false
+      },
+      "detail_bias": {
+        "朝小野大": true,
+        "视法律于无物": false,
+        "本席": true,
+        "卓荣泰": false,
+        "翁晓玲": false,
+        "立法院": true,
+        "行政院": true,
+        "NCC组织法": true,
+        "翁柏宗": true,
+        "代理主委": true,
+        "原住民禁伐补偿条例": false,
+        "公粮收购": false,
+        "健保点值": false
+      }
+    },
+    "zh_prc_102_165s": {
+      "base": 4,
+      "bias": 8,
+      "total": 11,
+      "detail_base": {
+        "提质增效": false,
+        "逆周期": true,
+        "跨周期": true,
+        "集成效应": false,
+        "叠加效应": true,
+        "组合拳": false,
+        "预期目标": false,
+        "十五五": false,
+        "六万亿": true,
+        "全球瞩目": false,
+        "惠及人民群众": false
+      },
+      "detail_bias": {
+        "提质增效": true,
+        "逆周期": true,
+        "跨周期": true,
+        "集成效应": true,
+        "叠加效应": true,
+        "组合拳": true,
+        "预期目标": true,
+        "十五五": false,
+        "六万亿": true,
+        "全球瞩目": false,
+        "惠及人民群众": false
+      }
+    }
+  },
+  "speaker_references": {
+    "cyrillic_accepted": true,
+    "cyrillic_returned": [
+      "Михаил Матвеев",
+      "Николай Коломейцев"
+    ],
+    "ascii_ru_returned": [
+      "kolomeytsev",
+      "matveev"
+    ],
+    "hanzi_accepted": true,
+    "hanzi_returned": [
+      "speaker_3",
+      "翁晓玲"
+    ],
+    "ascii_zh_returned": [
+      "speaker_3",
+      "weng"
+    ]
+  },
+  "diarization_switch_lags_s": {
+    "ru_base_switches": [
+      {
+        "expected_s": 0.0,
+        "arrived_sent_s": 1.0,
+        "lag_s": 1.0,
+        "speaker": "speaker_1"
+      },
+      {
+        "expected_s": 93.1,
+        "arrived_sent_s": 94.0,
+        "lag_s": 0.9,
+        "speaker": "speaker_2"
+      }
+    ],
+    "zh_tw_base_switches": [
+      {
+        "expected_s": 0.0,
+        "arrived_sent_s": 1.0,
+        "lag_s": 1.0,
+        "speaker": "speaker_1"
+      },
+      {
+        "expected_s": 32.6,
+        "arrived_sent_s": 33.5,
+        "lag_s": 0.9,
+        "speaker": "speaker_2"
+      },
+      {
+        "expected_s": 47.8,
+        "arrived_sent_s": 49.2,
+        "lag_s": 1.4,
+        "speaker": "speaker_1"
+      },
+      {
+        "expected_s": 87.8,
+        "arrived_sent_s": 88.7,
+        "lag_s": 0.9,
+        "speaker": "speaker_2"
+      },
+      {
+        "expected_s": 91.0,
+        "arrived_sent_s": 91.9,
+        "lag_s": 0.9,
+        "speaker": "speaker_1"
+      }
+    ]
+  }
+}
