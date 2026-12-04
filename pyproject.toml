@@ -14,6 +14,7 @@ dependencies = [
     "uvicorn>=0.54.0",
     "fastapi>=0.165.0",
     "pypdf>=6.0",
+    "opencc-python-reimplemented>=0.1.7",
 ]
 
 

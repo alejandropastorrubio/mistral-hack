@@ -35,6 +35,7 @@ from array import array
 from contextlib import asynccontextmanager
 from datetime import timedelta, timezone as dt_timezone
 from pathlib import Path
+from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
@@ -57,16 +58,18 @@ from despatch.analysis import TurnAnalyzer  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
+from despatch.text import legacy_name_key, name_key, to_simplified, token_count  # noqa: E402
 
 from . import catalog  # noqa: E402
-from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, key, utc  # noqa: E402
+from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
 from .members import Members  # noqa: E402
 from .reader import Reader  # noqa: E402
 from .turns import Identity, Turn, TurnBuilder  # noqa: E402
 
 log = logging.getLogger("despatch.live")
 RATE = 16000
-ASR_DELAY = 0.5           # Voxtral target_streaming_delay (0.48 s): a word was said ~0.5 s earlier
+# Voxtral target_streaming_delay is 0.48 s; Phase 0 measured real ru/zh lag at 0.9-1.4 s.
+ASR_DELAY = float(os.getenv("DESPATCH_ASR_DELAY", "0.5"))
 UA = {"User-Agent": "Arco/0.1 (hackathon prototype)"}
 HUB_LOG = ROOT / f"_local/live/hub-{PORT}.jsonl"     # one log per server, so two servers never mix
 EPHEMERAL = {"caption", "status"}
@@ -97,14 +100,16 @@ def voice_library(cfg: SessionConfig) -> dict[str, str]:
     out = {}
     if cfg.mic:
         for person in cfg.participants:
-            wav = cfg.voice_dir / f"{key(person['name'])}.wav"
+            wav = cfg.voice_dir / f"{name_key(person['name'])}.wav"
+            if not wav.exists():  # voices saved before Phase 1 used the ASCII-only key
+                wav = cfg.voice_dir / f"{legacy_name_key(person['name'])}.wav"
             if wav.exists():
                 out[person["name"]] = base64.b64encode(wav.read_bytes()).decode()
         return out
     for name, (video, start, length) in cfg.voice_refs.items():
         folder = ROOT / "_local/voices" / Path(video).stem
         folder.mkdir(parents=True, exist_ok=True)
-        wav = folder / f"{key(name)}.wav"
+        wav = folder / f"{name_key(name)}.wav"
         source = VIDEO_DIR / video
         if not wav.exists() and source.exists():
             subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-ss", str(start), "-i", str(source),
@@ -283,7 +288,7 @@ class Runtime:
         people = {}
         for e in self.feed.entries:
             if e.kind == "member" and -60 <= e.t <= until and e.name:
-                people.setdefault(key(e.name), e)
+                people.setdefault(name_key(e.name), e)
         sem = asyncio.Semaphore(4)
 
         async def one(e):
@@ -511,7 +516,7 @@ class Runtime:
             self.topic_running.discard(topic_id)
 
     async def read(self, turn: dict):
-        if turn["side"] == "chair" and len(turn["text"].split()) < 25:
+        if turn["side"] == "chair" and token_count(turn["text"]) < 25:
             return
         async with self.reader_lock:     # in order, so the rolling summary stays coherent
             started = time.perf_counter()
@@ -603,16 +608,17 @@ class Runtime:
                         raise RuntimeError(f"Voxtral: {ev}")
                     if kind != "transcription.segment" or not ev.text:
                         continue
+                    seg_text = to_simplified(ev.text) if self.cfg.audio_language.startswith("zh") else ev.text
                     t = max(offset, position - ASR_DELAY)
                     voice = ev.speaker_id if isinstance(ev.speaker_id, str) else None
                     if voice != getattr(builder, "_last_label", None):      # who Voxtral thinks is talking
-                        log.info("%s voice label %r at %.1f s: %r", self.cfg.id, voice, t, ev.text[:40])
+                        log.info("%s voice label %r at %.1f s: %r", self.cfg.id, voice, t, seg_text[:40])
                         builder._last_label = voice
-                    builder.add(voice, ev.text, t)
+                    builder.add(voice, seg_text, t)
                     self.stats["asr_lag"] = round(position - t, 1)
                     guess = builder.guess(voice, t)
                     active = builder.active
-                    self.publish({"type": "caption", "t": round(t, 1), "text": ev.text,
+                    self.publish({"type": "caption", "t": round(t, 1), "text": seg_text,
                                   "speaker": guess.name, "speaker_key": guess.key, "side": self.side_of(guess),
                                   "turn_id": active.id if active and active.who.key == guess.key else None})
                     await builder.advance(position)
@@ -885,7 +891,7 @@ async def create_mic_debate(request: Request):
             entry["surname"] = str(p["surname"]).strip()
         participants.append(entry)
         if p.get("wav"):
-            (folder / f"{key(name)}.wav").write_bytes(base64.b64decode(p["wav"]))
+            (folder / f"{name_key(name)}.wav").write_bytes(base64.b64decode(p["wav"]))
     who = "; ".join(f"{p['name']} argues {labels[0] if p['side'] == 'for' else labels[1] if p['side'] == 'against' else 'neither side (moderator)'}"
                     for p in participants)
     script = tuple(n.strip() for n in body.get("script") or [] if n.strip() in {p["name"] for p in participants})
@@ -939,7 +945,7 @@ async def camera_locate(request: Request):
 async def camera_photo(request: Request):
     """Crop of a participant's face from the webcam -> the photo on their speaker card."""
     body = await request.json()
-    session, speaker, jpeg = body.get("session", ""), key(body.get("speaker", "")), body.get("jpeg", "")
+    session, speaker, jpeg = body.get("session", ""), name_key(body.get("speaker", "")), body.get("jpeg", "")
     if not await is_mic_debate(session) or not speaker or not jpeg.startswith("data:image/jpeg;base64,"):
         return JSONResponse({"error": "bad photo"}, status_code=400)
     sid = "".join(c for c in session if c.isalnum() or c == "-")
@@ -947,7 +953,7 @@ async def camera_photo(request: Request):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{speaker}.jpg").write_bytes(base64.b64decode(jpeg.split(",", 1)[1]))
     rt = await runtime(session)
-    photo = f"/faces/{sid}/{speaker}.jpg?v={int(time.time())}"
+    photo = f"/faces/{sid}/{quote(speaker, safe='')}.jpg?v={int(time.time())}"
     rt.publish({"type": "speaker", "id": speaker, "photo": photo, "photo_source": "camera"})
     return {"photo": photo}
 

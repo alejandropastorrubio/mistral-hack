@@ -17,6 +17,8 @@ from typing import Literal
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model
 from pydantic import BaseModel, Field
 
+from despatch.text import is_cjk, sentences as split_sentences, truncate
+
 MODEL = os.getenv("DESPATCH_READER_MODEL", "mistral-medium-latest")
 
 STYLE = """Write for a busy political adviser following the debate live: plain English, short words,
@@ -132,15 +134,16 @@ class Briefing(BaseModel):
 def tidy(text: str, sentences: int = 2, chars: int = 260) -> str:
     """Keep the summary short even if the model runs on: first sentences, no repeats."""
     parts, seen = [], set()
-    for sentence in re.split(r"(?<=[.!?])\s+", (text or "").strip()):
+    for sentence in split_sentences(text):
         norm = sentence.lower().strip()
         if norm and norm not in seen:
             seen.add(norm)
             parts.append(sentence.strip())
         if len(parts) == sentences:
             break
-    out = " ".join(parts)
-    return out if len(out) <= chars else out[:chars].rsplit(" ", 1)[0] + "…"
+    sep = "" if parts and all(is_cjk(p) for p in parts) else " "
+    out = sep.join(parts)
+    return truncate(out, max_chars=chars)
 
 
 class Reader:

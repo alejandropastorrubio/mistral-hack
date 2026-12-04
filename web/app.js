@@ -826,7 +826,8 @@
     }
   }
   function keyOf(name) {
-    return (name || "").replace(/\b(Rt|Hon|Sir|Dame|Dr|Mr|Mrs|Ms|Miss|MP|KC|QC|Lord|Baroness)\b\.?/g, " ").toLowerCase().replace(/[^a-z]/g, "");
+    // Mirrors despatch.text.name_key (NFKC, honorifics, Unicode letters); Traditional->Simplified is server-side only.
+    return (name || "").normalize("NFKC").replace(/\b(Rt|Hon|Sir|Dame|Dr|Mr|Mrs|Ms|Miss|MP|KC|QC|Lord|Baroness)\b\.?/g, " ").toLowerCase().replace(/[^\p{L}]/gu, "");
   }
   function onSpeaker(ev) {
     S.speakers.set(ev.id, { ...(S.speakers.get(ev.id) || {}), ...ev });

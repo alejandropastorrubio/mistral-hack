@@ -13,18 +13,26 @@ so the analysis keeps pace with a monologue.
 
 from __future__ import annotations
 
+import math
+import os
 import re
 from collections import deque
 from dataclasses import dataclass, field
 
-from .feeds import FloorEntry, ParliamentLiveLog, key
+from despatch.text import cjk_char_count, ends_sentence, is_cjk, name_key, token_count
+
+from .feeds import FloorEntry, ParliamentLiveLog
 
 SETTLE = 2.5          # seconds to wait for the feed before placing a word
-MIN_WORDS = 4         # words that confirm a handover without the feed
+MIN_WORDS = 4         # words/tokens that confirm a handover without the feed
 PASSAGE = 70.0        # cut a monologue into passages of about this length
 FEED_WINDOW = 15.0    # how close a feed entry must be to vouch for a voice
-CHAIR_CONFIRM = 8     # words in the Speaker's voice before the chair takes over (unless "Order")
+CHAIR_CONFIRM = 8     # words/tokens in the Speaker's voice before the chair takes over (unless "Order")
 CHAIR_MAX_WORDS = 12  # the chair speaks in short bursts; longer runs in "its voice" are someone else
+# Voxtral zh realtime output has no punctuation; flush unpunctuated CJK turns after a silence gap
+# (default 3.0 s) or once the active turn reaches this many CJK characters (default 180, ~40-50 s).
+CJK_SILENCE_GAP = float(os.getenv("DESPATCH_CJK_SILENCE_GAP", "3.0"))
+CJK_FLUSH_CHARS = int(os.getenv("DESPATCH_CJK_FLUSH_CHARS", "180"))
 
 
 @dataclass
@@ -47,7 +55,7 @@ class Identity:
 
     @property
     def key(self) -> str:
-        return key(self.name) if self.kind != "unknown" else "unknown"
+        return name_key(self.name) if self.kind != "unknown" else "unknown"
 
     @classmethod
     def from_entry(cls, e: FloorEntry) -> "Identity":
@@ -69,20 +77,23 @@ class Turn:
     def add(self, seg: Segment):
         self.text += seg.text
         self.t_end = max(self.t_end, seg.t)
-        self.words += len(seg.text.split())
+        self.words += token_count(seg.text)
         self.segments.append(seg)
 
 
 class TurnBuilder:
     def __init__(self, session, feed: ParliamentLiveLog | None, voices: set[str], next_id, side_of,
-                 on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=()):
+                 on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=(),
+                 cjk_silence_gap: float | None = None, cjk_flush_chars: int | None = None):
         self.session = session
         self.participant_parties = participant_parties or {}
         self.moderator = moderator
         self.speaker_cues = speaker_cues
         self.feed = feed
+        self.cjk_silence_gap = CJK_SILENCE_GAP if cjk_silence_gap is None else cjk_silence_gap
+        self.cjk_flush_chars = CJK_FLUSH_CHARS if cjk_flush_chars is None else cjk_flush_chars
 
-        self.voices = {key(v): v for v in voices}
+        self.voices = {name_key(v): v for v in voices}
         self.next_id = next_id
         self.side_of = side_of
         self.on_open = on_open
@@ -112,7 +123,7 @@ class TurnBuilder:
             return Identity(name=name, kind="member", source="voice", role="Candidate", party=self.participant_parties[name])
         if self.feed:   # borrow role/constituency/party from the feed's last entry for that person
             for e in reversed(self.feed.entries):
-                if e.kind in ("member", "chair") and key(e.name) == voice_key:
+                if e.kind in ("member", "chair") and name_key(e.name) == voice_key:
                     return Identity(name=e.name, kind=e.kind, source="voice", role=e.role,
                                     constituency=e.constituency, party=e.party)
         return Identity(name=name, kind="chair" if "speaker" in voice_key else "member", source="voice")
@@ -129,7 +140,7 @@ class TurnBuilder:
                 return Identity(name=name, kind="chair" if moderator else "member", source="broadcast_cue",
                                 role="Moderator" if moderator else "Candidate", party=self.participant_parties.get(name))
         official = self.feed.holder_at(seg.t, now) if self.feed else None
-        vk = key(seg.voice) if seg.voice else ""
+        vk = name_key(seg.voice) if seg.voice else ""
         if self.feed and official is None:
             # Nobody holds the floor: a division, its result or a point of order. The chair speaks.
             last = next((e for e in reversed(self.feed.revealed(min(seg.t, now))) if e.kind != "item"), None)
@@ -143,7 +154,7 @@ class TurnBuilder:
                 if seg.chair_run > CHAIR_MAX_WORDS and official and official.kind == "member":
                     return Identity.from_entry(official)
                 return self.chair()
-            if official and key(official.name) != vk and not self.feed.mentioned_near(vk, seg.t, now, FEED_WINDOW):
+            if official and name_key(official.name) != vk and not self.feed.mentioned_near(vk, seg.t, now, FEED_WINDOW):
                 return Identity.from_entry(official)
             if self.feed and not official and not self.feed.mentioned_near(vk, seg.t, now, 900):
                 return Identity(name="Unidentified member", kind="unknown", source="none")
@@ -178,7 +189,7 @@ class TurnBuilder:
 
     # -- assembly ----------------------------------------------------------------
     def follow_script(self, voice: str | None, text: str, t: float):
-        words = len(text.split())
+        words = token_count(text)
         gap = t - self.last_add_t
         self.last_add_t = t
         if not self.assign:
@@ -218,16 +229,26 @@ class TurnBuilder:
     def add(self, voice: str | None, text: str, t: float):
         if self.script:
             self.follow_script(voice, text, t)
-        self.chair_run = self.chair_run + len(text.split()) if key(voice or "") == "speaker" else 0
+        self.chair_run = self.chair_run + token_count(text) if name_key(voice or "") == "speaker" else 0
         self.buffer.append(Segment(t, voice, text, self.chair_run))
+
+    def _should_silence_flush(self, t_ref: float) -> bool:
+        return (
+            self.active is not None
+            and self.cjk_silence_gap > 0
+            and is_cjk(self.active.text)
+            and t_ref - self.active.t_end >= self.cjk_silence_gap
+        )
 
     async def advance(self, now: float, settle: float = SETTLE):
         while self.buffer and self.buffer[0].t <= now - settle:
             await self._place(self.buffer.popleft(), now)
+        if math.isfinite(now) and not self.buffer and self._should_silence_flush(now - settle):
+            await self.close("silence", now)
 
     def _confirmed(self, who: Identity, now: float) -> bool:
         held = [s for w, s in self.pending if w.key == who.key]
-        words = sum(len(s.text.split()) for s in held)
+        words = sum(token_count(s.text) for s in held)
         if who.source == "broadcast_cue":
             return True
         if who.kind == "chair":
@@ -249,15 +270,22 @@ class TurnBuilder:
         if self.active is None:
             await self._open(who, seg.t)
             self.active.add(seg)
+            if self.cjk_flush_chars > 0 and cjk_char_count(self.active.text) >= self.cjk_flush_chars:
+                await self.close("cjk_cap", now)
             return
         if who.key == self.active.who.key:
             for _, held in self.pending:       # the "other voice" was a slip: keep it in this turn
                 self.active.add(held)
             self.pending.clear()
+            if self._should_silence_flush(seg.t):
+                await self.close("silence", now)
+                await self._open(who, seg.t)
             self.active.add(seg)
-            if self.active.t_end - self.active.t_start >= PASSAGE and seg.text.rstrip().endswith((".", "?", "!")):
+            if self.active.t_end - self.active.t_start >= PASSAGE and ends_sentence(seg.text):
                 await self.close("passage", now)
                 await self._open(who, seg.t, continues=True)
+            elif self.cjk_flush_chars > 0 and cjk_char_count(self.active.text) >= self.cjk_flush_chars:
+                await self.close("cjk_cap", now)
             return
         self.pending = [(w, s) for w, s in self.pending if w.key == who.key] + [(who, seg)]
         if self._confirmed(who, now):
@@ -310,7 +338,7 @@ class TurnBuilder:
             cut = min(entry.t, turn.t_end) + 0.5
             head = [x for x in turn.segments if x.t < cut and not self._lagged(x, entry)]
             tail = [x for x in turn.segments if x not in head]
-            if sum(len(x.text.split()) for x in tail) >= 4:
+            if sum(token_count(x.text) for x in tail) >= 4:
                 parts = [self._turn(turn.id, turn.who, head)] if head else []
                 parts.append(self._turn(self.next_id() if head else turn.id, Identity.from_entry(entry), tail))
                 return parts
@@ -327,7 +355,7 @@ class TurnBuilder:
     @staticmethod
     def _lagged(seg: Segment, entry) -> bool:
         """Words said before the log entry but clearly not a call: the log was late."""
-        return entry.t - seg.t < 6 and len(seg.text.split()) > 0 and seg.t > entry.t - 6 and seg.chair_run > 4
+        return entry.t - seg.t < 6 and token_count(seg.text) > 0 and seg.t > entry.t - 6 and seg.chair_run > 4
 
     @staticmethod
     def _turn(turn_id: str, who: Identity, segments: list[Segment]) -> Turn:
