@@ -465,5 +465,14 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(out, "1.2")
 
 
+class LegacyKeyTest(unittest.TestCase):
+    def test_legacy_key_matches_pre_phase1_behaviour(self):
+        from despatch.text import legacy_name_key
+        self.assertEqual(legacy_name_key("Rt Hon Sir Edward Leigh MP"), "edwardleigh")
+        self.assertEqual(legacy_name_key("María Casado"), "maracasado")
+        self.assertEqual(legacy_name_key("Владимир Путин"), "")
+
+
 if __name__ == "__main__":
     unittest.main()
+

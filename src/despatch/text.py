@@ -80,6 +80,13 @@ def name_key(name: str | None) -> str:
     return "".join(ch for ch in s if ch.isalpha())
 
 
+def legacy_name_key(name: str | None) -> str:
+    """The pre-Phase-1 ASCII-only key. Only used to find files saved under old keys."""
+    if not name:
+        return ""
+    return re.sub(r"[^a-z]", "", _HONORIFIC.sub(" ", name).lower())
+
+
 def token_count(text: str | None) -> int:
     """Script-aware word/token count.
 

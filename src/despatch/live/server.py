@@ -57,7 +57,7 @@ from despatch.analysis import TurnAnalyzer  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
-from despatch.text import name_key, to_simplified, token_count  # noqa: E402
+from despatch.text import legacy_name_key, name_key, to_simplified, token_count  # noqa: E402
 
 from . import catalog  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
@@ -89,6 +89,8 @@ def voice_library(cfg: SessionConfig) -> dict[str, str]:
     if cfg.mic:
         for person in cfg.participants:
             wav = cfg.voice_dir / f"{name_key(person['name'])}.wav"
+            if not wav.exists():  # voices saved before Phase 1 used the ASCII-only key
+                wav = cfg.voice_dir / f"{legacy_name_key(person['name'])}.wav"
             if wav.exists():
                 out[person["name"]] = base64.b64encode(wav.read_bytes()).decode()
         return out
