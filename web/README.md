@@ -27,6 +27,8 @@ uv run --no-sync --with fastapi --with pypdf python -m despatch.live
 
 Configura `MISTRAL_API_KEY` en `.env` antes de arrancar. Abre el [recorrido de Theresa May](http://localhost:8080/?session=2019-01-15-meaningful-vote&tour=record) para seguir la cita hasta el artículo 126. El botón **Tour** recorre las ocho funciones del dashboard. El [vídeo de un minuto en inglés](../demo/arco-hackathon-demo-en-v2.mp4) se puede ver sin arrancar el servidor.
 
+**Nombre: Marx o Arco.** El interruptor *Marx | Arco* de la barra superior cambia el nombre del dashboard (logo, favicon y título de la pestaña) y el navegador lo recuerda. El valor por defecto es la palanca `BRAND_LEVER` de [`brand.js`](brand.js): `0` = Marx, `1` = Arco. Para un enlace fijo, añade `?brand=marx` o `?brand=arco` a la URL. Solo cambia la presentación; los logos de los dos están en `brand/`.
+
 Los vídeos de cada sesión van en `_local/video/`:
 
 | Sesión | Fichero | Cómo conseguirlo |
