@@ -19,6 +19,7 @@ from pypdf import PdfReader
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
 from . import exa, library, spain
 from despatch.live.sessions import SPAIN_DEBATE
+from despatch.text import truncate
 from .prechecked import fingerprint, load_prechecked
 
 load_dotenv()
@@ -66,8 +67,7 @@ def publisher_for(url: str) -> str | None:
 
 
 def short_conclusion(text: str, words: int = 20) -> str:
-    parts = str(text or "").split()
-    return " ".join(parts[:words]).rstrip(",;:") + ("…" if len(parts) > words else "")
+    return truncate(str(text or ""), max_words=words).rstrip(",;:")
 
 
 VERDICT_FORMAT = (

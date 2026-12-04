@@ -17,7 +17,10 @@ from __future__ import annotations
 
 import asyncio
 import re
+import unicodedata
 from difflib import SequenceMatcher
+
+from despatch.text import to_simplified, token_count
 
 from .briefing import briefing_for
 from .llm import DEFAULT_MODEL, DEFAULT_REASONING, extract
@@ -36,8 +39,11 @@ CONTEXT_STOPLIST = {
 
 
 def _term_key(term: str) -> str:
-    key = re.sub(r"[^a-z0-9]", "", term.lower())
-    return key.removeprefix("the").removesuffix("s")
+    norm = to_simplified(unicodedata.normalize("NFKC", term)).lower()
+    key = "".join(ch for ch in norm if ch.isalnum())
+    if key.isascii():
+        key = key.removeprefix("the").removesuffix("s")
+    return key
 
 SEED_TOPICS: dict[str, str] = {
     "welfare": "Welfare",
@@ -74,7 +80,7 @@ def should_analyse(turn: dict) -> bool:
     if _is_speaker(turn):
         return False
     text = turn.get("text") or ""
-    return len(text.split()) >= MIN_WORDS or bool(re.search(r"\d", text))
+    return token_count(text) >= MIN_WORDS or bool(re.search(r"\d", text))
 
 
 class TurnAnalyzer:

@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 
 import httpx
 
+from despatch.text import name_key as _name_key
+
 PROCEDURE = re.compile(r"^(Division( result)?|Point of [Oo]rder|Business statement|Speaker's statement|"
                        r"Urgent [Qq]uestion|Ministerial [Ss]tatement|Adjournment|Ten Minute Rule.*|Prayers)$")
 MEMBER = re.compile(r"^(?P<name>.+?)(?: MP)?(?:, (?P<role>[^()]+?))? \((?P<constituency>[^()]+), (?P<party>[^,()]+(?: \([^()]+\))?)\)$")
@@ -97,7 +99,7 @@ class FloorFeed:
         return bool(last and last.kind == "procedure" and last.label == "Division")
 
     def mentioned_near(self, name_key: str, t: float, now: float, window: float = 20.0) -> bool:
-        return any(e.kind in ("member", "chair") and key(e.name) == name_key and abs(e.t - t) <= window
+        return any(e.kind in ("member", "chair") and _name_key(e.name) == name_key and abs(e.t - t) <= window
                    for e in self.entries if e.t <= now)
 
 
@@ -159,7 +161,4 @@ class ParliamentNowFeed:
 
 def key(name: str | None) -> str:
     """Comparable key for a person's name: 'Rt Hon Sir Edward Leigh MP' -> 'edwardleigh'."""
-    if not name:
-        return ""
-    name = re.sub(r"\b(Rt|Hon|Sir|Dame|Dr|Mr|Mrs|Ms|Miss|MP|KC|QC|Lord|Baroness)\b\.?", " ", name)
-    return re.sub(r"[^a-z]", "", name.lower())
+    return _name_key(name)

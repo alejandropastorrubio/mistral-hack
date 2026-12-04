@@ -64,8 +64,8 @@ class SessionConfig:
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
     def participant(self, name: str) -> dict | None:
-        from .feeds import key
-        return next((p for p in self.participants if key(p["name"]) == key(name)), None)
+        from despatch.text import name_key
+        return next((p for p in self.participants if name_key(p["name"]) == name_key(name)), None)
 
     @property
     def voice_dir(self) -> Path:
