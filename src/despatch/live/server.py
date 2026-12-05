@@ -182,10 +182,15 @@ class Runtime:
         self.http = http
         self.feed: ParliamentLiveLog | None = None
         self.members = Members(http, cfg.date)
-        self.analyzer = TurnAnalyzer(session=cfg.id, lang="English", briefing=cfg.briefing)
+        self.analyzer = TurnAnalyzer(
+            session=cfg.id,
+            lang=cfg.source_language,
+            briefing=cfg.briefing,
+            graph_projection=os.getenv("DESPATCH_GRAPH", "0") == "1",
+        )
         if cfg.topics:
             self.analyzer.topics = dict(cfg.topics)
-        self.reader = Reader(cfg.briefing, cfg.question, cfg.stance_labels)
+        self.reader = Reader(cfg.briefing, cfg.question, cfg.stance_labels, lang=cfg.source_language)
         self.reader_lock = asyncio.Lock()
         self.graph = None
         self.turns: list[dict] = []

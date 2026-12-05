@@ -36,11 +36,11 @@ def main() -> None:
     p.add_argument("--from", dest="t_from", type=float, default=None, help="segundo inicial (t_start)")
     p.add_argument("--to", dest="t_to", type=float, default=None, help="segundo final (t_start)")
     p.add_argument("-o", "--out", type=Path, default=None, help=".jsonl o .json (por defecto _local/analysis/)")
-    p.add_argument("--model", default=DEFAULT_MODEL)
+    p.add_argument("--model", default=None, help="modelo Mistral (por defecto según idioma)")
     p.add_argument("--backend", choices=["chat", "agents"], default="chat")
     p.add_argument("--reasoning", default=DEFAULT_REASONING,
                    help="razonamiento de mistral-large-4: none|minimal|low|medium|high")
-    p.add_argument("--lang", default="English", help="idioma de argument y explanation")
+    p.add_argument("--lang", default=None, help="idioma de argument y explanation (por defecto el de la sesión)")
     p.add_argument("--concurrency", type=int, default=3)
     p.add_argument("--briefing", type=Path, default=None, help="fichero de texto con el briefing de sesión")
     args = p.parse_args()
@@ -68,7 +68,7 @@ def main() -> None:
     history = [t for t in turns if in_range and t["t_start"] < in_range[0]["t_start"]]
 
     todo = sum(should_analyse(t) for t in in_range)
-    print(f"{len(in_range)} turnos en rango, {todo} con contenido · {args.model} · backend {args.backend}")
+    print(f"{len(in_range)} turnos en rango, {todo} con contenido · {args.model or 'auto'} · backend {args.backend}")
 
     def on_claims(turn, events, secs):
         n_retract = sum(isinstance(e, ClaimRetract) for e in events)

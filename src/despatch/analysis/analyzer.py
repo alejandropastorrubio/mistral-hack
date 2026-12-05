@@ -16,6 +16,7 @@ Uso en vivo (un turno cada vez, en orden):
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import unicodedata
 from difflib import SequenceMatcher
@@ -23,18 +24,50 @@ from difflib import SequenceMatcher
 from despatch.text import to_simplified, token_count
 
 from .briefing import briefing_for
-from .llm import DEFAULT_MODEL, DEFAULT_REASONING, extract
-from .models import Claim, ClaimRetract, Event
+from .llm import DEFAULT_MODEL, DEFAULT_REASONING, extract, model_for_language
+from .models import Claim, ClaimRetract, Event, ProjectedTurnAnalysis
 from .postprocess import estimate_t_audio, locate_quote, neutral_argument, slugify
-from .prompt import SYSTEM_PROMPT, build_user_prompt
+from .prompt import SYSTEM_PROMPT, build_system_prompt, build_user_prompt, normalize_lang
 
 MIN_WORDS = 8  # por debajo (y sin cifras) es protocolo: "Prime Minister.", "Order."
 
-# Red de seguridad por si el modelo no hace caso al prompt
+# Red de seguridad por si el modelo no hace caso al prompt (English lists stay unchanged)
 RITUAL_TOPICS = ("ritual", "tribute", "condolence", "thanks", "greeting", "procedure")
+RITUAL_TOPICS_BY_LANG: dict[str, tuple[str, ...]] = {
+    "en": RITUAL_TOPICS,
+    "es": RITUAL_TOPICS + (
+        "saludo", "agradecimiento", "condolencia", "pesame", "homenaje",
+        "procedimiento", "protocolo", "cortesia",
+    ),
+    "ru": RITUAL_TOPICS + (
+        "ритуал", "приветствие", "благодарность", "соболезнование",
+        "поздравление", "процедура", "регламент", "протокол", "ведение",
+    ),
+    "zh": RITUAL_TOPICS + (
+        "礼节", "礼仪", "寒暄", "问候", "致谢", "感谢",
+        "哀悼", "悼念", "祝贺", "程序", "议事程序", "开场白", "主持",
+    ),
+}
+
 CONTEXT_STOPLIST = {
     "welfare", "dispatchbox", "mrspeaker", "speaker", "primeminister", "thehouse", "house",
     "nhs", "honourablemember", "righthonourablelady", "righthonourablegentleman", "parliament",
+}
+CONTEXT_STOPLIST_BY_LANG: dict[str, set[str]] = {
+    "en": CONTEXT_STOPLIST,
+    "es": {
+        "presidente", "senorpresidente", "senorapresidenta", "senoria", "susenoria",
+        "senorias", "camara", "congreso", "parlamento", "gobierno", "moderador", "moderadora",
+    },
+    "ru": {
+        "председательствующий", "уважаемыйпредседательствующий", "председатель",
+        "уважаемыеколлеги", "коллеги", "депутат", "депутаты", "парламент", "палата",
+        "правительство", "президент", "премьерминистр",
+    },
+    "zh": {
+        "主席", "各位委员", "各位代表", "主持人", "本席", "院长", "部长",
+        "政府", "国务院", "国会", "议会", "人民群众",
+    },
 }
 
 
@@ -44,6 +77,7 @@ def _term_key(term: str) -> str:
     if key.isascii():
         key = key.removeprefix("the").removesuffix("s")
     return key
+
 
 SEED_TOPICS: dict[str, str] = {
     "welfare": "Welfare",
@@ -59,6 +93,100 @@ SEED_TOPICS: dict[str, str] = {
     "crime-justice": "Crime & justice",
     "transport": "Transport",
 }
+
+SEED_TOPICS_BY_LANG: dict[str, dict[str, str]] = {
+    "en": SEED_TOPICS,
+    "es": {
+        "welfare": "Bienestar social",
+        "economy": "Economía",
+        "cost-of-living": "Coste de la vida",
+        "health": "Sanidad",
+        "housing": "Vivienda",
+        "immigration": "Inmigración",
+        "defence": "Defensa",
+        "education": "Educación",
+        "energy": "Energía",
+        "europe": "Europa",
+        "crime-justice": "Justicia y seguridad",
+        "transport": "Transporte",
+    },
+    "ru": {
+        "welfare": "Социальная политика",
+        "economy": "Экономика",
+        "cost-of-living": "Стоимость жизни",
+        "health": "Здравоохранение",
+        "housing": "Жильё",
+        "immigration": "Миграция",
+        "defence": "Оборона",
+        "education": "Образование",
+        "energy": "Энергетика",
+        "foreign-policy": "Внешняя политика",
+        "crime-justice": "Право и безопасность",
+        "transport": "Транспорт",
+    },
+    "zh": {
+        "welfare": "社会保障",
+        "economy": "经济",
+        "cost-of-living": "民生与物价",
+        "health": "医疗卫生",
+        "housing": "住房",
+        "immigration": "人口与移民",
+        "defence": "国防",
+        "education": "教育",
+        "energy": "能源",
+        "foreign-policy": "外交与国际关系",
+        "crime-justice": "法治与安全",
+        "transport": "交通",
+    },
+}
+
+SEED_TOPICS_EN_LABELS: dict[str, str] = {
+    **SEED_TOPICS,
+    "health": "Health",
+    "foreign-policy": "Foreign policy",
+}
+
+
+def seed_topics_for(lang: str | None = "en") -> dict[str, str]:
+    return dict(SEED_TOPICS_BY_LANG.get(normalize_lang(lang), SEED_TOPICS))
+
+
+def context_stoplist_for(lang: str | None = "en") -> set[str]:
+    code = normalize_lang(lang)
+    if code == "en":
+        return set(CONTEXT_STOPLIST)
+    extra = {_term_key(t) for t in CONTEXT_STOPLIST_BY_LANG.get(code, ())}
+    return set(CONTEXT_STOPLIST) | {t for t in extra if t}
+
+
+def is_ritual_topic(topic_id: str, topic: str, lang: str | None = "en") -> bool:
+    code = normalize_lang(lang)
+    slug = slugify(topic_id or topic)
+    if slug.startswith(RITUAL_TOPICS):
+        return True
+    if code == "en":
+        return False
+    prefixes = RITUAL_TOPICS_BY_LANG.get(code, RITUAL_TOPICS)
+    for raw in (topic_id, topic):
+        if not raw:
+            continue
+        norm = to_simplified(unicodedata.normalize("NFKC", raw)).lower().strip()
+        if norm.startswith(prefixes):
+            return True
+        if slugify(raw).startswith(prefixes):
+            return True
+    return False
+
+
+def _session_language(session: str) -> str:
+    try:
+        from despatch.live.sessions import all_sessions
+        cfg = all_sessions().get(session)
+        if cfg is not None:
+            return cfg.source_language
+    except Exception:
+        pass
+    return "en"
 
 
 _SPEAKER_RE = re.compile(r"\b(deputy\s+)?speaker\b", re.IGNORECASE)
@@ -84,21 +212,43 @@ def should_analyse(turn: dict) -> bool:
 
 
 class TurnAnalyzer:
-    def __init__(self, session: str, model: str = DEFAULT_MODEL, backend: str = "chat",
-                 lang: str = "English", briefing: str | None = None,
-                 reasoning: str | None = DEFAULT_REASONING):
+    def __init__(self, session: str, model: str | None = None, backend: str = "chat",
+                 lang: str | None = None, briefing: str | None = None,
+                 reasoning: str | None = DEFAULT_REASONING,
+                 graph_projection: bool | None = None):
         self.session = session
-        self.model = model
+        raw_lang = lang if lang is not None else _session_language(session)
+        self.lang = normalize_lang(raw_lang)
+        self.model = model if model is not None else model_for_language(self.lang)
         self.backend = backend
         self.reasoning = reasoning
-        self.system = SYSTEM_PROMPT.format(lang=lang)
+        want_graph = (
+            graph_projection
+            if graph_projection is not None
+            else os.getenv("DESPATCH_GRAPH", "0") == "1"
+        )
+        self.include_english_projection = bool(want_graph and self.lang != "en")
+        self.system = build_system_prompt(
+            raw_lang,
+            include_english_projection=self.include_english_projection,
+        )
         self.briefing = briefing if briefing is not None else briefing_for(session)
-        self.topics: dict[str, str] = dict(SEED_TOPICS)
+        self.topics: dict[str, str] = seed_topics_for(self.lang)
+        self.topics_en: dict[str, str] = dict(SEED_TOPICS_EN_LABELS)
         self._turns: list[dict] = []          # todos los turnos vistos, en orden
         self._index: dict[str, int] = {}
         self._analysed: dict[str, tuple[str, list[Claim]]] = {}  # turn_id -> (texto, claims) del último análisis
         self._published: dict[str, list[Claim]] = {}  # turn_id -> claims publicados ahora
         self._locks: dict[str, asyncio.Lock] = {}  # una pasada de cada turno a la vez
+
+    @classmethod
+    def from_session(cls, cfg, **kwargs) -> "TurnAnalyzer":
+        kwargs.setdefault("lang", cfg.source_language)
+        kwargs.setdefault("briefing", cfg.briefing)
+        analyzer = cls(session=cfg.id, **kwargs)
+        if cfg.topics:
+            analyzer.topics = dict(cfg.topics)
+        return analyzer
 
     # -- estado de la sesión ------------------------------------------------
     def observe(self, turn: dict) -> None:
@@ -123,6 +273,8 @@ class TurnAnalyzer:
         self._published[turn["id"]] = restored
         for c in restored:
             self.topics.setdefault(c.topic_id, c.topic)
+            if c.topic_en:
+                self.topics_en.setdefault(c.topic_id, c.topic_en)
 
     def previous_other(self, turn: dict) -> dict | None:
         """Intervención anterior de OTRO orador (ignorando al Speaker)."""
@@ -178,15 +330,16 @@ class TurnAnalyzer:
         """Una llamada al LLM -> claims del turno, ya limpios (ids c_<turno>_<n>)."""
         previous = self.previous_other(turn)
         user = build_user_prompt(turn, previous, self.topics, self.briefing)
+        extra_kwargs = {"response_model": ProjectedTurnAnalysis} if self.include_english_projection else {}
         result = await extract(self.system, user, model=self.model, backend=self.backend,
-                               reasoning=self.reasoning)
+                               reasoning=self.reasoning, **extra_kwargs)
 
         responds_to = previous["id"] if (previous and result.responds_to_previous) else None
         turn_num = turn["id"].removeprefix("t_")
         claims: list[Claim] = []
-        seen_terms: set[str] = set(CONTEXT_STOPLIST)
+        seen_terms: set[str] = context_stoplist_for(self.lang)
         ideas = [i for i in result.claims
-                 if not slugify(i.topic_id or i.topic).startswith(RITUAL_TOPICS)]
+                 if not is_ritual_topic(i.topic_id, i.topic, self.lang)]
         for k, idea in enumerate(ideas, start=1):
             context = []
             for note in idea.context:  # un término se explica una sola vez por intervención
@@ -201,6 +354,17 @@ class TurnAnalyzer:
             quote, offset = located if located else ("", 0)
             topic_id = slugify(idea.topic_id or idea.topic)
             self.topics.setdefault(topic_id, idea.topic.strip() or topic_id)
+            argument_en = None
+            topic_en = None
+            if self.include_english_projection:
+                raw_arg_en = getattr(idea, "argument_en", None)
+                if isinstance(raw_arg_en, str) and raw_arg_en.strip():
+                    argument_en = neutral_argument(raw_arg_en)
+                raw_topic_en = getattr(idea, "topic_en", None)
+                if isinstance(raw_topic_en, str) and raw_topic_en.strip():
+                    topic_en = self.topics_en.setdefault(topic_id, raw_topic_en.strip())
+                elif topic_id in self.topics_en:
+                    topic_en = self.topics_en[topic_id]
             claims.append(Claim(
                 id=f"c_{turn_num}_{k}",  # determinista: re-analizar el turno reemplaza sus claims
                 turn_id=turn["id"],
@@ -218,6 +382,8 @@ class TurnAnalyzer:
                 responds_to_turn=responds_to,
                 t_audio=estimate_t_audio(turn, offset),
                 context=context,
+                argument_en=argument_en,
+                topic_en=topic_en,
             ))
         return claims
 

@@ -66,6 +66,153 @@ explain only what the debate says and use "low". Never invent dates, figures or 
 no previous intervention.
 """
 
+LANGUAGE_NAMES: dict[str, str] = {
+    "en": "English",
+    "es": "Spanish",
+    "ru": "Russian",
+    "zh": "Simplified Chinese",
+}
+
+_LANG_ALIASES: dict[str, str] = {
+    "en": "en",
+    "english": "en",
+    "es": "es",
+    "spanish": "es",
+    "español": "es",
+    "espanol": "es",
+    "ru": "ru",
+    "russian": "ru",
+    "русский": "ru",
+    "zh": "zh",
+    "zh-cn": "zh",
+    "zh-hans": "zh",
+    "zh-sg": "zh",
+    "chinese": "zh",
+    "simplified chinese": "zh",
+    "mandarin": "zh",
+    "中文": "zh",
+    "简体中文": "zh",
+}
+
+STYLE_GUIDES: dict[str, str] = {
+    "es": """\
+SPANISH STYLE GUIDE:
+- Write `argument`, `topic`, and `context[].explanation` in natural, neutral Spanish.
+- Start `argument` with a neutral Spanish past-tense reporting verb (no subject): e.g. "Dijo…", \
+"Señaló…", "Preguntó…", "Argumentó…", "Anunció…", "Propuso…", "Citó…", "Describió…", "Pidió…", \
+"Se comprometió a…", "Advirtió…". Never use verbs that judge or cast doubt ("Alegó", "Admitió", \
+"Acusó", "Criticó", "Atacó", "Defendió"). Report only what was said: never state the speaker's \
+claims as fact.
+- VERBATIM QUOTE: Copy `quote` strictly verbatim in Spanish from the original intervention; NEVER \
+translate or rewrite `quote`.
+- Keep `topic_id` as a short lowercase ASCII slug (reusing EXISTING TOPICS when they fit); write \
+`topic` as a short Spanish label.
+- For uncertain context terms known only from the speech, attribute neutrally ("El interviniente \
+señala…") and set confidence "low".""",
+    "ru": """\
+RUSSIAN STYLE GUIDE:
+- Write `argument`, `topic`, and `context[].explanation` in natural, neutral Russian.
+- Start `argument` with a neutral Russian past-tense reporting verb (no subject): «Заявил…», \
+«Сказал…», «Спросил…», «Указал…», «Отметил…», «Привёл…», «Предложил…», «Потребовал…», \
+«Предупредил…», «Пообещал…», «Подчеркнул…». Never use verbs that judge or cast doubt \
+(«Утверждал голословно», «Признался», «Обвинил», «Раскритиковал», «Напал», «Оправдывался», \
+«Похвалил»). Report only what was said: never state the speaker's claims as fact.
+- VERBATIM QUOTE: Copy `quote` strictly verbatim in Russian from the original intervention in its \
+original script; NEVER translate or rewrite `quote`.
+- Keep `topic_id` as a short lowercase ASCII slug (reusing EXISTING TOPICS when they fit); write \
+`topic` as a short Russian label.
+- For uncertain context terms known only from the speech, attribute neutrally («Выступающий \
+заявляет…») and set confidence "low".
+- CORRECTED FIGURES & UNITS: If the speaker self-corrects a number mid-sentence, report the \
+speaker's corrected final figure. Preserve every exact numeric magnitude and unit (тыс., млн, \
+млрд, трлн, %, space-grouped thousands like «1 000 000», decimal commas like «9,52%») without \
+alteration.
+- CONTRASTIVE NEGATIONS: When a speaker uses a contrastive or compound negation (e.g. «не X, а Y», \
+«не только X, но и Y», «ни X, ни Y»), NEVER omit the negated half X or flip «не выступает против X» \
+into «поддерживает X». Preserve BOTH the negated part X and the positive contrast Y explicitly in \
+`argument`, even if that makes the sentence slightly longer.
+- LEGAL CAPS & PROHIBITIONS: When a speaker states a statutory cap, ceiling, floor, or prohibition \
+(e.g. «не более», «не может превышать», «не превышает», «не менее», «не допускается», \
+«запрещается»), NEVER drop the cap, limit, or prohibition clause or its numeric bound when \
+summarising the rule. Preserve both the rule and its exact cap/prohibition in `argument` and \
+include the cap figure in `numbers`.""",
+    "zh": """\
+SIMPLIFIED CHINESE STYLE GUIDE:
+- Write `argument`, `topic`, and `context[].explanation` in natural, neutral Simplified Chinese (简体中文).
+- Start `argument` with a neutral Chinese reporting verb (no subject): “表示……”, “指出……”, \
+“询问……”, “提出……”, “宣布……”, “呼吁……”, “承诺……”, “列举……”, “警告……”, “认为……”. \
+Never use verbs that judge or cast doubt (“声称”, “宣称”, “承认”, “指责”, “抨击”, “批评”, \
+“攻击”, “辩护”, “吹嘘”). Report only what was said: never state the speaker's claims as fact.
+- VERBATIM QUOTE: Copy `quote` strictly verbatim from the original intervention in its original \
+script (roughly 15-60 contiguous characters); NEVER translate or rewrite `quote`.
+- Keep `topic_id` as a short lowercase ASCII slug (reusing EXISTING TOPICS when they fit); write \
+`topic` as a short Simplified Chinese label.
+- For uncertain context terms known only from the speech, attribute neutrally (“发言人表示……” 或 \
+“代表表示……”) and set confidence "low".
+- CORRECTED FIGURES & UNITS: If the speaker self-corrects a number mid-sentence, report the \
+speaker's corrected final figure. Preserve every exact numeric magnitude and unit (万, 亿, 万亿, %, \
+元, 新台币, etc.) without alteration or unit conversion.
+- CONTRASTIVE NEGATIONS: When a speaker uses a contrastive or compound negation (e.g. “不是X，而是Y”, \
+“并不是X，而是Y”, “并非X，而是Y”, “既没有X，也没有Y”), NEVER omit the negated half X or turn \
+“并不是反对X” into “支持X”. Preserve BOTH the negated half X and the positive contrast Y explicitly \
+in `argument`, even if that makes `argument` slightly longer than 30 words/characters.
+- LEGAL CAPS & PROHIBITIONS: When a speaker cites a statutory cap, ceiling, floor, or prohibition \
+(e.g. “不得超过”, “不得突破”, “不得低于”, “不低于”, “不得为”, “绝不能”, “禁止”), NEVER drop \
+the cap, limit, or prohibition clause or its figure (e.g. “不得突破全国人大批准的10万亿元化债限额”). \
+Preserve both the legal rule and its cap/prohibition explicitly in `argument`, and include the cap \
+figure in `numbers`.""",
+}
+
+GRAPH_PROJECTION_ADDENDUM = """\
+ENGLISH GRAPH PROJECTION (for topic-map indexing only):
+- Also populate `argument_en` (one concise neutral English reporting sentence matching `argument`, \
+starting with a neutral past-tense reporting verb like "Said…", "Asked…", "Stated…" and preserving \
+every number, unit, negation, and legal cap) and `topic_en` (a short plain English topic label \
+matching `topic_id`/`topic`).
+- Keep `argument`, `topic`, `context[].explanation`, and verbatim `quote` strictly in the source \
+language."""
+
+
+def normalize_lang(lang: str | None) -> str:
+    """Normalise a language code or display name to en/es/ru/zh (or lowercase fallback)."""
+    if not lang:
+        return "en"
+    raw = lang.strip().lower().replace("_", "-")
+    if raw in _LANG_ALIASES:
+        return _LANG_ALIASES[raw]
+    base = raw.split("-", 1)[0]
+    if base in _LANG_ALIASES:
+        return _LANG_ALIASES[base]
+    return raw
+
+
+def language_name(lang: str | None) -> str:
+    """Human-readable language name for prompt templates."""
+    code = normalize_lang(lang)
+    if code in LANGUAGE_NAMES:
+        return LANGUAGE_NAMES[code]
+    return (lang or "English").strip() or "English"
+
+
+def build_system_prompt(lang: str | None = "en", *, include_english_projection: bool = False) -> str:
+    """Build the analyzer system prompt.
+
+    English returns `SYSTEM_PROMPT.format(lang="English")` byte-identically.
+    Non-English languages append their neutral style guide (plus negation/cap rules for ru/zh),
+    and append English graph-projection instructions only when `include_english_projection` is True.
+    """
+    code = normalize_lang(lang)
+    base = SYSTEM_PROMPT.format(lang=language_name(lang))
+    if code == "en":
+        return base
+    parts = [base.rstrip()]
+    guide = STYLE_GUIDES.get(code)
+    if guide:
+        parts.append(guide)
+    if include_english_projection:
+        parts.append(GRAPH_PROJECTION_ADDENDUM)
+    return "\n\n".join(parts) + "\n"
+
 
 def _who(speaker: str, party: str | None) -> str:
     name = "an unidentified MP" if speaker.lower().startswith("unknown") else speaker
