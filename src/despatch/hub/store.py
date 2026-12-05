@@ -8,6 +8,7 @@ poder reconectar sin perder nada.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from pathlib import Path
 
@@ -41,6 +42,16 @@ def validate(event) -> str | None:
     return None
 
 
+def _safe_check(check: dict) -> dict:
+    """Return a deep copy of a check, downgrading unsourced decisive verdicts to unverified."""
+    out = copy.deepcopy(check)
+    if out.get("status") in DECISIVE_CHECK_STATUSES:
+        sources = out.get("sources")
+        if not isinstance(sources, list) or not any(has_valid_source_url(s) for s in sources):
+            out["status"] = "unverified"
+    return out
+
+
 class SessionState:
     """Foto de una sesión: lo que necesita un dashboard que se recarga."""
 
@@ -61,7 +72,7 @@ class SessionState:
             self.claims.pop(event["id"], None)
             self.checks.pop(event["id"], None)
         elif kind == "check":
-            self.checks[event["claim_id"]] = event
+            self.checks[event["claim_id"]] = _safe_check(event)
         elif kind == "graph.patch":
             apply_patch(self.graph, event)
 
@@ -69,9 +80,9 @@ class SessionState:
         return {
             "session": self.session,
             "seq": seq,
-            "turns": sorted(self.turns.values(), key=lambda t: (t.get("t_start") or 0, t["id"])),
-            "claims": sorted(self.claims.values(), key=lambda c: (c.get("t_audio") or 0, c["id"])),
-            "checks": sorted(self.checks.values(), key=lambda k: k["claim_id"]),
+            "turns": [copy.deepcopy(t) for t in sorted(self.turns.values(), key=lambda t: (t.get("t_start") or 0, t["id"]))],
+            "claims": [copy.deepcopy(c) for c in sorted(self.claims.values(), key=lambda c: (c.get("t_audio") or 0, c["id"]))],
+            "checks": [_safe_check(k) for k in sorted(self.checks.values(), key=lambda k: k["claim_id"])],
             "graph": as_sorted(self.graph),
         }
 

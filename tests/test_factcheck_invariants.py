@@ -35,11 +35,19 @@ class FactcheckInvariantTests(unittest.TestCase):
         self.assertEqual([item["url"] for item in found], ["https://commonslibrary.parliament.uk/research-briefings/cbp-1234/"])
 
     def test_guard_verdict_rejects_elided_and_too_short_quotes(self):
-        evidence = [{"url": "https://www.gov.uk/doc", "label": "GOV.UK", "text": "The official spending figure was £180 billion in 2026."}]
+        evidence = [{
+            "url": "https://www.gov.uk/doc",
+            "label": "GOV.UK",
+            "text": "The official spending figure was £180 billion in 2026.",
+        }]
         elided = Verdict(
             status="supported",
             summary="Yes",
-            sources=[Source(label="GOV.UK", url="https://www.gov.uk/doc", quote="The official [...] £180 billion in 2026.")],
+            sources=[Source(
+                label="GOV.UK",
+                url="https://www.gov.uk/doc",
+                quote="The official [...] £180 billion in 2026.",
+            )],
         )
         self.assertEqual(guard_verdict(elided, evidence).status, "unverified")
 

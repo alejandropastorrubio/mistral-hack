@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -110,6 +111,49 @@ class ContractGuardrailTests(unittest.TestCase):
                 "sources": [],
             }])
         self.assertEqual(hub.seq, 0)
+
+    def test_hub_log_replay_downgrades_corrupted_unsourced_decisive_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "events.jsonl"
+            log.write_text(
+                json.dumps({
+                    "type": "check",
+                    "id": "k_legacy",
+                    "claim_id": "c_1",
+                    "session": "s",
+                    "status": "supported",
+                    "sources": [],
+                }) + "\n",
+                encoding="utf-8",
+            )
+            hub = Hub(log)
+            try:
+                checks = hub.state("s")["checks"]
+                self.assertEqual(len(checks), 1)
+                self.assertEqual(checks[0]["status"], "unverified")
+            finally:
+                if hub._log:
+                    hub._log.close()
+
+    def test_hub_state_returns_deep_copies_without_aliasing_internal_dicts(self):
+        hub = Hub()
+        hub.publish([
+            {"type": "claim", "id": "c_1", "session": "s", "argument": "Said x.", "t_audio": 1.0},
+            {
+                "type": "check",
+                "id": "k_1",
+                "claim_id": "c_1",
+                "session": "s",
+                "status": "supported",
+                "sources": [{"label": "OBR", "url": "https://obr.uk/report"}],
+            },
+        ])
+        snap = hub.state("s")
+        snap["claims"][0]["check"] = {"mutated": True}
+        snap["checks"][0]["sources"].clear()
+        snap2 = hub.state("s")
+        self.assertNotIn("check", snap2["claims"][0])
+        self.assertEqual(len(snap2["checks"][0]["sources"]), 1)
 
     def test_live_graph_patch_rejects_political_edges_and_legacy_fields(self):
         with self.assertRaises(ValidationError):

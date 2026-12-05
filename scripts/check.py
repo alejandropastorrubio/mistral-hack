@@ -23,7 +23,10 @@ def main() -> int:
         ("hub.selftest", [sys.executable, "-m", "despatch.hub.selftest"]),
         ("analysis.selftest", [sys.executable, "-m", "despatch.analysis.selftest"]),
         ("graph.selftest", [sys.executable, "-m", "despatch.graph.selftest"]),
-        ("factcheck.test_worker", [sys.executable, "-m", "unittest", "discover", "-s", "src/despatch/factcheck", "-p", "test_*.py"]),
+        (
+            "factcheck.test_worker",
+            [sys.executable, "-m", "unittest", "discover", "-s", "src/despatch/factcheck", "-p", "test_*.py"],
+        ),
         ("tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"]),
     ])
     for name, cmd in steps:

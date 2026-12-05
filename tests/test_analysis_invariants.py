@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from despatch.analysis.analyzer import MIN_WORDS, should_analyse
+from despatch.analysis.analyzer import MIN_WORDS, is_ritual_topic, should_analyse
 from despatch.analysis.briefing import briefing_for
 from despatch.analysis.postprocess import estimate_t_audio, locate_quote, neutral_argument, slugify
 
@@ -41,11 +41,36 @@ class AnalysisInvariantTests(unittest.TestCase):
         self.assertEqual(slugify("   "), "other")
 
     def test_should_analyse_filters_chair_and_short_ritual_but_keeps_figures(self):
-        self.assertFalse(should_analyse({"speaker": "Mr Speaker", "party": "Speaker", "text": " ".join(["word"] * 20)}))
-        self.assertFalse(should_analyse({"speaker": "Madam Deputy Speaker", "party": None, "text": " ".join(["word"] * 20)}))
-        self.assertFalse(should_analyse({"speaker": "Kemi Badenoch", "party": "Conservative", "text": "Prime Minister."}))
+        long_text = " ".join(["word"] * 20)
+        self.assertFalse(should_analyse({"speaker": "Mr Speaker", "party": "Speaker", "text": long_text}))
+        self.assertFalse(should_analyse({"speaker": "Madam Deputy Speaker", "party": None, "text": long_text}))
+        self.assertFalse(
+            should_analyse({"speaker": "Kemi Badenoch", "party": "Conservative", "text": "Prime Minister."})
+        )
         self.assertTrue(should_analyse({"speaker": "Kemi Badenoch", "party": "Conservative", "text": "£180 billion."}))
-        self.assertTrue(should_analyse({"speaker": "Unknown (speaker_4)", "party": None, "text": " ".join(["word"] * MIN_WORDS)}))
+        min_text = " ".join(["word"] * MIN_WORDS)
+        self.assertTrue(should_analyse({"speaker": "Unknown (speaker_4)", "party": None, "text": min_text}))
+
+    def test_ritual_topic_word_boundaries_avoid_policy_false_positives(self):
+        for topic, tid in (
+            ("Engagements", "engagements"),
+            ("Points of Order", "points-of-order"),
+            ("Business of the House", "business-of-the-house"),
+            ("Presentation of Bills", "presentation-of-bills"),
+            ("Royal Tributes", "royal-tributes"),
+            ("Family Condolences", "condolences-motion"),
+            ("Tribute to former MP", "other"),
+        ):
+            self.assertTrue(is_ritual_topic(topic, tid), f"expected ritual: {(topic, tid)}")
+        for topic, tid in (
+            ("Distributed Energy", "distributed-energy"),
+            ("Tax Attribution", "tax-attribution"),
+            ("National Insurance Contributions", "national-insurance-contributions"),
+            ("Military Engagements", "military-engagements"),
+            ("Small Business Rates", "small-business-rates"),
+            ("Courtesy Cars", "courtesy-cars"),
+        ):
+            self.assertFalse(is_ritual_topic(topic, tid), f"false positive ritual drop: {(topic, tid)}")
 
     def test_runtime_session_briefing_loads(self):
         text = briefing_for("2026-11-18-pmqs")
