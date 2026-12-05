@@ -59,6 +59,17 @@ from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
 from despatch.text import legacy_name_key, name_key, to_simplified, token_count  # noqa: E402
+from despatch.translate import (  # noqa: E402
+    CONTENT_TYPES,
+    INSIGHT_TEXT_KEYS,
+    RevisionTracker,
+    TranslatorService,
+    apply_translation_companion,
+    content_id,
+    has_translatable_content,
+    normalize_lang,
+    translation_matches,
+)
 
 from . import catalog  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
@@ -120,34 +131,181 @@ def voice_library(cfg: SessionConfig) -> dict[str, str]:
 
 
 # ------------------------------------------------------------------------------------ the sitting's state
-def fold(events: list[dict]) -> dict:
-    """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
-    st = {"turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
-          "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None}
+def _empty_state() -> dict:
+    return {
+        "turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
+        "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None,
+        "translations": {},
+    }
+
+
+def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str, dict]]:
+    """Fold hub events into dashboard state plus internal metadata for points/point events.
+
+    Applies monotonic revision guards on content updates and attaches translations ONLY when
+    both `revision` and `source_hash` match the current active content exactly.
+    """
+    st = _empty_state()
+    raw_tx: dict[tuple[str, str, str, int, str], dict] = {}
+    retracted: dict[str, int | None] = {}
+    points_meta: dict[str, dict] = {}
+    point_items: dict[str, dict] = {}
+
     for ev in events:
         kind = ev["type"]
         if kind == "session.reset":
-            st = fold([])
+            st = _empty_state()
+            raw_tx.clear()
+            retracted.clear()
+            points_meta.clear()
+            point_items.clear()
         elif kind == "turn":
             st["turns"][ev["id"]] = ev
         elif kind == "claim":
-            st["claims"][ev["id"]] = ev
+            cid = ev["id"]
+            c_rev = ev.get("revision")
+            if cid in retracted:
+                r_rev = retracted[cid]
+                if isinstance(r_rev, int) and isinstance(c_rev, int) and c_rev <= r_rev:
+                    continue
+            prev = st["claims"].get(cid)
+            if prev is not None and isinstance(prev.get("revision"), int) and isinstance(c_rev, int) and c_rev < prev["revision"]:
+                continue
+            st["claims"][cid] = ev
         elif kind == "claim.retract":
-            st["claims"].pop(ev["id"], None)
+            cid = ev["id"]
+            r_rev = ev.get("revision")
+            prev_r = retracted.get(cid)
+            if isinstance(r_rev, int):
+                retracted[cid] = max(prev_r, r_rev) if isinstance(prev_r, int) else r_rev
+            else:
+                retracted.setdefault(cid, None)
+            cur = st["claims"].get(cid)
+            if cur is not None:
+                c_rev = cur.get("revision")
+                if not isinstance(r_rev, int) or not isinstance(c_rev, int) or c_rev <= r_rev:
+                    st["claims"].pop(cid, None)
+                    st["checks"].pop(cid, None)
         elif kind == "check":
-            st["checks"][ev["claim_id"]] = ev
+            kid = content_id(ev)
+            if not kid:
+                continue
+            prev = st["checks"].get(kid)
+            k_rev = ev.get("revision")
+            if prev is not None and isinstance(prev.get("revision"), int) and isinstance(k_rev, int) and k_rev < prev["revision"]:
+                continue
+            st["checks"][kid] = ev
         elif kind == "graph.patch":
             with contextlib.suppress(Exception):
                 apply_patch(st["graph"], ev)
         elif kind == "briefing":
+            prev = st["briefing"]
+            b_rev = ev.get("revision")
+            if prev is not None and isinstance(prev.get("revision"), int) and isinstance(b_rev, int) and b_rev < prev["revision"]:
+                continue
             st["briefing"] = ev
-        elif kind in ("speaker", "insight", "division", "topic"):
+        elif kind == "topic":
+            tid = ev["id"]
+            prev = st["topics"].get(tid)
+            t_rev = ev.get("revision")
+            if prev is not None and isinstance(prev.get("revision"), int) and isinstance(t_rev, int) and t_rev < prev["revision"]:
+                continue
+            st["topics"][tid] = {**prev, **ev} if prev else dict(ev)
+        elif kind == "insight":
+            iid = ev["id"]
+            prev = st["insights"].get(iid)
+            i_rev = ev.get("revision")
+            if isinstance(i_rev, int):
+                if prev is not None and isinstance(prev.get("revision"), int) and i_rev < prev["revision"]:
+                    st["insights"][iid] = {**ev, **prev}
+                else:
+                    st["insights"][iid] = {**(prev or {}), **ev}
+            elif prev is not None and isinstance(prev.get("revision"), int) and not has_translatable_content(ev):
+                merged = {**prev}
+                for k, v in ev.items():
+                    if k not in ("revision", "source_hash") and k not in INSIGHT_TEXT_KEYS:
+                        merged[k] = v
+                st["insights"][iid] = merged
+            else:
+                st["insights"][iid] = {**(prev or {}), **ev}
+        elif kind in ("speaker", "division"):
             bucket = st[kind + "s"]
             bucket[ev["id"]] = {**bucket.get(ev["id"], {}), **ev}
         elif kind == "points":
-            st["points"].setdefault(ev["turn_id"], {}).update(ev.get("points", {}))
+            tid = content_id(ev)
+            if not tid:
+                continue
+            prev_meta = points_meta.get(tid)
+            p_rev = ev.get("revision")
+            if prev_meta is not None and isinstance(prev_meta.get("revision"), int) and isinstance(p_rev, int) and p_rev < prev_meta["revision"]:
+                continue
+            st["points"].setdefault(tid, {}).update(ev.get("points", {}))
+            if isinstance(p_rev, int) and ev.get("source_hash"):
+                points_meta[tid] = {
+                    "type": "points", "id": tid, "turn_id": tid,
+                    "revision": p_rev, "source_hash": ev["source_hash"],
+                    "source_lang": ev.get("source_lang"),
+                    "points": st["points"][tid],
+                }
+        elif kind == "point":
+            pid = ev.get("id")
+            if not pid:
+                continue
+            prev_pt = point_items.get(pid)
+            p_rev = ev.get("revision")
+            if prev_pt is not None and isinstance(prev_pt.get("revision"), int) and isinstance(p_rev, int) and p_rev < prev_pt["revision"]:
+                continue
+            point_items[pid] = ev
+        elif kind == "translation":
+            ttype = ev.get("target_type")
+            tid = ev.get("id")
+            lang = ev.get("lang")
+            rev = ev.get("revision")
+            shash = ev.get("source_hash")
+            if ttype and tid and lang and isinstance(rev, int) and shash:
+                raw_tx[(ttype, tid, normalize_lang(lang), rev, shash)] = ev
         elif kind == "floor":
             st["floor"].append(ev)
+
+    # Index active content items and resolve exact (revision, source_hash) translation matches.
+    if raw_tx:
+        active_items: list[tuple[str, str, dict]] = []
+        for cid, item in st["claims"].items():
+            active_items.append(("claim", cid, item))
+        for kid, item in st["checks"].items():
+            active_items.append(("check", kid, item))
+        for tid, item in st["topics"].items():
+            active_items.append(("topic", tid, item))
+        for iid, item in st["insights"].items():
+            active_items.append(("insight", iid, item))
+        for tid, item in points_meta.items():
+            active_items.append(("points", tid, item))
+        for pid, item in point_items.items():
+            active_items.append(("point", pid, item))
+        if st["briefing"] is not None:
+            bid = content_id(st["briefing"]) or "briefing"
+            active_items.append(("briefing", bid, st["briefing"]))
+
+        # Group raw_tx by (target_type, id) for O(1) lookup per active item.
+        by_target: dict[tuple[str, str], list[dict]] = {}
+        for (ttype, tid, _lang, _rev, _shash), tx in raw_tx.items():
+            by_target.setdefault((ttype, tid), []).append(tx)
+
+        for ttype, item_id, item in active_items:
+            candidates = list(by_target.get((ttype, item_id), ()))
+            if ttype == "check" and item.get("id") and item["id"] != item_id:
+                candidates.extend(by_target.get(("check", item["id"]), ()))
+            for tx in candidates:
+                if translation_matches(item, tx):
+                    lang = normalize_lang(tx["lang"])
+                    st["translations"].setdefault(ttype, {}).setdefault(item_id, {})[lang] = tx
+
+    return st, points_meta, point_items
+
+
+def fold(events: list[dict]) -> dict:
+    """Dashboard snapshot of one sitting from its hub events (everything after the last reset)."""
+    st, _, _ = _fold_with_meta(events)
     return st
 
 
@@ -217,6 +375,7 @@ class Runtime:
         if event["type"] in EPHEMERAL:
             bus.send(event)
             return
+        revisions.stamp(event, self.cfg.source_language)
         try:
             hub.publish([event])
         except Exception as error:   # a bad event must never stop the live chain
@@ -233,6 +392,7 @@ class Runtime:
 
     def resume(self):
         """Pick up where a previous run of the server left this sitting."""
+        revisions.seed_from_events(hub.events, session=self.cfg.id)
         st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
         turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
         for t in turns:
@@ -662,6 +822,9 @@ class Runtime:
 
 # ------------------------------------------------------------------------------------ app
 hub = Hub(HUB_LOG)
+revisions = RevisionTracker()
+revisions.seed_from_events(hub.events)
+translator = TranslatorService(publish_fn=lambda ev: hub.publish([ev]))
 bus = Bus()
 runtimes: dict[str, Runtime] = {}
 http_client: httpx.AsyncClient | None = None
@@ -679,6 +842,11 @@ async def lifespan(app):
             from despatch.factcheck import worker
             await worker.main()
         background.add(asyncio.create_task(factcheck()))
+    if os.getenv("DESPATCH_TRANSLATE", "1") == "1" and os.getenv("MISTRAL_API_KEY"):
+        async def run_translator():
+            await asyncio.sleep(1.0)        # let uvicorn start serving /hub first
+            await translator.run()
+        background.add(asyncio.create_task(run_translator()))
     yield
     for task in list(background) + [t for rt in runtimes.values() for t in rt.jobs]:
         task.cancel()
@@ -701,6 +869,35 @@ def known(session: str) -> bool:
     return session in all_sessions()
 
 
+def _can_translate_live() -> bool:
+    return translator._mistral is not None or bool(os.getenv("MISTRAL_API_KEY"))
+
+
+def _schedule_missing_translations(session: str, st: dict, points_meta: dict[str, dict], target_lang: str, source_lang: str) -> None:
+    if target_lang == source_lang or not _can_translate_live():
+        return
+    tx_tree = st.get("translations") or {}
+    items: list[tuple[str, str, dict]] = []
+    for cid, c in st["claims"].items():
+        items.append(("claim", cid, c))
+    for kid, k in st["checks"].items():
+        items.append(("check", kid, k))
+    for tid, t in st["topics"].items():
+        items.append(("topic", tid, t))
+    for iid, i in st["insights"].items():
+        items.append(("insight", iid, i))
+    for tid, meta in points_meta.items():
+        items.append(("points", tid, meta))
+    if st["briefing"] is not None:
+        bid = content_id(st["briefing"]) or "briefing"
+        items.append(("briefing", bid, st["briefing"]))
+    for kind, eid, item in items:
+        tx = tx_tree.get(kind, {}).get(eid, {}).get(target_lang)
+        if not translation_matches(item, tx, target_lang):
+            with contextlib.suppress(RuntimeError):
+                translator.schedule(item, target_lang)
+
+
 @api.get("/live/sessions")
 async def list_sessions():
     sessions = all_sessions()
@@ -708,28 +905,113 @@ async def list_sessions():
 
 
 @api.get("/live/state")
-async def state(session: str = DEFAULT):
+async def state(session: str = DEFAULT, lang: str | None = None):
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
-    st = fold([e for e in hub.events if e.get("session") == session])
+    st, points_meta, _ = _fold_with_meta([e for e in hub.events if e.get("session") == session])
     rt = runtimes.get(session)
-    return {"session": session, "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
-            "claims": list(st["claims"].values()), "checks": list(st["checks"].values()),
-            "speakers": list(st["speakers"].values()), "insights": list(st["insights"].values()),
-            "points": st["points"], "topics": list(st["topics"].values()),
+    if not lang:
+        return {"session": session, "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
+                "claims": list(st["claims"].values()), "checks": list(st["checks"].values()),
+                "speakers": list(st["speakers"].values()), "insights": list(st["insights"].values()),
+                "points": st["points"], "topics": list(st["topics"].values()),
+                "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
+                "briefing": st["briefing"],
+                "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values())),
+                "status": rt.stats if rt else None}
+
+    target_lang = normalize_lang(lang)
+    source_lang = normalize_lang(all_sessions()[session].source_language)
+    tx_tree = st["translations"]
+
+    claims = [
+        apply_translation_companion(c, tx_tree.get("claim", {}).get(cid, {}).get(target_lang), lang=target_lang, source_lang=source_lang)
+        for cid, c in st["claims"].items()
+    ]
+    checks = [
+        apply_translation_companion(k, tx_tree.get("check", {}).get(kid, {}).get(target_lang), lang=target_lang, source_lang=source_lang)
+        for kid, k in st["checks"].items()
+    ]
+    topics = [
+        apply_translation_companion(t, tx_tree.get("topic", {}).get(tid, {}).get(target_lang), lang=target_lang, source_lang=source_lang)
+        for tid, t in st["topics"].items()
+    ]
+    insights = [
+        apply_translation_companion(i, tx_tree.get("insight", {}).get(iid, {}).get(target_lang), lang=target_lang, source_lang=source_lang)
+        for iid, i in st["insights"].items()
+    ]
+    points_out: dict[str, dict] = {}
+    for tid, pts_map in st["points"].items():
+        meta = points_meta.get(tid)
+        tx = tx_tree.get("points", {}).get(tid, {}).get(target_lang)
+        tx_pts = (tx.get("fields") or {}).get("points", {}) if (meta and translation_matches(meta, tx, target_lang)) else {}
+        item_src = normalize_lang((meta or {}).get("source_lang") or source_lang)
+        out_map = {}
+        for cid, entry in pts_map.items():
+            if not isinstance(entry, dict):
+                out_map[cid] = entry
+                continue
+            if tx and cid in tx_pts:
+                out_map[cid] = {
+                    **entry,
+                    "translation": {
+                        "lang": tx["lang"],
+                        "revision": tx["revision"],
+                        "source_hash": tx["source_hash"],
+                        "model": tx.get("model"),
+                        "fields": tx_pts[cid],
+                    },
+                    "translation_pending": False,
+                }
+            else:
+                out_map[cid] = {
+                    **entry,
+                    "translation": None,
+                    "translation_pending": target_lang != item_src and bool(entry.get("point")),
+                }
+        points_out[tid] = out_map
+
+    briefing_out = None
+    if st["briefing"] is not None:
+        bid = content_id(st["briefing"]) or "briefing"
+        briefing_out = apply_translation_companion(
+            st["briefing"],
+            tx_tree.get("briefing", {}).get(bid, {}).get(target_lang),
+            lang=target_lang,
+            source_lang=source_lang,
+        )
+
+    # Trigger lazy background translation for missing items when an alternate language is requested.
+    _schedule_missing_translations(session, st, points_meta, target_lang, source_lang)
+
+    return {"session": session, "lang": target_lang,
+            "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
+            "claims": claims, "checks": checks,
+            "speakers": list(st["speakers"].values()), "insights": insights,
+            "points": points_out, "topics": topics,
             "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
-            "briefing": st["briefing"],
+            "briefing": briefing_out,
             "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values())),
             "status": rt.stats if rt else None}
 
 
 @api.get("/live/stream")
-async def stream(session: str = DEFAULT):
+async def stream(session: str = DEFAULT, lang: str | None = None):
     """Everything a dashboard needs, live: hub events of this sitting plus captions and status."""
+    target_lang = normalize_lang(lang) if lang else None
+    cfg = all_sessions().get(session)
+    source_lang = normalize_lang(cfg.source_language if cfg else "en")
+
     queue: asyncio.Queue = asyncio.Queue()
     sub = hub.subscribe(None, session)
     entry = (session, queue)
     bus.subs.add(entry)
+
+    if target_lang:
+        count = translator.viewer_joined(session, target_lang)
+        if count == 1 and target_lang != source_lang and translator._client is None:
+            st, points_meta, _ = _fold_with_meta([e for e in hub.events if e.get("session") == session])
+            _schedule_missing_translations(session, st, points_meta, target_lang, source_lang)
 
     async def pump():
         while True:
@@ -737,6 +1019,19 @@ async def stream(session: str = DEFAULT):
             queue.put_nowait(event)
 
     pumping = asyncio.create_task(pump())
+
+    def _decorate_for_lang(event: dict) -> dict | None:
+        if not target_lang:
+            return event
+        etype = event.get("type")
+        if etype == "translation":
+            return event if normalize_lang(event.get("lang")) == target_lang else None
+        if etype in CONTENT_TYPES:
+            hs = hub.sessions.get(session)
+            eid = content_id(event)
+            tx = hs.translations.get(etype, {}).get(eid, {}).get(target_lang) if hs and eid else None
+            return apply_translation_companion(event, tx, lang=target_lang, source_lang=source_lang)
+        return event
 
     async def events():
         try:
@@ -747,11 +1042,15 @@ async def stream(session: str = DEFAULT):
                 except asyncio.TimeoutError:
                     yield ": ping\n\n"
                     continue
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                out = _decorate_for_lang(event)
+                if out is not None:
+                    yield f"data: {json.dumps(out, ensure_ascii=False)}\n\n"
         finally:
             pumping.cancel()
             hub.unsubscribe(sub)
             bus.subs.discard(entry)
+            if target_lang:
+                translator.viewer_left(session, target_lang)
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -767,6 +1066,8 @@ async def reset(session: str = DEFAULT):
             task.cancel()
         if old.stream_task:
             old.stream_task.cancel()
+    revisions.clear_session(session)
+    translator.clear_session(session)
     hub.publish([{"type": "session.reset", "session": session}])
     hub.sessions[session] = SessionState(session)     # the team's /hub/state starts clean too
     await runtime(session)
@@ -792,9 +1093,12 @@ async def restore(session: str = DEFAULT):
             task.cancel()
         if old.stream_task:
             old.stream_task.cancel()
+    revisions.clear_session(session)
+    translator.clear_session(session)
     hub.publish([{"type": "session.reset", "session": session}])
     hub.sessions[session] = SessionState(session)
     hub.publish(mine)
+    revisions.seed_from_events(mine, session=session)
     rt = await runtime(session)
     return {"restored": session, "events": len(mine), "coverage": rt.coverage}
 
@@ -810,8 +1114,12 @@ async def prepare(session: str = DEFAULT):
 
 
 @api.post("/live/briefing")
-async def briefing(session: str = DEFAULT):
-    """End-of-sitting briefing from everything analysed so far (about 10-20 s)."""
+async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool = False):
+    """End-of-sitting briefing from everything analysed so far (about 10-20 s).
+
+    Generation stays in the session's native language. When `?lang=` is provided, the
+    translated variant is cached per language and per briefing revision.
+    """
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
@@ -819,42 +1127,72 @@ async def briefing(session: str = DEFAULT):
     turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
     if len([t for t in turns if t["side"] != "chair"]) < 2:
         return JSONResponse({"error": "Not enough has been said yet. Play more of the sitting first."}, status_code=400)
-    from .reader import write_briefing
-    start = utc(rt.cfg.clip_start_utc)
-    tz = _session_tz(rt.cfg.timezone)
-    hhmm = lambda t: (start + timedelta(seconds=t)).astimezone(tz).strftime("%H:%M")
-    lines = []
-    for t in turns:
-        if t["side"] == "chair":
-            continue
-        ins = st["insights"].get(t["id"], {})
-        pts = st["points"].get(t["id"], {})
-        claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
-        lines.append(f"[{hhmm(t['t_start'])}] {t['speaker']}{' (' + t['role'] + ')' if t.get('role') else ''}, {t.get('party') or ''}")
-        if ins.get("headline"):
-            lines.append(f"  headline: {ins['headline']}")
-        if ins.get("answer") in ("partial", "not_addressed"):
-            lines.append(f"  answer: {ins['answer']} ({ins.get('answer_note', '')})")
-        if ins.get("position") not in (None, "unclear", "not_stated"):
-            lines.append(f"  position: {ins['position']} ({ins.get('position_reason', '')})")
-        for c in claims:
-            k = st["checks"].get(c["id"])
-            verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]" if k and k.get("final") is not False and k["status"] not in ("unverified", "checking") else ""
-            lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
-        lines.append(f"  speech: {t['text'][:900]}")
-    for d in st["divisions"].values():
-        if d.get("status") == "result":
-            lines.append(f"[{d['utc'][11:16]}] Division: {d['title']}: Ayes {d['ayes']}, Noes {d['noes']}")
-    started = time.perf_counter()
-    try:
-        out = await write_briefing(rt.reader, "\n".join(lines))
-    except Exception as error:
-        log.warning("briefing failed: %s", error)
-        return JSONResponse({"error": "The briefing could not be written. Try again."}, status_code=502)
-    event = {"type": "briefing", "id": "briefing", "session": session, "turns": len(turns),
-             "until": round(turns[-1]["t_end"], 1), "seconds": round(time.perf_counter() - started, 1), **out.model_dump()}
-    rt.publish(event)
-    return event
+
+    target_lang = normalize_lang(lang) if lang else None
+    source_lang = normalize_lang(rt.cfg.source_language)
+    latest_until = round(turns[-1]["t_end"], 1)
+
+    existing = st["briefing"]
+    reuse_existing = (
+        target_lang is not None
+        and not force
+        and existing is not None
+        and existing.get("turns") == len(turns)
+        and existing.get("until") == latest_until
+    )
+
+    if reuse_existing:
+        event = existing
+    else:
+        from .reader import write_briefing
+        start = utc(rt.cfg.clip_start_utc)
+        tz = _session_tz(rt.cfg.timezone)
+        hhmm = lambda t: (start + timedelta(seconds=t)).astimezone(tz).strftime("%H:%M")
+        lines = []
+        for t in turns:
+            if t["side"] == "chair":
+                continue
+            ins = st["insights"].get(t["id"], {})
+            pts = st["points"].get(t["id"], {})
+            claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
+            lines.append(f"[{hhmm(t['t_start'])}] {t['speaker']}{' (' + t['role'] + ')' if t.get('role') else ''}, {t.get('party') or ''}")
+            if ins.get("headline"):
+                lines.append(f"  headline: {ins['headline']}")
+            if ins.get("answer") in ("partial", "not_addressed"):
+                lines.append(f"  answer: {ins['answer']} ({ins.get('answer_note', '')})")
+            if ins.get("position") not in (None, "unclear", "not_stated"):
+                lines.append(f"  position: {ins['position']} ({ins.get('position_reason', '')})")
+            for c in claims:
+                k = st["checks"].get(c["id"])
+                verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]" if k and k.get("final") is not False and k["status"] not in ("unverified", "checking") else ""
+                lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
+            lines.append(f"  speech: {t['text'][:900]}")
+        for d in st["divisions"].values():
+            if d.get("status") == "result":
+                lines.append(f"[{d['utc'][11:16]}] Division: {d['title']}: Ayes {d['ayes']}, Noes {d['noes']}")
+        started = time.perf_counter()
+        try:
+            out = await write_briefing(rt.reader, "\n".join(lines))
+        except Exception as error:
+            log.warning("briefing failed: %s", error)
+            return JSONResponse({"error": "The briefing could not be written. Try again."}, status_code=502)
+        event = {"type": "briefing", "id": "briefing", "session": session, "turns": len(turns),
+                 "until": latest_until, "seconds": round(time.perf_counter() - started, 1), **out.model_dump()}
+        rt.publish(event)
+
+    if not target_lang:
+        return event
+
+    if target_lang == source_lang:
+        return apply_translation_companion(event, None, lang=target_lang, source_lang=source_lang)
+
+    bid = content_id(event) or "briefing"
+    cached_tx = st["translations"].get("briefing", {}).get(bid, {}).get(target_lang)
+    if translation_matches(event, cached_tx, target_lang):
+        return apply_translation_companion(event, cached_tx, lang=target_lang, source_lang=source_lang)
+
+    tx = await translator.translate_event(event, target_lang, publish=True)
+    return apply_translation_companion(event, tx, lang=target_lang, source_lang=source_lang)
 
 
 COUNTRY_SOURCE_LABELS = {"uk": "UK", "es": "Spanish", "ru": "Russian", "cn": "Chinese"}

@@ -28,6 +28,7 @@ from . import exa, library
 from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, lookup_domain, pack_for
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
 from despatch.text import cjk_char_count, is_cjk, to_simplified, truncate
+from despatch.translate.schema import RevisionTracker
 from .prechecked import fingerprint, load_prechecked
 
 load_dotenv()
@@ -43,6 +44,7 @@ logger = logging.getLogger("despatch.factcheck")
 source_cache = {}
 source_inflight = {}
 prechecked = {}
+check_revisions = RevisionTracker()
 
 
 class Source(BaseModel):
@@ -710,6 +712,13 @@ def country_for_session(session_id: str | None) -> str:
     return (cfg.country if cfg else "uk").lower()
 
 
+def source_language_for_session(session_id: str | None) -> str:
+    if not session_id:
+        return "en"
+    cfg = all_sessions().get(session_id)
+    return (cfg.source_language if cfg else "en").lower()
+
+
 def session_supported(session_id: str | None) -> bool:
     cfg = all_sessions().get(session_id) if session_id else None
     return cfg is None or cfg.uk_commons or cfg.country.lower() in SUPPORTED_COUNTRIES
@@ -718,7 +727,8 @@ def session_supported(session_id: str | None) -> bool:
 def initial_check(claim: dict) -> dict:
     suffix = claim["id"][2:] if claim["id"].startswith("c_") else claim["id"]
     return {"type": "check", "id": "k_" + suffix, "claim_id": claim["id"], "session": claim["session"], "status": "checking",
-            "summary": "Checking sources.", "conclusion": "", "sources": [], "final": False, "t_audio": claim.get("t_audio", 0)}
+            "summary": "Checking sources.", "conclusion": "", "sources": [], "final": False, "t_audio": claim.get("t_audio", 0),
+            "source_lang": claim.get("source_lang") or source_language_for_session(claim.get("session"))}
 
 
 def apply_verdict(check: dict, verdict: Verdict, final: bool) -> None:
@@ -726,8 +736,18 @@ def apply_verdict(check: dict, verdict: Verdict, final: bool) -> None:
                  sources=[{key: value for key, value in source.model_dump().items() if value is not None} for source in verdict.sources])
 
 
+def stamp_check(check: dict) -> dict:
+    """Stamp monotonic `revision`, `source_hash`, and `source_lang` onto a check event copy."""
+    payload = dict(check)
+    payload.pop("revision", None)
+    payload.pop("source_hash", None)
+    lang = payload.get("source_lang") or source_language_for_session(payload.get("session"))
+    return check_revisions.stamp(payload, lang)
+
+
 async def publish(client: httpx.AsyncClient, check: dict):
-    response = await client.post(f"{HUB}/events", json=check, timeout=10)
+    payload = stamp_check(check)
+    response = await client.post(f"{HUB}/events", json=payload, timeout=10)
     response.raise_for_status()
 
 
@@ -828,7 +848,11 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
             speculative = asyncio.create_task(exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim))
         state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
         state.raise_for_status()
-        turn = next((item for item in state.json().get("turns", []) if item.get("id") == claim.get("turn_id")), None)
+        state_data = state.json()
+        for existing_check in state_data.get("checks", []):
+            if existing_check.get("claim_id") == claim["id"] and isinstance(existing_check.get("revision"), int):
+                check_revisions.seed_revision(claim["session"], "check", claim["id"], existing_check["revision"])
+        turn = next((item for item in state_data.get("turns", []) if item.get("id") == claim.get("turn_id")), None)
 
         async def report_sources(sources):
             update = {**check, "status": "checking", "summary": "Reading sources.", "sources": [{key: source[key] for key in ("label", "url", "publisher", "date") if source.get(key)} for source in sources[:6]]}
