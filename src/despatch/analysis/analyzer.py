@@ -29,6 +29,30 @@ MIN_WORDS = 8  # por debajo (y sin cifras) es protocolo: "Prime Minister.", "Ord
 
 # Red de seguridad por si el modelo no hace caso al prompt
 RITUAL_TOPICS = ("ritual", "tribute", "condolence", "thanks", "greeting", "procedure")
+CEREMONIAL_TOPICS = frozenset({
+    "engagements",
+    "parliamentary-business",
+    "points-of-order",
+    "business-of-the-house",
+    "presentation-of-bills",
+    "congratulations",
+    "courtesy",
+})
+_CEREMONIAL_WORD = re.compile(r"\b(tribute|condolence)", re.IGNORECASE)
+
+
+def is_ritual_topic(topic: str, topic_id: str) -> bool:
+    """Return True for parliamentary ceremony topics without false-matching words like 'distributed'."""
+    primary = slugify(topic_id or topic)
+    if primary.startswith(RITUAL_TOPICS):
+        return True
+    for raw in (topic, topic_id):
+        if not raw:
+            continue
+        slug = slugify(raw)
+        if slug in CEREMONIAL_TOPICS or _CEREMONIAL_WORD.search(slug):
+            return True
+    return False
 CONTEXT_STOPLIST = {
     "welfare", "dispatchbox", "mrspeaker", "speaker", "primeminister", "thehouse", "house",
     "nhs", "honourablemember", "righthonourablelady", "righthonourablegentleman", "parliament",
@@ -179,8 +203,7 @@ class TurnAnalyzer:
         turn_num = turn["id"].removeprefix("t_")
         claims: list[Claim] = []
         seen_terms: set[str] = set(CONTEXT_STOPLIST)
-        ideas = [i for i in result.claims
-                 if not slugify(i.topic_id or i.topic).startswith(RITUAL_TOPICS)]
+        ideas = [i for i in result.claims if not is_ritual_topic(i.topic, i.topic_id)]
         for k, idea in enumerate(ideas, start=1):
             context = []
             for note in idea.context:  # un término se explica una sola vez por intervención

@@ -9,7 +9,6 @@ import subprocess
 from typing import Literal
 
 from dotenv import load_dotenv
-from mistralai import agents
 from mistralai.client import Mistral
 from pydantic import BaseModel
 from .worker import response_text

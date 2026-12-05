@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta, timezone
 import httpx
 
 from .feeds import ParliamentLiveLog
-from .sessions import BERCOW, IMPORTED, ROOT, VIDEO_DIR, SessionConfig
+from .sessions import BERCOW, ROOT, VIDEO_DIR, SessionConfig
 
 BASE = "https://parliamentlive.tv"
 EVENT = re.compile(r"/Event/Index/([0-9a-f-]{36})")
