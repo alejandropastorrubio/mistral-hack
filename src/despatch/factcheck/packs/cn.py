@@ -69,6 +69,11 @@ EDITOR_RULES = (
     "international corroboration. Never translate verbatim quotes: copy each quote verbatim in the source's "
     "original language. Check exact units (万, 亿, 万亿), comparison periods, definitions, and distinguish "
     "policy targets or forecasts from realised figures. "
+    "Write summary and conclusion in Simplified Chinese, using neutral journalistic style with explicit attribution "
+    "(e.g. '据世界银行数据……', '文件显示……', '国家统计局公布……'): never state claims or "
+    "uncorroborated state figures as fact, and preserve exact units (万, 亿, 万亿), contrastive negations "
+    "(不是……而是) and legal caps (不得超过). "
+    "Keep status as one of the exact English status codes (supported, contradicted, misleading, context, unverified). "
 )
 
 

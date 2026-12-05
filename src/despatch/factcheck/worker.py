@@ -27,7 +27,7 @@ from .retrieval import gov_search, parliament_votes, relevant_excerpt
 from . import exa, library
 from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, lookup_domain, pack_for
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
-from despatch.text import truncate
+from despatch.text import cjk_char_count, is_cjk, to_simplified, truncate
 from .prechecked import fingerprint, load_prechecked
 
 load_dotenv()
@@ -99,6 +99,79 @@ VERDICT_FORMAT = (
     "sources (at most two, each with label, the exact url supplied, and a short verbatim quote copied from that source's text "
     "that directly backs the verdict)."
 )
+
+_VERDICT_FORMATS: dict[str, str] = {
+    "es": (
+        "Return JSON with: status (exact English code: supported, contradicted, misleading, context, or unverified); "
+        "conclusion (ONE plain Spanish sentence of at most 20 words for a political adviser, "
+        "stating with attribution what the evidence shows, e.g. 'Según el INE, el índice subió un 8 % en el segundo trimestre.'); "
+        "summary (at most two short plain Spanish sentences in neutral journalistic style with attribution: why this verdict, and any caveat; never state claims as fact); "
+        "sources (at most two, each with label, the exact url supplied, and a short verbatim quote copied from that source's text "
+        "in the source's original language that directly backs the verdict — never translate quotes)."
+    ),
+    "ru": (
+        "Return JSON with: status (exact English code: supported, contradicted, misleading, context, or unverified); "
+        "conclusion (ONE plain Russian sentence of at most 20 words for a political adviser, "
+        "stating with attribution what the evidence shows, e.g. 'По данным МВФ, инфляция в 2024 году составила около 9,5%.'); "
+        "summary (at most two short plain Russian sentences in neutral journalistic style with attribution: why this verdict, and any caveat; never state claims as fact); "
+        "sources (at most two, each with label, the exact url supplied, and a short verbatim quote copied from that source's text "
+        "in the source's original language that directly backs the verdict — never translate quotes)."
+    ),
+    "zh": (
+        "Return JSON with: status (exact English code: supported, contradicted, misleading, context, or unverified); "
+        "conclusion (ONE concise plain Simplified Chinese sentence of at most 20 characters for a political adviser, "
+        "stating with attribution what the evidence shows, e.g. '世界银行数据显示2024年增速为5.0%。'); "
+        "summary (at most two short plain Simplified Chinese sentences in neutral journalistic style with attribution: why this verdict, and any caveat; never state claims as fact); "
+        "sources (at most two, each with label, the exact url supplied, and a short verbatim quote copied from that source's text "
+        "in the source's original language that directly backs the verdict — never translate quotes)."
+    ),
+}
+
+
+def verdict_format_for(language: str | None = None) -> str:
+    lang = (language or "en").strip().lower()
+    if lang == "en":
+        return VERDICT_FORMAT
+    if lang in _VERDICT_FORMATS:
+        return _VERDICT_FORMATS[lang]
+    return (
+        "Return JSON with: status (exact English code: supported, contradicted, misleading, context, or unverified); "
+        f"conclusion (ONE plain sentence in {lang} of at most 20 words for a political adviser, "
+        "stating with attribution what the evidence shows); "
+        f"summary (at most two short plain sentences in {lang} in neutral journalistic style with attribution: "
+        "why this verdict, and any caveat; never state claims as fact); "
+        "sources (at most two, each with label, the exact url supplied, and a short verbatim quote copied from that source's text "
+        "in the source's original language that directly backs the verdict — never translate quotes)."
+    )
+
+
+MIN_QUOTE_CHARS = 20
+MIN_CJK_QUOTE_CHARS = 8
+MIN_PAGE_CHARS = 200
+MIN_CJK_PAGE_CHARS = 80
+
+
+def _quote_long_enough(quote: str) -> bool:
+    stripped = quote.strip()
+    if not is_cjk(stripped):
+        return len(stripped) >= MIN_QUOTE_CHARS
+    return cjk_char_count(stripped) >= MIN_CJK_QUOTE_CHARS or len("".join(stripped.split())) >= MIN_QUOTE_CHARS
+
+
+def _page_long_enough(text: str) -> bool:
+    if not is_cjk(text):
+        return len(text) >= MIN_PAGE_CHARS
+    return cjk_char_count(text) >= MIN_CJK_PAGE_CHARS or len(text) >= MIN_PAGE_CHARS
+
+
+def _quote_matches(quote: str, source_text: str) -> bool:
+    if not is_cjk(quote):
+        return " ".join(quote.split()) in " ".join(source_text.split())
+    norm_quote = re.sub(r"\s+", "", to_simplified(quote))
+    if not norm_quote:
+        return False
+    norm_source = re.sub(r"\s+", "", to_simplified(source_text))
+    return norm_quote in norm_source
 
 
 class TextExtractor(HTMLParser):
@@ -314,7 +387,7 @@ def _is_js_only(raw_html: str, extracted: str) -> bool:
     low_text = extracted.lower()
     if any(marker in low_text or marker in low_html for marker in _JS_CHALLENGE_MARKERS):
         return True
-    if len(extracted) < 200 and any(marker in low_html for marker in _JS_SHORT_HTML_MARKERS):
+    if not _page_long_enough(extracted) and any(marker in low_html for marker in _JS_SHORT_HTML_MARKERS):
         return True
     return False
 
@@ -343,7 +416,7 @@ def _snippet_fallback(candidate: dict, reason: str, pack: Pack | None = None) ->
     if not active.snippet_fallback:
         return None
     snippet = " ".join(str(candidate.get("snippet") or "").split())
-    if len(snippet) >= 20:
+    if _quote_long_enough(snippet):
         return {
             "url": candidate["url"],
             "label": candidate["label"],
@@ -385,7 +458,7 @@ async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | Non
                 if is_pdf:
                     content = await asyncio.wait_for(asyncio.to_thread(pdf_text, raw), timeout=35)
                     content = " ".join(content.split())
-                    if len(content) < 200:
+                    if not _page_long_enough(content):
                         logger.info("Source unreachable (empty_pdf): %s", url)
                         return _snippet_fallback(candidate, "empty_pdf", pack=pack)
                 elif is_worldbank_json:
@@ -408,7 +481,7 @@ async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | Non
                             return _snippet_fallback(candidate, "js_only", pack=pack)
                     else:
                         content = " ".join(decoded.split())
-                    if len(content) < 200:
+                    if not _page_long_enough(content):
                         logger.info("Source unreachable (too_short): %s", url)
                         return _snippet_fallback(candidate, "too_short", pack=pack)
                 return {"url": candidate["url"], "label": candidate["label"], "text": content[:2_000_000]}
@@ -483,7 +556,10 @@ def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = No
             snippet_only=True if (valid[source.url].get("snippet_only") or valid[source.url].get("unreachable")) else None,
         )
         for source in verdict.sources
-        if source.url in valid and "[...]" not in source.quote and len(source.quote.strip()) >= 20 and " ".join(source.quote.split()) in " ".join(valid[source.url]["text"].split())
+        if source.url in valid
+        and "[...]" not in source.quote
+        and _quote_long_enough(source.quote)
+        and _quote_matches(source.quote, valid[source.url]["text"])
     ]
     if verdict.status in {"supported", "contradicted", "misleading"} and not sources:
         return Verdict(status="unverified", summary="No source quotation could be verified for the proposed verdict.",
@@ -533,10 +609,11 @@ async def run_primary_editor(mistral, payload: str) -> Verdict:
     return Verdict.model_validate_json(response_text(response.choices[0].message.content))
 
 
-async def run_fast_editor(mistral, payload: str, rules: str = EDITOR_RULES) -> Verdict:
+async def run_fast_editor(mistral, payload: str, rules: str = EDITOR_RULES, *, language: str | None = None) -> Verdict:
+    verdict_format = verdict_format_for(language)
     response = await mistral.chat.complete_async(
         model=EDITOR_MODEL,
-        messages=[{"role": "system", "content": rules + "Use unverified when evidence is insufficient. " + VERDICT_FORMAT}, {"role": "user", "content": payload}],
+        messages=[{"role": "system", "content": rules + "Use unverified when evidence is insufficient. " + verdict_format}, {"role": "user", "content": payload}],
         response_format={"type": "json_schema", "json_schema": {"name": "factcheck_verdict", "schema": Verdict.model_json_schema()}}, temperature=0, top_p=1, max_tokens=900, timeout_ms=25000,
     )
     return Verdict.model_validate_json(response_text(response.choices[0].message.content))
@@ -714,8 +791,9 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
     if not evidence:
         return Verdict(status="unverified", summary=pack.no_evidence_summary)
     await report_sources(evidence)
+    editor_language = (getattr(session, "source_language", None) or pack.language or "en").strip().lower()
     result = guard_verdict(
-        await run_fast_editor(mistral, payload_for(claim, turn, evidence), pack.editor_rules),
+        await run_fast_editor(mistral, payload_for(claim, turn, evidence), pack.editor_rules, language=editor_language),
         evidence,
         pack=pack,
     )

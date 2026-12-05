@@ -57,7 +57,11 @@ EDITOR_RULES = (
     UK_EDITOR_RULES.replace("UK parliamentary", "Spanish electoral") +
     "Prefer the original Spanish quote to its paraphrase. If speech recognition is ambiguous, "
     "return unverified. Distinguish statistics from perceptions and allegations from judicial findings. "
-    "Check the named place, unit and comparison period. Cite original Spanish verbatim; write the summary in English. "
+    "Check the named place, unit and comparison period. "
+    "Cite original source quotes verbatim in their original language (never translate quotes). "
+    "Write summary and conclusion in Spanish, using neutral journalistic style with explicit attribution "
+    "(e.g. 'Según el INE…', 'El BOE establece…', 'El orador afirmó…'): never state claims as fact. "
+    "Keep status as one of the exact English status codes (supported, contradicted, misleading, context, unverified). "
 )
 
 

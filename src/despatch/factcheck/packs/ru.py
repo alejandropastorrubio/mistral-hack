@@ -67,6 +67,10 @@ EDITOR_RULES = (
     "international corroboration. Never translate verbatim quotes: copy each quote verbatim in the source's "
     "original language. Check exact units, dates, Russian number groupings (млн, млрд, decimal commas), "
     "and distinguish official forecasts or targets from realised figures. "
+    "Write summary and conclusion in Russian, using neutral journalistic style with explicit attribution "
+    "(e.g. 'По данным МВФ…', 'Согласно документу…', 'Росстат сообщает…'): never state claims or "
+    "uncorroborated state figures as fact, and preserve contrastive negations (не… а) and legal caps. "
+    "Keep status as one of the exact English status codes (supported, contradicted, misleading, context, unverified). "
 )
 
 
