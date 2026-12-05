@@ -219,12 +219,14 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         client = AsyncMock()
         client.get.return_value = response
         expected = Verdict(status="context", summary="Spanish context")
-        async def fake_spanish(_client, _mistral, _claim, _turn, report_sources):
+        async def fake_spanish(_client, _mistral, _claim, _turn, report_sources, *, pack, session=None):
+            self.assertEqual(pack.code, "es")
+            self.assertIs(session, imported)
             await report_sources([{"label": "BOE", "url": "https://www.boe.es/example"}])
             return expected
         with patch("despatch.factcheck.worker.all_sessions", return_value={imported.id: imported}), \
              patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, \
-             patch("despatch.factcheck.worker.check_spanish_claim", new_callable=AsyncMock, side_effect=fake_spanish) as spanish_mock, \
+             patch("despatch.factcheck.worker.check_pack_claim", new_callable=AsyncMock, side_effect=fake_spanish) as spanish_mock, \
              patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock) as uk_mock:
             self.assertEqual(country_for_session(imported.id), "es")
             self.assertTrue(session_supported(imported.id))
@@ -252,9 +254,17 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
             chair="Mod", government_parties=("PSOE",), briefing="ES",
             source_language="es", country="es", timezone="Europe/Madrid", uk_commons=False, imported=True,
         )
-        with patch("despatch.factcheck.worker.all_sessions", return_value={ru_cfg.id: ru_cfg, es_cfg.id: es_cfg}):
+        fr_cfg = SessionConfig(
+            id="2026-12-01-imported-fr", title="Débat", house="TV", date="2026-12-01",
+            clip_start_utc="2026-12-01T20:00:00Z", video="", parliamentlive_event=None,
+            chair="Mod", government_parties=(), briefing="FR",
+            source_language="fr", country="fr", timezone="Europe/Paris", uk_commons=False, imported=True,
+        )
+        with patch("despatch.factcheck.worker.all_sessions", return_value={ru_cfg.id: ru_cfg, es_cfg.id: es_cfg, fr_cfg.id: fr_cfg}):
             self.assertEqual(country_for_session(ru_cfg.id), "ru")
-            self.assertFalse(session_supported(ru_cfg.id))
+            self.assertTrue(session_supported(ru_cfg.id))  # Phase 5a adds the ru/cn packs
+            self.assertEqual(country_for_session(fr_cfg.id), "fr")
+            self.assertFalse(session_supported(fr_cfg.id))
             self.assertEqual(country_for_session(es_cfg.id), "es")
             self.assertTrue(session_supported(es_cfg.id))
             self.assertEqual(country_for_session("unknown-session"), "uk")

@@ -161,6 +161,12 @@
     const cls = status === "checking" ? "checking" : `v-${status}`;
     return `<span class="verdict ${cls}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[status]}</svg>${esc(label)}</span>`;
   }
+  function sourceBadge(s) {
+    let out = "";
+    if (s?.source_type === "state") out += ` <span class="source-badge source-state">State source</span>`;
+    if (s?.snippet_only) out += ` <span class="source-badge source-snippet">Search excerpt</span>`;
+    return out;
+  }
   function stance(pos) {
     const [f, a] = CFG?.stance_labels || ["For", "Against"];
     switch (pos) {
@@ -274,7 +280,7 @@
         if (S.took.has(c.id)) proof += `<p class="took">Checked live in ${S.took.get(c.id)} s, against ${k.sources?.length || 0} official source${k.sources?.length === 1 ? "" : "s"}.</p>`;
         if (k.summary && k.summary !== k.conclusion) proof += `<p class="summ">${esc(k.summary)}</p>`;
         if (k.sources?.length) {
-          proof += `<h4>Source</h4>` + k.sources.slice(0, 2).map((s) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}</p>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}`).join("");
+          proof += `<h4>Source</h4>` + k.sources.slice(0, 2).map((s) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}${sourceBadge(s)}</p>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}`).join("");
         }
       } else if (v === "checking") {
         proof += `<p class="concl">Checking against official sources…</p><p class="summ">Official documents and statistics are searched as soon as the point is made. The verdict appears here.</p>`;
@@ -602,7 +608,7 @@
       .sort((a, b) => ORDER.indexOf(a.v) - ORDER.indexOf(b.v) || b.c.t_audio - a.c.t_audio);
     $("checks").innerHTML = shown.map(({ c, v }) => {
       const k = S.checks.get(c.id);
-      const src = v !== "checking" && k?.sources?.length ? k.sources.slice(0, 2).map((s) => `<div class="fc-src">Source: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}</div>`).join("") : "";
+      const src = v !== "checking" && k?.sources?.length ? k.sources.slice(0, 2).map((s) => `<div class="fc-src">Source: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${sourceBadge(s)}${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}</div>`).join("") : "";
       const concl = v === "checking" ? "Searching official sources…" : (k?.conclusion || MEANING[v]) + (k?.summary && k.summary !== k.conclusion ? ` ${k.summary}` : "");
       return `<article class="fc">${badge(v)}<div><p class="fc-who">${esc(c.speaker)}, ${hhmm(c.t_audio)}</p>
         <p class="fc-claim">${esc(pointText(c))}</p><p class="fc-concl">${esc(concl)}</p>

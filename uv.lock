@@ -420,6 +420,7 @@ name = "despatch"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "charset-normalizer" },
     { name = "fastapi" },
     { name = "mistralai", extra = ["voice-agents"] },
     { name = "mistralai-agents" },
@@ -435,6 +436,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "charset-normalizer", specifier = ">=3.5.2" },
     { name = "fastapi", specifier = ">=0.165.0" },
     { name = "mistralai", extras = ["voice-agents"], specifier = ">=3.8.0" },
     { name = "mistralai-agents", specifier = ">=1.1.3" },
