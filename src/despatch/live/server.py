@@ -329,7 +329,7 @@ class Bus:
     def send(self, event: dict):
         for session, queue in tuple(self.subs):
             if session == event["session"]:
-                queue.put_nowait(event)
+                queue.put_nowait((None, event))
 
 
 class Runtime:
@@ -590,6 +590,7 @@ class Runtime:
         self.publish({"type": "division", "id": f"div_{number}", "status": "result", "t": entry.t,
                       "utc": entry.utc, "title": d.get("Title"), "ayes": d.get("AyeCount"),
                       "noes": d.get("NoCount"), "number": d.get("Number"), "votes": votes, "verdict": verdict,
+                      "is_main": "main motion" in (d.get("Title") or "").lower(),
                       "source": f"https://votes.parliament.uk/Votes/Commons/Division/{d['DivisionId']}"})
 
     # -- turns ---------------------------------------------------------------------
@@ -908,6 +909,7 @@ async def list_sessions():
 async def state(session: str = DEFAULT, lang: str | None = None):
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    seq = hub.seq
     st, points_meta, _ = _fold_with_meta([e for e in hub.events if e.get("session") == session])
     rt = runtimes.get(session)
     if not lang:
@@ -946,6 +948,14 @@ async def state(session: str = DEFAULT, lang: str | None = None):
         tx = tx_tree.get("points", {}).get(tid, {}).get(target_lang)
         tx_pts = (tx.get("fields") or {}).get("points", {}) if (meta and translation_matches(meta, tx, target_lang)) else {}
         item_src = normalize_lang((meta or {}).get("source_lang") or source_lang)
+        meta_fields = {}
+        if meta:
+            if meta.get("revision") is not None:
+                meta_fields["revision"] = meta["revision"]
+            if meta.get("source_hash"):
+                meta_fields["source_hash"] = meta["source_hash"]
+            if meta.get("source_lang"):
+                meta_fields["source_lang"] = meta["source_lang"]
         out_map = {}
         for cid, entry in pts_map.items():
             if not isinstance(entry, dict):
@@ -954,18 +964,20 @@ async def state(session: str = DEFAULT, lang: str | None = None):
             if tx and cid in tx_pts:
                 out_map[cid] = {
                     **entry,
+                    **meta_fields,
                     "translation": {
                         "lang": tx["lang"],
                         "revision": tx["revision"],
                         "source_hash": tx["source_hash"],
                         "model": tx.get("model"),
-                        "fields": tx_pts[cid],
+                        "fields": tx_pts[cid] if isinstance(tx_pts[cid], dict) else {"point": tx_pts[cid]},
                     },
                     "translation_pending": False,
                 }
             else:
                 out_map[cid] = {
                     **entry,
+                    **meta_fields,
                     "translation": None,
                     "translation_pending": target_lang != item_src and bool(entry.get("point")),
                 }
@@ -984,26 +996,47 @@ async def state(session: str = DEFAULT, lang: str | None = None):
     # Trigger lazy background translation for missing items when an alternate language is requested.
     _schedule_missing_translations(session, st, points_meta, target_lang, source_lang)
 
-    return {"session": session, "lang": target_lang,
+    return {"session": session, "lang": target_lang, "seq": seq,
             "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
             "claims": claims, "checks": checks,
             "speakers": list(st["speakers"].values()), "insights": insights,
             "points": points_out, "topics": topics,
-            "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
+            "divisions": [_display_fields(d) for d in st["divisions"].values()],
+            "floor": [_display_fields(f) for f in st["floor"]], "graph": as_sorted(st["graph"]),
             "briefing": briefing_out,
             "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values())),
             "status": rt.stats if rt else None}
 
 
+def _display_fields(event: dict) -> dict:
+    """Give older snapshots the presentation fields now supplied by the Parliament feed."""
+    if event["type"] == "floor" and event.get("kind") in ("item", "business") and "display_label" not in event:
+        return {**event, "display_label": (event.get("label") or "").removeprefix("Debate - ")}
+    if event["type"] == "division" and event.get("status") == "result" and "is_main" not in event:
+        return {**event, "is_main": "main motion" in (event.get("title") or "").lower()}
+    return event
+
+
 @api.get("/live/stream")
-async def stream(session: str = DEFAULT, lang: str | None = None):
+async def stream(session: str = DEFAULT, lang: str | None = None, since: int | None = None, request: Request = None):
     """Everything a dashboard needs, live: hub events of this sitting plus captions and status."""
     target_lang = normalize_lang(lang) if lang else None
     cfg = all_sessions().get(session)
     source_lang = normalize_lang(cfg.source_language if cfg else "en")
 
+    # A language change reads a new snapshot before opening the stream. Resume at its
+    # cursor so events written during the request still reach the dashboard.
+    last_event_id = request.headers.get("last-event-id") if request is not None else None
+    if last_event_id:
+        try:
+            since = int(last_event_id)
+        except ValueError:
+            return JSONResponse({"error": "Invalid Last-Event-ID"}, status_code=400)
     queue: asyncio.Queue = asyncio.Queue()
     sub = hub.subscribe(None, session)
+    backlog, _ = hub.resume(since, sub)
+    for seq, event in backlog:
+        queue.put_nowait((seq, event))
     entry = (session, queue)
     bus.subs.add(entry)
 
@@ -1015,8 +1048,7 @@ async def stream(session: str = DEFAULT, lang: str | None = None):
 
     async def pump():
         while True:
-            _, event = await sub.queue.get()
-            queue.put_nowait(event)
+            queue.put_nowait(await sub.queue.get())
 
     pumping = asyncio.create_task(pump())
 
@@ -1031,20 +1063,21 @@ async def stream(session: str = DEFAULT, lang: str | None = None):
             eid = content_id(event)
             tx = hs.translations.get(etype, {}).get(eid, {}).get(target_lang) if hs and eid else None
             return apply_translation_companion(event, tx, lang=target_lang, source_lang=source_lang)
-        return event
+        return _display_fields(event)
 
     async def events():
         try:
             yield ": connected\n\n"
             while True:
                 try:
-                    event = await asyncio.wait_for(queue.get(), 15)
+                    seq, event = await asyncio.wait_for(queue.get(), 15)
                 except asyncio.TimeoutError:
                     yield ": ping\n\n"
                     continue
                 out = _decorate_for_lang(event)
                 if out is not None:
-                    yield f"data: {json.dumps(out, ensure_ascii=False)}\n\n"
+                    cursor = f"id: {seq}\n" if seq is not None else ""
+                    yield f"{cursor}data: {json.dumps(out, ensure_ascii=False)}\n\n"
         finally:
             pumping.cancel()
             hub.unsubscribe(sub)

@@ -85,7 +85,7 @@ async def agenda(client: httpx.AsyncClient, event_id: str) -> dict:
         if e.kind == "item" and re.match(r"^(Q\d+|T\d+)\.", e.label):
             continue          # a numbered question belongs to the heading above it
         if e.kind == "item" or (e.kind == "procedure" and e.label in ("Point of order", "Urgent question")):
-            current = {"label": e.label, "utc": e.utc, "t": e.t, "speakers": [], "end_t": None}
+            current = {"label": e.label, "display_label": re.sub(r"^Debate - ", "", e.label), "utc": e.utc, "t": e.t, "speakers": [], "end_t": None}
             items.append(current)
         elif e.kind == "member" and current is not None and e.name not in current["speakers"]:
             current["speakers"].append(e.name)
