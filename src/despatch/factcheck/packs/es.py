@@ -93,6 +93,7 @@ ES = Pack(
     require_dated_search_results=True,
     prefer_international=False,
     cap_uncorroborated_state=False,
+    snippet_fallback=False,
     no_evidence_summary="No dated Spanish or EU primary source could be retrieved for this claim.",
     documents_fn=documents,
     date_extractor=publication_date,

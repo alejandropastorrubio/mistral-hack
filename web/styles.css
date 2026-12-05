@@ -266,6 +266,7 @@ button { cursor: pointer; }
 .proof .src a { color: var(--context); }
 .source-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11.5px; font-weight: 700; vertical-align: middle; }
 .source-badge.source-state { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+.source-badge.source-snippet { background: var(--sunk); color: var(--muted); border: 1px solid var(--line-2); }
 .proof dl { margin: 0; font-size: 15px; }
 .proof dt { font-weight: 700; display: inline; }
 .proof dd { display: inline; margin: 0; color: var(--ink-2); }

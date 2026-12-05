@@ -116,5 +116,6 @@ CN = Pack(
     require_dated_search_results=False,
     prefer_international=True,
     cap_uncorroborated_state=True,
+    snippet_fallback=True,
     no_evidence_summary="No accessible international or Chinese primary source could be retrieved for this claim.",
 )

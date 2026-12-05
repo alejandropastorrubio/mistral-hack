@@ -83,5 +83,6 @@ UK = Pack(
     excluded_url_substrings=("hansard.parliament.uk",),
     prefer_international=False,
     cap_uncorroborated_state=False,
+    snippet_fallback=False,
     no_evidence_summary="No accessible primary source was retrieved for this claim.",
 )

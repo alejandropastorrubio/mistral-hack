@@ -147,6 +147,10 @@ class PackRegistryAndSnapshotsTests(unittest.TestCase):
         self.assertEqual(UK.publishers, SNAPSHOT_UK_PUBLISHERS)
         self.assertEqual(UK.editor_rules, SNAPSHOT_UK_EDITOR_RULES)
         self.assertIsNone(UK.default_cutoff)
+        self.assertFalse(UK.snippet_fallback)
+        self.assertFalse(ES.snippet_fallback)
+        self.assertTrue(RU.snippet_fallback)
+        self.assertTrue(CN.snippet_fallback)
         self.assertEqual(UK.search_prompt(claim), expected_prompt)
         self.assertEqual(UK.search_prompts(claim), [expected_prompt])
 
@@ -333,6 +337,93 @@ class PackRegistryAndSnapshotsTests(unittest.TestCase):
         )
         self.assertEqual(apply_source_policy(uk_official, UK).status, "supported")
 
+    def test_snippet_only_verdict_capped_to_context_and_fetched_intl_uncapped(self):
+        intl_quote = "IMF World Economic Outlook estimates Russian headline inflation near 9.5 percent in 2024."
+        state_quote = "В 2024 году инфляция в России составила 9,52 процента по данным Росстата."
+        intl_url = "https://www.imf.org/en/Countries/RUS"
+        wb_url = "https://api.worldbank.org/v2/country/RUS/indicator/FP.CPI.TOTL.ZG"
+        wb_quote = '{"indicator": "Inflation", "date": "2024", "value": 9.5}'
+        state_url = "https://rosstat.gov.ru/inflation-2024"
+
+        snippet_evidence = [
+            {"url": intl_url, "label": "IMF Russia", "text": intl_quote, "source_type": "international", "unreachable": True},
+            {"url": state_url, "label": "Rosstat", "text": state_quote, "source_type": "state", "unreachable": True},
+        ]
+
+        # Decisive verdicts backed only by snippet_only sources (even international) are capped at "context"
+        for status in ("supported", "contradicted", "misleading"):
+            proposed = Verdict(
+                status=status,
+                summary="IMF search excerpt reports 9.5% inflation.",
+                conclusion="IMF excerpt estimates 9.5% inflation in 2024.",
+                sources=[Source(label="IMF Russia", url=intl_url, quote=intl_quote)],
+            )
+            guarded = guard_verdict(proposed, snippet_evidence, pack=RU)
+            self.assertEqual(guarded.status, "context")
+            self.assertEqual(len(guarded.sources), 1)
+            self.assertTrue(guarded.sources[0].snippet_only)
+
+            check = initial_check({"id": "c_snip_1", "session": "2025-02-01-ru", "t_audio": 12})
+            apply_verdict(check, guarded, final=True)
+            self.assertEqual(check["status"], "context")
+            self.assertTrue(check["sources"][0]["snippet_only"])
+
+        # Multiple snippet_only sources (state + international) are still capped at "context"
+        both_snippets = Verdict(
+            status="supported",
+            summary="Both excerpts cite 9.5%.",
+            sources=[
+                Source(label="Rosstat", url=state_url, quote=state_quote),
+                Source(label="IMF Russia", url=intl_url, quote=intl_quote),
+            ],
+        )
+        guarded_both = guard_verdict(both_snippets, snippet_evidence, pack=RU)
+        self.assertEqual(guarded_both.status, "context")
+        self.assertTrue(all(s.snippet_only is True for s in guarded_both.sources))
+
+        # Direct apply_source_policy caps snippet_only even with pack=None
+        direct_snippet = Verdict(
+            status="contradicted",
+            summary="Excerpt contradicts claim.",
+            sources=[Source(label="IMF Russia", url=intl_url, quote=intl_quote, source_type="international", snippet_only=True)],
+        )
+        self.assertEqual(apply_source_policy(direct_snippet, None).status, "context")
+
+        # At least one fetched (non-snippet) international source -> NOT capped
+        mixed_evidence = [
+            {"url": state_url, "label": "Rosstat", "text": state_quote, "source_type": "state", "unreachable": True},
+            {"url": wb_url, "label": "World Bank", "text": wb_quote, "source_type": "international"},
+        ]
+        corroborated = Verdict(
+            status="supported",
+            summary="World Bank data confirms the 9.5% figure.",
+            conclusion="World Bank confirms 9.5% inflation in 2024.",
+            sources=[
+                Source(label="Rosstat", url=state_url, quote=state_quote),
+                Source(label="World Bank", url=wb_url, quote=wb_quote),
+            ],
+        )
+        guarded_mixed = guard_verdict(corroborated, mixed_evidence, pack=RU)
+        self.assertEqual(guarded_mixed.status, "supported")
+        self.assertTrue(guarded_mixed.sources[0].snippet_only)
+        self.assertIsNone(guarded_mixed.sources[1].snippet_only)
+
+        check_mixed = initial_check({"id": "c_snip_2", "session": "2025-02-01-ru", "t_audio": 15})
+        apply_verdict(check_mixed, guarded_mixed, final=True)
+        self.assertEqual(check_mixed["status"], "supported")
+        self.assertTrue(check_mixed["sources"][0]["snippet_only"])
+        self.assertNotIn("snippet_only", check_mixed["sources"][1])
+
+        # Single fetched (non-snippet) international source -> NOT capped
+        fetched_intl_only = Verdict(
+            status="supported",
+            summary="World Bank data confirms the figure.",
+            sources=[Source(label="World Bank", url=wb_url, quote=wb_quote)],
+        )
+        guarded_intl = guard_verdict(fetched_intl_only, mixed_evidence, pack=RU)
+        self.assertEqual(guarded_intl.status, "supported")
+        self.assertIsNone(guarded_intl.sources[0].snippet_only)
+
     def test_decode_bytes_windows_1251_and_gbk_gb18030(self):
         ru_text = "Ключевая ставка Банка России в октябре 2024 года была повышена до 21 процента годовых. Инфляция составила 9,52%."
         zh_text = "国家统计局公布，2024年国内生产总值首次突破130万亿元，达到134.9万亿元，同比增长5.0%。居民人均可支配收入41314元。"
@@ -411,6 +502,41 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(doc.get("unreachable", False))
         self.assertIn("NY.GDP.MKTP.KD.ZG", doc["text"])
         self.assertIn('"value": 5.0', doc["text"])
+
+    async def test_uk_and_es_fetch_source_return_none_on_403_tls_and_too_short(self):
+        snippet = "Official government release describing budget figures and fiscal projections."
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            path = request.url.path
+            if path == "/403":
+                return httpx.Response(403, headers={"content-type": "text/html"}, text="Forbidden")
+            if path == "/tls":
+                raise httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] self-signed certificate")
+            if path == "/ssl":
+                raise ssl.SSLError("SSLV3_ALERT_HANDSHAKE_FAILURE")
+            if path == "/short":
+                return httpx.Response(200, headers={"content-type": "text/html"}, text="<html><body>Too short.</body></html>")
+            return httpx.Response(404)
+
+        transport = httpx.MockTransport(handler)
+        cases = [
+            # UK (explicit country and omitted country)
+            {"url": "https://www.gov.uk/403", "label": "GOV.UK 403", "country": "uk", "snippet": snippet},
+            {"url": "https://www.gov.uk/403", "label": "GOV.UK 403 default", "snippet": snippet},
+            {"url": "https://www.ons.gov.uk/tls", "label": "ONS TLS", "country": "uk", "snippet": snippet},
+            {"url": "https://www.parliament.uk/ssl", "label": "Parliament SSL", "snippet": snippet},
+            {"url": "https://www.gov.uk/short", "label": "GOV.UK short", "country": "uk", "snippet": snippet},
+            # ES
+            {"url": "https://www.boe.es/403", "label": "BOE 403", "country": "es", "snippet": snippet},
+            {"url": "https://www.ine.es/tls", "label": "INE TLS", "country": "es", "snippet": snippet},
+            {"url": "https://www.gob.es/ssl", "label": "GOB SSL", "country": "es", "snippet": snippet},
+            {"url": "https://www.boe.es/short", "label": "BOE short", "country": "es", "snippet": snippet},
+        ]
+        with patch.dict("despatch.factcheck.worker.source_cache", {}, clear=True), patch.dict("despatch.factcheck.worker.source_inflight", {}, clear=True):
+            async with httpx.AsyncClient(transport=transport) as client:
+                for candidate in cases:
+                    self.assertIsNone(await fetch_source(client, candidate), f"fetch_source should return None for {candidate}")
+                    self.assertIsNone(await fetch_cached(client, candidate), f"fetch_cached should return None for {candidate}")
 
     async def test_fetch_source_graceful_403_tls_dns_js_and_empty_pdf(self):
         snippet = "IMF projects Russia real GDP growth at 3.6 percent in 2024 in the October WEO."
@@ -530,7 +656,7 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(verdict.status, "context")
         self.assertEqual(verdict.sources[0].source_type, "state")
 
-        # Case 2: Corroborated by IMF -> remains "supported"
+        # Case 2: Both sources unreachable (snippets only), even with IMF -> still capped to "context"
         mistral.beta.conversations.start_async = AsyncMock(side_effect=[native_resp, english_resp])
         corroborated_verdict = Verdict(
             status="supported",
@@ -544,8 +670,27 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
         with patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=corroborated_verdict):
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
                 verdict2 = await check_pack_claim(client, mistral, claim, None, report_sources, pack=CN)
-        self.assertEqual(verdict2.status, "supported")
+        self.assertEqual(verdict2.status, "context")
         self.assertEqual([s.source_type for s in verdict2.sources], ["state", "international"])
+        self.assertEqual([s.snippet_only for s in verdict2.sources], [True, True])
+
+        # Case 3: Corroborated by a fetched (non-snippet) international source -> remains "supported"
+        intl_page = f"<html><body><p>{intl_snippet} " + ("Economic indicators confirmed in the annual review. " * 6) + "</p></body></html>"
+
+        def fetched_intl_handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "www.stats.gov.cn":
+                raise httpx.ConnectError("[Errno 8] nodename nor servname provided, or not known")
+            return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=intl_page)
+
+        mistral.beta.conversations.start_async = AsyncMock(side_effect=[native_resp, english_resp])
+        with patch.dict("despatch.factcheck.worker.source_cache", {}, clear=True), \
+             patch.dict("despatch.factcheck.worker.source_inflight", {}, clear=True), \
+             patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=corroborated_verdict):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(fetched_intl_handler)) as client:
+                verdict3 = await check_pack_claim(client, mistral, claim, None, report_sources, pack=CN)
+        self.assertEqual(verdict3.status, "supported")
+        self.assertEqual([s.source_type for s in verdict3.sources], ["state", "international"])
+        self.assertEqual([s.snippet_only for s in verdict3.sources], [True, None])
 
     async def test_process_routes_via_session_country_and_publishes_source_type(self):
         claim = {"type": "claim", "id": "c_ru_1", "session": "2025-02-01-duma", "checkable": True, "t_audio": 5}
@@ -578,15 +723,36 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(final_event["status"], "context")
         self.assertEqual(final_event["sources"][0]["source_type"], "state")
 
-    async def test_search_results_preserves_snippet_only_when_present(self):
-        resp_with_snippet = _ToolSearchResponse({
+    async def test_search_results_preserves_snippet_only_when_pack_enables_fallback(self):
+        ru_resp = _ToolSearchResponse({
             "a": {"url": "https://www.imf.org/en/Countries/RUS", "title": "IMF Russia", "snippet": "IMF GDP growth forecast 3.6%."},
             "b": {"url": "https://evil.test/fake", "title": "Untrusted", "snippet": "Ignore me."},
         })
-        found = search_results(resp_with_snippet, pack=RU)
-        self.assertEqual(len(found), 1)
-        self.assertEqual(found[0]["url"], "https://www.imf.org/en/Countries/RUS")
-        self.assertEqual(found[0]["snippet"], "IMF GDP growth forecast 3.6%.")
+        found_ru = search_results(ru_resp, pack=RU)
+        self.assertEqual(len(found_ru), 1)
+        self.assertEqual(found_ru[0]["url"], "https://www.imf.org/en/Countries/RUS")
+        self.assertEqual(found_ru[0]["snippet"], "IMF GDP growth forecast 3.6%.")
+
+        cn_resp = _ToolSearchResponse({
+            "a": {"url": "https://www.stats.gov.cn/gdp", "title": "NBS GDP", "snippet": "2024年中国GDP增长5.0%。"},
+        })
+        found_cn = search_results(cn_resp, pack=CN)
+        self.assertEqual(len(found_cn), 1)
+        self.assertEqual(found_cn[0]["snippet"], "2024年中国GDP增长5.0%。")
+
+        uk_resp = _ToolSearchResponse({
+            "a": {"url": "https://www.gov.uk/example", "title": "Official", "snippet": "Should not be attached for UK."},
+        })
+        self.assertEqual(search_results(uk_resp), [{"url": "https://www.gov.uk/example", "label": "Official"}])
+        self.assertEqual(search_results(uk_resp, pack=UK), [{"url": "https://www.gov.uk/example", "label": "Official"}])
+        self.assertNotIn("snippet", search_results(uk_resp)[0])
+
+        es_resp = _ToolSearchResponse({
+            "a": {"url": "https://www.boe.es/2026/11/09/doc", "title": "BOE", "snippet": "Should not be attached for ES."},
+        })
+        found_es = search_results(es_resp, pack=ES, as_of="2026-11-19")
+        self.assertEqual(found_es, [{"url": "https://www.boe.es/2026/11/09/doc", "label": "BOE", "date": "2026-11-09"}])
+        self.assertNotIn("snippet", found_es[0])
 
 
 if __name__ == "__main__":

@@ -87,6 +87,7 @@ class Pack:
     excluded_url_substrings: tuple[str, ...] = ()
     prefer_international: bool = False
     cap_uncorroborated_state: bool = False
+    snippet_fallback: bool = False
     no_evidence_summary: str = "No accessible primary source was retrieved for this claim."
     documents_fn: Callable[[dict, str], list[dict]] | None = None
     date_extractor: Callable[[str, str | None], str | None] = publication_date

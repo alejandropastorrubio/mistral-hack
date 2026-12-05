@@ -123,7 +123,10 @@
     return `<span class="verdict ${cls}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[status]}</svg>${esc(label)}</span>`;
   }
   function sourceBadge(s) {
-    return s?.source_type === "state" ? ` <span class="source-badge source-state">State source</span>` : "";
+    let out = "";
+    if (s?.source_type === "state") out += ` <span class="source-badge source-state">State source</span>`;
+    if (s?.snippet_only) out += ` <span class="source-badge source-snippet">Search excerpt</span>`;
+    return out;
   }
   function stance(pos) {
     const [f, a] = CFG?.stance_labels || ["For", "Against"];

@@ -51,6 +51,7 @@ class Source(BaseModel):
     publisher: str | None = None
     date: str | None = None
     source_type: str | None = None
+    snippet_only: bool | None = None
 
 
 class Verdict(BaseModel):
@@ -171,9 +172,10 @@ def search_results(response, *, spanish_as_of=None, pack: Pack | None = None, as
                     continue
                 if published:
                     item["date"] = published
-            snippet = _entry_snippet(entry)
-            if snippet:
-                item["snippet"] = snippet
+            if active.snippet_fallback:
+                snippet = _entry_snippet(entry)
+                if snippet:
+                    item["snippet"] = snippet
             found.append(item)
     return found
 
@@ -336,7 +338,10 @@ def _classify_fetch_error(error: Exception) -> str:
     return type(error).__name__.lower()
 
 
-def _snippet_fallback(candidate: dict, reason: str) -> dict | None:
+def _snippet_fallback(candidate: dict, reason: str, pack: Pack | None = None) -> dict | None:
+    active = pack if pack is not None else pack_for(candidate.get("country"))
+    if not active.snippet_fallback:
+        return None
     snippet = " ".join(str(candidate.get("snippet") or "").split())
     if len(snippet) >= 20:
         return {
@@ -368,13 +373,13 @@ async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | Non
                     "application/json" in content_type or "text/json" in content_type
                 )
                 if "text/html" not in content_type and "text/plain" not in content_type and not is_pdf and not is_worldbank_json:
-                    return _snippet_fallback(candidate, "unsupported_content_type")
+                    return _snippet_fallback(candidate, "unsupported_content_type", pack=pack)
                 chunks = []
                 size = 0
                 async for chunk in response.aiter_bytes():
                     size += len(chunk)
                     if size > 10_000_000:
-                        return _snippet_fallback(candidate, "too_large")
+                        return _snippet_fallback(candidate, "too_large", pack=pack)
                     chunks.append(chunk)
                 raw = b"".join(chunks)
                 if is_pdf:
@@ -382,16 +387,16 @@ async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | Non
                     content = " ".join(content.split())
                     if len(content) < 200:
                         logger.info("Source unreachable (empty_pdf): %s", url)
-                        return _snippet_fallback(candidate, "empty_pdf")
+                        return _snippet_fallback(candidate, "empty_pdf", pack=pack)
                 elif is_worldbank_json:
                     try:
                         parsed = json.loads(decode_bytes(raw, response.encoding))
                     except ValueError:
                         logger.info("Source unreachable (invalid_json): %s", url)
-                        return _snippet_fallback(candidate, "invalid_json")
+                        return _snippet_fallback(candidate, "invalid_json", pack=pack)
                     content = json.dumps(parsed, ensure_ascii=False)
                     if len(content) < 20:
-                        return _snippet_fallback(candidate, "empty_json")
+                        return _snippet_fallback(candidate, "empty_json", pack=pack)
                 else:
                     decoded = decode_bytes(raw, response.encoding)
                     if "text/html" in content_type:
@@ -400,22 +405,23 @@ async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | Non
                         content = " ".join(" ".join(parser.parts).split())
                         if _is_js_only(decoded, content):
                             logger.info("Source unreachable (js_only): %s", url)
-                            return _snippet_fallback(candidate, "js_only")
+                            return _snippet_fallback(candidate, "js_only", pack=pack)
                     else:
                         content = " ".join(decoded.split())
                     if len(content) < 200:
                         logger.info("Source unreachable (too_short): %s", url)
-                        return _snippet_fallback(candidate, "too_short")
+                        return _snippet_fallback(candidate, "too_short", pack=pack)
                 return {"url": candidate["url"], "label": candidate["label"], "text": content[:2_000_000]}
     except Exception as error:
         reason = _classify_fetch_error(error)
         logger.info("Source unreachable (%s): %s (%s)", reason, url, type(error).__name__)
-        return _snippet_fallback(candidate, reason)
-    return _snippet_fallback(candidate, "too_many_redirects")
+        return _snippet_fallback(candidate, reason, pack=pack)
+    return _snippet_fallback(candidate, "too_many_redirects", pack=pack)
 
 
 async def fetch_cached(client: httpx.AsyncClient, candidate: dict) -> dict | None:
     url = candidate["url"]
+    pack = pack_for(candidate.get("country"))
     cached = source_cache.get(url)
     if cached and cached[0] > time.monotonic():
         return {**cached[1], "label": candidate["label"]}
@@ -436,23 +442,31 @@ async def fetch_cached(client: httpx.AsyncClient, candidate: dict) -> dict | Non
         task.add_done_callback(finished)
     result = await asyncio.shield(task)
     if result and result.get("unreachable"):
-        return _snippet_fallback(candidate, result.get("unreachable_reason", "unreachable"))
+        return _snippet_fallback(candidate, result.get("unreachable_reason", "unreachable"), pack=pack)
     return {**result, "label": candidate["label"]} if result else None
 
 
 def apply_source_policy(verdict: Verdict, pack: Pack | None = None) -> Verdict:
     """Enforce deterministic pack source policy after the editor returns a verdict."""
+    if verdict.status not in {"supported", "contradicted", "misleading"} or not verdict.sources:
+        return verdict
+    if all(source.snippet_only for source in verdict.sources):
+        return Verdict(
+            status="context",
+            summary=verdict.summary,
+            conclusion=verdict.conclusion,
+            sources=verdict.sources,
+        )
     if pack is None or not pack.cap_uncorroborated_state:
         return verdict
-    if verdict.status in {"supported", "contradicted", "misleading"} and verdict.sources:
-        source_types = [source.source_type or pack.source_type_for(source.url) for source in verdict.sources]
-        if all(source_type == "state" for source_type in source_types):
-            return Verdict(
-                status="context",
-                summary=verdict.summary,
-                conclusion=verdict.conclusion,
-                sources=verdict.sources,
-            )
+    source_types = [source.source_type or pack.source_type_for(source.url) for source in verdict.sources]
+    if all(source_type == "state" for source_type in source_types):
+        return Verdict(
+            status="context",
+            summary=verdict.summary,
+            conclusion=verdict.conclusion,
+            sources=verdict.sources,
+        )
     return verdict
 
 
@@ -466,6 +480,7 @@ def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = No
             publisher=valid[source.url].get("publisher") or publisher_for(source.url, pack=pack),
             date=valid[source.url].get("date"),
             source_type=valid[source.url].get("source_type") or source_type_for(source.url, pack=pack),
+            snippet_only=True if (valid[source.url].get("snippet_only") or valid[source.url].get("unreachable")) else None,
         )
         for source in verdict.sources
         if source.url in valid and "[...]" not in source.quote and len(source.quote.strip()) >= 20 and " ".join(source.quote.split()) in " ".join(valid[source.url]["text"].split())
@@ -540,7 +555,11 @@ async def run_deep_editor(mistral, payload: str) -> Verdict:
 
 def payload_for(claim: dict, turn: dict | None, evidence: list[dict]) -> str:
     sources = [
-        {key: source.get(key) for key in ("label", "url", "publisher", "date", "source_type", "text") if key != "source_type" or source.get(key)}
+        {
+            key: source.get(key)
+            for key in ("label", "url", "publisher", "date", "source_type", "snippet_only", "text")
+            if key not in {"source_type", "snippet_only"} or source.get(key)
+        }
         for source in evidence
     ]
     return json.dumps({"sitting": str(claim.get("session") or "")[:10], "claim": {key: claim.get(key) for key in ("speaker", "party", "argument", "quote", "numbers", "topic")},
@@ -674,6 +693,8 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         }
         if source_type:
             entry["source_type"] = source_type
+        if doc.get("unreachable"):
+            entry["snippet_only"] = True
         evidence.append(entry)
     if not evidence:
         return Verdict(status="unverified", summary=pack.no_evidence_summary)
