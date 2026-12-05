@@ -11,7 +11,7 @@ from datetime import date
 
 import httpx
 
-from .retrieval import STOPWORDS, relevant_excerpt, session_date
+from .retrieval import STOPWORDS, relevant_excerpt, scoring_tokens, session_date
 
 logger = logging.getLogger("despatch.factcheck")
 GOV_ASSETS = "https://assets.publishing.service.gov.uk"
@@ -75,9 +75,9 @@ async def document(client: httpx.AsyncClient, fetch, entry: dict) -> dict | None
 
 def _score(text: str, claim: dict) -> int:
     question = " ".join(str(claim.get(key) or "") for key in ("argument", "quote"))
-    terms = {word.lower() for word in re.findall(r"[A-Za-z]{4,}|\d[\d,\.]*", question) if word.lower() not in STOPWORDS}
-    tokens = set(re.findall(r"[A-Za-z]{4,}|\d[\d,\.]*", text.lower()))
-    return sum(3 if token[0].isdigit() else 1 for token in terms & tokens)
+    terms = scoring_tokens(question) - STOPWORDS
+    chunk_tokens = scoring_tokens(text)
+    return sum(3 if token[0].isdigit() else 1 for token in terms & chunk_tokens)
 
 
 async def library_evidence(client: httpx.AsyncClient, fetch, claim: dict, limit: int = 3) -> list[dict]:

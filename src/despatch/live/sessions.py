@@ -10,13 +10,37 @@ as JSON under _local/sessions/ and loaded with the same fields.
 
 from __future__ import annotations
 
+import functools
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 VIDEO_DIR = ROOT / "_local/video"
 IMPORTED = ROOT / "_local/sessions"
+
+COUNTRY_TIMEZONES = {
+    "uk": "Europe/London",
+    "es": "Europe/Madrid",
+    "ru": "Europe/Moscow",
+    "cn": "Asia/Shanghai",
+}
+
+LANGUAGE_COUNTRIES = {
+    "en": "uk",
+    "es": "es",
+    "ru": "ru",
+    "zh": "cn",
+}
+
+
+def _normalize_participant(entry: dict) -> dict:
+    out = dict(entry)
+    name = str(out.get("name") or "")
+    if not out.get("display_name"):
+        out["display_name"] = name
+    out.setdefault("surname", None)
+    return out
 
 
 @dataclass(frozen=True)
@@ -43,29 +67,48 @@ class SessionConfig:
     context_bias: tuple[str, ...] = ()
     start_at: float = 0.0          # where the player opens
     live: bool = False             # a sitting happening now: re-read the speaker log as it grows
-    audio_language: str = "en"
+    source_language: str = "en"
+    output_languages: tuple[str, ...] = ()
+    country: str = "uk"
+    timezone: str = "Europe/London"
     uk_commons: bool = True
     speaker_cues: tuple[tuple[float, float, str], ...] = ()  # time-limited handovers verified in the recording
     portraits: dict[str, str] = field(default_factory=dict)
     participant_parties: dict[str, str] = field(default_factory=dict)
     imported: bool = False
     mic: bool = False              # our own debate, from the microphone: voices enrolled at the start
-    participants: tuple = ()       # ({"name", "side": for|against|neutral}, ...) for mic debates
+    preset: str | None = None      # named debate preset (e.g. "uk-tax")
+    participants: tuple = ()       # ({"name", "display_name", "surname", "side", ...}, ...)
     script: tuple = ()             # rehearsed speaking order (names), if any
+    translation_glossary: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self):
+        langs = self.output_languages or ("en", self.source_language)
+        object.__setattr__(self, "output_languages", tuple(dict.fromkeys(langs)))
+        object.__setattr__(self, "participants", tuple(_normalize_participant(p) for p in self.participants))
+
+    @property
+    def audio_language(self) -> str:
+        return self.source_language
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
                 "chair": self.chair, "government_parties": list(self.government_parties),
+                "participant_parties": dict(self.participant_parties),
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "uk_commons": self.uk_commons, "start_at": self.start_at, "imported": self.imported,
                 "available": self.mic or (VIDEO_DIR / self.video).exists(),
-                "mic": self.mic, "participants": [dict(p) for p in self.participants], "script": list(self.script),
+                "mic": self.mic, "preset": self.preset,
+                "participants": [dict(p) for p in self.participants], "script": list(self.script),
+                "source_language": self.source_language, "audio_language": self.audio_language,
+                "output_languages": list(self.output_languages),
+                "country": self.country, "timezone": self.timezone,
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
 
     def participant(self, name: str) -> dict | None:
-        from .feeds import key
-        return next((p for p in self.participants if key(p["name"]) == key(name)), None)
+        from despatch.text import name_key
+        return next((p for p in self.participants if name_key(p["name"]) == name_key(name)), None)
 
     @property
     def voice_dir(self) -> Path:
@@ -80,6 +123,22 @@ class SessionConfig:
         (IMPORTED / f"{self.id}.json").write_text(json.dumps(asdict(self), indent=2))
 
 
+_orig_session_init = SessionConfig.__init__
+
+
+@functools.wraps(_orig_session_init)
+def _session_init(self, *args, audio_language: str | None = None, **kwargs):
+    if audio_language is not None:
+        if "source_language" in kwargs and kwargs["source_language"] != audio_language:
+            raise ValueError(f"conflicting source_language={kwargs['source_language']!r} and audio_language={audio_language!r}")
+        kwargs.setdefault("source_language", audio_language)
+    _orig_session_init(self, *args, **kwargs)
+
+
+SessionConfig.__init__ = _session_init
+_CONFIG_FIELDS = {f.name for f in fields(SessionConfig)}
+
+
 BERCOW = ("brexit_2019-01-15.mp4", 549.8, 7.7)     # John Bercow, Speaker 2009-2019
 
 BREXIT = SessionConfig(
@@ -92,6 +151,9 @@ BREXIT = SessionConfig(
     parliamentlive_event="27d512b5-9b1d-43a4-80dd-371b0c5c1a5e",
     chair="John Bercow",
     government_parties=("Conservative",),
+    source_language="en",
+    country="uk",
+    timezone="Europe/London",
     question="Should the Commons approve Theresa May's Brexit deal?",
     stance_labels=("Backs the deal", "Opposes the deal"),
     topics=(("backstop", "Northern Ireland backstop"), ("the-deal", "The withdrawal deal"),
@@ -134,6 +196,9 @@ CAMERON = SessionConfig(
     parliamentlive_event="0efcd00b-79dd-4536-8eef-cfe29ccb6dab",
     chair="John Bercow",
     government_parties=("Conservative",),
+    source_language="en",
+    country="uk",
+    timezone="Europe/London",
     question="Should the United Kingdom remain a member of the European Union?",
     stance_labels=("Remain", "Leave"),
     topics=(("sovereignty", "Sovereignty and Parliament"), ("the-deal", "The renegotiated deal"),
@@ -168,6 +233,9 @@ PMQS = SessionConfig(
     parliamentlive_event="d0897357-58b5-4775-9162-6513214dc0ef",
     chair="Lindsay Hoyle",
     government_parties=("Labour", "Labour (Co-op)"),
+    source_language="en",
+    country="uk",
+    timezone="Europe/London",
     briefing="Prime Minister's Questions, House of Commons, Wednesday 18 November 2026. "
              "Prime Minister: Andy Burnham (Labour). Leader of the Opposition: Kemi Badenoch (Conservative).",
     vote_keywords=("Welfare", "Universal Credit", "Budget", "Finance"),
@@ -181,9 +249,14 @@ SPAIN_DEBATE = SessionConfig(
     house="Academia de Televisión · Electoral debate", date="2026-11-19",
     clip_start_utc="2026-11-19T21:00:00Z", video=SPAIN_VIDEO,
     parliamentlive_event=None, chair="María Casado", government_parties=("PSOE",),
-    audio_language="es", uk_commons=False,
+    source_language="es", country="es", timezone="Europe/Madrid", uk_commons=False,
     portraits={"Pedro Sánchez": "/portraits/sanchez.jpg", "Alberto Núñez Feijóo": "/portraits/feijoo.jpg"},
     participant_parties={"Pedro Sánchez": "PSOE", "Alberto Núñez Feijóo": "PP"},
+    participants=(
+        {"name": "Pedro Sánchez", "display_name": "Pedro Sánchez", "surname": "Sánchez", "party": "PSOE", "side": "for"},
+        {"name": "Alberto Núñez Feijóo", "display_name": "Alberto Núñez Feijóo", "surname": "Feijóo", "party": "PP", "side": "against"},
+        {"name": "María Casado", "display_name": "María Casado", "surname": "Casado", "side": "neutral"},
+    ),
     speaker_cues=((149.7, 180.2, "María Casado"), (181.5, 264.0, "Alberto Núñez Feijóo"),
                   (265.2, 268.1, "María Casado"), (268.2, 355.2, "Pedro Sánchez"),
                   (356.2, 407.8, "María Casado")),
@@ -196,7 +269,66 @@ SPAIN_DEBATE = SessionConfig(
     start_at=0,
 )
 
-BUILT_IN = {s.id: s for s in (CAMERON, BREXIT, PMQS, SPAIN_DEBATE)}
+DUMA_OPPOSITION = "КПРФ"
+DUMA_SOURCE = "2022-01-25-duma-source.webm"
+DUMA = SessionConfig(
+    id="2022-01-25-duma", title="Брифинг КПРФ о местном самоуправлении",
+    house="Государственная Дума", date="2022-01-25", clip_start_utc="2022-01-25T00:00:00Z",
+    video="2022-01-25-duma.mp4", parliamentlive_event=None, chair="",
+    government_parties=("Единая Россия",), source_language="ru", country="ru",
+    timezone="Europe/Moscow", uk_commons=False,
+    question="Как законопроект изменит местное самоуправление?",
+    stance_labels=("За законопроект", "Против законопроекта"),
+    participant_parties={"Николай Коломейцев": DUMA_OPPOSITION, "Михаил Матвеев": DUMA_OPPOSITION},
+    participants=(
+        {"name": "Николай Коломейцев", "display_name": "Николай Коломейцев", "surname": "Коломейцев",
+         "party": DUMA_OPPOSITION, "side": "against"},
+        {"name": "Михаил Матвеев", "display_name": "Михаил Матвеев", "surname": "Матвеев",
+         "party": DUMA_OPPOSITION, "side": "against"},
+    ),
+    speaker_cues=((0.0, 93.1, "Николай Коломейцев"), (93.1, 155.0, "Михаил Матвеев")),
+    voice_refs={"Николай Коломейцев": (DUMA_SOURCE, 8, 10), "Михаил Матвеев": (DUMA_SOURCE, 200, 10)},
+    context_bias=("Государственная Дума", "Коломейцев", "Матвеев", "КПРФ", "131-й закон",
+                  "Красноярского края", "местное самоуправление", "Самарской Губернской Думы",
+                  "единая система публичной власти", "сельских советов", "поселенческий уровень"),
+    translation_glossary={"Николай Коломейцев": "Nikolay Kolomeytsev", "Коломейцев": "Kolomeytsev",
+                          "Михаил Матвеев": "Mikhail Matveev", "Матвеев": "Matveev",
+                          "Государственная Дума": "State Duma", "КПРФ": "CPRF"},
+    briefing="25 января 2022 года депутаты КПРФ Николай Коломейцев и Михаил Матвеев выступают "
+             "перед журналистами до пленарного заседания Государственной Думы. В повестке заседания "
+             "законопроект об общих принципах организации местного самоуправления в единой системе "
+             "публичной власти. Фрагмент передаёт позицию депутатов одной фракции.",
+)
+
+NPC_SOURCE = "2026-03-06-npc-source.mkv"
+NPC_REPORTER = "今日俄罗斯电视台记者"
+NPC_NDRC = "郑栅洁"
+NPC = SessionConfig(
+    id="2026-03-06-npc", title="十四届全国人大四次会议经济主题记者会",
+    house="全国人民代表大会", date="2026-03-06", clip_start_utc="2026-03-06T07:01:13Z",
+    video="2026-03-06-npc.mp4", parliamentlive_event=None, chair="",
+    government_parties=("中国共产党",), source_language="zh", country="cn",
+    timezone="Asia/Shanghai", uk_commons=False,
+    question="中国将如何实现2026年经济增长预期目标？",
+    stance_labels=("发布方", "提问方"),
+    participant_parties={NPC_NDRC: "中国共产党"},
+    participants=(
+        {"name": NPC_REPORTER, "display_name": NPC_REPORTER, "surname": None, "side": "against"},
+        {"name": NPC_NDRC, "display_name": NPC_NDRC, "surname": "郑", "party": "中国共产党", "side": "for"},
+    ),
+    speaker_cues=((0.0, 16.0, NPC_REPORTER), (16.0, 245.0, NPC_NDRC)),
+    voice_refs={NPC_REPORTER: (NPC_SOURCE, 66, 7), NPC_NDRC: (NPC_SOURCE, 108, 7)},
+    context_bias=("郑栅洁", "国家发改委", "全国人大", "提质增效", "逆周期", "跨周期", "集成效应", "叠加效应",
+                  "组合拳", "预期目标", "十五五", "六万亿", "全球瞩目", "惠及人民群众"),
+    translation_glossary={NPC_REPORTER: "RT reporter", NPC_NDRC: "Zheng Shanjie",
+                          "国家发改委": "National Development and Reform Commission (NDRC)",
+                          "全国人大": "National People's Congress", "十五五": "15th Five-Year Plan"},
+    briefing="2026年3月6日，十四届全国人大四次会议召开经济主题记者会。"
+             "俄罗斯RT电视台记者询问中国将如何实现政府工作报告中的经济增长预期目标。"
+             "国家发展和改革委员会主任郑栅洁作答。",
+)
+
+BUILT_IN = {s.id: s for s in (CAMERON, BREXIT, PMQS, SPAIN_DEBATE, DUMA, NPC)}
 DEFAULT = CAMERON.id
 
 
@@ -205,13 +337,32 @@ def load_imported() -> dict[str, SessionConfig]:
     for path in sorted(IMPORTED.glob("*.json")) if IMPORTED.exists() else []:
         try:
             raw = json.loads(path.read_text())
-            raw["voice_refs"] = {k: tuple(v) for k, v in raw.get("voice_refs", {}).items()}
-            for name in ("government_parties", "stance_labels", "vote_keywords", "context_bias"):
-                raw[name] = tuple(raw.get(name) or ())
-            raw["topics"] = tuple(tuple(t) for t in raw.get("topics") or ())
-            raw["participants"] = tuple(raw.get("participants") or ())
-            raw["script"] = tuple(raw.get("script") or ())
-            out[raw["id"]] = SessionConfig(**raw)
+            if not isinstance(raw, dict):
+                continue
+            data = dict(raw)
+            if "source_language" not in data and "audio_language" in data:
+                data["source_language"] = data["audio_language"]
+            data = {k: v for k, v in data.items() if k in _CONFIG_FIELDS}
+            if "voice_refs" in data:
+                data["voice_refs"] = {k: tuple(v) for k, v in (data["voice_refs"] or {}).items()}
+            if "government_parties" in data:
+                data["government_parties"] = tuple(data["government_parties"] or ())
+            for name in ("stance_labels", "vote_keywords", "context_bias", "output_languages", "script"):
+                if name in data:
+                    if data[name] is None:
+                        data.pop(name)
+                    else:
+                        data[name] = tuple(data[name])
+            for name in ("topics", "speaker_cues"):
+                if name in data:
+                    if data[name] is None:
+                        data.pop(name)
+                    else:
+                        data[name] = tuple(tuple(t) for t in data[name])
+            if "participants" in data:
+                data["participants"] = tuple(data["participants"] or ())
+            cfg = SessionConfig(**data)
+            out[cfg.id] = cfg
         except (ValueError, TypeError, KeyError):
             continue
     return out

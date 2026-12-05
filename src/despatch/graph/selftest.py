@@ -1749,6 +1749,127 @@ async def test_69_labels_keep_the_subject_and_drop_political_sides():
     r.check()
 
 
+async def test_70_script_aware_figure_fidelity_and_english_snapshot():
+    import hashlib
+    from .fidelity import _figures, issues
+    from .models import Claim
+
+    # 1. Core Phase 5c numeric parsing assertions (via single despatch.text.parse_numbers parser).
+    assert _figures("预计增量超过6万亿元") == [("num", 6e12)]
+    assert _figures("预计增量超过六万亿元") == [("num", 6e12)]
+    assert _figures("4.4万亿") == [("num", 4.4e12)]
+    assert _figures("44万亿") == [("num", 44e12)]
+    assert _figures("4.4万亿") != _figures("44万亿")
+    assert _figures("1 000 000") == [("num", 1_000_000.0)]
+    assert _figures("1 000 000,5") == [("num", 1_000_000.5)]
+    assert _figures("1\u00a0000\u00a0000") == [("num", 1_000_000.0)]
+    assert _figures("1\u00a0000\u00a0000,5") == [("num", 1_000_000.5)]
+    assert _figures("1\u202f000\u202f000,5") == [("num", 1_000_000.5)]
+    assert _figures("2,5 млрд") == [("num", 2.5e9)]
+    assert _figures("2,5 млрд руб.") == [("num", 2.5e9)]
+    assert _figures("1.1亿") == _figures("110 million") == [("num", 1.1e8)]
+
+    # 2. Faithful value-equivalent comparisons across ru/zh/en pass cleanly.
+    assert not issues("表示今年经济总量增量超过6万亿元。", "预计今年我们经济总量的增量可以超过6万亿元。")
+    assert not issues("Said GDP increment exceeds 6 trillion yuan.", "预计今年我们经济总量的增量可以超过6万亿元。")
+    assert not issues("Заявил о сумме 1 000 000,5 рублей.", "Сумма составила 1\u00a0000\u00a0000,5 рублей.")
+    assert not issues("Заявил о выделении 2,5 млрд рублей.", "Выделено 2 500 000 000 рублей.")
+    assert not issues("Said 2.5 billion rubles were allocated.", "Выделено 2,5 млрд рублей.")
+    assert not issues("表示赤字率达到2%。", "赤字率达到百分之2。")
+
+    # 3. Claims whose figure differs ONLY in magnitude (or fraction) are flagged.
+    zh_mag = issues("表示今年预算为4.4亿元。", "今年预算为4.4万亿元。")
+    assert zh_mag and "figure not in the cited source" in zh_mag[0], zh_mag
+    zh_10x = issues("表示今年预算为44万亿元。", "今年预算为4.4万亿元。")
+    assert zh_10x and "figure not in the cited source" in zh_10x[0], zh_10x
+    zh_cross_10x = issues("Said GDP increment exceeds 60,000 billion yuan.", "预计今年经济总量增量超过6万亿元。")
+    assert zh_cross_10x and "figure not in the cited source" in zh_cross_10x[0], zh_cross_10x
+    ru_mag = issues("Заявил о выделении 2,5 млн рублей.", "Выделено 2,5 млрд рублей.")
+    assert ru_mag and "figure not in the cited source" in ru_mag[0], ru_mag
+    ru_frac = issues("Заявил о сумме 1 000 000 рублей.", "Сумма составила 1\u00a0000\u00a0000,5 рублей.")
+    assert ru_frac and "figure not in the cited source" in ru_frac[0], ru_frac
+
+    # Percent vs percentage points in ru/zh.
+    assert issues("Инфляция выросла на 2%.", "Инфляция выросла на 2 п.п.") == ["confuses percent and percentage points"]
+    assert issues("赤字率上升2%。", "赤字率上升2个百分点。") == ["confuses percent and percentage points"]
+
+    # End-to-end graph bullet validation rejects ru/zh magnitude distortion.
+    g = LiveGraph(Fake(), log=quiet)
+    zh_claim = Claim(id="z1", session="s", topic="Economy", topic_id="economy", t_audio=1.0,
+                     argument="表示今年预算为4.4万亿元。", quote="今年预算为4.4万亿元")
+    assert g._validated([Bullet("表示今年预算为4.4亿元。", ["z1"])], [zh_claim], "test") is None
+    assert g._validated([Bullet("表示今年预算为44万亿元。", ["z1"])], [zh_claim], "test") is None
+    assert g._validated([Bullet("表示今年预算为4.4万亿元。", ["z1"])], [zh_claim], "test") is not None
+
+    ru_claim = Claim(id="r1", session="s", topic="Budget", topic_id="budget", t_audio=2.0,
+                     argument="Заявил о выделении 2,5 млрд рублей.", quote="Выделено 2,5 млрд рублей")
+    assert g._validated([Bullet("Заявил о выделении 2,5 млн рублей.", ["r1"])], [ru_claim], "test") is None
+    assert g._validated([Bullet("Заявил о выделении 2,5 млрд рублей.", ["r1"])], [ru_claim], "test") is not None
+
+    # Salience checks distinguish magnitude-only differences and recognise Chinese character numerals.
+    c_zh_a = Claim(**{**synthetic("za", argument="预算为4.4万亿元"), "type": "claim"})
+    c_zh_b = Claim(**{**synthetic("zb", argument="预算为4.4亿元"), "type": "claim"})
+    assert sal_mod.meaning_differs(c_zh_a, c_zh_b) == "different figures"
+    c_ru_a = Claim(**{**synthetic("ra", argument="Выделено 2,5 млрд рублей"), "type": "claim"})
+    c_ru_b = Claim(**{**synthetic("rb", argument="Выделено 2,5 млн рублей"), "type": "claim"})
+    assert sal_mod.meaning_differs(c_ru_a, c_ru_b) == "different figures"
+    assert sal_mod.real_numbers(["六万亿元", "Friday 27 November"]) == ["六万亿元"]
+    assert sal_mod.heuristic(Claim(**{**synthetic("zc", argument="增量超过六万亿元"), "type": "claim"})) == (2, "figure")
+    assert extraction_mod.has_substance("六万亿元")
+
+    # 4. Pre-edit English fidelity snapshots (fixtures + 25 English examples) must stay bit-for-bit identical.
+    fixture_snapshot = {}
+    for rel, path in (("fixtures/claims_example.jsonl", CLAIMS),
+                      ("fixtures/checks_example.jsonl", CHECKS),
+                      ("fixtures/turns_pmqs_2026-11-18.jsonl", TURNS)):
+        entries = []
+        for row in load(path):
+            item = {}
+            for field in ("text", "argument", "quote", "summary", "conclusion"):
+                if isinstance(row.get(field), str) and row[field]:
+                    item[field] = _figures(row[field])
+            if "argument" in row and "quote" in row and row.get("argument") and row.get("quote"):
+                item["issues_arg_vs_quote"] = issues(row["argument"], row["quote"])
+            entries.append(item)
+        fixture_snapshot[rel] = entries
+    fixture_sha = hashlib.sha256(json.dumps(fixture_snapshot, sort_keys=True).encode()).hexdigest()
+    assert fixture_sha == "c253f6a9e6e2bb8456ccd6dd115ed65612ae6d8f9b2c7090b253316bb11dac72", fixture_sha
+
+    en_pairs = [
+        ("annual vs total", "Said £2 billion is spent in total.", "We spend £2 billion a year on this."),
+        ("total vs annual", "Said £10 billion a year will be spent.", "We will spend £10 billion over five years."),
+        ("forecast as current", "Said debt is £3 trillion.", "Debt will reach £3 trillion by 2030."),
+        ("percent vs points", "Said unemployment rose by 2%.", "Unemployment rose by 2 percentage points."),
+        ("scope added", "Said 300,000 children in the UK are affected.", "300,000 children in England are affected."),
+        ("self-correction", "Said £100 million goes to flood defences.", "£100 million—sorry, £10 million for flood defences."),
+        ("proposed as completed", "Said the Government has built 300,000 homes.", "We will build 300,000 homes."),
+        ("figure from another programme", "Said the Affordable Homes Programme has £2 billion.", "When will the Affordable Homes Programme publish its timetable"),
+        ("annual kept", "Said £2 billion a year is spent on this.", "We spend £2 billion a year on this."),
+        ("forecast kept", "Said debt will reach £3 trillion by 2030.", "Debt will reach £3 trillion by 2030."),
+        ("points kept", "Said unemployment rose by 2 percentage points.", "Unemployment rose by 2 percentage points."),
+        ("correction used", "Said £10 million goes to flood defences.", "£100 million—sorry, £10 million for flood defences."),
+        ("question is not a forecast", "Asked about welfare cuts.", "Will the Prime Minister cut welfare?"),
+        ("tight m with currency", "Said £180m goes to schools.", "We spend £180 million on schools."),
+        ("bare m without currency", "Said 100m goes to schools.", "We spend 100 million on schools."),
+        ("spaced m with currency", "Said £180 m goes to schools.", "We spend £180 million on schools."),
+        ("k scale", "Said 25k jobs were created.", "We created 25,000 jobs."),
+        ("bn scale", "Said £180bn a year is spent.", "We spend £180 billion a year."),
+        ("tn scale", "Said £3tn debt.", "Debt is £3 trillion."),
+        ("per cent vs %", "Said inflation is 4 per cent.", "Inflation is 4%."),
+        ("pp vs percentage points", "Said it rose 2pp.", "It rose 2 percentage points."),
+        ("self-correction bare scale", "Said £10 million goes to roads.", "£100 million—sorry, 10 for roads."),
+        ("self-correction bad bare", "Said £100 million goes to roads.", "£100 million—sorry, 10 for roads."),
+        ("year kept", "Said growth started in 2022.", "Growth started in 2022."),
+        ("wrong year flagged", "Said growth started in 2023.", "Growth started in 2022."),
+    ]
+    en_snapshot = {
+        name: {"issues": issues(g, s), "gen_figs": _figures(g), "src_figs": _figures(s)}
+        for name, g, s in en_pairs
+    }
+    en_sha = hashlib.sha256(json.dumps(en_snapshot, sort_keys=True).encode()).hexdigest()
+    assert en_sha == "dd3691e970cbb24e567229de70629e876dbd79be3ee793f664f033763bfe7b14", en_sha
+
+
 async def main() -> int:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

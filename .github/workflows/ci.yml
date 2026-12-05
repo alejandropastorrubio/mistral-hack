@@ -10,5 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: uv sync --no-install-package pyaudio
       - run: uv run --no-sync --with ruff python scripts/check.py

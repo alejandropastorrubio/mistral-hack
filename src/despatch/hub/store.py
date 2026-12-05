@@ -14,6 +14,7 @@ from pathlib import Path
 
 from despatch.contracts import DECISIVE_CHECK_STATUSES, has_valid_source_url
 from despatch.graph.reducer import apply_patch, as_sorted, empty
+from despatch.translate.schema import INSIGHT_TEXT_KEYS, content_id, has_translatable_content, normalize_lang
 
 # Campos mínimos para poder colocar cada tipo en la foto.
 REQUIRED = {
@@ -21,6 +22,7 @@ REQUIRED = {
     "claim": ("id",),
     "claim.retract": ("id",),
     "check": ("claim_id",),
+    "translation": ("target_type", "id", "revision", "source_hash", "lang"),
 }
 
 
@@ -60,31 +62,107 @@ class SessionState:
         self.turns: dict[str, dict] = {}    # id -> última pasada
         self.claims: dict[str, dict] = {}   # id -> claim activo
         self.checks: dict[str, dict] = {}   # claim_id -> último check
+        self.topics: dict[str, dict] = {}   # id -> último topic
+        self.insights: dict[str, dict] = {} # id -> último insight
+        self.points: dict[str, dict] = {}   # turn_id -> último evento points
+        self.briefing: dict | None = None
+        self.translations: dict[str, dict[str, dict[str, dict]]] = {}  # target_type -> id -> lang -> tx
         self.graph = empty()
 
     def apply(self, event: dict) -> None:
         kind = event["type"]
-        if kind == "turn":
+        if kind == "session.reset":
+            self.turns.clear()
+            self.claims.clear()
+            self.checks.clear()
+            self.topics.clear()
+            self.insights.clear()
+            self.points.clear()
+            self.briefing = None
+            self.translations.clear()
+            self.graph = empty()
+        elif kind == "turn":
             self.turns[event["id"]] = event
         elif kind == "claim":
-            self.claims[event["id"]] = event
+            prev = self.claims.get(event["id"])
+            if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
+                    and event["revision"] < prev["revision"]):
+                self.claims[event["id"]] = event
         elif kind == "claim.retract":
-            self.claims.pop(event["id"], None)
-            self.checks.pop(event["id"], None)
+            cid = event["id"]
+            self.claims.pop(cid, None)
+            self.checks.pop(cid, None)
+            self.translations.get("claim", {}).pop(cid, None)
+            self.translations.get("check", {}).pop(cid, None)
         elif kind == "check":
-            self.checks[event["claim_id"]] = _safe_check(event)
+            kid = content_id(event) or event["claim_id"]
+            prev = self.checks.get(kid)
+            if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
+                    and event["revision"] < prev["revision"]):
+                self.checks[kid] = _safe_check(event)
+        elif kind == "topic":
+            tid = event.get("id")
+            if tid:
+                prev = self.topics.get(tid)
+                if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
+                        and event["revision"] < prev["revision"]):
+                    self.topics[tid] = {**(prev or {}), **event}
+        elif kind == "insight":
+            iid = event.get("id")
+            if iid:
+                prev = self.insights.get(iid)
+                if isinstance(event.get("revision"), int):
+                    if prev and isinstance(prev.get("revision"), int) and event["revision"] < prev["revision"]:
+                        self.insights[iid] = {**event, **prev}
+                    else:
+                        self.insights[iid] = {**(prev or {}), **event}
+                elif prev and isinstance(prev.get("revision"), int) and not has_translatable_content(event):
+                    merged = {**prev}
+                    for k, v in event.items():
+                        if k not in ("revision", "source_hash") and k not in INSIGHT_TEXT_KEYS:
+                            merged[k] = v
+                    self.insights[iid] = merged
+                else:
+                    self.insights[iid] = {**(prev or {}), **event}
+        elif kind == "points":
+            tid = content_id(event)
+            if tid:
+                prev = self.points.get(tid)
+                if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
+                        and event["revision"] < prev["revision"]):
+                    merged_pts = {**(prev.get("points", {}) if prev else {}), **event.get("points", {})}
+                    self.points[tid] = {**(prev or {}), **event, "points": merged_pts}
+        elif kind == "briefing":
+            prev = self.briefing
+            if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
+                    and event["revision"] < prev["revision"]):
+                self.briefing = event
+        elif kind == "translation":
+            ttype = event["target_type"]
+            tid = event["id"]
+            lang = normalize_lang(event["lang"])
+            by_id = self.translations.setdefault(ttype, {}).setdefault(tid, {})
+            prev = by_id.get(lang)
+            if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
+                    and event["revision"] < prev["revision"]):
+                by_id[lang] = event
         elif kind == "graph.patch":
             apply_patch(self.graph, event)
 
     def snapshot(self, seq: int) -> dict:
-        return {
+        return copy.deepcopy({
             "session": self.session,
             "seq": seq,
-            "turns": [copy.deepcopy(t) for t in sorted(self.turns.values(), key=lambda t: (t.get("t_start") or 0, t["id"]))],
-            "claims": [copy.deepcopy(c) for c in sorted(self.claims.values(), key=lambda c: (c.get("t_audio") or 0, c["id"]))],
-            "checks": [_safe_check(k) for k in sorted(self.checks.values(), key=lambda k: k["claim_id"])],
+            "turns": sorted(self.turns.values(), key=lambda t: (t.get("t_start") or 0, t["id"])),
+            "claims": sorted(self.claims.values(), key=lambda c: (c.get("t_audio") or 0, c["id"])),
+            "checks": sorted(self.checks.values(), key=lambda k: k["claim_id"]),
+            "topics": sorted(self.topics.values(), key=lambda t: t.get("id", "")),
+            "insights": sorted(self.insights.values(), key=lambda i: i.get("id", "")),
+            "points": sorted(self.points.values(), key=lambda p: p.get("turn_id") or p.get("id", "")),
+            "briefing": self.briefing,
+            "translations": self.translations,
             "graph": as_sorted(self.graph),
-        }
+        })
 
 
 class Subscription:

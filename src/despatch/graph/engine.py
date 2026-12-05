@@ -184,6 +184,7 @@ class LiveGraph:
         if s.raw.get(claim.id) == dump:
             return []                                   # exact duplicate
         s.raw[claim.id] = dump
+        claim = claim.project_english()
         claim = self._scoped(claim)
         old = s.claims.get(claim.id)
         s.claims[claim.id] = claim                      # full replacement, no merge

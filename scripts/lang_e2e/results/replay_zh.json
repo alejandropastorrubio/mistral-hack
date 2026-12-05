@@ -1,0 +1,3950 @@
+{
+  "session": "2026-03-06-npc",
+  "speakers": {
+    "今日俄罗斯电视台记者": 1,
+    "郑栅洁": 5
+  },
+  "cue_errors": [],
+  "turns": 6,
+  "topics": {
+    "economy": "经济"
+  },
+  "quotes": {
+    "exact": 17,
+    "total": 17,
+    "failed_claim_ids": []
+  },
+  "checks": {
+    "checkable": 5,
+    "final": 5,
+    "packs": {
+      "c_0002_2": "cn",
+      "c_0002_1": "cn",
+      "c_0003_1": "cn",
+      "c_0004_3": "cn",
+      "c_0006_1": "cn"
+    },
+    "status": {
+      "unverified": 4,
+      "context": 1
+    },
+    "state_sources": [],
+    "worker_failures": []
+  },
+  "translations": {
+    "published_items": 46,
+    "timed_items": 46,
+    "p50_s": 1.0175338329863735,
+    "p95_s": 1.7426432080101222,
+    "p95_budget_s": 5.0,
+    "usd_per_item": 0.00011808586956521738,
+    "usd_budget_per_item": 0.001,
+    "pending": [
+      [
+        "check",
+        "c_0006_1"
+      ],
+      [
+        "topic",
+        "economy"
+      ]
+    ],
+    "failed": [],
+    "failed_events": 0,
+    "stale_applied": {
+      "live_prefixes": 0,
+      "shuffled_replays": 0,
+      "shuffle_trials": 500
+    },
+    "profile": {
+      "local_items": 10,
+      "model_translation_latency": {
+        "p50_s": 1.1648259585199412,
+        "p95_s": 1.748918458004482
+      },
+      "items_retried": 1,
+      "first_model_queue": {
+        "p50_s": 0.01052868747501634,
+        "p95_s": 0.02777370798867196
+      },
+      "first_model_call": {
+        "p50_s": 1.151181354507571,
+        "p95_s": 1.7259533749893308
+      },
+      "retry_model_call": {
+        "p50_s": 0.7163383329752833,
+        "p95_s": 0.7163383329752833
+      },
+      "median_system_prompt_chars": 703.5
+    }
+  },
+  "spot_check": {
+    "quotes_preserved": 24,
+    "quotes_overwritten": [],
+    "labelled_companions": 24,
+    "missing_companions": [],
+    "numeric_failures": [],
+    "samples": [
+      {
+        "id": "c_0001_1",
+        "native": "询问中国将如何实现政府工作报告中4.5%至5%的经济增长预期目标。",
+        "english": "Asks how China will achieve the expected economic growth target of 4.5% to 5% set out in the Government Work Report.",
+        "quote": "中国今夜红光经济的预期增长目标为4.5%至5%并在实际工作中努力争取更好结果请问中国怎么来实现这一预期增长目标",
+        "quote_en": "China sets the expected growth target for the national economy this year at 4.5% to 5% and strives for even better results in actual work. May I ask how China will achieve this expected growth target?"
+      },
+      {
+        "id": "c_0002_1",
+        "native": "指出去年经济工作和发展成就已在中央经济工作会和政府工作报告中做了全面总结。",
+        "english": "It was pointed out that last year’s economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report.",
+        "quote": "去年的经济工作和发展成就呢中央经济工作会和政府工作报告已经做了全面的总结",
+        "quote_en": "Last year’s economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report."
+      },
+      {
+        "id": "c_0002_3",
+        "native": "认为实现经济增长目标有坚实基础，至少可从经济总量、创新能力和风险应对三方面分析。",
+        "english": "It is held that there is a solid foundation for achieving the economic growth target, which can be analyzed from at least three aspects: economic aggregate, innovation capacity, and risk response.",
+        "quote": "我们实现这个目标呢应该说有坚实的基础这个至少呢可以从三个方面来看这个问题就经济总量还有创新能力还有风险的应对",
+        "quote_en": "In achieving this target, we should say there is a solid foundation; this can at least be examined from three aspects: the economic aggregate, innovation capacity, and risk response."
+      },
+      {
+        "id": "c_0002_2",
+        "native": "表示今年经济增长目标为区间指标，由党中央国务院综合研判、系统分析、科学论证后提出。",
+        "english": "Indicates that this year’s economic growth target is set as an interval indicator, proposed after comprehensive assessment, systematic analysis, and scientific demonstration by the Central Committee of the Communist Party of China and the State Council.",
+        "quote": "今年的经济增长目标这个也是大家都比较关注的事情那么这个指标的提出呢这次是提了一个区间指标那么这是党中央国务院经过综合的研判系统的分析科学的论证呢稳胜提出的",
+        "quote_en": "This year’s economic growth target is something that everyone is paying close attention to. This indicator is proposed as an interval indicator this time. This was put forward by the Central Committee of the Communist Party of China and the State Council after comprehensive assessment, systematic analysis, and scientific demonstration, aiming for a stable and winning outcome."
+      },
+      {
+        "id": "c_0003_3",
+        "native": "指出中国充分发挥制度优势，坚定灵活有效应对各方面风险和挑战。",
+        "english": "points out that China fully leverages its institutional strengths and responds firmly, flexibly, and effectively to risks and challenges from all aspects.",
+        "quote": "第三个就是制度优势充分的发挥我们坚定灵活有效的应对来自各个方面的风险和挑战",
+        "quote_en": "The third point is the full exertion of institutional strengths; we respond firmly, flexibly, and effectively to risks and challenges from all aspects."
+      }
+    ],
+    "glossary_mentions": [
+      {
+        "type": "insight",
+        "id": "t_0002",
+        "field": "headline",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0002",
+        "field": "now",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0003",
+        "field": "headline",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0003",
+        "field": "now",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "topic",
+        "id": "economy",
+        "field": "where_it_stands",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0004",
+        "field": "headline",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0004",
+        "field": "now",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "topic",
+        "id": "economy",
+        "field": "where_it_stands",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0005",
+        "field": "headline",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0005",
+        "field": "now",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0006",
+        "field": "headline",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0006",
+        "field": "now",
+        "name": "郑栅洁",
+        "preferred": "Zheng Shanjie",
+        "english_present": true,
+        "matches": true
+      }
+    ],
+    "quotes_waiting_for_translation": [],
+    "quotes_with_failed_translation": []
+  },
+  "thresholds": {
+    "distinct_speakers": true,
+    "separate_topics": false,
+    "quote_matches": true,
+    "translation_latency": true,
+    "translation_cost": true,
+    "translation_coverage": false,
+    "no_stale_translations": true,
+    "pack_routing": true,
+    "state_sources_tagged": false,
+    "quote_companions": true,
+    "numbers_verified": true
+  },
+  "events": [
+    {
+      "type": "floor",
+      "kind": "member",
+      "name": "今日俄罗斯电视台记者",
+      "role": "Candidate",
+      "party": null,
+      "t": 0.5000000000000002,
+      "source": "broadcast_cue",
+      "session": "2026-03-06-npc"
+    },
+    {
+      "type": "speaker",
+      "id": "今日俄罗斯电视台记者",
+      "name": "今日俄罗斯电视台记者",
+      "kind": "member",
+      "role": "Candidate",
+      "constituency": null,
+      "party": null,
+      "source": "broadcast_cue",
+      "session": "2026-03-06-npc"
+    },
+    {
+      "type": "turn",
+      "id": "t_0001",
+      "session": "2026-03-06-npc",
+      "speaker": "今日俄罗斯电视台记者",
+      "party": null,
+      "member_id": null,
+      "name_source": "broadcast_cue",
+      "t_start": 0.5,
+      "t_end": 15.8,
+      "text": "明天啊，中国今夜红光经济的预期增长目标为4.5%至5%并在实际工作中努力争取更好结果请问中国怎么来实现这一预期增长目标谢谢这个",
+      "pass": 1,
+      "role": "Candidate",
+      "constituency": null,
+      "side": "unknown",
+      "speaker_key": "今日俄罗斯电视台记者",
+      "continues": false,
+      "closed_by": "handover"
+    },
+    {
+      "type": "floor",
+      "kind": "member",
+      "name": "郑栅洁",
+      "role": "Candidate",
+      "party": "中国共产党",
+      "t": 16.399999999999977,
+      "source": "broadcast_cue",
+      "session": "2026-03-06-npc"
+    },
+    {
+      "type": "speaker",
+      "id": "郑栅洁",
+      "name": "郑栅洁",
+      "kind": "member",
+      "role": "Candidate",
+      "constituency": null,
+      "party": "中国共产党",
+      "source": "broadcast_cue",
+      "session": "2026-03-06-npc"
+    },
+    {
+      "type": "insight",
+      "id": "t_0001",
+      "turn_id": "t_0001",
+      "speaker_key": "今日俄罗斯电视台记者",
+      "headline": "RT记者询问中国如何实现4.5%至5%增长目标",
+      "kind": "question",
+      "responds_to": null,
+      "answer": "not_applicable",
+      "answer_note": "",
+      "position": "against",
+      "position_reason": "询问实现目标的方式",
+      "position_quote": "",
+      "now": "RT记者询问中国如何实现4.5%至5%经济增长预期目标。",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "e0223f8780a97806"
+    },
+    {
+      "type": "claim",
+      "id": "c_0001_1",
+      "turn_id": "t_0001",
+      "session": "2026-03-06-npc",
+      "speaker": "今日俄罗斯电视台记者",
+      "member_id": null,
+      "party": null,
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "询问中国将如何实现政府工作报告中4.5%至5%的经济增长预期目标。",
+      "quote": "中国今夜红光经济的预期增长目标为4.5%至5%并在实际工作中努力争取更好结果请问中国怎么来实现这一预期增长目标",
+      "stance": "statement",
+      "numbers": [
+        "4.5%",
+        "5%"
+      ],
+      "checkable": false,
+      "responds_to_turn": null,
+      "t_audio": 1.5,
+      "context": [
+        {
+          "term": "红光经济",
+          "kind": "concept",
+          "explanation": "发言人提及的术语，具体含义不明。",
+          "confidence": "low"
+        }
+      ],
+      "speaker_key": "今日俄罗斯电视台记者",
+      "side": "unknown",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "743252a005518ecd",
+      "point": "中国如何实现4.5%至5%的经济增长预期目标？"
+    },
+    {
+      "type": "insight",
+      "id": "t_0001",
+      "turn_id": "t_0001",
+      "analysis": "done",
+      "claims": 1,
+      "session": "2026-03-06-npc",
+      "source_lang": "zh"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "insight",
+      "id": "t_0001",
+      "revision": 1,
+      "source_hash": "e0223f8780a97806",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "RT reporter asks how China will achieve the expected growth target of 4.5% to 5%.",
+        "now": "RT reporter asks how China will achieve the expected economic growth target of 4.5% to 5%.",
+        "position_reason": "Asks about the method to achieve the target."
+      }
+    },
+    {
+      "type": "points",
+      "id": "t_0001",
+      "turn_id": "t_0001",
+      "points": {
+        "c_0001_1": {
+          "point": "中国如何实现4.5%至5%的经济增长预期目标？",
+          "kind": "question"
+        }
+      },
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "2ede2d9bb8f69936"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "points",
+      "id": "t_0001",
+      "revision": 1,
+      "source_hash": "2ede2d9bb8f69936",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "points": {
+          "c_0001_1": {
+            "point": "How will China achieve its expected growth target of 4.5% to 5%?"
+          }
+        }
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0001_1",
+      "revision": 1,
+      "source_hash": "743252a005518ecd",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Asks how China will achieve the expected economic growth target of 4.5% to 5% set out in the Government Work Report.",
+        "topic": "Economy",
+        "quote_en": "China sets the expected growth target for the national economy this year at 4.5% to 5% and strives for even better results in actual work. May I ask how China will achieve this expected growth target?",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "红光经济",
+            "explanation": "Term used by the speaker; specific meaning unclear."
+          }
+        ]
+      }
+    },
+    {
+      "type": "turn",
+      "id": "t_0002",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "party": "中国共产党",
+      "member_id": null,
+      "name_source": "broadcast_cue",
+      "t_start": 16.4,
+      "t_end": 64.3,
+      "text": "去年的经济工作和发展成就呢中央经济工作会和政府工作报告已经做了全面的总结那么您刚才关心的这个今年的经济增长目标这个也是大家都比较关注的事情那么这个指标的提出呢这次是提了一个区间指标那么这是党中央国务院经过综合的研判系统的分析科学的论证呢稳胜提出的我们实现这个目标呢应该说有坚实的基础这个至少呢可以从三个方面来看这个问题就经济总量还有创新能力还有风险的应对我们从",
+      "pass": 1,
+      "role": "Candidate",
+      "constituency": null,
+      "side": "government",
+      "speaker_key": "郑栅洁",
+      "continues": false,
+      "closed_by": "cjk_cap"
+    },
+    {
+      "type": "floor",
+      "kind": "member",
+      "name": "郑栅洁",
+      "role": "Candidate",
+      "party": "中国共产党",
+      "t": 64.80000000000054,
+      "source": "broadcast_cue",
+      "session": "2026-03-06-npc"
+    },
+    {
+      "type": "insight",
+      "id": "t_0002",
+      "turn_id": "t_0002",
+      "speaker_key": "郑栅洁",
+      "headline": "郑栅洁回应如何实现经济增长目标",
+      "kind": "answer",
+      "responds_to": "t_0001",
+      "answer": "partial",
+      "answer_note": "未详细说明具体措施",
+      "position": "for",
+      "position_reason": "指出目标有坚实基础",
+      "position_quote": "我们实现这个目标呢应该说有坚实的基础",
+      "now": "RT记者询问如何实现4.5%至5%增长目标，郑栅洁回应目标有基础但未细化措施。",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "7eb2d1e7d8ceaacd"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "insight",
+      "id": "t_0002",
+      "revision": 1,
+      "source_hash": "7eb2d1e7d8ceaacd",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "Zheng Shanjie responds to how to achieve economic growth targets",
+        "now": "RT reporter asks how to achieve the 4.5% to 5% growth target; Zheng Shanjie responds that the target has a foundation but measures are not detailed.",
+        "answer_note": "Did not elaborate on specific measures",
+        "position_reason": "Points out that the target has a solid foundation",
+        "position_quote_en": "We should say that there is a solid foundation for achieving this target",
+        "position_quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "claim",
+      "id": "c_0002_1",
+      "turn_id": "t_0002",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "指出去年经济工作和发展成就已在中央经济工作会和政府工作报告中做了全面总结。",
+      "quote": "去年的经济工作和发展成就呢中央经济工作会和政府工作报告已经做了全面的总结",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": true,
+      "responds_to_turn": "t_0001",
+      "t_audio": 16.4,
+      "context": [
+        {
+          "term": "中央经济工作会",
+          "kind": "event",
+          "explanation": "中国共产党中央委员会和国务院每年召开的高层经济工作会议，用于总结当年经济工作并部署下一年经济工作。",
+          "confidence": "high"
+        },
+        {
+          "term": "政府工作报告",
+          "kind": "report",
+          "explanation": "中国国务院在每年全国人民代表大会上提交的报告，总结过去一年政府工作并提出下一年工作计划。",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "b150bc169b009473",
+      "point": "去年的经济工作和发展成就中央经济工作会和政府工作报告已做全面总结"
+    },
+    {
+      "type": "claim",
+      "id": "c_0002_2",
+      "turn_id": "t_0002",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "表示今年经济增长目标为区间指标，由党中央国务院综合研判、系统分析、科学论证后提出。",
+      "quote": "今年的经济增长目标这个也是大家都比较关注的事情那么这个指标的提出呢这次是提了一个区间指标那么这是党中央国务院经过综合的研判系统的分析科学的论证呢稳胜提出的",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": true,
+      "responds_to_turn": "t_0001",
+      "t_audio": 28.6,
+      "context": [
+        {
+          "term": "党中央国务院",
+          "kind": "institution",
+          "explanation": "中国共产党中央委员会和中华人民共和国国务院，分别为中国最高政治领导机构和最高行政机构。",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "de98dd8e3af58169",
+      "point": "今年经济增长目标为区间指标，由党中央国务院综合研判、系统分析、科学论证后提出"
+    },
+    {
+      "type": "claim",
+      "id": "c_0002_3",
+      "turn_id": "t_0002",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "认为实现经济增长目标有坚实基础，至少可从经济总量、创新能力和风险应对三方面分析。",
+      "quote": "我们实现这个目标呢应该说有坚实的基础这个至少呢可以从三个方面来看这个问题就经济总量还有创新能力还有风险的应对",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 49.1,
+      "context": [],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "5bb99b010308f6c4",
+      "point": "实现经济增长目标有坚实基础，可从经济总量、创新能力和风险应对三方面分析"
+    },
+    {
+      "type": "insight",
+      "id": "t_0002",
+      "turn_id": "t_0002",
+      "analysis": "done",
+      "claims": 3,
+      "session": "2026-03-06-npc",
+      "source_lang": "zh"
+    },
+    {
+      "type": "check",
+      "id": "k_0002_2",
+      "claim_id": "c_0002_2",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在核查来源。",
+      "conclusion": "",
+      "sources": [],
+      "final": false,
+      "t_audio": 28.6,
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0002_2",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0002_1",
+      "claim_id": "c_0002_1",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在核查来源。",
+      "conclusion": "",
+      "sources": [],
+      "final": false,
+      "t_audio": 16.4,
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0002_1",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "points",
+      "id": "t_0002",
+      "turn_id": "t_0002",
+      "points": {
+        "c_0002_1": {
+          "point": "去年的经济工作和发展成就中央经济工作会和政府工作报告已做全面总结",
+          "kind": "fact"
+        },
+        "c_0002_2": {
+          "point": "今年经济增长目标为区间指标，由党中央国务院综合研判、系统分析、科学论证后提出",
+          "kind": "fact"
+        },
+        "c_0002_3": {
+          "point": "实现经济增长目标有坚实基础，可从经济总量、创新能力和风险应对三方面分析",
+          "kind": "position"
+        }
+      },
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "b9148011f7f58ff8"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0002_1",
+      "revision": 1,
+      "source_hash": "b150bc169b009473",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "It was pointed out that last year’s economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report.",
+        "topic": "Economy",
+        "quote_en": "Last year’s economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "中央经济工作会",
+            "explanation": "High-level economic work conference held annually by the Central Committee of the Communist Party of China and the State Council to summarize the year’s economic work and deploy the following year’s economic tasks."
+          },
+          {
+            "term": "政府工作报告",
+            "explanation": "Report submitted by the State Council of the People’s Republic of China at the annual National People’s Congress, summarizing the previous year’s government work and outlining plans for the next year."
+          }
+        ]
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0002_3",
+      "revision": 1,
+      "source_hash": "5bb99b010308f6c4",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "It is held that there is a solid foundation for achieving the economic growth target, which can be analyzed from at least three aspects: economic aggregate, innovation capacity, and risk response.",
+        "topic": "Economy",
+        "quote_en": "In achieving this target, we should say there is a solid foundation; this can at least be examined from three aspects: the economic aggregate, innovation capacity, and risk response.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0002_2",
+      "revision": 1,
+      "source_hash": "de98dd8e3af58169",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Indicates that this year’s economic growth target is set as an interval indicator, proposed after comprehensive assessment, systematic analysis, and scientific demonstration by the Central Committee of the Communist Party of China and the State Council.",
+        "topic": "Economy",
+        "quote_en": "This year’s economic growth target is something that everyone is paying close attention to. This indicator is proposed as an interval indicator this time. This was put forward by the Central Committee of the Communist Party of China and the State Council after comprehensive assessment, systematic analysis, and scientific demonstration, aiming for a stable and winning outcome.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "党中央国务院",
+            "explanation": "The Central Committee of the Communist Party of China and the State Council of the People’s Republic of China, respectively the highest political leadership body and the highest administrative body in China."
+          }
+        ]
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "points",
+      "id": "t_0002",
+      "revision": 1,
+      "source_hash": "b9148011f7f58ff8",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "points": {
+          "c_0002_1": {
+            "point": "Last year's economic work and development achievements have been comprehensively summarized in the Central Economic Work Conference and the Government Work Report."
+          },
+          "c_0002_2": {
+            "point": "This year's economic growth target is set as an interval indicator, proposed by the Party Central Committee and the State Council after comprehensive assessment, systematic analysis, and scientific demonstration."
+          },
+          "c_0002_3": {
+            "point": "There is a solid foundation for achieving the economic growth target, which can be analyzed from three aspects: economic aggregate, innovation capacity, and risk response."
+          }
+        }
+      }
+    },
+    {
+      "type": "topic",
+      "id": "economy",
+      "label": "经济",
+      "claims": 4,
+      "t": 49.1,
+      "title": "2026年经济增长目标",
+      "what_it_is": "2026年政府工作报告设定的经济增长预期目标为4.5%至5%",
+      "the_argument": "中国将如何实现4.5%至5%的经济增长预期目标？",
+      "sides": [
+        {
+          "speaker": "今日俄罗斯电视台记者",
+          "stance": "asking",
+          "says": "中国如何实现4.5%至5%的经济增长预期目标？"
+        },
+        {
+          "speaker": "郑栅洁",
+          "stance": "for",
+          "says": "去年经济工作和发展成就已全面总结"
+        }
+      ],
+      "where_it_stands": "发布方已回应，强调基础与目标设定依据",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "3a749ec8e04cc37b"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "topic",
+      "id": "economy",
+      "revision": 1,
+      "source_hash": "3a749ec8e04cc37b",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "label": "经济",
+        "title": "2026年经济增长目标",
+        "what_it_is": "The expected economic growth target set in the 2026 Government Work Report is 4.5% to 5%.",
+        "the_argument": "How will China achieve the expected economic growth target of 4.5% to 5%?",
+        "where_it_stands": "The issuer has responded, emphasizing the basis and rationale for the target setting.",
+        "sides": [
+          {
+            "speaker": "今日俄罗斯电视台记者",
+            "says": "How will China achieve the expected economic growth target of 4.5% to 5%?"
+          },
+          {
+            "speaker": "郑栅洁",
+            "says": "Last year's economic work and development achievements have been comprehensively summarized"
+          }
+        ]
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0002_2",
+      "claim_id": "c_0002_2",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在查阅来源。",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "中国经济如何转向消费拉动型增长",
+          "url": "https://www.imf.org/zh/news/articles/2026/02/18/cf-how-chinas-economy-can-pivot-to-consumption-led-growth",
+          "publisher": "International Monetary Fund",
+          "date": "2026-02-18",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "五张图看懂全球经济",
+          "url": "https://blogs.worldbank.org/zh/voices/the-global-economy-in-five-charts2",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "超越叙事：《2025年国际债务报告》数据所揭示的低收入和中等收入国家债务状况",
+          "url": "https://blogs.worldbank.org/zh/opendata/beyond-the-narratives--what-the-idr-2025-data-reveal-about-debt-",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "《世界发展指标》2025年12月更新：发布健康、债务等新数据",
+          "url": "https://blogs.worldbank.org/zh/opendata/world-development-indicators--december-2025-update--new-data-on-",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "进一步加强我们衡量全球贫困的方式",
+          "url": "https://blogs.worldbank.org/zh/voices/further-strengthening-how-we-measure-global-poverty",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "当债务、饮食和发展风险相互碰撞：高负债与营养缺口之间的隐性联系",
+          "url": "https://blogs.worldbank.org/zh/opendata/when-debt--diet-and-development-risk-collide--hidden-links-betwe",
+          "publisher": "World Bank",
+          "source_type": "international"
+        }
+      ],
+      "final": false,
+      "t_audio": 28.6,
+      "source_lang": "zh",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0002_2",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Reading sources."
+      }
+    },
+    {
+      "type": "turn",
+      "id": "t_0003",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "party": "中国共产党",
+      "member_id": null,
+      "name_source": "broadcast_cue",
+      "t_start": 64.8,
+      "t_end": 122.2,
+      "text": "经济总量来看去年中国的经济总量已经超过了140万亿这个上了一个新台阶十四五也算圆满收官了那么应该说我们是交出了这个超出各方预期的一个成绩单第二个从创新能力来看呢我们的创新成果和重大的突破全球鼠目这块呢大家也是有目共睹的那么说明什么呢说明我们发展的动能更足那么这些创新成果同时也汇集了人民群众的生活第三个就是制度优势充分的发挥我们坚定灵活有效的应对来自各个方面的风险和挑战",
+      "pass": 1,
+      "role": "Candidate",
+      "constituency": null,
+      "side": "government",
+      "speaker_key": "郑栅洁",
+      "continues": true,
+      "closed_by": "cjk_cap"
+    },
+    {
+      "type": "insight",
+      "id": "t_0003",
+      "turn_id": "t_0003",
+      "speaker_key": "郑栅洁",
+      "headline": "郑栅洁阐述实现增长目标的三大基础",
+      "kind": "answer",
+      "responds_to": "t_0001",
+      "answer": "partial",
+      "answer_note": "未细化具体措施",
+      "position": "for",
+      "position_reason": "指出目标有坚实基础",
+      "position_quote": "我们实现这个目标呢应该说有坚实的基础",
+      "now": "RT记者询问如何实现4.5%至5%增长目标，郑栅洁回应目标有基础但未细化措施。",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "4c2d2defbf4c4634"
+    },
+    {
+      "type": "floor",
+      "kind": "member",
+      "name": "郑栅洁",
+      "role": "Candidate",
+      "party": "中国共产党",
+      "t": 123.99999999999717,
+      "source": "broadcast_cue",
+      "session": "2026-03-06-npc"
+    },
+    {
+      "type": "check",
+      "id": "k_0002_2",
+      "claim_id": "c_0002_2",
+      "session": "2026-03-06-npc",
+      "status": "unverified",
+      "summary": "联合国与国际货币基金组织报告均提及2026年中国经济增长预测为区间值（4.4%或4.5%），但未直接证实“党中央国务院提出区间指标”的具体决策过程。",
+      "conclusion": "据国际组织报告，2026年中国经济增长目标为区间…",
+      "sources": [
+        {
+          "label": "全球经济在贸易与政策不确定性中展现韧性 中国2026年增长率预计为4.4% | | 1联合国新闻",
+          "url": "https://news.un.org/zh/story/2026/01/1141460",
+          "quote": "中国2026年增长率预计为4.4%。",
+          "publisher": "United Nations",
+          "source_type": "international"
+        },
+        {
+          "label": "国际货币基金组织完成2025年中国磋商：呼吁转向消费主导型增长 | | 1联合国新闻",
+          "url": "https://news.un.org/zh/story/2026/02/1141658",
+          "quote": "预计2026年经济增速将放缓至4.5%",
+          "publisher": "United Nations",
+          "source_type": "international"
+        }
+      ],
+      "final": true,
+      "t_audio": 28.6,
+      "source_lang": "zh",
+      "revision": 3,
+      "source_hash": "a0c3ed88eaade752"
+    },
+    {
+      "type": "claim",
+      "id": "c_0003_1",
+      "turn_id": "t_0003",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "指出去年中国经济总量已超过140万亿元，十四五规划圆满收官并交出超出各方预期的成绩单。",
+      "quote": "去年中国的经济总量已经超过了140万亿这个上了一个新台阶十四五也算圆满收官了那么应该说我们是交出了这个超出各方预期的一个成绩单",
+      "stance": "defence",
+      "numbers": [
+        "140万亿元"
+      ],
+      "checkable": true,
+      "responds_to_turn": "t_0001",
+      "t_audio": 66.7,
+      "context": [
+        {
+          "term": "十四五",
+          "kind": "policy",
+          "explanation": "中国第十四个五年规划（2021-2025年）的简称，是国家经济社会发展的中长期规划。",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "843d2b35450b2960",
+      "point": "去年中国经济总量已超过140万亿元，十四五规划圆满收官并交出超出各方预期的成绩单"
+    },
+    {
+      "type": "claim",
+      "id": "c_0003_2",
+      "turn_id": "t_0003",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "指出中国在创新能力方面成果突出，全球有目共睹，发展动能更足且惠及民生。",
+      "quote": "从创新能力来看呢我们的创新成果和重大的突破全球鼠目这块呢大家也是有目共睹的那么说明什么呢说明我们发展的动能更足那么这些创新成果同时也汇集了人民群众的生活",
+      "stance": "defence",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 87.1,
+      "context": [],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "9e92a17130754ddb",
+      "point": "中国在创新能力方面成果突出，全球有目共睹，发展动能更足且惠及民生"
+    },
+    {
+      "type": "claim",
+      "id": "c_0003_3",
+      "turn_id": "t_0003",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "指出中国充分发挥制度优势，坚定灵活有效应对各方面风险和挑战。",
+      "quote": "第三个就是制度优势充分的发挥我们坚定灵活有效的应对来自各个方面的风险和挑战",
+      "stance": "defence",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 110.7,
+      "context": [],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "c7c411dc533117c1",
+      "point": "中国充分发挥制度优势，坚定灵活有效应对各方面风险和挑战"
+    },
+    {
+      "type": "insight",
+      "id": "t_0003",
+      "turn_id": "t_0003",
+      "analysis": "done",
+      "claims": 3,
+      "session": "2026-03-06-npc",
+      "source_lang": "zh"
+    },
+    {
+      "type": "check",
+      "id": "k_0002_1",
+      "claim_id": "c_0002_1",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在查阅来源。",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "1 Official Use Only China Economic Update (December 2025) ADVANCING REFORMS,",
+          "url": "https://thedocs.worldbank.org/en/doc/600cd53e2bb24d516b8c3489e5d2c187-0070012025/original/CEU-December-2025-EN.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "International Monetary Fund | October 2025 1 A New Global Economic Landscape",
+          "url": "https://www.imf.org/-/media/Files/Publications/WEO/2025/October/English/ch1.ashx",
+          "publisher": "International Monetary Fund",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "1 Official Use Only China Economic Update (December 2025)",
+          "url": "https://documents1.worldbank.org/curated/en/099742112172513711/pdf/IDU-da604b39-c3d2-45a2-a326-52290df0d071.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "CHINA MPO",
+          "url": "https://documents1.worldbank.org/curated/en/099513108062637409/pdf/Bulk-1b8bd940-7597-4821-89de-41051463cf90.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "China Economic Update : Unlocking Consumption",
+          "url": "https://documents.worldbank.org/en/publication/documents-reports/documentdetail/099642407082542793",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "China: OECD Economic Outlook, Volume 2025 Issue 2 | OECD",
+          "url": "https://www.oecd.org/en/publications/oecd-economic-outlook-volume-2025-issue-2_9f653ca1-en/full-report/china_724aac63.html",
+          "publisher": "OECD",
+          "source_type": "international",
+          "snippet_only": true
+        }
+      ],
+      "final": false,
+      "t_audio": 16.4,
+      "source_lang": "zh",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0002_1",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Reading sources."
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0003_1",
+      "claim_id": "c_0003_1",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在核查来源。",
+      "conclusion": "",
+      "sources": [],
+      "final": false,
+      "t_audio": 66.7,
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0003_1",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "insight",
+      "id": "t_0003",
+      "revision": 1,
+      "source_hash": "4c2d2defbf4c4634",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "Zheng Shanjie elaborates on the three foundations for achieving the growth target",
+        "now": "An RT reporter asked how the 4.5% to 5% growth target would be achieved; Zheng Shanjie responded that the target has a foundation but did not elaborate on specific measures.",
+        "answer_note": "Did not elaborate on specific measures",
+        "position_reason": "Noted that the target has a solid foundation",
+        "position_quote_en": "We should say that this target has a solid foundation for achievement",
+        "position_quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0003_3",
+      "revision": 1,
+      "source_hash": "c7c411dc533117c1",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "points out that China fully leverages its institutional strengths and responds firmly, flexibly, and effectively to risks and challenges from all aspects.",
+        "topic": "Economy",
+        "quote_en": "The third point is the full exertion of institutional strengths; we respond firmly, flexibly, and effectively to risks and challenges from all aspects.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0003_1",
+      "revision": 1,
+      "source_hash": "843d2b35450b2960",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "It was pointed out that China’s economic aggregate last year exceeded 140 trillion yuan, the 14th Five-Year Plan was successfully concluded, and a performance report exceeding all expectations was delivered.",
+        "topic": "Economy",
+        "quote_en": "Last year China’s economic aggregate had already exceeded 140 trillion yuan, marking a new high; the 14th Five-Year Plan can also be considered successfully concluded. It should be said that we have delivered a performance report that exceeded all expectations.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "十四五",
+            "explanation": "Abbreviation for China’s 14th Five-Year Plan (2021–2025), a medium- to long-term plan for national economic and social development."
+          }
+        ]
+      }
+    },
+    {
+      "type": "points",
+      "id": "t_0003",
+      "turn_id": "t_0003",
+      "points": {
+        "c_0003_1": {
+          "point": "去年中国经济总量已超过140万亿元，十四五规划圆满收官并交出超出各方预期的成绩单",
+          "kind": "fact"
+        },
+        "c_0003_2": {
+          "point": "中国在创新能力方面成果突出，全球有目共睹，发展动能更足且惠及民生",
+          "kind": "fact"
+        },
+        "c_0003_3": {
+          "point": "中国充分发挥制度优势，坚定灵活有效应对各方面风险和挑战",
+          "kind": "fact"
+        }
+      },
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "b91d13771582edb6"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0003_2",
+      "revision": 1,
+      "source_hash": "9e92a17130754ddb",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "points out that China's achievements in innovation capacity are outstanding and universally recognized worldwide, that development momentum is stronger and benefits people's livelihoods.",
+        "topic": "Economy",
+        "quote_en": "From the perspective of innovation capacity, our innovative achievements and major breakthroughs are universally recognized globally. What does this show? It shows that our development momentum is stronger. Moreover, these innovative achievements also contribute to improving the people's livelihoods.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0002_2",
+      "revision": 3,
+      "source_hash": "a0c3ed88eaade752",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "summary": "Both the United Nations and the International Monetary Fund reports mention that China's economic growth forecast for 2026 is an interval value (4.4% or 4.5%), but do not directly confirm the specific decision-making process of the 'interval target proposed by the Party Central Committee and the State Council.'",
+        "conclusion": "According to international organization reports, China's economic growth target for 2026 is an interval…",
+        "sources": [
+          {
+            "url": "https://news.un.org/zh/story/2026/01/1141460",
+            "quote_en": "China's growth rate is projected to be 4.4% in 2026.",
+            "quote_is_translation": true
+          },
+          {
+            "url": "https://news.un.org/zh/story/2026/02/1141658",
+            "quote_en": "Economic growth is expected to slow to 4.5% in 2026.",
+            "quote_is_translation": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0002_1",
+      "claim_id": "c_0002_1",
+      "session": "2026-03-06-npc",
+      "status": "unverified",
+      "summary": "国际机构报告未提及中央经济工作会或政府工作报告是否已全面总结去年经济工作与成就。",
+      "conclusion": "无独立来源证实该总结已完成。",
+      "sources": [],
+      "final": true,
+      "t_audio": 16.4,
+      "source_lang": "zh",
+      "revision": 3,
+      "source_hash": "992ee491465a606b"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "points",
+      "id": "t_0003",
+      "revision": 1,
+      "source_hash": "b91d13771582edb6",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "points": {
+          "c_0003_1": {
+            "point": "Last year, China's total economic volume exceeded 140 trillion yuan, and the 14th Five-Year Plan was successfully completed, delivering results that surpassed the expectations of all parties."
+          },
+          "c_0003_2": {
+            "point": "China's achievements in innovation capabilities are outstanding and recognized globally, with stronger development momentum that also benefits the people's livelihood."
+          },
+          "c_0003_3": {
+            "point": "China fully leverages its institutional advantages and responds firmly, flexibly, and effectively to risks and challenges in all areas."
+          }
+        }
+      }
+    },
+    {
+      "type": "topic",
+      "id": "economy",
+      "label": "经济",
+      "claims": 7,
+      "t": 110.7,
+      "title": "2026年经济增长目标",
+      "what_it_is": "2026年中国政府工作报告设定的经济增长预期目标区间",
+      "the_argument": "中国如何实现4.5%至5%的经济增长预期目标？",
+      "sides": [
+        {
+          "speaker": "今日俄罗斯电视台记者",
+          "stance": "asking",
+          "says": "中国如何实现4.5%至5%的经济增长预期目标？"
+        },
+        {
+          "speaker": "郑栅洁",
+          "stance": "for",
+          "says": "去年经济工作成就已总结，目标由党中央国务院科学论证提出"
+        }
+      ],
+      "where_it_stands": "发改委主任郑栅洁回应目标可行性基础",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 2,
+      "source_hash": "effd1c56b8979d80"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0002_1",
+      "revision": 3,
+      "source_hash": "992ee491465a606b",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "summary": "The international institution's report does not mention whether the Central Economic Work Conference or the Government Work Report has comprehensively summarized last year's economic work and achievements.",
+        "conclusion": "There is no independent source confirming that such a summary has been completed."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "topic",
+      "id": "economy",
+      "revision": 2,
+      "source_hash": "effd1c56b8979d80",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "label": "经济",
+        "title": "2026年经济增长目标",
+        "what_it_is": "The expected growth target range set by the Chinese government work report for 2026",
+        "the_argument": "How will China achieve the expected economic growth target of 4.5% to 5%?",
+        "where_it_stands": "NDRC Minister Zheng Shanjie responds to the feasibility basis of the target",
+        "sides": [
+          {
+            "speaker": "今日俄罗斯电视台记者",
+            "says": "How will China achieve the expected economic growth target of 4.5% to 5%?"
+          },
+          {
+            "speaker": "郑栅洁",
+            "says": "Last year's economic work achievements have been summarized; the target was scientifically deliberated and proposed by the Party Central Committee and the State Council"
+          }
+        ]
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0003_1",
+      "claim_id": "c_0003_1",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在查阅来源。",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "GDP (current US$) - China | Data",
+          "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=CN",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "1 Official Use Only China Economic Update (December 2025) ADVANCING REFORMS,",
+          "url": "https://thedocs.worldbank.org/en/doc/600cd53e2bb24d516b8c3489e5d2c187-0070012025/original/CEU-December-2025-EN.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "People’s Republic of China: 2025 Article IV Consultation-Press Release; Staff Report; and Statement by the Executive Director for the People’s Republic of China in: IMF Staff Country Reports Volume 2026 Issue 044 (2026)",
+          "url": "https://www.elibrary.imf.org/view/journals/002/2026/044/article-A001-en.xml",
+          "publisher": "International Monetary Fund",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "GDP (constant LCU) - China | Data",
+          "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KN?locations=CN",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "China | Data",
+          "url": "https://data.worldbank.org/country/china",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "1 China Economic Update (June 2025) UNLOCKING CONSUMPTION Special Focus: Jobs",
+          "url": "https://thedocs.worldbank.org/en/doc/8ae5ce818673952a85fee1ee57c3e933-0070012025/original/CEU-June-2025-EN.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        }
+      ],
+      "final": false,
+      "t_audio": 66.7,
+      "source_lang": "zh",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0003_1",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Reading sources."
+      }
+    },
+    {
+      "type": "turn",
+      "id": "t_0004",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "party": "中国共产党",
+      "member_id": null,
+      "name_source": "broadcast_cue",
+      "t_start": 124.0,
+      "t_end": 176.1,
+      "text": "以上这些超大的规模和体量还有创新的活力和突破还有体制机制的这个等等这些优势呢让我们有底气有信心来应对这个各方面的风险和市场的波动实现我们的既定目标和预期目标当然同时我们也很清醒的看到这个我们在经济社会发展过程中呢也还有存在很多的困难和问题今年是十五开局开局呢事关全局要实现这些预期的目标就是要认真扎实的落实好中央经济工作会的决策部署和政府工作报告的工作安排重点",
+      "pass": 1,
+      "role": "Candidate",
+      "constituency": null,
+      "side": "government",
+      "speaker_key": "郑栅洁",
+      "continues": true,
+      "closed_by": "cjk_cap"
+    },
+    {
+      "type": "floor",
+      "kind": "member",
+      "name": "郑栅洁",
+      "role": "Candidate",
+      "party": "中国共产党",
+      "t": 176.3999999999942,
+      "source": "broadcast_cue",
+      "session": "2026-03-06-npc"
+    },
+    {
+      "type": "check",
+      "id": "k_0003_1",
+      "claim_id": "c_0003_1",
+      "session": "2026-03-06-npc",
+      "status": "unverified",
+      "summary": "未能核实任何支持拟议判定的来源引文。",
+      "conclusion": "目前没有经核实的来源引文支持作出判定。",
+      "sources": [],
+      "final": true,
+      "t_audio": 66.7,
+      "source_lang": "zh",
+      "revision": 3,
+      "source_hash": "bb820c8a8cb8da4f"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0003_1",
+      "revision": 3,
+      "source_hash": "bb820c8a8cb8da4f",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "No source quotation could be verified for the proposed verdict.",
+        "conclusion": "No verified source quotation backs a verdict yet."
+      }
+    },
+    {
+      "type": "insight",
+      "id": "t_0004",
+      "turn_id": "t_0004",
+      "speaker_key": "郑栅洁",
+      "headline": "郑栅洁表示有底气应对风险实现目标",
+      "kind": "answer",
+      "responds_to": "t_0001",
+      "answer": "partial",
+      "answer_note": "未细化具体措施",
+      "position": "for",
+      "position_reason": "表示有基础和信心实现目标",
+      "position_quote": "有底气有信心来应对各方面的风险和市场的波动实现我们的既定目标和预期目标",
+      "now": "RT记者询问如何实现4.5%至5%增长目标，郑栅洁回应有基础和信心但未细化措施。",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "87df842cfb5493cd"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "insight",
+      "id": "t_0004",
+      "revision": 1,
+      "source_hash": "87df842cfb5493cd",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "Zheng Shanjie says he has the confidence to cope with risks and achieve targets",
+        "now": "A reporter from RT asks how the 4.5% to 5% growth target will be achieved; Zheng Shanjie responds that there is a foundation and confidence but does not elaborate on specific measures.",
+        "answer_note": "Did not elaborate on specific measures",
+        "position_reason": "States there is a foundation and confidence to achieve the targets",
+        "position_quote_en": "We have the confidence and composure to cope with risks from all sides and market fluctuations to achieve our set targets and expected objectives",
+        "position_quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "claim",
+      "id": "c_0004_1",
+      "turn_id": "t_0004",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "指出中国凭借超大规模体量、创新活力和体制机制优势有底气应对风险波动并实现既定增长目标。",
+      "quote": "以上这些超大的规模和体量还有创新的活力和突破还有体制机制的这个等等这些优势呢让我们有底气有信心来应对这个各方面的风险和市场的波动实现我们的既定目标和预期目标",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 124.0,
+      "context": [],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "24aab30377abe951",
+      "point": "中国凭借超大规模体量、创新活力和体制机制优势有底气应对风险波动并实现既定增长目标"
+    },
+    {
+      "type": "claim",
+      "id": "c_0004_2",
+      "turn_id": "t_0004",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "指出当前经济社会发展过程中仍存在不少困难和问题。",
+      "quote": "我们也很清醒的看到这个我们在经济社会发展过程中呢也还有存在很多的困难和问题",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 147.7,
+      "context": [],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "54a8d2c843a7e766",
+      "point": "当前经济社会发展过程中仍存在不少困难和问题"
+    },
+    {
+      "type": "claim",
+      "id": "c_0004_3",
+      "turn_id": "t_0004",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "强调2026年是“十五”规划开局之年，事关全局。",
+      "quote": "今年是十五开局开局呢事关全局",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": true,
+      "responds_to_turn": "t_0001",
+      "t_audio": 158.4,
+      "context": [
+        {
+          "term": "十五",
+          "kind": "policy",
+          "explanation": "指中国第十五个五年规划（2026-2030年），是国家中长期经济社会发展的纲领性文件。",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "9eef23e520e7b7b5",
+      "point": "2026年是“十五”规划开局之年，事关全局"
+    },
+    {
+      "type": "claim",
+      "id": "c_0004_4",
+      "turn_id": "t_0004",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "表示将认真扎实落实中央经济工作会决策部署和政府工作报告工作安排。",
+      "quote": "要实现这些预期的目标就是要认真扎实的落实好中央经济工作会的决策部署和政府工作报告的工作安排",
+      "stance": "proposal",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 162.5,
+      "context": [
+        {
+          "term": "中央经济工作会",
+          "kind": "event",
+          "explanation": "中国共产党中央委员会每年召开的经济工作会议，确定下一年经济工作的总体思路和重点任务。",
+          "confidence": "high"
+        },
+        {
+          "term": "政府工作报告",
+          "kind": "report",
+          "explanation": "中国国务院在每年全国两会期间提交的报告，总结过去一年工作并提出新一年经济社会发展的主要目标和政策措施。",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "5dc8debb6d06148d",
+      "point": "将认真扎实落实中央经济工作会决策部署和政府工作报告工作安排"
+    },
+    {
+      "type": "insight",
+      "id": "t_0004",
+      "turn_id": "t_0004",
+      "analysis": "done",
+      "claims": 4,
+      "session": "2026-03-06-npc",
+      "source_lang": "zh"
+    },
+    {
+      "type": "check",
+      "id": "k_0004_3",
+      "claim_id": "c_0004_3",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在核查来源。",
+      "conclusion": "",
+      "sources": [],
+      "final": false,
+      "t_audio": 158.4,
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0004_3",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0004_2",
+      "revision": 1,
+      "source_hash": "54a8d2c843a7e766",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Points out that in the current process of economic and social development there remain quite a few difficulties and problems.",
+        "topic": "Economy",
+        "quote_en": "We are also keenly aware that in the process of economic and social development there are still many difficulties and problems.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0004_1",
+      "revision": 1,
+      "source_hash": "24aab30377abe951",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "points out that China, relying on its super-large scale, innovative vitality, and institutional and systemic advantages, has the confidence to cope with risks and fluctuations and achieve its set growth targets.",
+        "topic": "Economy",
+        "quote_en": "All these super-large scales and volumes, innovative vitality and breakthroughs, and institutional and systemic advantages give us the confidence and assurance to cope with risks and market fluctuations from all aspects and to achieve our set targets and expected goals.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0004_3",
+      "revision": 1,
+      "source_hash": "9eef23e520e7b7b5",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Emphasizes that 2026 is the starting year of the 15th Five-Year Plan, a matter concerning the overall situation.",
+        "topic": "Economy",
+        "quote_en": "This year is the starting year of the 15th Five-Year Plan; it concerns the overall situation.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "十五",
+            "explanation": "Refers to the 15th Five-Year Plan of China (2026–2030), a programmatic document for medium- and long-term economic and social development."
+          }
+        ]
+      }
+    },
+    {
+      "type": "points",
+      "id": "t_0004",
+      "turn_id": "t_0004",
+      "points": {
+        "c_0004_1": {
+          "point": "中国凭借超大规模体量、创新活力和体制机制优势有底气应对风险波动并实现既定增长目标",
+          "kind": "fact"
+        },
+        "c_0004_2": {
+          "point": "当前经济社会发展过程中仍存在不少困难和问题",
+          "kind": "fact"
+        },
+        "c_0004_3": {
+          "point": "2026年是“十五”规划开局之年，事关全局",
+          "kind": "fact"
+        },
+        "c_0004_4": {
+          "point": "将认真扎实落实中央经济工作会决策部署和政府工作报告工作安排",
+          "kind": "promise"
+        }
+      },
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "308da4e4a0c552da"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0004_4",
+      "revision": 1,
+      "source_hash": "5dc8debb6d06148d",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "stated that they will earnestly and solidly implement the decision-making and deployment of the Central Economic Work Conference and the work arrangements of the Government Work Report.",
+        "topic": "Economy",
+        "quote_en": "To achieve these expected goals, it is necessary to earnestly and solidly implement the decision-making and deployment of the Central Economic Work Conference and the work arrangements of the Government Work Report.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "中央经济工作会",
+            "explanation": "The annual economic work conference convened by the Central Committee of the Communist Party of China, which sets the overall thinking and key tasks for economic work in the following year."
+          },
+          {
+            "term": "政府工作报告",
+            "explanation": "The report submitted by the State Council of China during the annual Two Sessions, summarizing the previous year's work and proposing the main goals and policy measures for economic and social development in the new year."
+          }
+        ]
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "points",
+      "id": "t_0004",
+      "revision": 1,
+      "source_hash": "308da4e4a0c552da",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "points": {
+          "c_0004_1": {
+            "point": "China, leveraging its super-large scale, innovative vitality, and institutional advantages, has the confidence to withstand risks and fluctuations and achieve its set growth targets."
+          },
+          "c_0004_2": {
+            "point": "In the current process of economic and social development, there remain quite a few difficulties and problems."
+          },
+          "c_0004_3": {
+            "point": "The year 2026 marks the opening year of the '15th Five-Year Plan,' a year that bears on the overall situation."
+          },
+          "c_0004_4": {
+            "point": "We will earnestly and solidly implement the decisions and deployments of the Central Economic Work Conference and the work arrangements of the Government Work Report."
+          }
+        }
+      }
+    },
+    {
+      "type": "topic",
+      "id": "economy",
+      "label": "经济",
+      "claims": 11,
+      "t": 162.5,
+      "title": "2026年经济增长目标实现",
+      "what_it_is": "十四届全国人大四次会议上，记者询问中国如何实现2026年4.5%至5%的经济增长预期目标",
+      "the_argument": "中国如何实现4.5%至5%的经济增长预期目标？",
+      "sides": [
+        {
+          "speaker": "今日俄罗斯电视台记者",
+          "stance": "asking",
+          "says": "中国如何实现4.5%至5%的经济增长预期目标？"
+        },
+        {
+          "speaker": "郑栅洁",
+          "stance": "for",
+          "says": "去年经济总量已超140万亿元，创新能力突出，制度优势应对风险"
+        }
+      ],
+      "where_it_stands": "郑栅洁表示有坚实基础，将扎实落实中央决策部署",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 3,
+      "source_hash": "595dc7010c671186"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "topic",
+      "id": "economy",
+      "revision": 3,
+      "source_hash": "595dc7010c671186",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "label": "经济",
+        "title": "Achieving the 2026 Economic Growth Target",
+        "what_it_is": "During the fourth session of the 14th National People's Congress, a reporter asked how China would achieve the expected economic growth target of 4.5% to 5% for 2026.",
+        "the_argument": "How will China achieve the expected economic growth target of 4.5% to 5% for 2026?",
+        "where_it_stands": "Zheng Shanjie stated that there is a solid foundation and that the central government's decisions and deployments will be implemented earnestly.",
+        "sides": [
+          {
+            "speaker": "今日俄罗斯电视台记者",
+            "says": "How will China achieve the expected economic growth target of 4.5% to 5% for 2026?"
+          },
+          {
+            "speaker": "郑栅洁",
+            "says": "Last year's economic aggregate exceeded 140 trillion yuan, with outstanding innovation capabilities and institutional advantages to respond to risks"
+          }
+        ]
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0004_3",
+      "claim_id": "c_0004_3",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在查阅来源。",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "Statement by Zhengxin Zhang, Executive Director for the People’s Republic of China February 13, 2026 in: IMF Staff Country Reports Volume 2026 Issue 044 (2026)",
+          "url": "https://www.elibrary.imf.org/view/journals/002/2026/044/article-A003-en.xml",
+          "publisher": "International Monetary Fund",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "全球经济在贸易与政策不确定性中展现韧性 中国2026年增长率预计为4.4% | | 1联合国新闻",
+          "url": "https://news.un.org/zh/story/2026/01/1141460",
+          "publisher": "United Nations",
+          "source_type": "international"
+        },
+        {
+          "label": "A/HRC/61/47 大会",
+          "url": "https://docs.un.org/zh/A/HRC/61/47",
+          "publisher": "United Nations",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "Document Viewer",
+          "url": "https://docs.un.org/zh/S/2026/130",
+          "publisher": "United Nations",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "UN and China Launch New Sustainable Development Cooperation Framework (2026–2030) | United Nations in China",
+          "url": "https://china.un.org/en/308997-un-and-china-launch-new-sustainable-development-cooperation-framework-2026%E2%80%932030",
+          "publisher": "United Nations",
+          "source_type": "international"
+        },
+        {
+          "label": "A/78/PV.102 大会",
+          "url": "https://docs.un.org/zh/A/78/PV.102",
+          "publisher": "United Nations",
+          "source_type": "international",
+          "snippet_only": true
+        }
+      ],
+      "final": false,
+      "t_audio": 158.4,
+      "source_lang": "zh",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0004_3",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Reading sources."
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0004_3",
+      "claim_id": "c_0004_3",
+      "session": "2026-03-06-npc",
+      "status": "context",
+      "summary": "IMF文件明确指出2026年是“十五”规划开局之年。",
+      "conclusion": "IMF文件显示2026年为“十五”规划首年。",
+      "sources": [
+        {
+          "label": "Statement by Zhengxin Zhang, Executive Director for the People’s Republic of China February 13, 2026 in: IMF Staff Country Reports Volume 2026 Issue 044 (2026)",
+          "url": "https://www.elibrary.imf.org/view/journals/002/2026/044/article-A003-en.xml",
+          "quote": "In 2026, the first year of the 15th Five-Year Plan, China will take steps to boost domestic demand",
+          "publisher": "International Monetary Fund",
+          "source_type": "international",
+          "snippet_only": true
+        }
+      ],
+      "final": true,
+      "t_audio": 158.4,
+      "source_lang": "zh",
+      "revision": 3,
+      "source_hash": "fa0b6c51a15d773f"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0004_3",
+      "revision": 3,
+      "source_hash": "fa0b6c51a15d773f",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "summary": "IMF documentation explicitly states that 2026 is the opening year of the 15th Five-Year Plan.",
+        "conclusion": "IMF documentation indicates that 2026 is the first year of the 15th Five-Year Plan.",
+        "sources": [
+          {
+            "url": "https://www.elibrary.imf.org/view/journals/002/2026/044/article-A003-en.xml",
+            "quote_en": "In 2026, the first year of the 15th Five-Year Plan, China will take steps to boost domestic demand",
+            "quote_is_translation": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "turn",
+      "id": "t_0005",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "party": "中国共产党",
+      "member_id": null,
+      "name_source": "broadcast_cue",
+      "t_start": 176.4,
+      "t_end": 233.0,
+      "text": "呢在四个方面来加力实现我们的这个预期目标首先第一个就是加力提升宏观经济的调控的效能我们将坚持稳中求进增提质增效就记重力度也重协调重力度就是继续实施更加积极有为的宏观政策加大逆周期和跨周期的调节力度重协同就是发挥存量和增量政策的基层效应还有呢就是宏观政策跟改革举措的叠加效应强化财政货币产业投资就业消费价格区域等方方面面政策的协同打好政策的组合拳预期今年如果按照",
+      "pass": 1,
+      "role": "Candidate",
+      "constituency": null,
+      "side": "government",
+      "speaker_key": "郑栅洁",
+      "continues": true,
+      "closed_by": "cjk_cap"
+    },
+    {
+      "type": "floor",
+      "kind": "member",
+      "name": "郑栅洁",
+      "role": "Candidate",
+      "party": "中国共产党",
+      "t": 233.79999999999094,
+      "source": "broadcast_cue",
+      "session": "2026-03-06-npc"
+    },
+    {
+      "type": "insight",
+      "id": "t_0005",
+      "turn_id": "t_0005",
+      "speaker_key": "郑栅洁",
+      "headline": "郑栅洁阐述实现增长目标的四项举措",
+      "kind": "answer",
+      "responds_to": "t_0001",
+      "answer": "partial",
+      "answer_note": "未细化具体措施",
+      "position": "for",
+      "position_reason": "表示有基础和信心并提出四项举措",
+      "position_quote": "有底气有信心来应对各方面的风险和市场的波动实现我们的既定目标和预期目标",
+      "now": "RT记者询问如何实现4.5%至5%增长目标，郑栅洁回应有基础和信心，并提出四项举措。",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "cb08e7440306f638"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "insight",
+      "id": "t_0005",
+      "revision": 1,
+      "source_hash": "cb08e7440306f638",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "Zheng Shanjie elaborates on four measures to achieve growth targets",
+        "now": "An RT reporter asked how to achieve the 4.5% to 5% growth target, to which Zheng Shanjie responded that there is a foundation and confidence, and proposed four measures.",
+        "answer_note": "Specific measures not detailed",
+        "position_reason": "Stated there is a foundation and confidence and proposed four measures",
+        "position_quote_en": "We have the confidence and composure to address various risks and market fluctuations to achieve our established and expected targets",
+        "position_quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "claim",
+      "id": "c_0005_1",
+      "turn_id": "t_0005",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "指出将从四个方面加力实现经济增长预期目标。",
+      "quote": "在四个方面来加力实现我们的这个预期目标",
+      "stance": "statement",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 176.7,
+      "context": [],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "ba3298b3c0cc9b2e",
+      "point": "在四个方面来加力实现预期目标"
+    },
+    {
+      "type": "claim",
+      "id": "c_0005_2",
+      "turn_id": "t_0005",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "表示将加力提升宏观经济调控效能，坚持稳中求进，提质增效。",
+      "quote": "加力提升宏观经济的调控的效能我们将坚持稳中求进增提质增效",
+      "stance": "proposal",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 184.9,
+      "context": [
+        {
+          "term": "稳中求进",
+          "kind": "concept",
+          "explanation": "中国宏观经济政策的基本原则，强调在保持经济稳定的前提下推动高质量发展。",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "bc2a08d134dd097d",
+      "point": "加力提升宏观经济调控效能，坚持稳中求进，提质增效"
+    },
+    {
+      "type": "claim",
+      "id": "c_0005_3",
+      "turn_id": "t_0005",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "提出将继续实施更加积极有为的宏观政策，加大逆周期和跨周期调节力度。",
+      "quote": "继续实施更加积极有为的宏观政策加大逆周期和跨周期的调节力度",
+      "stance": "proposal",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 198.1,
+      "context": [
+        {
+          "term": "周期的调节",
+          "kind": "concept",
+          "explanation": "宏观经济政策工具，通过在经济下行时增加支出或减税等手段刺激经济，在经济过热时收紧政策抑制通胀。",
+          "confidence": "high"
+        },
+        {
+          "term": "跨周期的调节",
+          "kind": "concept",
+          "explanation": "宏观经济政策的长期规划手段，通过平衡短期与长期目标，避免政策频繁调整带来的波动。",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "da6f46261efc9db6",
+      "point": "继续实施更加积极有为的宏观政策，加大逆周期和跨周期调节力度"
+    },
+    {
+      "type": "claim",
+      "id": "c_0005_4",
+      "turn_id": "t_0005",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "表示将强化财政、货币、产业、投资、就业、消费、价格、区域等政策的协同，打好政策组合拳。",
+      "quote": "强化财政货币产业投资就业消费价格区域等方方面面政策的协同打好政策的组合拳",
+      "stance": "proposal",
+      "numbers": [],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 219.2,
+      "context": [
+        {
+          "term": "政策的组合拳",
+          "kind": "jargon",
+          "explanation": "中国政策表述，指多项政策协同发力，形成合力以应对经济挑战。",
+          "confidence": "high"
+        }
+      ],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "f85a4dedbfd6e3ae",
+      "point": "强化财政、货币、产业、投资、就业、消费、价格、区域等政策协同，打好政策组合拳"
+    },
+    {
+      "type": "insight",
+      "id": "t_0005",
+      "turn_id": "t_0005",
+      "analysis": "done",
+      "claims": 4,
+      "session": "2026-03-06-npc",
+      "source_lang": "zh"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0005_1",
+      "revision": 1,
+      "source_hash": "ba3298b3c0cc9b2e",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "points out that efforts will be intensified in four areas to achieve the expected economic growth target.",
+        "topic": "Economy",
+        "quote_en": "We will intensify efforts in four areas to achieve this expected target.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0005_2",
+      "revision": 1,
+      "source_hash": "bc2a08d134dd097d",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "stated that efforts will be intensified to enhance the efficacy of macroeconomic regulation and control, upholding the principle of seeking progress while maintaining stability and pursuing quality and efficiency improvements.",
+        "topic": "Economy",
+        "quote_en": "We will intensify efforts to enhance the efficacy of macroeconomic regulation and control, upholding the principle of seeking progress while maintaining stability and pursuing quality and efficiency improvements.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "稳中求进",
+            "explanation": "A fundamental principle of China’s macroeconomic policy, emphasizing pursuing high-quality development while maintaining economic stability."
+          }
+        ]
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0005_4",
+      "revision": 1,
+      "source_hash": "f85a4dedbfd6e3ae",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "stated that it will strengthen the coordination of fiscal, monetary, industrial, investment, employment, consumption, price, regional and other policies, and launch a policy 'combination punch',",
+        "topic": "Economy",
+        "quote_en": "strengthen the coordination of fiscal, monetary, industrial, investment, employment, consumption, price, regional and other policies, and launch a policy 'combination punch'",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "政策的组合拳",
+            "explanation": "A Chinese policy expression referring to the coordinated deployment of multiple policies to form a combined force in response to economic challenges."
+          }
+        ]
+      }
+    },
+    {
+      "type": "points",
+      "id": "t_0005",
+      "turn_id": "t_0005",
+      "points": {
+        "c_0005_1": {
+          "point": "在四个方面来加力实现预期目标",
+          "kind": "promise"
+        },
+        "c_0005_2": {
+          "point": "加力提升宏观经济调控效能，坚持稳中求进，提质增效",
+          "kind": "promise"
+        },
+        "c_0005_3": {
+          "point": "继续实施更加积极有为的宏观政策，加大逆周期和跨周期调节力度",
+          "kind": "promise"
+        },
+        "c_0005_4": {
+          "point": "强化财政、货币、产业、投资、就业、消费、价格、区域等政策协同，打好政策组合拳",
+          "kind": "promise"
+        }
+      },
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "6da52ac9ebec0136"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0005_3",
+      "revision": 1,
+      "source_hash": "da6f46261efc9db6",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "It is proposed that more proactive and effective macro policies will continue to be implemented, with greater intensity in counter-cyclical and cross-cyclical adjustments.",
+        "topic": "Economy",
+        "quote_en": "Continue to implement more proactive and effective macro policies and intensify counter-cyclical and cross-cyclical adjustments",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "周期的调节",
+            "explanation": "Macroeconomic policy tools that stimulate the economy through measures such as increased spending or tax cuts during economic downturns, and tighten policies to curb inflation when the economy overheats."
+          },
+          {
+            "term": "跨周期的调节",
+            "explanation": "Long-term planning tools for macroeconomic policy that balance short-term and long-term goals to avoid volatility caused by frequent policy adjustments."
+          }
+        ]
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "points",
+      "id": "t_0005",
+      "revision": 1,
+      "source_hash": "6da52ac9ebec0136",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "points": {
+          "c_0005_1": {
+            "point": "In four areas, we will intensify efforts to achieve the expected targets."
+          },
+          "c_0005_2": {
+            "point": "We will intensify efforts to improve the effectiveness of macroeconomic regulation and control, uphold seeking progress while maintaining stability, and enhance quality and efficiency."
+          },
+          "c_0005_3": {
+            "point": "We will continue to implement a more proactive and effective macro policy, and increase the intensity of counter-cyclical and cross-cyclical adjustments."
+          },
+          "c_0005_4": {
+            "point": "We will strengthen the coordination of fiscal, monetary, industrial, investment, employment, consumption, price, and regional policies, and launch a policy \"combination punch\"."
+          }
+        }
+      }
+    },
+    {
+      "type": "topic",
+      "id": "economy",
+      "label": "经济",
+      "claims": 15,
+      "t": 219.2,
+      "title": "2026年经济增长目标实现",
+      "what_it_is": "2026年中国经济增长预期目标为4.5%至5%，需落实具体措施",
+      "the_argument": "中国如何实现4.5%至5%的经济增长预期目标？",
+      "sides": [
+        {
+          "speaker": "今日俄罗斯电视台记者",
+          "stance": "asking",
+          "says": "中国如何实现4.5%至5%增长目标？"
+        },
+        {
+          "speaker": "郑栅洁",
+          "stance": "for",
+          "says": "目标基于中央研判，基础坚实，将加力落实"
+        }
+      ],
+      "where_it_stands": "发改委表示将从四方面加力落实目标",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 4,
+      "source_hash": "652706cf9dcfb274"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "topic",
+      "id": "economy",
+      "revision": 4,
+      "source_hash": "652706cf9dcfb274",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "label": "economy",
+        "title": "Achieving the 2026 Economic Growth Target",
+        "what_it_is": "China's expected economic growth target for 2026 is 4.5% to 5%, requiring implementation of specific measures.",
+        "the_argument": "How will China achieve the expected economic growth target of 4.5% to 5%?",
+        "where_it_stands": "The National Development and Reform Commission (NDRC) stated it will intensify efforts from four aspects to implement the target.",
+        "sides": [
+          {
+            "speaker": "今日俄罗斯电视台记者",
+            "says": "How will China achieve the growth target of 4.5% to 5%?"
+          },
+          {
+            "speaker": "郑栅洁",
+            "says": "The target is based on central judgment and has a solid foundation; efforts will be intensified to implement it."
+          }
+        ]
+      }
+    },
+    {
+      "type": "turn",
+      "id": "t_0006",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "party": "中国共产党",
+      "member_id": null,
+      "name_source": "broadcast_cue",
+      "t_start": 233.8,
+      "t_end": 243.9,
+      "text": "正常的情况顺利的话呢我们经济总量的增量可以超过六万亿这个六万亿什么概念呢就相当于一个发达的",
+      "pass": 1,
+      "role": "Candidate",
+      "constituency": null,
+      "side": "government",
+      "speaker_key": "郑栅洁",
+      "continues": true,
+      "closed_by": "end of recording"
+    },
+    {
+      "type": "insight",
+      "id": "t_0006",
+      "turn_id": "t_0006",
+      "speaker_key": "郑栅洁",
+      "headline": "郑栅洁称经济总量增量可超6万亿",
+      "kind": "speech",
+      "responds_to": null,
+      "answer": "not_applicable",
+      "answer_note": "",
+      "position": "for",
+      "position_reason": "指出有基础和信心实现目标",
+      "position_quote": "",
+      "now": "RT记者询问如何实现4.5%至5%增长目标，郑栅洁回应有基础和信心，并提出四项举措，称经济总量增量可超6万亿。",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "2cce1724408934ac"
+    },
+    {
+      "type": "claim",
+      "id": "c_0006_1",
+      "turn_id": "t_0006",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "指出在顺利情况下经济总量增量可超过6万亿元。",
+      "quote": "正常的情况顺利的话呢我们经济总量的增量可以超过六万亿",
+      "stance": "statement",
+      "numbers": [
+        "6万亿元"
+      ],
+      "checkable": true,
+      "responds_to_turn": "t_0001",
+      "t_audio": 233.8,
+      "context": [],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "7386288c83e98870",
+      "point": "指出经济总量增量可超过6万亿元"
+    },
+    {
+      "type": "claim",
+      "id": "c_0006_2",
+      "turn_id": "t_0006",
+      "session": "2026-03-06-npc",
+      "speaker": "郑栅洁",
+      "member_id": null,
+      "party": "中国共产党",
+      "topic": "经济",
+      "topic_id": "economy",
+      "argument": "表示6万亿元增量相当于一个发达经济体的规模。",
+      "quote": "这个六万亿什么概念呢就相当于一个发达的",
+      "stance": "statement",
+      "numbers": [
+        "6万亿元"
+      ],
+      "checkable": false,
+      "responds_to_turn": "t_0001",
+      "t_audio": 239.6,
+      "context": [],
+      "speaker_key": "郑栅洁",
+      "side": "government",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "32bec389e97c158e",
+      "point": "表示6万亿元增量相当于一个发达经济体的规模"
+    },
+    {
+      "type": "insight",
+      "id": "t_0006",
+      "turn_id": "t_0006",
+      "analysis": "done",
+      "claims": 2,
+      "session": "2026-03-06-npc",
+      "source_lang": "zh"
+    },
+    {
+      "type": "check",
+      "id": "k_0006_1",
+      "claim_id": "c_0006_1",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在核查来源。",
+      "conclusion": "",
+      "sources": [],
+      "final": false,
+      "t_audio": 233.8,
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "check",
+      "id": "c_0006_1",
+      "revision": 1,
+      "source_hash": "0e2e898c3f9e6613",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0006_1",
+      "revision": 1,
+      "source_hash": "7386288c83e98870",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "points out that under normal circumstances the economic aggregate increment can exceed 6 trillion yuan.",
+        "topic": "Economy",
+        "quote_en": "Under normal circumstances, the economic aggregate increment can exceed 6 trillion yuan.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "points",
+      "id": "t_0006",
+      "turn_id": "t_0006",
+      "points": {
+        "c_0006_1": {
+          "point": "指出经济总量增量可超过6万亿元",
+          "kind": "fact"
+        },
+        "c_0006_2": {
+          "point": "表示6万亿元增量相当于一个发达经济体的规模",
+          "kind": "fact"
+        }
+      },
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 1,
+      "source_hash": "d35c5f49403439d4"
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "insight",
+      "id": "t_0006",
+      "revision": 1,
+      "source_hash": "2cce1724408934ac",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "Zheng Shanjie says economic aggregate increment may exceed 6 trillion yuan",
+        "now": "An RT reporter asked how to achieve the growth target of 4.5% to 5%, and Zheng Shanjie responded that there is a foundation and confidence, proposing four measures and stating that the economic aggregate increment may exceed 6 trillion yuan.",
+        "position_reason": "Points out there is a foundation and confidence to achieve the target"
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "points",
+      "id": "t_0006",
+      "revision": 1,
+      "source_hash": "d35c5f49403439d4",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "points": {
+          "c_0006_1": {
+            "point": "Noted that the incremental increase in the total economic volume could exceed 6 trillion yuan"
+          },
+          "c_0006_2": {
+            "point": "Indicated that an incremental increase of 6 trillion yuan is equivalent to the scale of a developed economy"
+          }
+        }
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2026-03-06-npc",
+      "target_type": "claim",
+      "id": "c_0006_2",
+      "revision": 1,
+      "source_hash": "32bec389e97c158e",
+      "lang": "en",
+      "model": "mistral-medium-2604",
+      "fields": {
+        "argument": "stated that the incremental 6 trillion yuan is equivalent to the scale of a developed economy.",
+        "topic": "Economy",
+        "quote_en": "What does this 6 trillion yuan mean? It is equivalent to a developed",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "topic",
+      "id": "economy",
+      "label": "经济",
+      "claims": 17,
+      "t": 239.6,
+      "title": "实现2026年经济增长目标",
+      "what_it_is": "2026年中国设定4.5%至5%的经济增长预期目标，需明确实现路径",
+      "the_argument": "中国将如何实现4.5%至5%的经济增长预期目标？",
+      "sides": [
+        {
+          "speaker": "今日俄罗斯电视台记者",
+          "stance": "asking",
+          "says": "中国如何实现4.5%至5%增长目标？"
+        },
+        {
+          "speaker": "郑栅洁",
+          "stance": "for",
+          "says": "目标由中央综合研判提出，基础坚实，将加力提升调控效能"
+        }
+      ],
+      "where_it_stands": "发改委主任郑栅洁回应，强调基础与措施",
+      "session": "2026-03-06-npc",
+      "source_lang": "zh",
+      "revision": 5,
+      "source_hash": "7378967bfdaec6cf"
+    },
+    {
+      "type": "check",
+      "id": "k_0006_1",
+      "claim_id": "c_0006_1",
+      "session": "2026-03-06-npc",
+      "status": "checking",
+      "summary": "正在查阅来源。",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "Press Briefing Transcript: China Article IV Consultation",
+          "url": "https://www.imf.org/en/news/articles/2025/12/12/tr-12-11-25-press-briefing-on-china-article-iv-consultation-transcript",
+          "publisher": "International Monetary Fund",
+          "date": "2025-12-12",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "How China’s Economy Can Pivot to Consumption-led Growth",
+          "url": "https://www.imf.org/en/news/articles/2026/02/18/cf-how-chinas-economy-can-pivot-to-consumption-led-growth",
+          "publisher": "International Monetary Fund",
+          "date": "2026-02-18",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "IMF Staff Completes 2025 Article IV Mission to the People's Republic of China",
+          "url": "https://www.imf.org/en/news/articles/2025/12/10/pr-25415-china-imf-staff-completes-2025-article-iv-mission-to-the-peoples-republic-of-china",
+          "publisher": "International Monetary Fund",
+          "date": "2025-12-10",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "July 2026 World Economic Outlook Update: Global Economy in Crosscurrents of War and Technology",
+          "url": "https://www.imf.org/-/media/files/publications/weo/2026/update/july/english/text.pdf",
+          "publisher": "International Monetary Fund",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "World Economic Outlook, April 2026; Chapter 1: Global Prospects and Policies; April 14, 2026",
+          "url": "https://www.imf.org/-/media/files/publications/weo/2026/april/english/ch1.pdf",
+          "publisher": "International Monetary Fund",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "© 2026 International Monetary Fund IMF Country Report No. 26/44",
+          "url": "https://www.imf.org/-/media/files/publications/cr/2026/english/1chnea2026001-source-pdf.pdf",
+          "publisher": "International Monetary Fund",
+          "source_type": "international",
+          "snippet_only": true
+        }
+      ],
+      "final": false,
+      "t_audio": 233.8,
+      "source_lang": "zh",
+      "revision": 2,
+      "source_hash": "4f7a4fdb7b8ce382"
+    },
+    {
+      "type": "check",
+      "id": "k_0006_1",
+      "claim_id": "c_0006_1",
+      "session": "2026-03-06-npc",
+      "status": "unverified",
+      "summary": "IMF多份报告预测2026年中国GDP增速约为4.5%，但未提供经济总量增量数据。",
+      "conclusion": "IMF预测2026年中国增速为4.5%左右。",
+      "sources": [],
+      "final": true,
+      "t_audio": 233.8,
+      "source_lang": "zh",
+      "revision": 3,
+      "source_hash": "03fc46e954ac2fa8"
+    }
+  ],
+  "audio_seconds": 245.0133125,
+  "spend": {
+    "estimated_model_usd": 0.31253595,
+    "model_usage": {
+      "mistral-medium-2604": {
+        "calls": 24,
+        "prompt_tokens": 26772,
+        "completion_tokens": 5909
+      },
+      "mistral-small-2603": {
+        "calls": 36,
+        "prompt_tokens": 11945,
+        "completion_tokens": 4662
+      },
+      "mistral-medium-latest": {
+        "calls": 11,
+        "prompt_tokens": 67521,
+        "completion_tokens": 16292
+      }
+    },
+    "web_search_executions": 29,
+    "responses_without_usage": 0
+  },
+  "recorded_events_replay": {
+    "session": "2026-03-06-npc",
+    "speakers": {
+      "今日俄罗斯电视台记者": 1,
+      "郑栅洁": 5
+    },
+    "cue_errors": [],
+    "turns": 6,
+    "topics": {
+      "economy": "经济"
+    },
+    "quotes": {
+      "exact": 17,
+      "total": 17,
+      "failed_claim_ids": []
+    },
+    "checks": {
+      "checkable": 5,
+      "final": 5,
+      "packs": {
+        "c_0002_2": "cn",
+        "c_0002_1": "cn",
+        "c_0003_1": "cn",
+        "c_0004_3": "cn",
+        "c_0006_1": "cn"
+      },
+      "status": {
+        "unverified": 4,
+        "context": 1
+      },
+      "state_sources": [],
+      "worker_failures": []
+    },
+    "translations": {
+      "published_items": 49,
+      "timed_items": 49,
+      "p50_s": 1.0924081670236774,
+      "p95_s": 2.145892707980238,
+      "p95_budget_s": 5.0,
+      "usd_per_item": 0.0002186938775510204,
+      "usd_budget_per_item": 0.001,
+      "pending": [],
+      "failed": [],
+      "failed_events": 0,
+      "stale_applied": {
+        "live_prefixes": 0,
+        "shuffled_replays": 0,
+        "shuffle_trials": 500
+      },
+      "profile": {
+        "local_items": 11,
+        "model_translation_latency": {
+          "p50_s": 1.2266696669976227,
+          "p95_s": 2.6604400830110535
+        },
+        "items_retried": 3,
+        "first_model_queue": {
+          "p50_s": 0.002091603964800015,
+          "p95_s": 0.02977166697382927
+        },
+        "first_model_call": {
+          "p50_s": 1.1968320420128293,
+          "p95_s": 1.9175570420338772
+        },
+        "retry_model_call": {
+          "p50_s": 1.190615749976132,
+          "p95_s": 1.321466583001893
+        },
+        "median_system_prompt_chars": 1048.5
+      }
+    },
+    "spot_check": {
+      "quotes_preserved": 24,
+      "quotes_overwritten": [],
+      "labelled_companions": 24,
+      "missing_companions": [],
+      "numeric_failures": [],
+      "samples": [
+        {
+          "id": "c_0001_1",
+          "native": "询问中国将如何实现政府工作报告中4.5%至5%的经济增长预期目标。",
+          "english": "Asking how China will achieve the economic growth target of 4.5% to 5% set out in the Government Work Report.",
+          "quote": "中国今夜红光经济的预期增长目标为4.5%至5%并在实际工作中努力争取更好结果请问中国怎么来实现这一预期增长目标",
+          "quote_en": "China sets tonight's economic growth target at 4.5% to 5% and strives for even better results in actual work. May I ask how China will achieve this expected growth target?"
+        },
+        {
+          "id": "c_0002_3",
+          "native": "认为实现经济增长目标有坚实基础，至少可从经济总量、创新能力和风险应对三方面分析。",
+          "english": "It is believed that there is a solid foundation for achieving the economic growth target, which can be analyzed from at least three aspects: economic aggregate, innovation capacity, and risk response.",
+          "quote": "我们实现这个目标呢应该说有坚实的基础这个至少呢可以从三个方面来看这个问题就经济总量还有创新能力还有风险的应对",
+          "quote_en": "We should say that there is a solid foundation for achieving this target; this can be examined from three aspects: economic aggregate, innovation capacity, and risk response."
+        },
+        {
+          "id": "c_0002_2",
+          "native": "表示今年经济增长目标为区间指标，由党中央国务院综合研判、系统分析、科学论证后提出。",
+          "english": "stated that this year’s economic growth target is set as an interval indicator, proposed by the Central Committee of the Communist Party of China and the State Council after comprehensive assessment, systematic analysis, and scientific demonstration.",
+          "quote": "今年的经济增长目标这个也是大家都比较关注的事情那么这个指标的提出呢这次是提了一个区间指标那么这是党中央国务院经过综合的研判系统的分析科学的论证呢稳胜提出的",
+          "quote_en": "This year’s economic growth target is something that everyone is paying close attention to. This time, an interval indicator was proposed. This indicator was put forward by the Central Committee of the Communist Party of China and the State Council after comprehensive assessment, systematic analysis, and scientific demonstration, ensuring a stable and winning outcome."
+        },
+        {
+          "id": "c_0002_1",
+          "native": "指出去年经济工作和发展成就已在中央经济工作会和政府工作报告中做了全面总结。",
+          "english": "noted that last year’s economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report.",
+          "quote": "去年的经济工作和发展成就呢中央经济工作会和政府工作报告已经做了全面的总结",
+          "quote_en": "Last year’s economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report."
+        },
+        {
+          "id": "c_0003_3",
+          "native": "指出中国充分发挥制度优势，坚定灵活有效应对各方面风险和挑战。",
+          "english": "points out that China fully leverages its institutional strengths and responds firmly, flexibly and effectively to risks and challenges from all aspects.",
+          "quote": "第三个就是制度优势充分的发挥我们坚定灵活有效的应对来自各个方面的风险和挑战",
+          "quote_en": "The third point is the full exertion of our institutional strengths; we respond firmly, flexibly and effectively to risks and challenges coming from all aspects."
+        }
+      ],
+      "glossary_mentions": [
+        {
+          "type": "insight",
+          "id": "t_0002",
+          "field": "headline",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0002",
+          "field": "now",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0003",
+          "field": "headline",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0003",
+          "field": "now",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "topic",
+          "id": "economy",
+          "field": "where_it_stands",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0004",
+          "field": "headline",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0004",
+          "field": "now",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "topic",
+          "id": "economy",
+          "field": "where_it_stands",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0005",
+          "field": "headline",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0005",
+          "field": "now",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0006",
+          "field": "headline",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0006",
+          "field": "now",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "topic",
+          "id": "economy",
+          "field": "where_it_stands",
+          "name": "郑栅洁",
+          "preferred": "Zheng Shanjie",
+          "english_present": true,
+          "matches": true
+        }
+      ],
+      "quotes_waiting_for_translation": [],
+      "quotes_with_failed_translation": []
+    },
+    "thresholds": {
+      "distinct_speakers": true,
+      "separate_topics": false,
+      "quote_matches": true,
+      "translation_latency": true,
+      "translation_cost": true,
+      "translation_coverage": true,
+      "no_stale_translations": true,
+      "pack_routing": true,
+      "state_sources_tagged": false,
+      "quote_companions": true,
+      "numbers_verified": true
+    },
+    "events": [
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0001_1",
+        "revision": 1,
+        "source_hash": "743252a005518ecd",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Asking how China will achieve the economic growth target of 4.5% to 5% set out in the Government Work Report.",
+          "topic": "Economy",
+          "quote_en": "China sets tonight's economic growth target at 4.5% to 5% and strives for even better results in actual work. May I ask how China will achieve this expected growth target?",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "红光经济",
+              "explanation": "Term used by the spokesperson; its specific meaning is unclear."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "insight",
+        "id": "t_0001",
+        "revision": 1,
+        "source_hash": "e0223f8780a97806",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "RT reporter asks China how it will achieve the 4.5% to 5% growth target",
+          "now": "RT reporter asks China how it will achieve the 4.5% to 5% economic growth target.",
+          "position_reason": "Asks about the method to achieve the target"
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "points",
+        "id": "t_0001",
+        "revision": 1,
+        "source_hash": "2ede2d9bb8f69936",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "points": {
+            "c_0001_1": {
+              "point": "How will China achieve the expected economic growth target of 4.5% to 5%?"
+            }
+          }
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "insight",
+        "id": "t_0002",
+        "revision": 1,
+        "source_hash": "7eb2d1e7d8ceaacd",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "Zheng Shanjie responds to how to achieve economic growth targets",
+          "now": "RT reporter asks how to achieve the 4.5% to 5% growth target; Zheng Shanjie responds that the target has a foundation but measures are not yet detailed.",
+          "answer_note": "Did not specify detailed measures",
+          "position_reason": "Points out that the target has a solid foundation",
+          "position_quote_en": "We should say that there is a solid foundation for achieving this target",
+          "position_quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0002_2",
+        "revision": 1,
+        "source_hash": "0e2e898c3f9e6613",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0002_3",
+        "revision": 1,
+        "source_hash": "5bb99b010308f6c4",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "It is believed that there is a solid foundation for achieving the economic growth target, which can be analyzed from at least three aspects: economic aggregate, innovation capacity, and risk response.",
+          "topic": "Economy",
+          "quote_en": "We should say that there is a solid foundation for achieving this target; this can be examined from three aspects: economic aggregate, innovation capacity, and risk response.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0002_2",
+        "revision": 1,
+        "source_hash": "de98dd8e3af58169",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "stated that this year’s economic growth target is set as an interval indicator, proposed by the Central Committee of the Communist Party of China and the State Council after comprehensive assessment, systematic analysis, and scientific demonstration.",
+          "topic": "Economy",
+          "quote_en": "This year’s economic growth target is something that everyone is paying close attention to. This time, an interval indicator was proposed. This indicator was put forward by the Central Committee of the Communist Party of China and the State Council after comprehensive assessment, systematic analysis, and scientific demonstration, ensuring a stable and winning outcome.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "党中央国务院",
+              "explanation": "Central Committee of the Communist Party of China and State Council of the People’s Republic of China, respectively the highest political leadership body and the highest administrative body in China."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0002_1",
+        "revision": 1,
+        "source_hash": "b150bc169b009473",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "noted that last year’s economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report.",
+          "topic": "Economy",
+          "quote_en": "Last year’s economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "中央经济工作会",
+              "explanation": "High-level annual economic work conference convened by the Central Committee of the Communist Party of China and the State Council to summarize and deploy economic work for the year."
+            },
+            {
+              "term": "政府工作报告",
+              "explanation": "Annual report submitted by the State Council of the People’s Republic of China at the National People’s Congress, summarizing the previous year’s government work and outlining plans for the next year."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0002_1",
+        "revision": 1,
+        "source_hash": "0e2e898c3f9e6613",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "points",
+        "id": "t_0002",
+        "revision": 1,
+        "source_hash": "b9148011f7f58ff8",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "points": {
+            "c_0002_1": {
+              "point": "Last year's economic work and development achievements have already been comprehensively summarized in the Central Economic Work Conference and the Government Work Report."
+            },
+            "c_0002_2": {
+              "point": "This year's economic growth target is set as an interval indicator, proposed by the Party Central Committee and the State Council after comprehensive assessment, systematic analysis, and scientific demonstration."
+            },
+            "c_0002_3": {
+              "point": "There is a solid foundation for achieving the economic growth target, which can be analyzed from three aspects: economic aggregate, innovation capacity, and risk response."
+            }
+          }
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "topic",
+        "id": "economy",
+        "revision": 1,
+        "source_hash": "3a749ec8e04cc37b",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "label": "economy",
+          "title": "2026 economic growth target",
+          "what_it_is": "The expected economic growth target set in the 2026 Government Work Report is 4.5% to 5%.",
+          "the_argument": "How will China achieve the expected economic growth target of 4.5% to 5%?",
+          "where_it_stands": "The issuer has responded, emphasizing the foundations and the basis for setting the target.",
+          "sides": [
+            {
+              "speaker": "今日俄罗斯电视台记者",
+              "says": "How will China achieve the expected economic growth target of 4.5% to 5%?"
+            },
+            {
+              "speaker": "郑栅洁",
+              "says": "Last year's economic work and development achievements have been comprehensively summarized"
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0002_2",
+        "revision": 2,
+        "source_hash": "4f7a4fdb7b8ce382",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0002_1",
+        "revision": 2,
+        "source_hash": "4f7a4fdb7b8ce382",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0003_3",
+        "revision": 1,
+        "source_hash": "c7c411dc533117c1",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "points out that China fully leverages its institutional strengths and responds firmly, flexibly and effectively to risks and challenges from all aspects.",
+          "topic": "Economy",
+          "quote_en": "The third point is the full exertion of our institutional strengths; we respond firmly, flexibly and effectively to risks and challenges coming from all aspects.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "insight",
+        "id": "t_0003",
+        "revision": 1,
+        "source_hash": "4c2d2defbf4c4634",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "Zheng Shanjie elaborates on the three foundations for achieving growth targets",
+          "now": "An RT reporter asked how the 4.5% to 5% growth target would be achieved; Zheng Shanjie responded that the target has a foundation but did not elaborate on specific measures.",
+          "answer_note": "Did not elaborate on specific measures",
+          "position_reason": "Noted that the target has a solid foundation",
+          "position_quote_en": "We should say that this target has a solid foundation for achievement",
+          "position_quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0003_2",
+        "revision": 1,
+        "source_hash": "9e92a17130754ddb",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "noted that China's achievements in innovation capabilities are outstanding and globally recognized, that development momentum is stronger and benefits people's livelihoods.",
+          "topic": "Economy",
+          "quote_en": "From the perspective of innovation capabilities, our innovation achievements and major breakthroughs are globally recognized; this is something everyone can see. What does this indicate? It indicates that our development momentum is stronger. Moreover, these innovation achievements also benefit the lives of the people.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0002_2",
+        "revision": 3,
+        "source_hash": "a0c3ed88eaade752",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "summary": "Both United Nations and International Monetary Fund reports mention China's 2026 economic growth forecast as an interval value (4.4% or 4.5%), but do not directly confirm the specific decision-making process behind the 'target interval indicator proposed by the Party Central Committee and the State Council.'",
+          "conclusion": "According to international organization reports, China's 2026 economic growth target is set as an interval…",
+          "sources": [
+            {
+              "url": "https://news.un.org/zh/story/2026/01/1141460",
+              "quote_en": "China's 2026 growth rate is forecast at 4.4%.",
+              "quote_is_translation": true
+            },
+            {
+              "url": "https://news.un.org/zh/story/2026/02/1141658",
+              "quote_en": "The economic growth rate is expected to slow to 4.5% in 2026.",
+              "quote_is_translation": true
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0003_1",
+        "revision": 1,
+        "source_hash": "843d2b35450b2960",
+        "lang": "en",
+        "model": "mistral-medium-2604",
+        "fields": {
+          "argument": "Noted that last year China's economic aggregate had exceeded 140 trillion yuan, and the 14th Five-Year Plan was successfully concluded with a report card that exceeded all expectations.",
+          "topic": "Economy",
+          "quote_en": "Last year, China's economic aggregate had already exceeded 140 trillion yuan, reaching a new level. The 14th Five-Year Plan can be considered successfully concluded, so it can be said that we have delivered a report card that exceeded all expectations.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "十四五",
+              "explanation": "Abbreviation for China's 14th Five-Year Plan (2021-2025), a medium- to long-term plan for national economic and social development."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0003_1",
+        "revision": 1,
+        "source_hash": "0e2e898c3f9e6613",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "points",
+        "id": "t_0003",
+        "revision": 1,
+        "source_hash": "b91d13771582edb6",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "points": {
+            "c_0003_1": {
+              "point": "Last year China's total economic volume exceeded 140 trillion yuan; the 14th Five-Year Plan was successfully completed and delivered results that surpassed expectations across the board."
+            },
+            "c_0003_2": {
+              "point": "China's achievements in innovation capacity are outstanding and globally recognized; development momentum is stronger and benefits the people's livelihood."
+            },
+            "c_0003_3": {
+              "point": "China fully leverages its institutional strengths to respond firmly, flexibly, and effectively to risks and challenges in all areas."
+            }
+          }
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0002_1",
+        "revision": 3,
+        "source_hash": "992ee491465a606b",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "summary": "The international institution's report does not mention whether the Central Economic Work Conference or the Government Work Report has comprehensively summarized last year's economic work and achievements.",
+          "conclusion": "There is no independent source confirming that such a summary has been completed."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "topic",
+        "id": "economy",
+        "revision": 2,
+        "source_hash": "effd1c56b8979d80",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "label": "economy",
+          "title": "2026 economic growth target",
+          "what_it_is": "The expected growth target range set by China's government work report for 2026",
+          "the_argument": "How will China achieve the expected economic growth target of 4.5% to 5%?",
+          "where_it_stands": "NDRC Minister Zheng Shanjie responds to the feasibility basis of the target",
+          "sides": [
+            {
+              "speaker": "今日俄罗斯电视台记者",
+              "says": "How will China achieve the expected economic growth target of 4.5% to 5%?"
+            },
+            {
+              "speaker": "郑栅洁",
+              "says": "Last year's economic achievements have been summarized; the target was scientifically deliberated and proposed by the Party Central Committee and the State Council"
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0003_1",
+        "revision": 2,
+        "source_hash": "4f7a4fdb7b8ce382",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0003_1",
+        "revision": 3,
+        "source_hash": "bb820c8a8cb8da4f",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "No source quotation could be verified for the proposed verdict.",
+          "conclusion": "No verified source quotation backs a verdict yet."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "insight",
+        "id": "t_0004",
+        "revision": 1,
+        "source_hash": "87df842cfb5493cd",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "Zheng Shanjie states confidence in addressing risks and achieving targets",
+          "now": "RT reporter asks how the 4.5% to 5% growth target will be achieved; Zheng Shanjie responds that there is a foundation and confidence but does not elaborate on specific measures.",
+          "answer_note": "Does not elaborate on specific measures",
+          "position_reason": "States there is a foundation and confidence to achieve targets",
+          "position_quote_en": "We have the confidence and capability to address risks from all aspects and market fluctuations to achieve our set targets and expected goals",
+          "position_quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0004_3",
+        "revision": 1,
+        "source_hash": "0e2e898c3f9e6613",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0004_2",
+        "revision": 1,
+        "source_hash": "54a8d2c843a7e766",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "points out that there are still many difficulties and problems in the current process of economic and social development.",
+          "topic": "Economy",
+          "quote_en": "We are also keenly aware that in the process of economic and social development, there are still many difficulties and problems.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0004_3",
+        "revision": 1,
+        "source_hash": "9eef23e520e7b7b5",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Stressed that 2026 is the starting year of the 15th Five-Year Plan, a year that bears on the overall situation.",
+          "topic": "Economy",
+          "quote_en": "This year is the starting year of the 15th Five-Year Plan; it bears on the overall situation.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "十五",
+              "explanation": "Refers to the 15th Five-Year Plan of China (2026–2030), a programmatic document guiding medium- and long-term economic and social development."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0004_4",
+        "revision": 1,
+        "source_hash": "5dc8debb6d06148d",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "stated that they will earnestly and solidly implement the decisions and deployments of the Central Economic Work Conference and the work arrangements of the Government Work Report.",
+          "topic": "Economy",
+          "quote_en": "To achieve these expected targets, it is necessary to earnestly and solidly implement the decisions and deployments of the Central Economic Work Conference and the work arrangements of the Government Work Report.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "中央经济工作会",
+              "explanation": "The annual economic work conference convened by the Central Committee of the Communist Party of China, which sets the overall thinking and key tasks for the next year's economic work."
+            },
+            {
+              "term": "政府工作报告",
+              "explanation": "The report submitted by the State Council of China during the annual National People's Congress sessions, summarizing the previous year's work and proposing the main goals and policy measures for economic and social development in the new year."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0004_1",
+        "revision": 1,
+        "source_hash": "24aab30377abe951",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "points out that China, relying on its super-large scale and volume, innovative vitality and institutional-mechanism advantages, has the confidence to cope with risks and fluctuations and achieve its set growth targets.",
+          "topic": "Economy",
+          "quote_en": "These super-large scales and volumes, innovative vitality and breakthroughs, and institutional-mechanism advantages give us the confidence and reassurance to address risks and market fluctuations from all sides and to achieve our set targets and expected objectives.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "points",
+        "id": "t_0004",
+        "revision": 1,
+        "source_hash": "308da4e4a0c552da",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "points": {
+            "c_0004_1": {
+              "point": "China, leveraging its super-large scale, innovative vitality, and institutional advantages, has the confidence to withstand risks and fluctuations and achieve its set growth targets."
+            },
+            "c_0004_2": {
+              "point": "There remain many difficulties and problems in the current process of economic and social development."
+            },
+            "c_0004_3": {
+              "point": "2026 will be the opening year of the 15th Five-Year Plan, a matter of overall significance."
+            },
+            "c_0004_4": {
+              "point": "We will earnestly and solidly implement the decisions and deployments of the Central Economic Work Conference and the work arrangements of the Government Work Report."
+            }
+          }
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "topic",
+        "id": "economy",
+        "revision": 3,
+        "source_hash": "595dc7010c671186",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "label": "Economy",
+          "title": "Achieving the 2026 economic growth target",
+          "what_it_is": "During the fourth session of the 14th National People's Congress, a reporter asked how China would achieve the expected economic growth target of 4.5% to 5% for 2026.",
+          "the_argument": "How will China achieve the expected economic growth target of 4.5% to 5% for 2026?",
+          "where_it_stands": "Zheng Shanjie stated that there is a solid foundation and that the central government's decisions and deployments will be implemented earnestly.",
+          "sides": [
+            {
+              "speaker": "今日俄罗斯电视台记者",
+              "says": "How will China achieve the expected economic growth target of 4.5% to 5% for 2026?"
+            },
+            {
+              "speaker": "郑栅洁",
+              "says": "Last year's economic output exceeded 140 trillion yuan, with outstanding innovation capabilities and institutional advantages to address risks."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0004_3",
+        "revision": 2,
+        "source_hash": "4f7a4fdb7b8ce382",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0004_3",
+        "revision": 3,
+        "source_hash": "fa0b6c51a15d773f",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "summary": "IMF documentation explicitly states that 2026 is the inaugural year of the 15th Five-Year Plan.",
+          "conclusion": "According to IMF documentation, 2026 marks the first year of the 15th Five-Year Plan.",
+          "sources": [
+            {
+              "url": "https://www.elibrary.imf.org/view/journals/002/2026/044/article-A003-en.xml",
+              "quote_en": "In 2026, the first year of the 15th Five-Year Plan, China will take steps to boost domestic demand",
+              "quote_is_translation": true
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "insight",
+        "id": "t_0005",
+        "revision": 1,
+        "source_hash": "cb08e7440306f638",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "Zheng Shanjie outlines four measures to achieve growth targets",
+          "now": "RT reporter asks how to achieve the 4.5% to 5% growth target; Zheng Shanjie responds that there is a foundation and confidence, and proposes four measures.",
+          "answer_note": "Specific measures not detailed",
+          "position_reason": "States there is a foundation and confidence and proposes four measures",
+          "position_quote_en": "We have the confidence and capability to respond to various risks and market fluctuations to achieve our established and expected targets",
+          "position_quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0005_1",
+        "revision": 1,
+        "source_hash": "ba3298b3c0cc9b2e",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "points out that efforts will be intensified in four areas to achieve the expected economic growth target.",
+          "topic": "Economy",
+          "quote_en": "We will intensify efforts in four areas to achieve this expected target.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0005_2",
+        "revision": 1,
+        "source_hash": "bc2a08d134dd097d",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "stated that efforts will be intensified to improve the effectiveness of macroeconomic regulation and control, upholding the principle of seeking progress while maintaining stability and pursuing high-quality development.",
+          "topic": "Economy",
+          "quote_en": "We will intensify efforts to improve the effectiveness of macroeconomic regulation and control, upholding the principle of seeking progress while maintaining stability and pursuing high-quality development.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "稳中求进",
+              "explanation": "A fundamental principle of China's macroeconomic policy, emphasizing high-quality development while maintaining economic stability."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0005_4",
+        "revision": 1,
+        "source_hash": "f85a4dedbfd6e3ae",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "stated that it will strengthen the coordination of fiscal, monetary, industrial, investment, employment, consumption, price, regional and other policies, and launch a policy 'combination punch',",
+          "topic": "Economy",
+          "quote_en": "Strengthen the coordination of fiscal, monetary, industrial, investment, employment, consumption, price, regional and other policies in all aspects, and launch a policy 'combination punch'.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "政策的组合拳",
+              "explanation": "A Chinese policy expression referring to the coordinated deployment of multiple policies to form a combined force in response to economic challenges."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0005_3",
+        "revision": 1,
+        "source_hash": "da6f46261efc9db6",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "It is proposed to continue implementing a more proactive and effective macro policy and to intensify counter-cyclical and cross-cyclical regulation.",
+          "topic": "Economy",
+          "quote_en": "Continue to implement a more proactive and effective macro policy and intensify counter-cyclical and cross-cyclical regulation.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "周期的调节",
+              "explanation": "A macroeconomic policy tool that stimulates the economy through measures such as increased spending or tax cuts during economic downturns, and tightens policy to curb inflation when the economy overheats."
+            },
+            {
+              "term": "跨周期的调节",
+              "explanation": "A long-term planning tool for macroeconomic policy that balances short-term and long-term goals to avoid volatility caused by frequent policy adjustments."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "points",
+        "id": "t_0005",
+        "revision": 1,
+        "source_hash": "6da52ac9ebec0136",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "points": {
+            "c_0005_1": {
+              "point": "In these four areas, we will intensify efforts to achieve the expected targets"
+            },
+            "c_0005_2": {
+              "point": "Intensify efforts to enhance the effectiveness of macroeconomic regulation and control, uphold seeking progress while maintaining stability, and improve quality and efficiency"
+            },
+            "c_0005_3": {
+              "point": "Continue to implement more proactive and effective macro policies, and increase the intensity of counter-cyclical and cross-cyclical adjustments"
+            },
+            "c_0005_4": {
+              "point": "Strengthen the synergy among fiscal, monetary, industrial, investment, employment, consumption, price, and regional policies, and launch a policy \"combination punch\""
+            }
+          }
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "topic",
+        "id": "economy",
+        "revision": 4,
+        "source_hash": "652706cf9dcfb274",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "label": "economy",
+          "title": "Achieving the 2026 economic growth target",
+          "what_it_is": "China's economic growth target for 2026 is set at 4.5% to 5%, requiring the implementation of specific measures.",
+          "the_argument": "How will China achieve the 4.5% to 5% economic growth target?",
+          "where_it_stands": "The NDRC stated it will intensify efforts from four aspects to implement the target.",
+          "sides": [
+            {
+              "speaker": "今日俄罗斯电视台记者",
+              "says": "How will China achieve the 4.5% to 5% growth target?"
+            },
+            {
+              "speaker": "郑栅洁",
+              "says": "The target is based on central judgment and has a solid foundation; efforts will be intensified to implement it."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0006_1",
+        "revision": 1,
+        "source_hash": "0e2e898c3f9e6613",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0006_1",
+        "revision": 1,
+        "source_hash": "7386288c83e98870",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "points out that under normal circumstances and favorable conditions, the incremental increase in total economic output can exceed 6 trillion yuan.",
+          "topic": "Economy",
+          "quote_en": "Under normal circumstances and favorable conditions, the incremental increase in total economic output can exceed 6 trillion yuan.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "insight",
+        "id": "t_0006",
+        "revision": 1,
+        "source_hash": "2cce1724408934ac",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "Zheng Shanjie says economic aggregate increment may exceed 6 trillion yuan",
+          "now": "An RT reporter asked how to achieve the growth target of 4.5% to 5%, and Zheng Shanjie responded that there is a foundation and confidence, proposing four measures and stating that the economic aggregate increment may exceed 6 trillion yuan.",
+          "position_reason": "Points out the foundation and confidence to achieve the target"
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "claim",
+        "id": "c_0006_2",
+        "revision": 1,
+        "source_hash": "32bec389e97c158e",
+        "lang": "en",
+        "model": "mistral-medium-2604",
+        "fields": {
+          "argument": "stated that the incremental 6 trillion yuan is equivalent to the scale of a developed economy.",
+          "topic": "Economy",
+          "quote_en": "What does this 6 trillion yuan mean? It is equivalent to a developed",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "points",
+        "id": "t_0006",
+        "revision": 1,
+        "source_hash": "d35c5f49403439d4",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "points": {
+            "c_0006_1": {
+              "point": "pointed out that the incremental increase in economic aggregate can exceed 6 trillion yuan"
+            },
+            "c_0006_2": {
+              "point": "stated that an incremental increase of 6 trillion yuan is equivalent to the scale of a developed economy"
+            }
+          }
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0006_1",
+        "revision": 2,
+        "source_hash": "4f7a4fdb7b8ce382",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "check",
+        "id": "c_0006_1",
+        "revision": 3,
+        "source_hash": "03fc46e954ac2fa8",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "summary": "IMF's multiple reports predict China's GDP growth rate to be around 4.5% in 2026, but do not provide data on the total economic volume increase.",
+          "conclusion": "IMF predicts China's growth rate to be around 4.5% in 2026."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2026-03-06-npc",
+        "target_type": "topic",
+        "id": "economy",
+        "revision": 5,
+        "source_hash": "7378967bfdaec6cf",
+        "lang": "en",
+        "model": "mistral-medium-2604",
+        "fields": {
+          "label": "Economy",
+          "title": "Achieving the 2026 Economic Growth Target",
+          "what_it_is": "In 2026, China set an expected economic growth target of 4.5% to 5%, and it is necessary to clarify the path to achieve it.",
+          "the_argument": "How will China achieve the expected economic growth target of 4.5% to 5%?",
+          "where_it_stands": "NDRC Director Zheng Shanjie responded, emphasizing the solid foundation and measures.",
+          "sides": [
+            {
+              "speaker": "今日俄罗斯电视台记者",
+              "says": "How will China achieve the 4.5% to 5% growth target?"
+            },
+            {
+              "speaker": "郑栅洁",
+              "says": "The target was proposed by the Central Committee after comprehensive assessment. The foundation is solid, and we will strengthen efforts to enhance the effectiveness of regulation."
+            }
+          ]
+        }
+      }
+    ],
+    "quiet_gap_before_final_batch_s": 6.0,
+    "native_events_replayed": 69,
+    "spend": {
+      "estimated_model_usd": 0.010716,
+      "model_usage": {
+        "mistral-small-2603": {
+          "calls": 38,
+          "prompt_tokens": 16256,
+          "completion_tokens": 4926
+        },
+        "mistral-medium-2604": {
+          "calls": 3,
+          "prompt_tokens": 1408,
+          "completion_tokens": 428
+        }
+      },
+      "web_search_executions": 0,
+      "responses_without_usage": 0
+    }
+  }
+}

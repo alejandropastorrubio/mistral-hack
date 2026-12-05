@@ -9,9 +9,35 @@ from urllib.parse import quote
 
 import httpx
 
+from despatch.text import is_cjk, tokens as text_tokens
+
 logger = logging.getLogger("despatch.factcheck")
 STOPWORDS = {"a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "of", "on", "or", "that", "the", "their", "to", "was", "will", "with"}
 GENERIC_NAMES = {"opposition", "government", "working", "welfare", "prime", "minister"}
+_ASCII_TERM = re.compile(r"[a-z]{4,}|\d[\d,\.]*")
+_CJK_INTER_SPACE = re.compile(
+    r"(?<=[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002ebef])\s+"
+    r"(?=[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002ebef])"
+)
+
+
+def scoring_tokens(text: str) -> set[str]:
+    """Script-aware tokens for excerpt and document scoring.
+
+    Preserves exact English/ASCII scoring ([a-z]{4,} and decimal/comma numbers) while
+    adding CJK bigrams (via despatch.text.tokens, collapsing inter-character PDF spaces
+    between CJK characters) and non-ASCII Unicode words (>= 4 letters) for ru/es/zh.
+    """
+    found = set(_ASCII_TERM.findall(text.lower()))
+    if text.isascii():
+        return found
+    prepared = _CJK_INTER_SPACE.sub("", text) if is_cjk(text) else text
+    for tok in text_tokens(prepared):
+        if is_cjk(tok):
+            found.add(tok)
+        elif len(tok) >= 4 and tok.isalpha() and not tok.isascii():
+            found.add(tok)
+    return found
 
 
 def query_terms(claim: dict) -> list[str]:
@@ -49,13 +75,13 @@ def relevant_excerpt(text: str, claim: dict, width: int = 1600, maximum: int = 3
     if len(text) <= width * maximum:
         return text
     question = " ".join(str(claim.get(key) or "") for key in ("argument", "quote", "topic"))
-    terms = {word.lower() for word in re.findall(r"[A-Za-z]{4,}|\d[\d,\.]*", question) if word.lower() not in STOPWORDS}
+    terms = scoring_tokens(question) - STOPWORDS
     windows = []
-    step = width - 200
+    step = width - 200 if width > 200 else max(1, width - width // 4)
     for start in range(0, len(text), step):
         chunk = text[start:start + width]
-        tokens = set(re.findall(r"[A-Za-z]{4,}|\d[\d,\.]*", chunk.lower()))
-        score = sum(3 if token[0].isdigit() else 1 for token in terms & tokens)
+        chunk_tokens = scoring_tokens(chunk)
+        score = sum(3 if token[0].isdigit() else 1 for token in terms & chunk_tokens)
         windows.append((score, start, chunk))
     best = sorted(sorted(windows, key=lambda item: (-item[0], item[1]))[:maximum], key=lambda item: item[1])
     return " [...] ".join(chunk for _, _, chunk in best)

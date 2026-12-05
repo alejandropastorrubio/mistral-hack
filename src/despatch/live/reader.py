@@ -11,18 +11,96 @@ Three structured Mistral calls, all fed only with what was said so far:
 from __future__ import annotations
 
 import os
-import re
 from typing import Literal
 
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model
 from pydantic import BaseModel, Field
 
+from despatch.analysis.prompt import language_name, normalize_lang
+from despatch.text import is_cjk, sentences as split_sentences, truncate
+
 MODEL = os.getenv("DESPATCH_READER_MODEL", "mistral-medium-latest")
+NATIVE_MODEL = "mistral-medium-2604"
 
 STYLE = """Write for a busy political adviser following the debate live: plain English, short words,
 active voice, no jargon unless it is the name of the thing. Be strictly neutral: say what people said,
 never whether they are right. Never invent facts, names, numbers or motives. The transcript is live
 speech recognition and may contain small errors. Output JSON only."""
+
+_READER_STYLE_BY_LANG: dict[str, str] = {
+    "es": """Write for a busy political adviser following the debate live: write ALL free-text fields in
+plain, natural Spanish, using short words, active voice, and no jargon unless it is the name of the thing.
+Be strictly neutral: report what people said (e.g. "Dijo…", "Señaló…", "Preguntó…"), never state claims as
+fact and never judge whether they are right. Keep every number, unit, and name exactly. Never invent facts,
+names, numbers or motives. Keep verbatim quotes (`position_quote`, `quotes[].quote`) in their original Spanish
+wording without translating or rewriting them. Keep all enum/status fields (`kind`, `answer`, `position`,
+`stance`, `verdict`) in their exact English schema codes. The transcript is live speech recognition and may
+contain small errors. Output JSON only.""",
+    "ru": """Write for a busy political adviser following the debate live: write ALL free-text fields in
+plain, natural Russian, using concise wording, active voice, and no jargon unless it is the name of the thing.
+Be strictly neutral: report what people said (e.g. «Заявил…», «Отметил…», «Спросил…»), never state claims as
+fact and never judge whether they are right. Preserve every number, unit (тыс., млн, млрд, трлн, %, space-grouped
+thousands, decimal commas), contrastive negation («не X, а Y», «не только X, но и Y»), and legal cap/prohibition
+(«не более», «не может превышать», «не допускается») exactly. Never invent facts, names, numbers or motives.
+Keep verbatim quotes (`position_quote`, `quotes[].quote`) in their original Russian wording without translating
+or rewriting them. Keep all enum/status fields (`kind`, `answer`, `position`, `stance`, `verdict`) in their
+exact English schema codes. The transcript is live speech recognition and may contain small errors. Output JSON only.""",
+    "zh": """Write for a busy political adviser following the debate live: write ALL free-text fields in
+plain, natural Simplified Chinese (简体中文), using concise wording, active voice, and no jargon unless it is
+the name of the thing. Be strictly neutral: report what people said (e.g. “表示……”, “指出……”, “询问……” ), never
+state claims as fact and never judge whether they are right. Preserve every number, unit (万, 亿, 万亿, %),
+contrastive negation (“不是X，而是Y”, “并非X，而是Y”), and legal cap/prohibition (“不得超过”, “不得突破”,
+“不得低于”, “绝不能”) exactly. Never invent facts, names, numbers or motives. Keep verbatim quotes
+(`position_quote`, `quotes[].quote`) in their original wording and script without translating or rewriting them.
+Keep all enum/status fields (`kind`, `answer`, `position`, `stance`, `verdict`) in their exact English schema
+codes. The transcript is live speech recognition and may contain small errors. Output JSON only.""",
+}
+
+
+def model_for_reader(lang: str | None = "en") -> str:
+    code = normalize_lang(lang)
+    if code in ("ru", "zh"):
+        return (
+            os.getenv(f"DESPATCH_READER_MODEL_{code.upper()}")
+            or os.getenv("DESPATCH_READER_MODEL")
+            or os.getenv("DESPATCH_NATIVE_MODEL")
+            or NATIVE_MODEL
+        )
+    return os.getenv("DESPATCH_READER_MODEL") or MODEL
+
+
+def style_for_language(lang: str | None = "en") -> str:
+    code = normalize_lang(lang)
+    if code == "en":
+        return STYLE
+    if code in _READER_STYLE_BY_LANG:
+        return _READER_STYLE_BY_LANG[code]
+    name = language_name(lang)
+    return (
+        f"Write for a busy political adviser following the debate live: write ALL free-text fields in "
+        f"plain, natural {name}, short words, active voice, no jargon unless it is the name of the thing. "
+        f"Be strictly neutral: say what people said, never whether they are right. Never invent facts, "
+        f"names, numbers or motives. Keep verbatim quotes in their original script and keep enum/status "
+        f"fields in their exact English schema codes. The transcript is live speech recognition and may "
+        f"contain small errors. Output JSON only."
+    )
+
+
+def _localize_schema(node, lang_name: str):
+    if isinstance(node, dict):
+        return {k: _localize_schema(v, lang_name) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_localize_schema(v, lang_name) for v in node]
+    if isinstance(node, str) and "plain English" in node:
+        return node.replace("plain English", f"plain {lang_name}")
+    return node
+
+
+def _response_format(schema: type[BaseModel], lang: str) -> dict:
+    rf = response_format_from_pydantic_model(schema)
+    if normalize_lang(lang) == "en":
+        return rf
+    return _localize_schema(rf, language_name(lang))
 
 
 class TurnReading(BaseModel):
@@ -103,7 +181,7 @@ class Unanswered(BaseModel):
 class Flagged(BaseModel):
     speaker: str
     claim: str
-    verdict: str
+    verdict: Literal["contradicted", "misleading", "context"]
     why: str = Field(description="Max 18 words, from the fact-check conclusion")
 
 
@@ -132,22 +210,29 @@ class Briefing(BaseModel):
 def tidy(text: str, sentences: int = 2, chars: int = 260) -> str:
     """Keep the summary short even if the model runs on: first sentences, no repeats."""
     parts, seen = [], set()
-    for sentence in re.split(r"(?<=[.!?])\s+", (text or "").strip()):
+    for sentence in split_sentences(text):
         norm = sentence.lower().strip()
         if norm and norm not in seen:
             seen.add(norm)
             parts.append(sentence.strip())
         if len(parts) == sentences:
             break
-    out = " ".join(parts)
-    return out if len(out) <= chars else out[:chars].rsplit(" ", 1)[0] + "…"
+    sep = "" if parts and all(is_cjk(p) for p in parts) else " "
+    out = sep.join(parts)
+    return truncate(out, max_chars=chars)
 
 
 class Reader:
-    def __init__(self, briefing: str, question: str | None, stance_labels: tuple[str, str] = ("For", "Against")):
+    def __init__(self, briefing: str, question: str | None,
+                 stance_labels: tuple[str, str] = ("For", "Against"),
+                 lang: str = "en", model: str | None = None):
         self.briefing = briefing
         self.question = question
         self.labels = stance_labels
+        self.lang = normalize_lang(lang)
+        self._raw_lang = lang
+        self.model = model or model_for_reader(self.lang)
+        self.style = style_for_language(lang)
         self.summary = ""
         self.positions: dict[str, str] = {}
         self.events: list[str] = []      # official results the summary must reflect
@@ -159,11 +244,17 @@ class Reader:
             self._client = Mistral(api_key=os.environ["MISTRAL_API_KEY"], timeout_ms=60_000)
         return self._client
 
+    def _lang_note(self) -> str:
+        if self.lang == "en":
+            return ""
+        return (f"Write all free-text fields in {language_name(self._raw_lang)}. "
+                f"Keep verbatim quotes in their original script and keep enum fields in their exact schema values.")
+
     async def _ask(self, prompt: str, schema: type[BaseModel], max_tokens: int = 900):
         res = await self.client().chat.complete_async(
-            model=MODEL, temperature=0.2, max_tokens=max_tokens,
-            messages=[{"role": "system", "content": STYLE}, {"role": "user", "content": prompt}],
-            response_format=response_format_from_pydantic_model(schema))
+            model=self.model, temperature=0.2, max_tokens=max_tokens,
+            messages=[{"role": "system", "content": self.style}, {"role": "user", "content": prompt}],
+            response_format=_response_format(schema, self._raw_lang))
         return schema.model_validate_json(res.choices[0].message.content)
 
     def _context(self) -> list[str]:
@@ -186,6 +277,8 @@ class Reader:
         if own:
             lines.append(f"WHAT {turn['speaker'].upper()} SAID EARLIER\n" + "\n".join(p["text"][-600:] for p in own))
         lines.append(f"THIS TURN [{turn['id']}] {who(turn)}\n{turn['text']}")
+        if note := self._lang_note():
+            lines.append(note)
         reading = await self._ask("\n\n".join(lines), TurnReading)
         reading.now = tidy(reading.now)
         if reading.now:
@@ -200,6 +293,8 @@ class Reader:
         listing = "\n".join(f"[{c['id']}] {c['argument']}  (their words: \"{c.get('quote', '')[:240]}\")" for c in claims)
         prompt = (f"Speaker: {who(turn)}\n\nRewrite each argument below as a short plain point. Keep the same "
                   f"ids, one point per id, same order.\n\n{listing}")
+        if note := self._lang_note():
+            prompt = f"{prompt}\n\n{note}"
         out = await self._ask(prompt, Points, max_tokens=1200)
         known = {c["id"] for c in claims}
         return {p.id: {"point": p.point.strip(), "kind": p.kind} for p in out.points if p.id in known}
@@ -207,9 +302,12 @@ class Reader:
     async def brief(self, topic_label: str, claims: list[dict]) -> TopicBrief:
         listing = "\n".join(f"- {c['speaker']}{' (' + c['party'] + ')' if c.get('party') else ''}: "
                             f"{c.get('point') or c['argument']}" for c in claims[-30:])
-        prompt = "\n\n".join(self._context() + [f"TOPIC: {topic_label}\n\nWHAT WAS SAID ON IT SO FAR (oldest first)\n{listing}",
-                                                "Write the topic card. 'for'/'against' refer to the question before "
-                                                "the House when it applies; otherwise use neutral or asking."])
+        parts = self._context() + [f"TOPIC: {topic_label}\n\nWHAT WAS SAID ON IT SO FAR (oldest first)\n{listing}",
+                                   "Write the topic card. 'for'/'against' refer to the question before "
+                                   "the House when it applies; otherwise use neutral or asking."]
+        if note := self._lang_note():
+            parts.append(note)
+        prompt = "\n\n".join(parts)
         brief = await self._ask(prompt, TopicBrief, max_tokens=1200)
         merged: dict[str, Side] = {}      # one line per person, keeping the clearest stance
         for side in brief.sides:
@@ -221,10 +319,13 @@ class Reader:
 
 
 async def write_briefing(reader: "Reader", material: str) -> Briefing:
-    prompt = "\n\n".join(reader._context() + [
+    parts = reader._context() + [
         "Write the end-of-sitting briefing for a political team that could not watch it. Use only the "
         "material below. Never invent quotes: quotes must be copied from the speeches.",
-        material])
+        material]
+    if note := reader._lang_note():
+        parts.append(note)
+    prompt = "\n\n".join(parts)
     return await reader._ask(prompt, Briefing, max_tokens=3000)
 
 

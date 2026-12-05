@@ -1,7 +1,7 @@
 """Canonical typed wire contracts for Arco/Despatch hub events.
 
 Single executable source of truth for the shared event envelope (`turn`, `claim`,
-`claim.retract`, `check`, `graph.patch`) previously specified in prose.
+`claim.retract`, `check`, `translation`, `graph.patch`).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from despatch.analysis.models import ContextKind, ContextNote, Stance
 
 DECISIVE_CHECK_STATUSES = frozenset({"supported", "contradicted", "misleading"})
-CheckStatus = Literal["supported", "contradicted", "misleading", "context", "unverified"]
+CheckStatus = Literal["checking", "supported", "contradicted", "misleading", "context", "unverified"]
 LiveNodeKind = Literal["topic", "subtopic", "mp"]
 LiveEdgeKind = Literal["subtopic_of", "spoke_on"]
 SummaryStatus = Literal["pending", "partial", "ready"]
@@ -122,6 +122,27 @@ class CheckEvent(BaseModel):
         return self
 
 
+class TranslationEvent(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    type: Literal["translation"] = "translation"
+    session: str = Field(min_length=1)
+    target_type: str = Field(min_length=1)
+    id: str = Field(min_length=1)
+    revision: int = Field(ge=1)
+    source_hash: str = Field(min_length=1)
+    lang: str = Field(min_length=1)
+    fields: dict[str, Any] = Field(default_factory=dict)
+    model: str | None = None
+    status: Literal["failed"] | None = None
+
+    @model_validator(mode="after")
+    def _successful_translation_requires_fields(self) -> "TranslationEvent":
+        if self.status is None and "fields" not in self.model_fields_set:
+            raise ValueError("a successful translation requires fields")
+        return self
+
+
 class GraphBullet(BaseModel):
     text: str = Field(min_length=1)
     source_claim_ids: list[str] = Field(min_length=1)
@@ -181,6 +202,7 @@ EVENT_MODELS: dict[str, type[BaseModel]] = {
     "claim": ClaimEvent,
     "claim.retract": ClaimRetractEvent,
     "check": CheckEvent,
+    "translation": TranslationEvent,
     "graph.patch": GraphPatchEvent,
 }
 
@@ -210,6 +232,7 @@ __all__ = [
     "Stance",
     "SummarySource",
     "SummaryStatus",
+    "TranslationEvent",
     "TurnEvent",
     "has_valid_source_url",
     "validate_event",

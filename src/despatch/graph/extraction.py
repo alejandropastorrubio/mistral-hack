@@ -30,6 +30,8 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from despatch.text import SENTENCE_SPLIT_RE, is_cjk, parse_numbers, to_simplified, token_count
+
 from . import fidelity
 from .models import SUGGESTED_TOPICS, fingerprint, looks_neutral
 from .summarizers import DEFAULT_MODEL
@@ -54,7 +56,7 @@ _LEAD = re.compile(r"^\s*((mr|madam) speaker|prime minister)[,.]?\s*", re.IGNORE
 _RITUAL = re.compile(r"^\s*((the )?prime minister|order|hear,? hear|question (number )?\w+(,? (sir|madam))?|"
                      r"thank you|thanks|i beg to move|i give way|will the (right )?hon(ourable)? \w+ give way)"
                      r"[\s.!,]*$", re.IGNORECASE)
-_SENTENCE = re.compile(r"(?<=[.?!])\s+")
+_SENTENCE = SENTENCE_SPLIT_RE
 
 
 def is_procedural_sentence(sentence: str) -> bool:
@@ -87,7 +89,7 @@ SUBSTANCE = re.compile(
 
 
 def has_substance(text: str) -> bool:
-    return bool(SUBSTANCE.search(text or ""))
+    return bool(SUBSTANCE.search(text or "") or parse_numbers(text))
 
 
 def sentences_of(text: str) -> list[tuple[int, int, str]]:
@@ -145,8 +147,8 @@ class Chunk(BaseModel):
         sentences = [s for _, _, s in sentences_of(self.text.strip())]
         if all(is_procedural_sentence(s) for s in sentences):
             return "procedural: ritual or courtesy only"
-        if (is_chair(self.speaker, self.party) and "?" not in self.text
-                and len(self.text.split()) <= MAX_CHAIR_CALL_WORDS):
+        if (is_chair(self.speaker, self.party) and "?" not in self.text and "？" not in self.text
+                and token_count(self.text) <= MAX_CHAIR_CALL_WORDS):
             return "procedural: chair calling a member or keeping order"
         return None
 
@@ -186,19 +188,56 @@ class Extractor(Protocol):
 
 # --------------------------------------------------------------------------- evidence
 
+_CJK_CHAR_CLASS = r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002ebef]"
+_WORD_TOKEN = re.compile(rf"{_CJK_CHAR_CLASS}|(?:(?!{_CJK_CHAR_CLASS})[^\W_]|[£$€%₽¥￥])+")
+_NON_WORD_SEP = r"(?:(?![£$€%₽¥￥])[\W_])"
+_NON_CJK_ALNUM = rf"(?!{_CJK_CHAR_CLASS})[^\W_]"
+
+
 def _words(text: str) -> list[str]:
-    return [w.lower() for w in re.findall(r"[a-z0-9£$%]+", text.lower())]
+    return [w.lower() for w in _WORD_TOKEN.findall(text)]
 
 
 def _span_rx(fragment: str) -> re.Pattern | None:
     ws = _words(fragment)
     if not ws:
         return None
-    pattern = r"[^a-z0-9£$%]+".join(re.escape(w) for w in ws)
-    return re.compile(rf"(?<![a-z0-9]){pattern}(?![a-z0-9])", re.IGNORECASE)
+    parts = [re.escape(ws[0])]
+    for prev, curr in zip(ws, ws[1:]):
+        sep = f"{_NON_WORD_SEP}*" if (is_cjk(prev) or is_cjk(curr)) else f"{_NON_WORD_SEP}+"
+        parts.append(sep + re.escape(curr))
+    pattern = "".join(parts)
+    prefix = "" if is_cjk(ws[0]) else f"(?<!{_NON_CJK_ALNUM})"
+    suffix = "" if is_cjk(ws[-1]) else f"(?!{_NON_CJK_ALNUM})"
+    return re.compile(f"{prefix}{pattern}{suffix}", re.IGNORECASE)
 
 
 _ELLIPSIS = re.compile(r"\s*(?:\.{3}|…)\s*")
+
+
+def _evidence_spans_direct(evidence: str, text: str) -> list[tuple[int, int]]:
+    parts = [p for p in _ELLIPSIS.split(evidence) if _words(p)]
+    if not parts:
+        return []
+    if sum(len(_words(p)) for p in parts) < MIN_EVIDENCE_WORDS:
+        # Short evidence ("And rents?") counts only as a whole sentence of the chunk, so a
+        # bare keyword can never anchor a membership.
+        ws = _words(evidence)
+        return [(a, b) for a, b, sentence in sentences_of(text) if _words(sentence) == ws]
+    if len(parts) == 1:
+        rx = _span_rx(parts[0])
+        return [(m.start(), m.end()) for m in rx.finditer(text)] if rx else []
+    if any(len(_words(p)) < 2 for p in parts):
+        return []
+    pos, first = 0, None
+    for p in parts:
+        rx = _span_rx(p)
+        m = rx.search(text, pos) if rx else None
+        if m is None:
+            return []
+        first = m.start() if first is None else first
+        pos = m.end()
+    return [(first, pos)]
 
 
 def evidence_spans(evidence: str, text: str) -> list[tuple[int, int]]:
@@ -209,26 +248,13 @@ def evidence_spans(evidence: str, text: str) -> list[tuple[int, int]]:
     and all fragments occur verbatim, in order; it yields one span from the start of
     the first fragment to the end of the last. Words are never filled in or guessed.
     """
-    parts = [p for p in _ELLIPSIS.split(evidence) if _words(p)]
-    if not parts:
-        return []
-    if sum(len(_words(p)) for p in parts) < MIN_EVIDENCE_WORDS:
-        # Short evidence ("And rents?") counts only as a whole sentence of the chunk, so a
-        # bare keyword can never anchor a membership.
-        ws = _words(evidence)
-        return [(a, b) for a, b, sentence in sentences_of(text) if _words(sentence) == ws]
-    if len(parts) == 1:
-        return [(m.start(), m.end()) for m in _span_rx(parts[0]).finditer(text)]
-    if any(len(_words(p)) < 2 for p in parts):
-        return []
-    pos, first = 0, None
-    for p in parts:
-        m = _span_rx(p).search(text, pos)
-        if m is None:
-            return []
-        first = m.start() if first is None else first
-        pos = m.end()
-    return [(first, pos)]
+    spans = _evidence_spans_direct(evidence, text)
+    if spans or not (is_cjk(evidence) or is_cjk(text)):
+        return spans
+    simp_text = to_simplified(text)
+    if len(simp_text) == len(text):
+        return _evidence_spans_direct(to_simplified(evidence), simp_text)
+    return []
 
 
 def evidence_in(evidence: str, text: str) -> bool:
