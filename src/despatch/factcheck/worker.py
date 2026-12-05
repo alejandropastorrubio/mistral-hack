@@ -25,10 +25,11 @@ except ImportError:  # pragma: no cover - optional fallback
     _detect_charset = None
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
 from . import exa, library
+from .messages import check_message, fixed_check_translation
 from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, lookup_domain, pack_for
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
 from despatch.text import cjk_char_count, is_cjk, to_simplified, truncate
-from despatch.translate.schema import RevisionTracker
+from despatch.translate.schema import RevisionTracker, normalize_lang
 from .prechecked import fingerprint, load_prechecked
 
 load_dotenv()
@@ -545,7 +546,7 @@ def apply_source_policy(verdict: Verdict, pack: Pack | None = None) -> Verdict:
     return verdict
 
 
-def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = None) -> Verdict:
+def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = None, *, language: str | None = None) -> Verdict:
     valid = {item["url"]: item for item in evidence}
     sources = [
         Source(
@@ -564,8 +565,9 @@ def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = No
         and _quote_matches(source.quote, valid[source.url]["text"])
     ]
     if verdict.status in {"supported", "contradicted", "misleading"} and not sources:
-        return Verdict(status="unverified", summary="No source quotation could be verified for the proposed verdict.",
-                       conclusion="No verified source quotation backs a verdict yet.", sources=[])
+        lang = normalize_lang(language or (pack.language if pack else None))
+        return Verdict(status="unverified", summary=check_message("quote_unverified", lang),
+                       conclusion=check_message("no_verdict_quote", lang), sources=[])
     checked = Verdict(status=verdict.status, summary=verdict.summary, conclusion=short_conclusion(verdict.conclusion or verdict.summary), sources=sources)
     return apply_source_policy(checked, pack)
 
@@ -724,11 +726,12 @@ def session_supported(session_id: str | None) -> bool:
     return cfg is None or cfg.uk_commons or cfg.country.lower() in SUPPORTED_COUNTRIES
 
 
-def initial_check(claim: dict) -> dict:
+def initial_check(claim: dict, session=None) -> dict:
     suffix = claim["id"][2:] if claim["id"].startswith("c_") else claim["id"]
+    lang = claim.get("source_lang") or getattr(session, "source_language", None) or source_language_for_session(claim.get("session"))
     return {"type": "check", "id": "k_" + suffix, "claim_id": claim["id"], "session": claim["session"], "status": "checking",
-            "summary": "Checking sources.", "conclusion": "", "sources": [], "final": False, "t_audio": claim.get("t_audio", 0),
-            "source_lang": claim.get("source_lang") or source_language_for_session(claim.get("session"))}
+            "summary": check_message("checking", normalize_lang(lang)), "conclusion": "", "sources": [], "final": False,
+            "t_audio": claim.get("t_audio", 0), "source_lang": lang}
 
 
 def apply_verdict(check: dict, verdict: Verdict, final: bool) -> None:
@@ -808,17 +811,19 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         if doc.get("unreachable"):
             entry["snippet_only"] = True
         evidence.append(entry)
+    editor_language = normalize_lang(getattr(session, "source_language", None) or claim.get("source_lang") or pack.language)
     if not evidence:
-        return Verdict(status="unverified", summary=pack.no_evidence_summary)
+        summary = fixed_check_translation(pack.no_evidence_summary, pack.language, editor_language) or pack.no_evidence_summary
+        return Verdict(status="unverified", summary=summary)
     await report_sources(evidence)
-    editor_language = (getattr(session, "source_language", None) or pack.language or "en").strip().lower()
     result = guard_verdict(
         await run_fast_editor(mistral, payload_for(claim, turn, evidence), pack.editor_rules, language=editor_language),
         evidence,
         pack=pack,
+        language=editor_language,
     )
     if result.status == "context" and not result.sources:
-        return Verdict(status="unverified", summary="No verified source passage establishes the context.")
+        return Verdict(status="unverified", summary=check_message("no_context", editor_language))
     return result
 
 
@@ -829,7 +834,8 @@ async def check_spanish_claim(client, mistral, claim, turn, report_sources):
 async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: asyncio.Semaphore, session=None):
     if claim.get("checkable") is not True:
         return
-    check = initial_check(claim)
+    check = initial_check(claim, session)
+    lang = normalize_lang(check["source_lang"])
     speculative = None
     started = time.perf_counter()
     try:
@@ -855,7 +861,14 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         turn = next((item for item in state_data.get("turns", []) if item.get("id") == claim.get("turn_id")), None)
 
         async def report_sources(sources):
-            update = {**check, "status": "checking", "summary": "Reading sources.", "sources": [{key: source[key] for key in ("label", "url", "publisher", "date") if source.get(key)} for source in sources[:6]]}
+            previews = []
+            for source in sources[:6]:
+                preview = {key: source[key] for key in ("label", "url", "publisher", "date") if source.get(key)}
+                for key in ("source_type", "snippet_only"):
+                    if source.get(key) is not None:
+                        preview[key] = source[key]
+                previews.append(preview)
+            update = {**check, "status": "checking", "summary": check_message("reading", lang), "sources": previews}
             await publish(client, update)
 
         if not use_uk_pipeline:
@@ -898,7 +911,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         raise
     except Exception as error:
         logger.warning("%s remains unverified: %s: %s", claim.get("id"), type(error).__name__, str(error)[:300])
-        check.update(status="unverified", summary="Fact-check unavailable; no verdict was reached.", conclusion="", final=True)
+        check.update(status="unverified", summary=check_message("unavailable", lang), conclusion="", final=True)
         try:
             await publish(client, check)
         except httpx.HTTPError:

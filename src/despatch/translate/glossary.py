@@ -21,12 +21,19 @@ class SessionGlossary:
     terms: tuple[str, ...] = ()
     explicit_map: dict[str, str] = field(default_factory=dict)
 
-    def format_for_prompt(self, target_lang: str = "en") -> str:
+    def format_for_prompt(self, target_lang: str = "en", *, text: str | None = None) -> str:
         """Render a concise glossary block for the translator prompt."""
+        text = text.casefold() if text is not None else None
+
+        def mentioned(term: str) -> bool:
+            return bool(term) and (text is None or term.casefold() in text)
+
         lines: list[str] = []
-        if self.participants:
+        participants = [p for p in self.participants
+                        if any(mentioned(p.get(k, "")) for k in ("name", "display_name", "surname"))]
+        if participants:
             lines.append("Participants (use consistent names/surnames):")
-            for p in self.participants:
+            for p in participants:
                 parts = [p["display_name"]]
                 if p.get("name") and p["name"] != p["display_name"]:
                     parts.append(f"full: {p['name']}")
@@ -35,12 +42,12 @@ class SessionGlossary:
                 if p.get("party"):
                     parts.append(f"party: {p['party']}")
                 lines.append("  - " + " | ".join(parts))
-        if self.parties:
-            lines.append("Parties / factions: " + ", ".join(self.parties))
-        if self.institutions:
-            lines.append("Institutions / chamber: " + ", ".join(self.institutions))
-        if self.terms:
-            lines.append("Domain terms / topics: " + ", ".join(self.terms))
+        for label, entries in (("Parties / factions", self.parties), ("Institutions / chamber", self.institutions),
+                               ("Domain terms / topics", self.terms)):
+            present = [term for term in entries if mentioned(term)]
+            if present:
+                lines.append(label + ": " + ", ".join(present))
+        # Preferred names may appear in an abbreviated or inflected form in the text.
         if self.explicit_map:
             lines.append(f"Preferred {target_lang} translations:")
             for src, dst in self.explicit_map.items():

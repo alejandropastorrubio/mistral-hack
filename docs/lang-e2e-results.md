@@ -22,14 +22,71 @@ uv sync --no-install-package pyaudio
 scripts/lang_spike/fetch_clips.sh
 uv run --no-sync python -m scripts.lang_e2e.replay ru
 uv run --no-sync python -m scripts.lang_e2e.replay zh
-uv run --no-sync python -m scripts.lang_e2e.release_gate
+uv run --no-sync python -m scripts.lang_e2e.release_gate zh
 ```
 
 The replay feeds PCM audio at 1× speed to Voxtral through `/live/audio`, with `DESPATCH_ASR_DELAY=1.1`. The English `/live/stream` subscriber registers before audio starts and stays connected through fact-check and translation completion. The harness records the pack received by the real fact-check worker and measures translation latency from native hub publication to translated hub publication. Latency includes queue time and retries. Translation cost per item counts both model attempts and divides by published translations. The Phase 6 prewarm budgets are 5 seconds at p95 and $0.001 per item. Phase 0 adopted prewarming after the separate 2-second lazy budget failed.
 
 For speaker scoring, each turn's midpoint must fall in that speaker's cue, and both speakers must appear. Quote scoring requires a nonempty, contiguous substring in the final turn. Stale translation scoring checks the live event history and 500 deterministic shuffles with wrong-hash translations injected. The source-tag threshold requires state evidence in a final check and checks tags on every state source the worker publishes, including previews.
 
-## Live replay
+## Phase 6 fix verification
+
+The full-audio reruns used Voxtral, the production analyzer and fact-check workers, and the English SSE viewer. These runs improved latency but still showed two pending items per language. The replay's HTTP client used a five-second read timeout. When the stream went quiet after the audio, the viewer disconnected before the last native revisions arrived. The translator deduplicates by revision and hash. The former idle check could also finish before the hub subscriber consumed its final events.
+
+The harness now keeps the English viewer connected and waits for both the final content cursor and the translator queue. The final verification reused the native events captured from the two full-audio reruns. It published the events in their original order and batches through the live hub, kept an English SSE viewer subscribed through a six-second quiet period before the last batch, and ran the production translator against the models. The original captures lack wall-clock publication times. This verification measures the translator and SSE path under the recorded batches and reuses the earlier ASR, analysis, search, and pack-routing results. The full-audio reruns consumed most of the $5 evaluation budget.
+
+```bash
+uv run --no-sync python -m scripts.lang_e2e.replay ru --recorded-events
+uv run --no-sync python -m scripts.lang_e2e.replay zh --recorded-events
+```
+
+| Metric | Russian original | Russian full audio | Russian final event replay | Chinese original | Chinese full audio | Chinese final event replay |
+|---|---:|---:|---:|---:|---:|---:|
+| Translation p50 | Unrecorded | 0.83 s | 0.84 s | Unrecorded | 1.02 s | 1.09 s |
+| Translation p95, target ≤5 s | 15.89 s | 3.39 s | 1.75 s | 8.72 s | 1.74 s | 2.15 s |
+| Timed translation publications | 25 | 33 | 38 | 39 | 46 | 49 |
+| Items pending at the snapshot | 4 | 2 | 0 | 4 | 2 | 0 |
+| Items marked failed at the snapshot | State unavailable | 0 | 0 | State unavailable | 0 | 0 |
+| Labelled quote companions, including quotes on pending items in the denominator | 10/13 | 15/15 | 15/15 | 23/26 | 24/24 | 24/24 |
+| Stale translations, live and 500 shuffled trials | 0 | 0 | 0 | 0 | 0 | 0 |
+| Correctly routed final checks | 5/5 | 7/7 | 7/7 from capture | 4/4 | 5/5 | 5/5 from capture |
+| Estimated translation USD per publication | $0.001000 | $0.000080 | $0.000082 | $0.001083 | $0.000118 | $0.000219 |
+
+- The original summaries counted 25 Russian and 39 Chinese translations before two further events per language made it into the saved event arrays. Two of the late Russian events matched the latest check revisions, but their English summaries were empty. The harness now freezes the event array at measurement time. The translator checks every populated text slot and retries missing quote companions, blank fields, and unchanged native text in English output. If both attempts fail, the dashboard shows the original with a localised failure note. The next revision can translate again.
+- The original translator already scheduled independent items with a shared limit of four concurrent requests. It now allows eight, releases the slot between attempts, and starts consuming live revisions while startup backfill runs. Fixed fact-check text is published locally for every exact revision. This covered 16 of 38 Russian and 11 of 49 Chinese final event replay translations without model calls.
+- The old prompts had 1,868 Russian and 1,684 Chinese characters before the user payload. Median system prompts in the final event replays were 1,109 and 1,049 characters. They keep the session's preferred translations and include other glossary entries when they appear in the request. The original logs reported 4 Russian and 16 Chinese fallbacks. The final event replays had 0 and 3, respectively. The p95 wait before the first model call was 0.06 s in Russian and 0.03 s in Chinese. Model-only p95 was 1.75 s and 2.66 s. Chinese fallback calls took 1.32 s at p95.
+- Every native claim quote was verbatim in the new audio captures, 11/11 Russian and 17/17 Chinese. The provisional events carried source types and snippet flags. Neither capture returned a state source, so the live state-badge threshold remains unverified. The fixture suite covers the state and snippet badge fields on provisional checks. Both clips still yielded one topic.
+
+[Russian audio and event replays](../scripts/lang_e2e/results/replay_ru.json) · [Chinese audio and event replays](../scripts/lang_e2e/results/replay_zh.json)
+
+### Chinese fidelity rerun
+
+The final zh-only benchmark reviewed all 28 substantive turns. It found **0** changes to figures, negation, or stance, with **67/67** verbatim quotes and **67/67** claim translations. The first attempt found a translation that displayed an incorrect yuan amount beside a correct conversion. The verifier now rejects that combination. An intermediate run flagged a mistranslated name. The final prompt asks the model to preserve referents and retains the explicit glossary. The native analyzer prompts stayed as captured in Phase 6. Human bilingual sign-off is still pending. [Final Chinese benchmark](../scripts/lang_e2e/results/release_gate_zh.json)
+
+### Fix verification spend
+
+| Component | Estimated USD |
+|---|---:|
+| Russian full-audio rerun, 53 executed searches | $1.9606 |
+| Chinese full-audio rerun, 29 executed searches | $1.2152 |
+| Interrupted Russian rerun, 20 executed searches, with a full-clip ASR allowance | $0.7112 |
+| Three Chinese fidelity runs | $0.7458 |
+| Both recorded-event translation runs | $0.0138 |
+| **Total estimate** | **$4.6467** |
+
+The interrupted run ended when Voxtral closed the stream with code 1012. The total uses the replay's listed token, search, and ASR rates and the usage returned by the provider.
+
+### Fix regression tests
+
+| Command | Output |
+|---|---|
+| `uv run --no-sync python -m despatch.analysis.selftest` | `9/9 passed` |
+| `uv run --no-sync python -m despatch.hub.selftest` | `7/7 passed` |
+| `uv run --no-sync python -m despatch.graph.selftest` | `70/70 passed` |
+| `uv run --no-sync python -m unittest src/despatch/test_text.py src/despatch/factcheck/test_worker.py src/despatch/factcheck/test_packs.py src/despatch/live/test_phase2.py src/despatch/analysis/test_phase3a.py src/despatch/translate/test_phase3b.py` | `129 tests`, `OK`. The existing unclosed hub-log warning remains. |
+| `node web/test_i18n.mjs` | `8 passed` |
+
+## Original Phase 6 live replay
 
 | Threshold | Russian State Duma | Chinese NPC |
 |---|---|---|
@@ -50,9 +107,9 @@ For speaker scoring, each turn's midpoint must fall in that speaker's cue, and b
 - Both model attempts failed numeric verification for some live content. The primary and fallback models missed the figure on the Chinese `t_0006` headline and figures on the first `economy` topic revision. The Russian `t_0003` insight and `c_0001_2` final check also stayed pending after failed retries. The JSON lists the four pending items per language.
 - The replay resolved both final speakers to the expected cues. The voice labels switched at estimated playback `92.9 s` (Russian) and `15.8 s` (Chinese), within `0.2 s` of the cue boundaries. Exact quote matching scores the captured transcript. The first Chinese question includes an ASR error that carries into its English quote companion. The native analyzer also assigned `2025` to a `2026` growth target on `c_0002_1`; the translator preserved the incorrect year. These are live errors outside the fixed-text benchmark. [NDRC transcript](https://www.ndrc.gov.cn/fzggw/wld/zsj/zyhd/202603/t20260306_1404063_ext.html)
 
-[Russian replay JSON](../scripts/lang_e2e/results/replay_ru.json) · [Chinese replay JSON](../scripts/lang_e2e/results/replay_zh.json)
+[Original Russian replay JSON](https://github.com/alejandropastorrubio/mistral-hack/blob/8164728579df4fc3507c94f9afdc5b47078a8937/scripts/lang_e2e/results/replay_ru.json) · [Original Chinese replay JSON](https://github.com/alejandropastorrubio/mistral-hack/blob/8164728579df4fc3507c94f9afdc5b47078a8937/scripts/lang_e2e/results/replay_zh.json)
 
-## Translation spot check
+## Original translation spot check
 
 The English snapshot preserved every original quote. The Russian claim translations `c_0003_3` and `c_0003_5` omitted their `quote_en` fields even though each native claim had evidence. The Chinese replay included labels on every published companion. A pending parent translation also leaves its quote companion pending.
 
@@ -78,7 +135,7 @@ The one rendered Russian participant name in the sampled text, **Nikolay Kolomey
 | `c_0003_3` | 指出中国充分发挥制度优势，坚定灵活有效应对来自各方面的风险和挑战。 | points out that China fully leverages its institutional strengths to respond firmly, flexibly, and effectively to risks and challenges from all quarters. |
 | `c_0003_2` | 指出中国在创新能力方面成果突出，全球有目共睹，且这些成果汇集了人民群众的生活。 | points out that China's achievements in innovation capacity are outstanding and globally recognized, and that these achievements have benefited the lives of the people. |
 
-## Phase 0 fidelity benchmark
+## Original Phase 0 fidelity benchmark
 
 `mistral-large-4` reviewed 28 substantive turns per language with low reasoning effort. This was model review. Human bilingual sign-off is pending. The benchmark used `mistral-medium-2604` to generate native claims and `mistral-small-2603` to translate them through the production verifier, with `mistral-medium-2604` as fallback.
 
@@ -94,9 +151,9 @@ In both languages, the analyzer returned claims for all substantive turns and no
 
 The fixed-text Chinese benchmark passes. The Chinese live findings and the required human sign-off keep the demo in evaluation.
 
-[Russian benchmark JSON](../scripts/lang_e2e/results/release_gate_ru.json) · [Chinese benchmark JSON](../scripts/lang_e2e/results/release_gate_zh.json)
+[Original Russian benchmark JSON](../scripts/lang_e2e/results/release_gate_ru.json) · [Original Chinese benchmark JSON](https://github.com/alejandropastorrubio/mistral-hack/blob/8164728579df4fc3507c94f9afdc5b47078a8937/scripts/lang_e2e/results/release_gate_zh.json)
 
-## API spend
+## Original evaluation API spend
 
 | Component | Estimated USD |
 |---|---:|
@@ -109,7 +166,7 @@ The fixed-text Chinese benchmark passes. The Chinese live findings and the requi
 
 The estimate uses reported prompt and completion tokens at list prices, $0.03 per executed web search and $0.008 per Realtime audio minute. Totals use unrounded figures. [Mistral API pricing](https://mistral.ai/pricing/api/), [Web search price](https://docs.mistral.ai/models/web-search)
 
-## English and UK regression checks
+## Original English and UK regression checks
 
 | Command | Output |
 |---|---|

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 
+from ..messages import check_message
 from . import (
     INDEPENDENT_PUBLISHERS,
     INTERNATIONAL_PUBLISHERS,
@@ -119,5 +120,5 @@ RU = Pack(
     prefer_international=True,
     cap_uncorroborated_state=True,
     snippet_fallback=True,
-    no_evidence_summary="No accessible international or Russian primary source could be retrieved for this claim.",
+    no_evidence_summary=check_message("no_evidence_ru", "ru"),
 )

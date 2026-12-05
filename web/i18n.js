@@ -356,6 +356,7 @@
 
       // Translation & quotes
       "tx.pending": "translating…",
+      "tx.failed": "translation unavailable",
       "quote.translation": "Translation",
       "quote.wrap": "“{text}”",
     },
@@ -657,6 +658,7 @@
       "drawer.reset_confirm": "¿Empezar esta sesión de cero? Se borrará todo lo analizado hasta ahora.",
 
       "tx.pending": "traduciendo…",
+      "tx.failed": "traducción no disponible",
       "quote.translation": "Traducción",
       "quote.wrap": "“{text}”",
     },
@@ -1007,6 +1009,7 @@
       "drawer.reset_confirm": "Начать это заседание с чистого листа? Весь текущий разбор будет удалён.",
 
       "tx.pending": "переводится…",
+      "tx.failed": "перевод недоступен",
       "quote.translation": "Перевод",
       "quote.wrap": "«{text}»",
     },
@@ -1302,6 +1305,7 @@
       "drawer.reset_confirm": "确定从头重置本场会议吗？目前已分析的全部内容将被清除。",
 
       "tx.pending": "翻译中…",
+      "tx.failed": "翻译暂不可用",
       "quote.translation": "译文",
       "quote.wrap": "「{text}」",
     },
@@ -1416,7 +1420,8 @@
 
   function attachTranslation(item, companion, lang = current) {
     if (!translationMatches(item, companion, lang)) return false;
-    item.translation = companion;
+    item.translation_failed = companion.status === "failed";
+    item.translation = item.translation_failed ? null : companion;
     item.translation_pending = false;
     return true;
   }
@@ -1430,6 +1435,7 @@
     const quote = ["quote", "position_quote"].includes(key);
     const code = ["status", "verdict", "vote", "stance", "position", "answer"].includes(key);
     if (current === lang || quote || code) return { text: native, lang, pending: false };
+    if (native && obj?.translation_failed) return { text: native, lang, pending: false, failed: true };
 
     const companion = obj?.translation;
     if (translationMatches(obj, companion, current)) {

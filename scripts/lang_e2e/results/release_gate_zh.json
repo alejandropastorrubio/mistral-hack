@@ -12,8 +12,8 @@
   "admitted": 28,
   "ritual_turns_with_claims": [],
   "substantive_turns_without_claims": [],
-  "quotes_total": 66,
-  "quotes_exact": 66,
+  "quotes_total": 67,
+  "quotes_exact": 67,
   "translations_missing": 0,
   "changed_verdict_or_stance": 0,
   "changed_figure": 0,
@@ -323,19 +323,19 @@
             {
               "term": "朝小野大",
               "kind": "concept",
-              "explanation": "指执政党在立法机构中席位少于在野党的政治局面，常用于描述台湾政治生态。",
+              "explanation": "指执政党在立法机构中席位少于在野党的政治局面，常导致行政与立法机关之间的权力对抗。",
               "confidence": "high"
             },
             {
               "term": "陈水扁",
               "kind": "person",
-              "explanation": "台湾地区前领导人，2000年至2008年任职，其执政期间曾面临朝小野大的政治环境。",
+              "explanation": "台湾地区前领导人（2000-2008年），其执政期间曾出现朝小野大的政治格局。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "b7238e8ee00bbb0d"
+          "source_hash": "f9816528473c610a"
         },
         {
           "type": "claim",
@@ -347,7 +347,29 @@
           "party": "国民党",
           "topic": "法治与安全",
           "topic_id": "crime-justice",
-          "argument": "指出行政机关带头行使抵抗权、反国会、搞杯葛、进行权力对抗。",
+          "argument": "指出行政机关应依法行政，这是法治国家的基本原则。",
+          "quote": "行政机关依法行政难道不是法治国的基本原则吗",
+          "stance": "statement",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": null,
+          "t_audio": 24.4,
+          "context": [],
+          "source_lang": "zh",
+          "revision": 1,
+          "source_hash": "7ba77749e3d30f99"
+        },
+        {
+          "type": "claim",
+          "id": "c_zh_01_3",
+          "turn_id": "zh_01",
+          "session": "phase0-zh",
+          "speaker": "翁晓玲",
+          "member_id": null,
+          "party": "国民党",
+          "topic": "法治与安全",
+          "topic_id": "crime-justice",
+          "argument": "指出行政机关目前带头行使抵抗权、反国会、搞杯葛并进行权力对抗。",
           "quote": "行政机关带头行使抵抗权、反国会、搞杯葛、进行权力对抗",
           "stance": "attack",
           "numbers": [],
@@ -358,41 +380,19 @@
             {
               "term": "抵抗权",
               "kind": "concept",
-              "explanation": "指行政机关在特定情况下对抗立法机关决议或监督的权力，在法治国家中通常受到严格限制。",
+              "explanation": "指行政机关在特定情况下对抗立法机关决议或监督的权力主张，通常在宪政争议中讨论。",
               "confidence": "medium"
             },
             {
               "term": "杯葛",
               "kind": "jargon",
-              "explanation": "台湾政治术语，指立法机关中在野党通过集体缺席或阻挠程序来抗议或阻止议案的行为。",
+              "explanation": "议会术语，指通过程序或行动阻挠议案或决议的通过，常见于政治对抗中。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "88eb5fa9a2da3c75"
-        },
-        {
-          "type": "claim",
-          "id": "c_zh_01_3",
-          "turn_id": "zh_01",
-          "session": "phase0-zh",
-          "speaker": "翁晓玲",
-          "member_id": null,
-          "party": "国民党",
-          "topic": "法治与安全",
-          "topic_id": "crime-justice",
-          "argument": "询问行政机关依法行政是否为法治国家的基本原则。",
-          "quote": "行政机关依法行政难道不是法治国的基本原则吗",
-          "stance": "statement",
-          "numbers": [],
-          "checkable": false,
-          "responds_to_turn": null,
-          "t_audio": 24.4,
-          "context": [],
-          "source_lang": "zh",
-          "revision": 1,
-          "source_hash": "33ee5571c7042562"
+          "source_hash": "3469fcfd77c7682d"
         }
       ],
       "translations": [
@@ -402,25 +402,25 @@
           "target_type": "claim",
           "id": "c_zh_01_1",
           "revision": 1,
-          "source_hash": "b7238e8ee00bbb0d",
+          "source_hash": "f9816528473c610a",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that the Executive Yuan’s performance over the last four months resembles the ‘executive minority in a legislature majority’ situation of twenty years ago during Chen Shui-bian’s presidency.",
+            "argument": "points out that the performance of the Executive Yuan over the past nearly four months resembles the situation of a minority government during Chen Shui-bian’s presidency twenty years ago, when the ruling party held fewer seats than the opposition in the legislature.",
             "topic": "Rule of Law and Security",
-            "quote_en": "I see that over these four months your performance reminds me of walking the path of the ‘executive minority in a legislature majority’ era when Chen Shui-bian served as president twenty years ago.",
+            "quote_en": "I see that over these four months your performance has led me to observe that you seem to be following the path of the era when Chen Shui-bian was president and the ruling party had fewer seats than the opposition in the legislature.",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "朝小野大",
-                "explanation": "refers to a political situation in which the ruling party holds fewer seats in the legislature than the opposition parties; commonly used to describe Taiwan’s political landscape."
+                "explanation": "refers to a political situation in which the ruling party holds fewer seats than the opposition in the legislature, often leading to power struggles between the executive and legislative branches."
               },
               {
                 "term": "陈水扁",
-                "explanation": "former leader of the Taiwan region who served as president from 2000 to 2008 and faced a ‘executive minority in a legislature majority’ political environment during his tenure."
+                "explanation": "former leader of the Taiwan region (2000–2008), during whose presidency a minority government situation occurred."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -428,25 +428,15 @@
           "target_type": "claim",
           "id": "c_zh_01_2",
           "revision": 1,
-          "source_hash": "88eb5fa9a2da3c75",
+          "source_hash": "7ba77749e3d30f99",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the Executive Yuan takes the lead in exercising resistance rights, opposing the Legislative Yuan, engaging in obstructionist tactics, and engaging in power confrontations.",
+            "argument": "points out that administrative organs must administer in accordance with the law; this is a fundamental principle of a rule-of-law state.",
             "topic": "Rule of Law and Security",
-            "quote_en": "the Executive Yuan taking the lead in exercising resistance rights, opposing the Legislative Yuan, engaging in obstructionist tactics, and engaging in power confrontations",
-            "quote_en_is_translation": true,
-            "context": [
-              {
-                "term": "抵抗权",
-                "explanation": "refers to the power of the executive branch to resist resolutions or oversight of the legislature under certain circumstances, which is typically strictly limited in rule-of-law states."
-              },
-              {
-                "term": "杯葛",
-                "explanation": "Taiwanese political term referring to opposition parties in the legislature engaging in obstructionist tactics such as collective absences or procedural disruptions to protest or block bills."
-              }
-            ]
-          },
-          "model": "mistral-small-2603"
+            "quote_en": "Isn’t it true that administrative organs administering in accordance with the law is a fundamental principle of a rule-of-law state?",
+            "quote_en_is_translation": true
+          }
         },
         {
           "type": "translation",
@@ -454,15 +444,25 @@
           "target_type": "claim",
           "id": "c_zh_01_3",
           "revision": 1,
-          "source_hash": "33ee5571c7042562",
+          "source_hash": "3469fcfd77c7682d",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "Inquiring whether the principle of administration in accordance with the law constitutes a fundamental principle of a law-based state.",
+            "argument": "points out that the executive branch is currently taking the lead in exercising resistance rights, opposing the Legislative Yuan, engaging in obstruction, and engaging in power confrontation.",
             "topic": "Rule of Law and Security",
-            "quote_en": "Is it not the case that administration in accordance with the law by administrative organs is a fundamental principle of a law-based state?",
-            "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+            "quote_en": "The executive branch is taking the lead in exercising resistance rights, opposing the Legislative Yuan, engaging in obstruction, and engaging in power confrontation.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "抵抗权",
+                "explanation": "Refers to the executive branch's claim of power to resist resolutions or oversight by the legislature in specific situations, often discussed in constitutional disputes."
+              },
+              {
+                "term": "杯葛",
+                "explanation": "A parliamentary term referring to obstructing the passage of bills or resolutions through procedural or action-based means, commonly seen in political confrontations."
+              }
+            ]
+          }
         }
       ]
     },
@@ -506,13 +506,13 @@
             {
               "term": "朝小野大",
               "kind": "concept",
-              "explanation": "指执政党在立法机构中席位少于在野党的政治局面，常见于议会制或半总统制国家。在此语境中用于描述当前台湾立法院与行政院的权力分布状况。",
+              "explanation": "指执政党在立法机构中席次少于在野党的政治局面，常见于议会制或半总统制国家。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "9911ff90baee44ba"
+          "source_hash": "c95d1bb755afe345"
         },
         {
           "type": "claim",
@@ -524,7 +524,7 @@
           "party": "民进党",
           "topic": "外交与国际关系",
           "topic_id": "foreign-policy",
-          "argument": "表示希望与国会获得更好的互动，认为这才是国家之幸",
+          "argument": "表示希望与国会实现更好的互动以造福国家",
           "quote": "我们希望得到更好的互相互动，这样才是国家之幸",
           "stance": "proposal",
           "numbers": [],
@@ -534,7 +534,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "d80406e6cc772ec5"
+          "source_hash": "1a54be98f5f3d6b6"
         }
       ],
       "translations": [
@@ -544,19 +544,21 @@
           "target_type": "claim",
           "id": "c_zh_02_1",
           "revision": 1,
-          "source_hash": "9911ff90baee44ba",
+          "source_hash": "c95d1bb755afe345",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that the current political landscape is one of a minority executive facing a legislative majority, but will not adopt past patterns or methods to confront the Legislative Yuan",
+            "argument": "It is pointed out that the current political ecology is one in which the ruling party holds fewer seats than the opposition in the legislature, but this will not be addressed using past mindsets or methods to confront the current Legislative Yuan.",
             "topic": "Foreign affairs and international relations",
+            "quote_en": "The ruling party holding fewer seats than the opposition in the legislature is our current political ecology, but we will not use past mindsets or methods to confront the current Legislative Yuan in any way.",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "朝小野大",
-                "explanation": "refers to a political situation in which the ruling party holds fewer seats in the legislature than the opposition parties; commonly used in parliamentary or semi-presidential systems. In this context, it describes the current distribution of power between the Executive Yuan and the Legislative Yuan in Taiwan."
+                "explanation": "Refers to a political situation in which the ruling party holds fewer seats than the opposition party in the legislature, commonly seen in parliamentary or semi-presidential systems."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -564,15 +566,15 @@
           "target_type": "claim",
           "id": "c_zh_02_2",
           "revision": 1,
-          "source_hash": "d80406e6cc772ec5",
+          "source_hash": "1a54be98f5f3d6b6",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "stated the hope to achieve better interaction with the Legislative Yuan, deeming this to be in the national interest",
+            "argument": "expressed the hope to achieve better interaction with the Legislative Yuan for the benefit of the country",
             "topic": "Foreign affairs and international relations",
-            "quote_en": "We hope to achieve better interaction, and this is what would be in the national interest",
+            "quote_en": "We hope to achieve better mutual interaction, for that is what is fortunate for the country",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -615,19 +617,19 @@
             {
               "term": "行政院",
               "kind": "institution",
-              "explanation": "台湾地区的最高行政机关，相当于内阁，负责执行行政事务。",
+              "explanation": "台湾地区的最高行政机关，相当于内阁，负责执行行政权。",
               "confidence": "high"
             },
             {
               "term": "法治国",
               "kind": "concept",
-              "explanation": "指国家治理以法律为准绳，所有机构和个人均需遵守法律的原则。",
+              "explanation": "指国家权力受法律约束，法律至上，所有机构和个人均需依法行事的治理模式。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "d76d43438a9ebd90"
+          "source_hash": "94d786f282e29169"
         },
         {
           "type": "claim",
@@ -643,20 +645,20 @@
           "quote": "接下来请教院长，您知道为什么这次立法院要退回中央政府总预算吗？",
           "stance": "attack",
           "numbers": [],
-          "checkable": true,
+          "checkable": false,
           "responds_to_turn": "zh_02",
           "t_audio": 73.7,
           "context": [
             {
               "term": "中央政府总预算",
               "kind": "policy",
-              "explanation": "台湾地区中央政府每年编制的年度财政收支计划，需经立法院审议通过。",
+              "explanation": "台湾地区中央政府每年度的财政收支计划，需经立法院审议通过。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "2348da3a3f25ced2"
+          "source_hash": "7350bd9c22806507"
         }
       ],
       "translations": [
@@ -666,25 +668,25 @@
           "target_type": "claim",
           "id": "c_zh_03_1",
           "revision": 1,
-          "source_hash": "d76d43438a9ebd90",
+          "source_hash": "94d786f282e29169",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that if the Executive Yuan takes the lead in opposing and trampling on the law, Taiwan will no longer be a rule-of-law state.",
-            "topic": "Rule of law and security",
-            "quote_en": "If even the highest central administrative organ of the nation, the Executive Yuan, can take the lead in opposing the law, treating the law as something to be stepped on and disregarded, can Taiwan still be called a rule-of-law state?",
+            "argument": "points out that if the Executive Yuan takes the lead in opposing and trampling on the law, Taiwan will no longer be a country under the rule of law.",
+            "topic": "Rule of Law and Security",
+            "quote_en": "If even the highest central administrative organ of the entire country, the Executive Yuan, can take the lead in opposing the law, trample the law underfoot, and treat the law as if it were nothing, can Taiwan still be a country under the rule of law?",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "行政院",
-                "explanation": "The highest administrative organ of the Taiwan region, equivalent to a cabinet, responsible for executing administrative affairs."
+                "explanation": "The highest administrative organ of the Taiwan region, equivalent to a cabinet, responsible for exercising executive power."
               },
               {
                 "term": "法治国",
-                "explanation": "Refers to a state governed by the rule of law, where all institutions and individuals are required to abide by the law."
+                "explanation": "A governance model in which state power is constrained by law, the law is supreme, and all institutions and individuals must act in accordance with the law."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -692,12 +694,13 @@
           "target_type": "claim",
           "id": "c_zh_03_2",
           "revision": 1,
-          "source_hash": "2348da3a3f25ced2",
+          "source_hash": "7350bd9c22806507",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "Inquires whether the Executive Yuan knows the reasons for the Legislative Yuan’s rejection of the central government’s general budget.",
+            "argument": "Asking the Premier of the Executive Yuan whether he is aware of the reasons why the Legislative Yuan rejected the central government’s general budget.",
             "topic": "Economy",
-            "quote_en": "Next, I would like to ask the Premier: do you know why this Legislative Yuan rejected the central government’s general budget?",
+            "quote_en": "Next, may I ask the Premier: do you know why the Legislative Yuan this time rejected the central government’s general budget?",
             "quote_en_is_translation": true,
             "context": [
               {
@@ -705,8 +708,7 @@
                 "explanation": "The central government’s annual fiscal revenue and expenditure plan for Taiwan, which must be reviewed and approved by the Legislative Yuan."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -746,23 +748,10 @@
           "checkable": false,
           "responds_to_turn": "zh_02",
           "t_audio": 96.6,
-          "context": [
-            {
-              "term": "立法院",
-              "kind": "institution",
-              "explanation": "台湾的立法机构，负责审议法律、预算及监督行政院。",
-              "confidence": "high"
-            },
-            {
-              "term": "行政院",
-              "kind": "institution",
-              "explanation": "台湾的行政机关最高机构，由院长领导，负责执行法律与政策。",
-              "confidence": "high"
-            }
-          ],
+          "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "c080f1f1852baa8c"
+          "source_hash": "1dffbcc3a6cb18ed"
         },
         {
           "type": "claim",
@@ -774,8 +763,8 @@
           "party": "国民党",
           "topic": "法治与安全",
           "topic_id": "crime-justice",
-          "argument": "指出行政院不遵守立法院的修法和决议，只重视党意而非民意。",
-          "quote": "立法院所做的修法和决议您完全不理会也不愿意遵守，眼中只有党意没有民意",
+          "argument": "指出行政院不遵守立法院的修法和决议。",
+          "quote": "立法院所做的修法和决议您完全不理会也不愿意遵守",
           "stance": "attack",
           "numbers": [],
           "checkable": false,
@@ -784,7 +773,42 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "97a4dbe8b8105407"
+          "source_hash": "a3881a0b9618d454"
+        },
+        {
+          "type": "claim",
+          "id": "c_zh_04_3",
+          "turn_id": "zh_04",
+          "session": "phase0-zh",
+          "speaker": "翁晓玲",
+          "member_id": null,
+          "party": "国民党",
+          "topic": "法治与安全",
+          "topic_id": "crime-justice",
+          "argument": "指出行政院眼中只有党意，没有民意。",
+          "quote": "眼中只有党意没有民意",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": "zh_02",
+          "t_audio": 121.4,
+          "context": [
+            {
+              "term": "党意",
+              "kind": "concept",
+              "explanation": "指政党内部的意见或立场，通常与民意（公众意见）相对。",
+              "confidence": "high"
+            },
+            {
+              "term": "民意",
+              "kind": "concept",
+              "explanation": "指公众或民众的意见或诉求，是民主政治中重要的参考依据。",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "zh",
+          "revision": 1,
+          "source_hash": "c3d16421e1a1bfe8"
         }
       ],
       "translations": [
@@ -794,25 +818,15 @@
           "target_type": "claim",
           "id": "c_zh_04_1",
           "revision": 1,
-          "source_hash": "c080f1f1852baa8c",
+          "source_hash": "1dffbcc3a6cb18ed",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that, since taking office, the Executive Yuan has disregarded the Legislative Yuan, treating its resolutions as if they were nothing.",
+            "argument": "points out that after taking office the Executive Yuan disregarded the Legislative Yuan and treated Legislative Yuan resolutions as if they were nothing.",
             "topic": "Rule of law and security",
-            "quote_en": "After taking office, the Executive Yuan treats the Legislative Yuan as if it were air and ignores the resolutions adopted by the legislature.",
-            "quote_en_is_translation": true,
-            "context": [
-              {
-                "term": "立法院",
-                "explanation": "Taiwan’s legislative body responsible for reviewing laws, budgets, and overseeing the Executive Yuan."
-              },
-              {
-                "term": "行政院",
-                "explanation": "Taiwan’s highest executive body led by the Premier, responsible for implementing laws and policies."
-              }
-            ]
-          },
-          "model": "mistral-small-2603"
+            "quote_en": "After taking office the Executive Yuan treated the Legislative Yuan as if it were air and ignored the resolutions adopted by the legislature.",
+            "quote_en_is_translation": true
+          }
         },
         {
           "type": "translation",
@@ -820,13 +834,41 @@
           "target_type": "claim",
           "id": "c_zh_04_2",
           "revision": 1,
-          "source_hash": "97a4dbe8b8105407",
+          "source_hash": "a3881a0b9618d454",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the Executive Yuan fails to comply with the Legislative Yuan’s amendments and resolutions, prioritising party directives over public opinion.",
-            "topic": "Rule of law and security"
-          },
-          "model": "mistral-small-2603"
+            "argument": "points out that the Executive Yuan is not complying with the Legislative Yuan’s amendments to laws and resolutions.",
+            "topic": "Rule of Law and Security",
+            "quote_en": "The Legislative Yuan’s amendments to laws and resolutions you completely ignore and are unwilling to comply with.",
+            "quote_en_is_translation": true
+          }
+        },
+        {
+          "type": "translation",
+          "session": "phase0-zh",
+          "target_type": "claim",
+          "id": "c_zh_04_3",
+          "revision": 1,
+          "source_hash": "c3d16421e1a1bfe8",
+          "lang": "en",
+          "model": "mistral-small-2603",
+          "fields": {
+            "argument": "points out that the Executive Yuan cares only about party will and not public opinion.",
+            "topic": "Rule of Law and Security",
+            "quote_en": "cares only about party will and not public opinion",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "党意",
+                "explanation": "refers to the opinions or positions within a political party, usually contrasted with public opinion (the opinions or demands of the general public)."
+              },
+              {
+                "term": "民意",
+                "explanation": "refers to the opinions or demands of the public or general populace, an important reference in democratic politics."
+              }
+            ]
+          }
         }
       ]
     },
@@ -868,21 +910,21 @@
           "t_audio": 127.3,
           "context": [
             {
-              "term": "卓内阁",
-              "kind": "institution",
-              "explanation": "指由卓荣泰担任行政院长的台湾行政院内阁。",
+              "term": "杯葛",
+              "kind": "jargon",
+              "explanation": "指在议会中通过程序或行动阻挠法案或提案的通过，常见于政治对立场景。",
               "confidence": "high"
             },
             {
-              "term": "杯葛",
-              "kind": "jargon",
-              "explanation": "议会术语，指故意阻挠或拒绝处理某项法案或提案。",
-              "confidence": "high"
+              "term": "国会改革法案",
+              "kind": "bill",
+              "explanation": "发言人提及的旨在改革国会运作或监督机制的法案，具体内容依赖立法院当前议程。",
+              "confidence": "medium"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "d5ca10198c939236"
+          "source_hash": "9ec8cebc13c4103c"
         },
         {
           "type": "claim",
@@ -894,7 +936,7 @@
           "party": "国民党",
           "topic": "法治与安全",
           "topic_id": "crime-justice",
-          "argument": "指出卓内阁未遵守通过的NCC组织法，仍让翁柏宗副主委代理主委。",
+          "argument": "指出卓内阁不遵守已通过的NCC组织法，明定现任委员不得留任但仍让翁柏宗副主委代理主委。",
           "quote": "其次又不遵守我们通过的NCC组织法，明定现任委员不可以再留任，却仍然执意让翁柏宗副主委继续代理主委",
           "stance": "attack",
           "numbers": [],
@@ -905,19 +947,19 @@
             {
               "term": "NCC组织法",
               "kind": "law",
-              "explanation": "指台湾国家通讯传播委员会（NCC）的组织法，规范其委员任免与运作。",
+              "explanation": "台湾国家通讯传播委员会（NCC）的组织法，规定其委员任免、职权等事项。",
               "confidence": "high"
             },
             {
               "term": "翁柏宗",
               "kind": "person",
-              "explanation": "发言人提及的NCC副主委，现代理主委。",
+              "explanation": "发言人提及的NCC副主委，具体身份依赖当前人事任命。",
               "confidence": "medium"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "16e91de47da32751"
+          "source_hash": "6e23b7a38ac124c3"
         }
       ],
       "translations": [
@@ -927,25 +969,25 @@
           "target_type": "claim",
           "id": "c_zh_05_1",
           "revision": 1,
-          "source_hash": "d5ca10198c939236",
+          "source_hash": "9ec8cebc13c4103c",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that Cho Jung-tai’s cabinet boycotted the Legislative Yuan’s reform bill, resulting in the loss of oversight capacity over the executive branch.",
-            "topic": "Rule of Law and Security",
-            "quote_en": "Cho Jung-tai’s cabinet first boycotted the Legislative Yuan’s reform bill, which cost us the ability to oversee the executive branch.",
+            "argument": "points out that the Cho cabinet obstructed the Legislative Yuan reform bill, resulting in the loss of the ability to supervise the executive branch.",
+            "topic": "Rule of law and security",
+            "quote_en": "The Cho cabinet first obstructed the Legislative Yuan reform bill, which caused us to lose the ability to supervise the executive branch.",
             "quote_en_is_translation": true,
             "context": [
               {
-                "term": "卓内阁",
-                "explanation": "Refers to the cabinet of the Executive Yuan of Taiwan, headed by Cho Jung-tai as Premier."
+                "term": "杯葛",
+                "explanation": "refers to obstructing the passage of a bill or proposal in parliament through procedural or action-based means, commonly seen in political opposition scenarios."
               },
               {
-                "term": "杯葛",
-                "explanation": "Parliamentary term meaning to deliberately obstruct or refuse to process a bill or proposal."
+                "term": "国会改革法案",
+                "explanation": "the Legislative Yuan reform bill mentioned by the speaker, aimed at reforming parliamentary operations or oversight mechanisms, with specific content dependent on the current Legislative Yuan agenda."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -953,25 +995,25 @@
           "target_type": "claim",
           "id": "c_zh_05_2",
           "revision": 1,
-          "source_hash": "16e91de47da32751",
+          "source_hash": "6e23b7a38ac124c3",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the Cho cabinet has not complied with the enacted NCC Organisation Act by continuing to allow Vice Chair Weng Po-tsung to act as Chair.",
+            "argument": "pointed out that the Cho cabinet is not complying with the already adopted NCC Organisation Act, which explicitly stipulates that incumbent commissioners may not remain in office yet still insisted on having Vice Chair Weng Po-tsung act as Chair.",
             "topic": "Rule of Law and Security",
-            "quote_en": "Furthermore, it disregards the NCC Organisation Act that we passed, which explicitly states that incumbent commissioners may not remain in office, yet it insists on allowing Vice Chair Weng Po-tsung to continue acting as Chair.",
+            "quote_en": "Furthermore, they are also disregarding the NCC Organisation Act that we passed, which explicitly stipulates that incumbent commissioners may not remain in office, yet they still insist on having Vice Chair Weng Po-tsung continue to act as Chair.",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "NCC组织法",
-                "explanation": "Refers to the organisation law of Taiwan’s National Communications Commission (NCC), governing the appointment and removal of commissioners and its operations."
+                "explanation": "The organisation act of Taiwan’s National Communications Commission (NCC), which stipulates matters such as the appointment and removal of commissioners and their powers and functions."
               },
               {
                 "term": "翁柏宗",
-                "explanation": "The NCC Vice Chair mentioned by the speaker, currently serving as acting Chair."
+                "explanation": "The NCC Vice Chair mentioned by the spokesperson; the specific identity depends on the current personnel appointment."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -1003,26 +1045,26 @@
           "speaker": "翁晓玲",
           "member_id": null,
           "party": "国民党",
-          "topic": "原住民权益",
-          "topic_id": "indigenous-rights",
-          "argument": "指出未依据新修正的原住民禁伐补偿条例编列足够补偿经费",
+          "topic": "人口与移民",
+          "topic_id": "immigration",
+          "argument": "指出未依据修正后的《原住民禁伐补偿条例》编列足够补偿经费。",
           "quote": "您也不依据新修正过的原住民禁伐补偿条例去编足足够的补偿经费",
           "stance": "attack",
           "numbers": [],
           "checkable": true,
-          "responds_to_turn": null,
+          "responds_to_turn": "zh_02",
           "t_audio": 152.7,
           "context": [
             {
               "term": "原住民禁伐补偿条例",
               "kind": "law",
-              "explanation": "台湾针对原住民族传统领域内禁伐林地的补偿专门法规，规定政府需对原住民因禁伐造成的损失提供补偿。",
+              "explanation": "台湾针对原住民族传统领域内禁伐林地的补偿专门法规，规范补偿标准与经费来源。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "0f15e5383f84c042"
+          "source_hash": "c34049d5835f0047"
         },
         {
           "type": "claim",
@@ -1032,26 +1074,26 @@
           "speaker": "翁晓玲",
           "member_id": null,
           "party": "国民党",
-          "topic": "农业政策",
-          "topic_id": "agriculture",
-          "argument": "指出未理会立法院调高公粮收购价格的决议",
+          "topic": "经济",
+          "topic_id": "economy",
+          "argument": "指出未理会立法院调高公粮收购价格的决议。",
           "quote": "也不理会立法院调高公粮收购价格",
           "stance": "attack",
           "numbers": [],
           "checkable": true,
-          "responds_to_turn": null,
+          "responds_to_turn": "zh_02",
           "t_audio": 159.0,
           "context": [
             {
               "term": "公粮收购价格",
               "kind": "concept",
-              "explanation": "政府为稳定粮食市场和保障农民收益而设定的粮食收购价格。",
+              "explanation": "政府为稳定粮食市场和保障农民收益而设定的稻谷等主要粮食作物收购价格。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "71b0070412533553"
+          "source_hash": "a689fed474e8264e"
         },
         {
           "type": "claim",
@@ -1063,24 +1105,24 @@
           "party": "国民党",
           "topic": "医疗卫生",
           "topic_id": "health",
-          "argument": "指出未理会立法院调高健保点值的决议",
+          "argument": "指出未理会立法院调高健保点值的决议。",
           "quote": "和调高健保点值的各项决议",
           "stance": "attack",
           "numbers": [],
           "checkable": true,
-          "responds_to_turn": null,
+          "responds_to_turn": "zh_02",
           "t_audio": 162.2,
           "context": [
             {
               "term": "健保点值",
               "kind": "concept",
-              "explanation": "台湾全民健康保险中，医疗服务的计价单位，点值高低直接影响医疗机构的收入和医护人员的薪资。",
+              "explanation": "台湾全民健康保险中，医疗服务项目的支付单位，影响医疗机构收入与医保财务平衡。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "dabc844a9dfa21d9"
+          "source_hash": "257a4e65111ec905"
         }
       ],
       "translations": [
@@ -1090,19 +1132,21 @@
           "target_type": "claim",
           "id": "c_zh_06_1",
           "revision": 1,
-          "source_hash": "0f15e5383f84c042",
+          "source_hash": "c34049d5835f0047",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that sufficient compensation funds were not allocated in accordance with the newly amended Indigenous Logging Ban Compensation Act",
-            "topic": "Indigenous peoples' rights",
+            "argument": "points out that sufficient compensation funds were not allocated in accordance with the amended Indigenous Logging Ban Compensation Act.",
+            "topic": "Population and Immigration",
+            "quote_en": "You also did not allocate sufficient compensation funds in accordance with the newly amended Indigenous Logging Ban Compensation Act.",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "原住民禁伐补偿条例",
-                "explanation": "A dedicated regulation in Taiwan governing compensation for Indigenous peoples' logging-banned lands within traditional territories, stipulating that the government must provide compensation for losses incurred due to logging bans."
+                "explanation": "A dedicated regulation in Taiwan governing compensation for Indigenous peoples' logging-banned lands within traditional territories, specifying compensation standards and funding sources."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1110,19 +1154,21 @@
           "target_type": "claim",
           "id": "c_zh_06_2",
           "revision": 1,
-          "source_hash": "71b0070412533553",
+          "source_hash": "a689fed474e8264e",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the Executive Yuan disregarded the Legislative Yuan's resolution to raise the public grain procurement price",
-            "topic": "Agricultural policy",
+            "argument": "points out that it disregarded the Legislative Yuan’s resolution to raise the public grain procurement price.",
+            "topic": "Economy",
+            "quote_en": "also disregards the Legislative Yuan’s resolution to raise the public grain procurement price",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "公粮收购价格",
-                "explanation": "Government-set procurement price for grain, implemented to stabilize the grain market and safeguard farmers' income."
+                "explanation": "The procurement price for staple crops such as rice set by the government to stabilize the grain market and ensure farmers' income."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1130,19 +1176,21 @@
           "target_type": "claim",
           "id": "c_zh_06_3",
           "revision": 1,
-          "source_hash": "dabc844a9dfa21d9",
+          "source_hash": "257a4e65111ec905",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out the disregard for the Legislative Yuan's resolution to increase the National Health Insurance (NHI) point value",
+            "argument": "points out that the decision to raise the National Health Insurance (NHI) point value was disregarded.",
             "topic": "Healthcare",
+            "quote_en": "and the decisions to raise the NHI point value",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "健保点值",
-                "explanation": "In Taiwan's National Health Insurance system, the pricing unit for medical services; the level of the point value directly affects the revenue of medical institutions and the salaries of healthcare workers."
+                "explanation": "In Taiwan’s National Health Insurance system, the unit of payment for medical service items, affecting the income of medical institutions and the financial balance of the health insurance system."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -1174,7 +1222,7 @@
           "party": "国家发改委",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "指出中国的创新成果和重大突破获得全球关注，显示发展动能充足。",
+          "argument": "指出中国的创新能力取得全球瞩目的成果和重大突破，为发展提供更充足动能。",
           "quote": "从创新能力来看，我们的创新成果和重大突破全球瞩目，说明我们发展的动能更足",
           "stance": "statement",
           "numbers": [],
@@ -1184,7 +1232,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "70f5179f3cc3b55f"
+          "source_hash": "bdd40b0694a08ef6"
         },
         {
           "type": "claim",
@@ -1238,15 +1286,15 @@
           "target_type": "claim",
           "id": "c_zh_07_1",
           "revision": 1,
-          "source_hash": "70f5179f3cc3b55f",
+          "source_hash": "bdd40b0694a08ef6",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that China’s innovation achievements and major breakthroughs have drawn global attention, indicating that development momentum is ample.",
+            "argument": "Noted that China’s innovation capacity has achieved globally prominent results and major breakthroughs, providing more ample impetus for development.",
             "topic": "Economy",
-            "quote_en": "From the perspective of innovation capacity, our innovation achievements and major breakthroughs are the focus of global attention, demonstrating that our development momentum is even stronger.",
+            "quote_en": "From the perspective of innovation capacity, our innovation achievements and major breakthroughs are globally prominent, indicating that our development momentum is stronger.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1256,11 +1304,13 @@
           "revision": 1,
           "source_hash": "95e61fc8412034b1",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that these innovative outcomes likewise benefit the livelihoods of the people.",
-            "topic": "People's Livelihood and Prices"
-          },
-          "model": "mistral-small-2603"
+            "argument": "noted that these innovative outcomes likewise benefit the livelihood of the people.",
+            "topic": "People's livelihood and prices",
+            "quote_en": "These innovative outcomes likewise benefit the livelihood of the people",
+            "quote_en_is_translation": true
+          }
         },
         {
           "type": "translation",
@@ -1270,13 +1320,13 @@
           "revision": 1,
           "source_hash": "2b6234cac8588aac",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that China's super-large market scale and institutional advantages give it the confidence to cope with risks and market fluctuations.",
+            "argument": "points out that China's super-large market scale and institutional advantages give it confidence to cope with risks and market fluctuations.",
             "topic": "Economy",
             "quote_en": "The super-large market scale and institutional advantages give us the confidence to cope with all kinds of risks and market fluctuations.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -1308,7 +1358,7 @@
           "party": "国家发改委",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "指出今年是十五五规划开局之年，开局对全局具有重要意义。",
+          "argument": "指出今年是十五五规划开局之年，开局事关全局。",
           "quote": "今年是十五五开局之年，开局事关全局。",
           "stance": "statement",
           "numbers": [],
@@ -1319,13 +1369,13 @@
             {
               "term": "十五五",
               "kind": "policy",
-              "explanation": "中国第十五个五年规划（2026-2030年），目前处于筹备阶段，2024年为开局之年。",
+              "explanation": "中国第十五个五年规划（2026-2030年），目前处于编制阶段，是国家经济社会发展的中长期规划。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "1a5ec623742c1188"
+          "source_hash": "ad5c674d5ed5379a"
         },
         {
           "type": "claim",
@@ -1337,9 +1387,9 @@
           "party": "国家发改委",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "表示需扎实落实中央经济工作会议决策部署和政府工作报告安排。",
+          "argument": "表示要扎实落实中央经济工作会议决策部署和政府工作报告安排。",
           "quote": "我们要扎实落实中央经济工作会议决策部署和政府工作报告安排",
-          "stance": "statement",
+          "stance": "proposal",
           "numbers": [],
           "checkable": false,
           "responds_to_turn": null,
@@ -1348,19 +1398,19 @@
             {
               "term": "中央经济工作会议",
               "kind": "event",
-              "explanation": "中国每年召开的高层经济政策会议，确定下一年度经济工作的总体方针和重点任务。",
+              "explanation": "中国每年召开的高层经济会议，确定下一年经济工作的总体方针和重点任务。",
               "confidence": "high"
             },
             {
               "term": "政府工作报告",
               "kind": "report",
-              "explanation": "中国国务院总理在每年全国两会期间所作的报告，总结上一年工作并提出本年度目标。",
+              "explanation": "中国国务院总理在每年全国两会上所作的报告，总结过去一年工作并提出新一年工作安排。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "5faf7446052bdd72"
+          "source_hash": "0067a9b67b539015"
         },
         {
           "type": "claim",
@@ -1372,7 +1422,7 @@
           "party": "国家发改委",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "提出需在四个方面加力以实现预期经济目标。",
+          "argument": "提出要在四个方面加力实现预期目标。",
           "quote": "重点在四个方面加力实现预期目标",
           "stance": "proposal",
           "numbers": [
@@ -1384,7 +1434,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "a5719b336a55ec56"
+          "source_hash": "a9fbce26ca1f73d2"
         },
         {
           "type": "claim",
@@ -1396,7 +1446,7 @@
           "party": "国家发改委",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "强调需加力提升宏观经济调控效能。",
+          "argument": "强调首先要加力提升宏观经济调控效能。",
           "quote": "首先就是加力提升宏观经济调控效能",
           "stance": "proposal",
           "numbers": [],
@@ -1407,13 +1457,13 @@
             {
               "term": "宏观经济调控",
               "kind": "concept",
-              "explanation": "政府通过财政、货币等政策手段对国民经济进行干预和调节，以实现经济稳定增长。",
+              "explanation": "政府通过财政、货币等政策手段，对国民经济进行调节和控制，以实现经济稳定增长的目标。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "c37c48b4486b20b0"
+          "source_hash": "bfc709efa8edcf7b"
         }
       ],
       "translations": [
@@ -1423,21 +1473,21 @@
           "target_type": "claim",
           "id": "c_zh_08_1",
           "revision": 1,
-          "source_hash": "1a5ec623742c1188",
+          "source_hash": "ad5c674d5ed5379a",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that this year marks the first year of the 15th Five-Year Plan (2026–2030), and that the opening phase holds critical significance for the overall plan.",
+            "argument": "points out that this year marks the first year of the 15th Five-Year Plan, and the start sets the tone for the entire plan.",
             "topic": "Economy",
-            "quote_en": "This year is the first year of the 15th Five-Year Plan; the opening phase bears on the entire plan.",
+            "quote_en": "This year is the first year of the 15th Five-Year Plan, and the start sets the tone for the entire plan.",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "十五五",
-                "explanation": "China’s 15th Five-Year Plan (2026–2030), currently in preparation; 2024 is its opening year."
+                "explanation": "China's 15th Five-Year Plan (2026–2030), currently in the drafting stage, is a medium- to long-term plan for national economic and social development."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1445,23 +1495,25 @@
           "target_type": "claim",
           "id": "c_zh_08_2",
           "revision": 1,
-          "source_hash": "5faf7446052bdd72",
+          "source_hash": "0067a9b67b539015",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "states that it is necessary to solidly implement the decisions and deployments of the Central Economic Work Conference and the arrangements set out in the Government Work Report.",
+            "argument": "It is stated that we must earnestly implement the decisions and arrangements of the Central Economic Work Conference and the arrangements set out in the Government Work Report.",
             "topic": "Economy",
+            "quote_en": "We must earnestly implement the decisions and arrangements of the Central Economic Work Conference and the arrangements set out in the Government Work Report.",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "中央经济工作会议",
-                "explanation": "China’s annual high-level economic policy meeting that sets the overall tone and key tasks for the economy in the coming year."
+                "explanation": "China’s annual high-level economic conference that sets the overall policy direction and key tasks for the economy in the coming year."
               },
               {
                 "term": "政府工作报告",
-                "explanation": "The annual report delivered by the Premier of the State Council of China during the National People’s Congress, summarizing the previous year’s work and outlining the year’s targets."
+                "explanation": "The annual report delivered by the Premier of the State Council of China at the National People’s Congress, summarizing the previous year’s work and outlining plans for the new year."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1469,15 +1521,15 @@
           "target_type": "claim",
           "id": "c_zh_08_3",
           "revision": 1,
-          "source_hash": "a5719b336a55ec56",
+          "source_hash": "a9fbce26ca1f73d2",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "calls for intensifying efforts in four areas to achieve the expected economic targets.",
+            "argument": "It is proposed to intensify efforts in four areas to achieve the expected goals.",
             "topic": "Economy",
-            "quote_en": "Key efforts must be intensified in four areas to achieve the expected targets.",
+            "quote_en": "We will intensify efforts in four key areas to achieve the expected goals.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1485,19 +1537,21 @@
           "target_type": "claim",
           "id": "c_zh_08_4",
           "revision": 1,
-          "source_hash": "c37c48b4486b20b0",
+          "source_hash": "bfc709efa8edcf7b",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "stresses the need to intensify efforts to improve the efficacy of macroeconomic regulation and control.",
+            "argument": "Emphasised that the first priority must be to intensify efforts to enhance the effectiveness of macroeconomic regulation and control.",
             "topic": "Economy",
+            "quote_en": "The first priority is to intensify efforts to enhance the effectiveness of macroeconomic regulation and control.",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "宏观经济调控",
-                "explanation": "Government intervention and regulation of the national economy through fiscal, monetary and other policy tools to achieve stable economic growth."
+                "explanation": "Government regulation and control of the national economy through fiscal, monetary and other policy tools to achieve the goal of stable economic growth."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -1560,21 +1614,21 @@
           "t_audio": 268.7,
           "context": [
             {
-              "term": "周期调节",
+              "term": "逆周期",
               "kind": "concept",
-              "explanation": "指政府通过财政或货币政策，对冲经济周期波动以稳定经济增长的措施。",
+              "explanation": "指政府通过财政或货币政策，对冲经济周期波动以稳定经济增长的调控手段。",
               "confidence": "high"
             },
             {
-              "term": "跨周期调节",
+              "term": "跨周期",
               "kind": "concept",
-              "explanation": "指政策制定需兼顾短期稳增长与长期可持续发展，平衡不同时间维度的经济目标。",
+              "explanation": "指政策设计需兼顾短期刺激与长期可持续发展，避免单纯追求短期效果而忽视长期结构性问题。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "fde2b3403023c24c"
+          "source_hash": "74f76a7a3b4a634a"
         },
         {
           "type": "claim",
@@ -1586,7 +1640,7 @@
           "party": "国家发改委",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "表示将发挥存量政策和增量政策的集成效应，打好政策组合拳。",
+          "argument": "指出将发挥存量政策和增量政策的集成效应，打好政策组合拳。",
           "quote": "发挥存量政策和增量政策的集成效应，打好政策组合拳",
           "stance": "proposal",
           "numbers": [],
@@ -1595,15 +1649,21 @@
           "t_audio": 284.0,
           "context": [
             {
-              "term": "政策组合拳",
-              "kind": "jargon",
-              "explanation": "指多项政策协同发力，形成合力以应对经济挑战的策略。",
+              "term": "存量政策",
+              "kind": "concept",
+              "explanation": "指已出台并正在实施的政策措施，需持续发挥其作用。",
+              "confidence": "high"
+            },
+            {
+              "term": "增量政策",
+              "kind": "concept",
+              "explanation": "指新推出的政策工具或措施，用于补充或强化现有政策效果。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "46553c0fa4fb0ffe"
+          "source_hash": "b3ad2b8204d2d44d"
         }
       ],
       "translations": [
@@ -1615,13 +1675,13 @@
           "revision": 1,
           "source_hash": "82be9abbf49eef18",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that adherence to the general principle of seeking progress while maintaining stability and improving quality and efficiency will be upheld in the work.",
+            "argument": "points out that the principle of advancing steadily while maintaining overall stability and improving quality and efficiency will be adhered to in our work.",
             "topic": "Economy",
-            "quote_en": "We will uphold the principle of seeking progress while maintaining stability and improving quality and efficiency.",
+            "quote_en": "We will adhere to the principle of advancing steadily while maintaining overall stability and improving quality and efficiency.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1629,25 +1689,25 @@
           "target_type": "claim",
           "id": "c_zh_09_2",
           "revision": 1,
-          "source_hash": "fde2b3403023c24c",
+          "source_hash": "74f76a7a3b4a634a",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "stated that it will continue to implement a more proactive and effective macro policy and intensify counter-cyclical and cross-cyclical regulation efforts.",
+            "argument": "stated that it will continue to implement a more proactive and effective macro policy, intensifying counter-cyclical and cross-cyclical regulation and adjustment",
             "topic": "Economy",
-            "quote_en": "continue to implement a more proactive and effective macro policy and intensify counter-cyclical and cross-cyclical regulation efforts",
+            "quote_en": "continue to implement a more proactive and effective macro policy, intensifying counter-cyclical and cross-cyclical regulation and adjustment",
             "quote_en_is_translation": true,
             "context": [
               {
-                "term": "周期调节",
-                "explanation": "refers to government measures using fiscal or monetary policy to counterbalance economic cycle fluctuations and stabilize economic growth."
+                "term": "逆周期",
+                "explanation": "refers to government measures through fiscal or monetary policy to counterbalance economic cycle fluctuations and stabilize economic growth."
               },
               {
-                "term": "跨周期调节",
-                "explanation": "refers to policy formulation that balances short-term growth stabilization with long-term sustainable development, harmonizing economic objectives across different time horizons."
+                "term": "跨周期",
+                "explanation": "refers to policy design that balances short-term stimulus with long-term sustainable development, avoiding overemphasis on short-term effects at the expense of long-term structural issues."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1655,21 +1715,25 @@
           "target_type": "claim",
           "id": "c_zh_09_3",
           "revision": 1,
-          "source_hash": "46553c0fa4fb0ffe",
+          "source_hash": "b3ad2b8204d2d44d",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "states that it will leverage the integrated effect of existing and incremental policies to form a powerful policy package.",
+            "argument": "points out that the integrated effect of existing policies and incremental policies will be leveraged to form a powerful policy package.",
             "topic": "Economy",
-            "quote_en": "Leverage the integrated effect of existing and incremental policies to form a powerful policy package.",
+            "quote_en": "Leverage the integrated effect of existing policies and incremental policies to form a powerful policy package.",
             "quote_en_is_translation": true,
             "context": [
               {
-                "term": "政策组合拳",
-                "explanation": "Refers to a strategy in which multiple policies work in synergy to form a combined force in response to economic challenges."
+                "term": "存量政策",
+                "explanation": "Refers to policies that have been introduced and are currently being implemented; their effects need to be continuously leveraged."
+              },
+              {
+                "term": "增量政策",
+                "explanation": "Refers to newly introduced policy tools or measures designed to supplement or strengthen the effects of existing policies."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -1732,17 +1796,19 @@
           "revision": 1,
           "source_hash": "44b61d9f1c0091a5",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that this year’s expected increase in total economic output may exceed 6 trillion yuan.",
+            "argument": "points out that this year’s economic total increment is expected to exceed 6 trillion yuan.",
             "topic": "Economy",
+            "quote_en": "It is estimated that if everything proceeds normally as planned this year, the increment in our economic total can exceed 6 trillion yuan.",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "经济总量",
-                "explanation": "refers to the total market value of all final goods and services produced by a country or region within a given period, typically measured by gross domestic product (GDP)."
+                "explanation": "Refers to the total market value of all final goods and services produced by a country or region within a certain period, typically measured by Gross Domestic Product (GDP)."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -1798,7 +1864,7 @@
           "party": "政府部门",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "指出2024年全国一般公共预算支出达到28.46万亿元。",
+          "argument": "指出全国一般公共预算支出达到28.46万亿元。",
           "quote": "全国一般公共预算支出达到28.46万亿元",
           "stance": "statement",
           "numbers": [
@@ -1817,7 +1883,7 @@
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "74bf438c5de3f5a4"
+          "source_hash": "a6511995925726b1"
         },
         {
           "type": "claim",
@@ -1851,13 +1917,13 @@
           "revision": 1,
           "source_hash": "52fd1fed8baa9ec9",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that in 2024 China’s gross domestic product (GDP) exceeded 134.9 trillion yuan for the first time, an increase of 5.0 % year-on-year.",
+            "argument": "Noted that in 2024 China’s gross domestic product (GDP) for the first time surpassed 134.9 trillion yuan, an increase of 5.0 % year-on-year.",
             "topic": "Economy",
-            "quote_en": "In 2024 China’s gross domestic product (GDP) exceeded 134.9 trillion yuan for the first time, an increase of 5.0 % year-on-year.",
+            "quote_en": "In 2024 China’s gross domestic product (GDP) for the first time surpassed 134.9 trillion yuan, an increase of 5.0 % year-on-year.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1865,19 +1931,21 @@
           "target_type": "claim",
           "id": "c_zh_11_2",
           "revision": 1,
-          "source_hash": "74bf438c5de3f5a4",
+          "source_hash": "a6511995925726b1",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that in 2024 national general public budget expenditure reached 28.46 trillion yuan.",
+            "argument": "points out that total general public budgetary expenditures reached 28.46 trillion yuan.",
             "topic": "Economy",
+            "quote_en": "Total general public budgetary expenditures reached 28.46 trillion yuan.",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "一般公共预算支出",
-                "explanation": "refers to government fiscal expenditure on public services, social security and other areas; an important indicator for measuring fiscal capacity."
+                "explanation": "Refers to government fiscal expenditures for public services, social security and other areas; an important indicator for measuring fiscal capacity."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1887,11 +1955,13 @@
           "revision": 1,
           "source_hash": "18a34d455d26c580",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the intensity of fiscal support for people’s livelihoods and scientific and technological innovation has continued to strengthen.",
-            "topic": "People’s Livelihoods and Prices"
-          },
-          "model": "mistral-small-2603"
+            "argument": "points out that the intensity of fiscal support for people's livelihoods and scientific and technological innovation has continued to strengthen.",
+            "topic": "People's livelihoods and prices",
+            "quote_en": "The intensity of fiscal support for people's livelihoods and scientific and technological innovation has continued to strengthen.",
+            "quote_en_is_translation": true
+          }
         }
       ]
     },
@@ -1937,13 +2007,13 @@
             {
               "term": "专项债券",
               "kind": "concept",
-              "explanation": "地方政府为特定项目发行的债券，资金用途受限，通常用于重大基础设施建设等领域。",
+              "explanation": "地方政府为特定项目发行的债券，资金用途专项化，通常用于基础设施建设等领域。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "26b0e5c6797951b6"
+          "source_hash": "062b155eb1f2db20"
         },
         {
           "type": "claim",
@@ -1955,7 +2025,7 @@
           "party": "人大代表",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "表示专项债券资金重点用于重大基础设施建设和消化拖欠企业账款。",
+          "argument": "表示新增专项债券资金重点用于重大基础设施建设和消化拖欠企业账款。",
           "quote": "重点用于重大基础设施建设和消化拖欠企业账款",
           "stance": "statement",
           "numbers": [],
@@ -1965,7 +2035,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "4ef40e75f8cc6d9c"
+          "source_hash": "51d0fd37f56f6489"
         }
       ],
       "translations": [
@@ -1975,21 +2045,21 @@
           "target_type": "claim",
           "id": "c_zh_12_1",
           "revision": 1,
-          "source_hash": "26b0e5c6797951b6",
+          "source_hash": "062b155eb1f2db20",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that the planned allocation for new special-purpose local government bonds this year is 4.4 trillion yuan, an increase of 500 billion yuan compared with the previous year.",
+            "argument": "pointed out that this year the quota for new local-government special-purpose bonds is planned to be arranged at 4.4 trillion yuan, an increase of 500 billion yuan over the previous year.",
             "topic": "Economy",
-            "quote_en": "This year’s planned allocation for new special-purpose local government bonds is 3.9 trillion yuan—no, correction—4.4 trillion yuan, an increase of 500 billion yuan over the previous year.",
+            "quote_en": "This year the quota for new local-government special-purpose bonds is planned to be arranged at 3.9 trillion yuan, no, correction, it is 4.4 trillion yuan, an increase of 500 billion yuan over the previous year.",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "专项债券",
-                "explanation": "Bonds issued by local governments for designated projects, with restricted uses, typically for major infrastructure construction and similar areas."
+                "explanation": "Bonds issued by local governments for specific projects, with earmarked uses, typically for infrastructure construction and other areas."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -1997,13 +2067,15 @@
           "target_type": "claim",
           "id": "c_zh_12_2",
           "revision": 1,
-          "source_hash": "4ef40e75f8cc6d9c",
+          "source_hash": "51d0fd37f56f6489",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "stated that the funds from special-purpose local government bonds are to be used primarily for major infrastructure construction and for clearing overdue enterprise payments.",
-            "topic": "Economy"
-          },
-          "model": "mistral-small-2603"
+            "argument": "Indicated that the incremental special-purpose local government bonds funds will be prioritised for major infrastructure construction and for clearing overdue enterprise payments.",
+            "topic": "Economy",
+            "quote_en": "prioritised for major infrastructure construction and for clearing overdue enterprise payments",
+            "quote_en_is_translation": true
+          }
         }
       ]
     },
@@ -2059,7 +2131,7 @@
           "party": "政府部门",
           "topic": "民生与物价",
           "topic_id": "cost-of-living",
-          "argument": "指出全国居民人均可支配收入为41314元，扣除价格因素实际增长5.1%。",
+          "argument": "指出去年全国居民人均可支配收入为41314元，扣除价格因素实际增长5.1%。",
           "quote": "全国居民人均可支配收入达到41314元，扣除价格因素实际增长5.1%",
           "stance": "statement",
           "numbers": [
@@ -2072,7 +2144,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "55705ac2d9a4768e"
+          "source_hash": "d537d37fd714ab52"
         }
       ],
       "translations": [
@@ -2084,11 +2156,13 @@
           "revision": 1,
           "source_hash": "b8346943def9aadd",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "noted that last year’s nationwide urban employment increased by 12.56 million people.",
-            "topic": "Economy"
-          },
-          "model": "mistral-small-2603"
+            "argument": "Noted that last year the number of newly increased urban jobs nationwide reached 12,560,000 people.",
+            "topic": "Economy",
+            "quote_en": "Last year the number of newly increased urban jobs nationwide reached 11,800,000 people; sorry, the accurate figure is 12,560,000 people",
+            "quote_en_is_translation": true
+          }
         },
         {
           "type": "translation",
@@ -2096,15 +2170,15 @@
           "target_type": "claim",
           "id": "c_zh_13_2",
           "revision": 1,
-          "source_hash": "55705ac2d9a4768e",
+          "source_hash": "d537d37fd714ab52",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "noted that nationwide per-capita disposable income reached 41,314 yuan, and after adjusting for price changes, real growth was 5.1 percent.",
-            "topic": "Living standards and prices",
-            "quote_en": "Nationwide per-capita disposable income reached 41,314 yuan, and after adjusting for price changes, real growth was 5.1 percent.",
+            "argument": "Noted that last year the national per-capita disposable income reached 41,314 yuan, and after deducting price factors the real increase was 5.1 percent.",
+            "topic": "People's livelihood and prices",
+            "quote_en": "National per-capita disposable income reached 41,314 yuan, and after deducting price factors the real increase was 5.1 percent.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -2134,13 +2208,14 @@
           "speaker": "质询委员",
           "member_id": null,
           "party": "在野党",
-          "topic": "原住民权益",
-          "topic_id": "indigenous-rights",
-          "argument": "指出政府在原住民禁伐补偿预算中每公顷仅编列三万元。",
+          "topic": "原住民政策",
+          "topic_id": "indigenous-policy",
+          "argument": "指出政府提出的原住民禁伐补偿预算为每公顷三万元。",
           "quote": "政府提出的原住民禁伐补偿预算只编列了每公顷三万元",
           "stance": "attack",
           "numbers": [
-            "每公顷3万元新台币"
+            "每公顷3万元",
+            "21亿元新台币"
           ],
           "checkable": true,
           "responds_to_turn": null,
@@ -2151,11 +2226,17 @@
               "kind": "policy",
               "explanation": "台湾针对原住民族传统领域内禁伐林地的补偿政策，涉及生态保护与原住民权益平衡。",
               "confidence": "high"
+            },
+            {
+              "term": "新台币",
+              "kind": "concept",
+              "explanation": "台湾地区的法定货币单位。",
+              "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "9039877e088d57e4"
+          "source_hash": "78a2bb20f01f1946"
         },
         {
           "type": "claim",
@@ -2165,13 +2246,13 @@
           "speaker": "质询委员",
           "member_id": null,
           "party": "在野党",
-          "topic": "原住民权益",
-          "topic_id": "indigenous-rights",
-          "argument": "指出修正案规定每公顷应为六万元。",
+          "topic": "原住民政策",
+          "topic_id": "indigenous-policy",
+          "argument": "指出修正案规定的补偿标准应为每公顷六万元。",
           "quote": "按照修正案应该是每公顷六万元",
           "stance": "attack",
           "numbers": [
-            "每公顷6万元新台币"
+            "每公顷6万元"
           ],
           "checkable": true,
           "responds_to_turn": null,
@@ -2180,13 +2261,13 @@
             {
               "term": "修正案",
               "kind": "bill",
-              "explanation": "发言人表示此为原住民禁伐补偿相关法案的修正版本。",
-              "confidence": "low"
+              "explanation": "发言人表示此为原住民禁伐补偿条例的修正版本，调整了补偿金额。",
+              "confidence": "medium"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "435da839677af29e"
+          "source_hash": "665ed22b7373052b"
         },
         {
           "type": "claim",
@@ -2196,8 +2277,8 @@
           "speaker": "质询委员",
           "member_id": null,
           "party": "在野党",
-          "topic": "原住民权益",
-          "topic_id": "indigenous-rights",
+          "topic": "原住民政策",
+          "topic_id": "indigenous-policy",
           "argument": "指出总经费缺口约为二十一亿元新台币。",
           "quote": "总经费缺口大约二十一亿元新台币",
           "stance": "attack",
@@ -2210,7 +2291,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "b3a48024bb94924f"
+          "source_hash": "15ac1480a24d0338"
         },
         {
           "type": "claim",
@@ -2220,8 +2301,8 @@
           "speaker": "质询委员",
           "member_id": null,
           "party": "在野党",
-          "topic": "原住民权益",
-          "topic_id": "indigenous-rights",
+          "topic": "原住民政策",
+          "topic_id": "indigenous-policy",
           "argument": "指出行政院拒绝依法编列该预算。",
           "quote": "行政院却拒绝依法编列",
           "stance": "attack",
@@ -2233,13 +2314,13 @@
             {
               "term": "行政院",
               "kind": "institution",
-              "explanation": "台湾地区的最高行政机构，负责执行政策与预算编列。",
+              "explanation": "台湾地区的最高行政机关，负责执行行政事务。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "c2377f60106d94d4"
+          "source_hash": "42682b9aeae70cba"
         }
       ],
       "translations": [
@@ -2249,19 +2330,25 @@
           "target_type": "claim",
           "id": "c_zh_14_1",
           "revision": 1,
-          "source_hash": "9039877e088d57e4",
+          "source_hash": "78a2bb20f01f1946",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that in the Indigenous Logging Ban Compensation budget the government allocated only 30,000 yuan per hectare.",
-            "topic": "Indigenous rights",
+            "argument": "pointed out that the government’s proposed budget for the Indigenous Logging Ban Compensation is NT$30,000 per hectare.",
+            "topic": "Indigenous peoples policy",
+            "quote_en": "The government’s proposed budget for the Indigenous Logging Ban Compensation only allocates NT$30,000 per hectare",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "原住民禁伐补偿",
-                "explanation": "Taiwan’s policy compensating Indigenous peoples for the prohibition of logging on their traditional lands, balancing ecological protection with Indigenous rights."
+                "explanation": "Taiwan’s policy to compensate Indigenous peoples for logging bans on traditional territories, balancing ecological protection with Indigenous rights."
+              },
+              {
+                "term": "新台币",
+                "explanation": "The legal currency unit of Taiwan."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -2269,21 +2356,21 @@
           "target_type": "claim",
           "id": "c_zh_14_2",
           "revision": 1,
-          "source_hash": "435da839677af29e",
+          "source_hash": "665ed22b7373052b",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the amendment stipulates that the amount should be 60,000 yuan per hectare.",
-            "topic": "Indigenous rights",
-            "quote_en": "According to the amendment, it should be 60,000 yuan per hectare",
+            "argument": "points out that the compensation standard set by the amendment should be 60,000 yuan per hectare.",
+            "topic": "Indigenous policy",
+            "quote_en": "According to the amendment, it should be 60,000 yuan per hectare.",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "修正案",
-                "explanation": "The speaker states that this is the amended version of the Indigenous Logging Ban Compensation Act."
+                "explanation": "The speaker refers to this as the revised version of the Indigenous Logging Ban Compensation Act, which adjusts the compensation amount."
               }
             ]
-          },
-          "model": "mistral-medium-2604"
+          }
         },
         {
           "type": "translation",
@@ -2291,13 +2378,15 @@
           "target_type": "claim",
           "id": "c_zh_14_3",
           "revision": 1,
-          "source_hash": "b3a48024bb94924f",
+          "source_hash": "15ac1480a24d0338",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that the total funding gap is approximately 2.1 billion New Taiwan dollars.",
-            "topic": "Indigenous rights"
-          },
-          "model": "mistral-small-2603"
+            "argument": "points out that the total funding gap is approximately 2.1 billion New Taiwan dollars.",
+            "topic": "Indigenous policy",
+            "quote_en": "Total funding gap approximately 2.1 billion New Taiwan dollars",
+            "quote_en_is_translation": true
+          }
         },
         {
           "type": "translation",
@@ -2305,19 +2394,21 @@
           "target_type": "claim",
           "id": "c_zh_14_4",
           "revision": 1,
-          "source_hash": "c2377f60106d94d4",
+          "source_hash": "42682b9aeae70cba",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the Executive Yuan has refused to include this budget in accordance with the law.",
-            "topic": "Indigenous rights",
+            "argument": "points out that the Executive Yuan refused to lawfully include this budget in its compilation.",
+            "topic": "Indigenous peoples policy",
+            "quote_en": "the Executive Yuan refused to lawfully include",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "行政院",
-                "explanation": "Taiwan's highest administrative body responsible for implementing policies and compiling budgets."
+                "explanation": "Taiwan’s highest administrative organ responsible for executing administrative affairs."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -2349,10 +2440,12 @@
           "party": "人大代表",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "指出依据《中华人民共和国预算法》第三十五条，省级预算建设投资可通过发行地方政府债券举借债务。",
-          "quote": "依据《中华人民共和国预算法》第三十五条规定，经国务院批准的省自治区直辖市预算中必需的建设投资部分可以通过发行地方政府债券举借债务",
+          "argument": "指出《中华人民共和国预算法》第三十五条规定省级预算建设投资可通过发行地方政府债券举债，但不得突破全国人大批准的10万亿元化债限额。",
+          "quote": "依据《中华人民共和国预算法》第三十五条规定，经国务院批准的省自治区直辖市预算中必需的建设投资部分可以通过发行地方政府债券举借债务，但不得突破全国人大批准的10万亿元化债限额。",
           "stance": "statement",
-          "numbers": [],
+          "numbers": [
+            "10万亿元"
+          ],
           "checkable": true,
           "responds_to_turn": null,
           "t_audio": 421.0,
@@ -2360,50 +2453,19 @@
             {
               "term": "《中华人民共和国预算法》",
               "kind": "law",
-              "explanation": "中国规范国家预算编制、审批、执行和监督的基本法律，第三十五条涉及地方政府债券发行的合法性依据。",
+              "explanation": "中国国家层面的预算管理基本法律，规定各级政府预算的编制、审批、执行和监督等程序与规则。",
               "confidence": "high"
             },
             {
-              "term": "地方政府债券",
-              "kind": "concept",
-              "explanation": "地方政府为筹集建设资金而发行的债务工具，需符合国家批准的限额。",
-              "confidence": "high"
-            }
-          ],
-          "source_lang": "zh",
-          "revision": 1,
-          "source_hash": "ff94daa3740ae163"
-        },
-        {
-          "type": "claim",
-          "id": "c_zh_15_2",
-          "turn_id": "zh_15",
-          "session": "phase0-zh",
-          "speaker": "法制委员会委员",
-          "member_id": null,
-          "party": "人大代表",
-          "topic": "经济",
-          "topic_id": "economy",
-          "argument": "指出地方政府债券举借债务不得突破全国人大批准的10万亿元化债限额。",
-          "quote": "但不得突破全国人大批准的10万亿元化债限额",
-          "stance": "statement",
-          "numbers": [
-            "10万亿元"
-          ],
-          "checkable": true,
-          "responds_to_turn": null,
-          "t_audio": 439.7,
-          "context": [
-            {
               "term": "化债限额",
               "kind": "concept",
-              "explanation": "全国人大批准的地方政府债务总规模上限，用于控制地方债务风险。",
+              "explanation": "全国人民代表大会批准的地方政府债务规模上限，用于控制地方政府举债规模。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "d6c184d61c1eb660"
+          "source_hash": "dbe3544579be7344"
         }
       ],
       "translations": [
@@ -2413,45 +2475,25 @@
           "target_type": "claim",
           "id": "c_zh_15_1",
           "revision": 1,
-          "source_hash": "ff94daa3740ae163",
+          "source_hash": "dbe3544579be7344",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes, in accordance with Article 35 of the Budget Law of the People’s Republic of China, that construction investment in provincial-level budgets may be financed through the issuance of local government bonds.",
+            "argument": "points out that Article 35 of the Budget Law of the People's Republic of China stipulates that construction investment in provincial-level budgets may be financed through the issuance of local government bonds, but the amount must not exceed the RMB 10 trillion debt-reduction limit approved by the National People's Congress.",
             "topic": "Economy",
-            "context": [
-              {
-                "term": "《中华人民共和国预算法》",
-                "explanation": "Basic law governing the formulation, approval, execution, and oversight of state budgets in China; Article 35 addresses the legal basis for local government bond issuance."
-              },
-              {
-                "term": "地方政府债券",
-                "explanation": "Debt instruments issued by local governments to raise construction funds, subject to national approved quotas."
-              }
-            ]
-          },
-          "model": "mistral-small-2603"
-        },
-        {
-          "type": "translation",
-          "session": "phase0-zh",
-          "target_type": "claim",
-          "id": "c_zh_15_2",
-          "revision": 1,
-          "source_hash": "d6c184d61c1eb660",
-          "lang": "en",
-          "fields": {
-            "argument": "Points out that local government bond borrowing must not exceed the 10 trillion yuan debt resolution ceiling approved by the National People's Congress.",
-            "topic": "Economy",
-            "quote_en": "but must not exceed the 10 trillion yuan debt resolution ceiling approved by the National People's Congress",
+            "quote_en": "According to Article 35 of the Budget Law of the People's Republic of China, construction investment deemed necessary in the budgets of provinces, autonomous regions, and municipalities directly under the central government, as approved by the State Council, may be financed through the issuance of local government bonds, but the amount must not exceed the RMB 10 trillion debt-reduction limit approved by the National People's Congress.",
             "quote_en_is_translation": true,
             "context": [
               {
+                "term": "《中华人民共和国预算法》",
+                "explanation": "China's fundamental law at the national level governing budget management, which sets out procedures and rules for the formulation, approval, execution, and oversight of government budgets at all levels."
+              },
+              {
                 "term": "化债限额",
-                "explanation": "The maximum scale of local government debt approved by the National People's Congress, used to control local debt risks."
+                "explanation": "The upper limit on local government debt scale approved by the National People's Congress, used to control the scale of local government borrowing."
               }
             ]
-          },
-          "model": "mistral-medium-2604"
+          }
         }
       ]
     },
@@ -2494,13 +2536,13 @@
             {
               "term": "《立法院职权行使法》",
               "kind": "law",
-              "explanation": "台湾地区规范立法院行使职权的法律，明确立法院在预算审查等事项上的权限与程序。",
+              "explanation": "台湾地区规范立法院行使职权的法律，明确立法院在预算审查等事项中的权限与程序。",
               "confidence": "high"
             },
             {
               "term": "宪法增修条文",
               "kind": "law",
-              "explanation": "台湾地区宪法的修正条款，补充或调整原宪法内容，涉及政府体制与权力分配等核心事项。",
+              "explanation": "台湾地区宪法的修正部分，补充或修改原宪法条文，涉及政府体制、权力分配等核心内容。",
               "confidence": "high"
             },
             {
@@ -2512,7 +2554,7 @@
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "d3e3bf57857137c8"
+          "source_hash": "b29cb9c243032071"
         },
         {
           "type": "claim",
@@ -2528,26 +2570,26 @@
           "quote": "行政机关绝不能以释宪为由拒绝执行已经三读通过的法律",
           "stance": "defence",
           "numbers": [],
-          "checkable": false,
+          "checkable": true,
           "responds_to_turn": null,
           "t_audio": 462.2,
           "context": [
             {
               "term": "释宪",
               "kind": "concept",
-              "explanation": "指司法院大法官对宪法条文或法律条文的解释，用于解决宪法争议或法律适用问题。",
+              "explanation": "指司法院大法官对宪法条文或法律进行解释的行为，通常用于解决宪法争议。",
               "confidence": "high"
             },
             {
               "term": "三读通过",
               "kind": "jargon",
-              "explanation": "台湾立法程序中，法律案需经三次审议（一读、二读、三读）后方能通过，三读通过即表示法律正式生效。",
+              "explanation": "台湾立法程序中，法律草案需经三次审议（一读、二读、三读）后方能通过，三读通过表示正式成为法律。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "787738e6096b72b2"
+          "source_hash": "4b3518d8a49cb6a6"
         }
       ],
       "translations": [
@@ -2557,29 +2599,29 @@
           "target_type": "claim",
           "id": "c_zh_16_1",
           "revision": 1,
-          "source_hash": "d3e3bf57857137c8",
+          "source_hash": "b29cb9c243032071",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out, in accordance with the Legislative Yuan Powers Exercise Act and the Additional Articles of the Constitution, that the Constitutional Court’s interpretation does not deprive the Legislative Yuan of its power to review the budget.",
-            "topic": "Rule of Law and Security",
-            "quote_en": "In accordance with the Legislative Yuan Powers Exercise Act and the Additional Articles of the Constitution, the Constitutional Court’s interpretation does not deprive the Legislative Yuan of its power to review the budget.",
+            "argument": "pointed out, in accordance with the Legislative Yuan Powers Exercise Act and the Additional Articles of the Constitution, that the Grand Justices' interpretation does not deprive the Legislative Yuan of its power to review the budget.",
+            "topic": "Rule of law and security",
+            "quote_en": "in accordance with the Legislative Yuan Powers Exercise Act and the Additional Articles of the Constitution, the Grand Justices' interpretation does not deprive the Legislative Yuan of its power to review the budget",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "《立法院职权行使法》",
-                "explanation": "A law governing the exercise of powers by the Legislative Yuan in Taiwan, specifying its authority and procedures in matters such as budget review."
+                "explanation": "A law governing the exercise of powers by the Legislative Yuan in Taiwan, clearly defining its authority and procedures in matters such as budget review."
               },
               {
                 "term": "宪法增修条文",
-                "explanation": "Amendment articles to the Constitution of Taiwan that supplement or adjust the original constitutional provisions, involving core matters such as government structure and power distribution."
+                "explanation": "The supplementary or amended provisions of the Constitution of Taiwan, addressing core issues such as government structure and power distribution."
               },
               {
                 "term": "大法官解释",
-                "explanation": "Interpretations issued by the Justices of the Constitutional Court of Taiwan on constitutional or legal disputes, possessing constitutional-level legal effect."
+                "explanation": "Constitutional interpretations issued by the Grand Justices of the Judicial Yuan in Taiwan on disputes concerning the Constitution or laws, holding constitutional-level authority."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -2587,25 +2629,25 @@
           "target_type": "claim",
           "id": "c_zh_16_2",
           "revision": 1,
-          "source_hash": "787738e6096b72b2",
+          "source_hash": "4b3518d8a49cb6a6",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "stated that the executive branch must under no circumstances refuse to implement laws that have already passed the third reading on the grounds of constitutional interpretation.",
+            "argument": "stated that the executive branch must absolutely not use constitutional interpretation as a reason to refuse to implement laws that have already been passed after three readings.",
             "topic": "Rule of Law and Security",
-            "quote_en": "The executive branch must under no circumstances refuse to implement laws that have already passed the third reading on the grounds of constitutional interpretation.",
+            "quote_en": "The executive branch must absolutely not use constitutional interpretation as a reason to refuse to implement laws that have already been passed after three readings.",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "释宪",
-                "explanation": "refers to the interpretation of constitutional provisions or legal provisions by the Justices of the Judicial Yuan to resolve constitutional disputes or issues of legal application."
+                "explanation": "Refers to the act of the Constitutional Court (Grand Justices of the Judicial Yuan) interpreting constitutional provisions or laws, typically to resolve constitutional disputes."
               },
               {
                 "term": "三读通过",
-                "explanation": "in the Taiwanese legislative process, a bill must undergo three readings (first reading, second reading, third reading) before it can be passed; passing the third reading signifies that the law has formally taken effect."
+                "explanation": "In Taiwan's legislative process, a bill must undergo three readings (first reading, second reading, third reading) before it can be passed; passing after three readings means it formally becomes law."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -2659,13 +2701,13 @@
           "revision": 1,
           "source_hash": "803dbff7c065ec2a",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "stated that it is not opposed to expanding domestic demand through an active fiscal policy, but is opposed to continuing to borrow blindly for inefficient and duplicative projects in the absence of transparent performance evaluation and independent audit oversight.",
+            "argument": "We do not oppose expanding domestic demand through an active fiscal policy, but we oppose continuing to borrow blindly for inefficient and repetitive projects in the absence of transparent performance evaluation and independent audit oversight.",
             "topic": "Economy",
-            "quote_en": "We are not opposed to expanding domestic demand through an active fiscal policy, but we are opposed to continuing to borrow blindly for inefficient and duplicative projects in the absence of transparent performance evaluation and independent audit oversight.",
+            "quote_en": "We do not oppose expanding domestic demand through an active fiscal policy, but we oppose continuing to borrow blindly for inefficient and repetitive projects in the absence of transparent performance evaluation and independent audit oversight.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -2701,7 +2743,8 @@
           "quote": "央行去年累计降准释放了超过2万亿元长期流动性",
           "stance": "statement",
           "numbers": [
-            "2万亿元"
+            "2万亿元",
+            "去年"
           ],
           "checkable": true,
           "responds_to_turn": null,
@@ -2710,13 +2753,13 @@
             {
               "term": "央行",
               "kind": "institution",
-              "explanation": "中国人民银行，负责制定和执行货币政策的中央银行。",
+              "explanation": "中国人民银行，中国的中央银行，负责制定和执行货币政策。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "081d02021cb89c6f"
+          "source_hash": "22d5da294a3c0ef9"
         },
         {
           "type": "claim",
@@ -2728,24 +2771,24 @@
           "party": "政协委员",
           "topic": "经济",
           "topic_id": "economy",
-          "argument": "认为该措施既没有明显降低小微企业的实际融资成本，也没有彻底解决部分地区银行抽贷断贷的问题",
+          "argument": "指出这项措施既没有明显降低小微企业的实际融资成本，也没有彻底解决部分地区银行抽贷断贷的问题",
           "quote": "这项措施既没有明显降低小微企业的实际融资成本，也没有彻底解决部分地区银行抽贷断贷的问题",
           "stance": "attack",
           "numbers": [],
-          "checkable": false,
+          "checkable": true,
           "responds_to_turn": null,
           "t_audio": 508.3,
           "context": [
             {
               "term": "抽贷断贷",
               "kind": "concept",
-              "explanation": "银行单方面收回或中断对企业的贷款，通常因风险控制或政策调整导致。",
+              "explanation": "银行单方面收回或中断对企业的贷款，通常发生在经济下行或风险控制加强时。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "a172b6e8e53fdf57"
+          "source_hash": "284925b67149399d"
         }
       ],
       "translations": [
@@ -2755,21 +2798,21 @@
           "target_type": "claim",
           "id": "c_zh_18_1",
           "revision": 1,
-          "source_hash": "081d02021cb89c6f",
+          "source_hash": "22d5da294a3c0ef9",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "noted that last year the central bank cumulatively cut the required reserve ratio, releasing more than 2 trillion yuan in long-term liquidity",
+            "argument": "noted that last year the central bank’s cumulative reductions in the required reserve ratio released more than 2 trillion yuan in long-term liquidity",
             "topic": "Economy",
-            "quote_en": "Last year the central bank cumulatively cut the required reserve ratio, releasing more than 2 trillion yuan in long-term liquidity",
+            "quote_en": "the central bank’s cumulative reductions in the required reserve ratio released more than 2 trillion yuan in long-term liquidity",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "央行",
-                "explanation": "The People's Bank of China, the central bank responsible for formulating and implementing monetary policy."
+                "explanation": "People’s Bank of China, China’s central bank responsible for formulating and implementing monetary policy."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -2777,21 +2820,21 @@
           "target_type": "claim",
           "id": "c_zh_18_2",
           "revision": 1,
-          "source_hash": "a172b6e8e53fdf57",
+          "source_hash": "284925b67149399d",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "argued that the measure neither significantly reduced the actual financing costs of micro and small enterprises nor fully resolved the issue of banks unilaterally withdrawing or discontinuing loans in certain regions.",
+            "argument": "pointed out that this measure has neither markedly reduced the actual financing costs of micro and small enterprises nor fully resolved the issue of banks unilaterally withdrawing or discontinuing loans in some regions",
             "topic": "Economy",
-            "quote_en": "This measure neither significantly reduced the actual financing costs of micro and small enterprises nor fully resolved the issue of banks unilaterally withdrawing or discontinuing loans in certain regions.",
+            "quote_en": "This measure has neither markedly reduced the actual financing costs of micro and small enterprises nor fully resolved the issue of banks unilaterally withdrawing or discontinuing loans in some regions",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "抽贷断贷",
-                "explanation": "Banks unilaterally recalling or discontinuing loans to enterprises, typically due to risk control or policy adjustments."
+                "explanation": "Banks unilaterally withdrawing or discontinuing loans to enterprises, typically occurring during economic downturns or when risk control is tightened."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -2829,8 +2872,7 @@
           "numbers": [
             "2025年1月1日",
             "15年",
-            "63周岁",
-            "3亿城镇在职职工"
+            "63周岁"
           ],
           "checkable": true,
           "responds_to_turn": null,
@@ -2839,13 +2881,37 @@
             {
               "term": "全国人大常委会关于实施渐进式延迟法定退休年龄的决定",
               "kind": "decree",
-              "explanation": "全国人民代表大会常务委员会通过的法规性决定，规定了延迟退休年龄的具体实施方案与时间表。",
+              "explanation": "全国人民代表大会常务委员会通过的法规性文件，规定了延迟退休年龄的具体实施方案。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "848e2f8a8c9ccb81"
+          "source_hash": "514191f7668977d7"
+        },
+        {
+          "type": "claim",
+          "id": "c_zh_19_2",
+          "turn_id": "zh_19",
+          "session": "phase0-zh",
+          "speaker": "人社部代表",
+          "member_id": null,
+          "party": "政府部门",
+          "topic": "民生与物价",
+          "topic_id": "cost-of-living",
+          "argument": "列举该决定涉及超过3亿城镇在职职工。",
+          "quote": "涉及超过3亿城镇在职职工",
+          "stance": "statement",
+          "numbers": [
+            "3亿"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 545.8,
+          "context": [],
+          "source_lang": "zh",
+          "revision": 1,
+          "source_hash": "4f4d7eb2b54b4dc5"
         }
       ],
       "translations": [
@@ -2855,19 +2921,37 @@
           "target_type": "claim",
           "id": "c_zh_19_1",
           "revision": 1,
-          "source_hash": "848e2f8a8c9ccb81",
+          "source_hash": "514191f7668977d7",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that, pursuant to a decision of the Standing Committee of the National People’s Congress, the statutory retirement age for male workers will be progressively raised to 63 years over a 15-year period starting 1 January 2025.",
-            "topic": "Livelihood and prices",
+            "argument": "points out that, pursuant to the decision of the Standing Committee of the National People’s Congress, starting from 1 January 2025, the statutory retirement age for male workers will be gradually raised to 63 years over a 15-year period.",
+            "topic": "Livelihood and Prices",
+            "quote_en": "Starting from 1 January 2025, the statutory retirement age for male workers will be gradually raised to 63 years over a 15-year period.",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "全国人大常委会关于实施渐进式延迟法定退休年龄的决定",
-                "explanation": "A regulatory decision adopted by the Standing Committee of the National People’s Congress that sets out the specific implementation plan and timeline for delaying the retirement age."
+                "explanation": "A regulatory document adopted by the Standing Committee of the National People’s Congress that sets out the specific implementation plan for delaying the retirement age."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
+        },
+        {
+          "type": "translation",
+          "session": "phase0-zh",
+          "target_type": "claim",
+          "id": "c_zh_19_2",
+          "revision": 1,
+          "source_hash": "4f4d7eb2b54b4dc5",
+          "lang": "en",
+          "model": "mistral-small-2603",
+          "fields": {
+            "argument": "The decision involves more than 300 million urban working employees.",
+            "topic": "Livelihood and Prices",
+            "quote_en": "involves more than 300 million urban working employees",
+            "quote_en_is_translation": true
+          }
         }
       ]
     },
@@ -2971,13 +3055,13 @@
           "revision": 1,
           "source_hash": "8f6f8cd7ad483637",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that in 2024 China’s annual output of new-energy vehicles exceeded 10 million units for the first time, reaching 12.888 million units.",
+            "argument": "noted that in 2024 China’s annual production of new-energy vehicles exceeded 10 million units for the first time, reaching 12.888 million units for the whole year.",
             "topic": "Energy",
-            "quote_en": "In 2024 China’s annual output of new-energy vehicles exceeded 10 million units for the first time, reaching 12.888 million units.",
+            "quote_en": "In 2024 China’s annual production of new-energy vehicles exceeded 10 million units for the first time, reaching 12.888 million units for the whole year.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -2987,11 +3071,13 @@
           "revision": 1,
           "source_hash": "3e09366f1e7987c5",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that in 2024, new-energy vehicle exports exceeded 1.28 million units.",
-            "topic": "Energy"
-          },
-          "model": "mistral-small-2603"
+            "argument": "Noted that in 2024, exports of new-energy vehicles exceeded 1.28 million units.",
+            "topic": "Energy",
+            "quote_en": "exports exceeded 1.28 million units",
+            "quote_en_is_translation": true
+          }
         },
         {
           "type": "translation",
@@ -3001,11 +3087,13 @@
           "revision": 1,
           "source_hash": "40770ee43527627e",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the output value of the upstream and downstream industrial chains driven by new-energy vehicles has exceeded 3.5 trillion yuan.",
-            "topic": "Energy"
-          },
-          "model": "mistral-small-2603"
+            "argument": "points out that the output value of the upstream and downstream industrial chains driven by new energy vehicles has exceeded 3.5 trillion yuan.",
+            "topic": "Energy",
+            "quote_en": "driven the output value of the upstream and downstream industrial chains to exceed 3.5 trillion yuan",
+            "quote_en_is_translation": true
+          }
         }
       ]
     },
@@ -3036,8 +3124,8 @@
           "speaker": "卓荣泰",
           "member_id": null,
           "party": "民进党",
-          "topic": "宪政关系",
-          "topic_id": "constitutional-relations",
+          "topic": "法治与安全",
+          "topic_id": "crime-justice",
           "argument": "指出行政院从未忽视立法院，也未拒绝沟通。",
           "quote": "行政院从来没有把立法院当成空气，也没有拒绝沟通",
           "stance": "defence",
@@ -3048,7 +3136,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "1170a0fc99738119"
+          "source_hash": "6ef981da596b3244"
         },
         {
           "type": "claim",
@@ -3058,8 +3146,8 @@
           "speaker": "卓荣泰",
           "member_id": null,
           "party": "民进党",
-          "topic": "宪政关系",
-          "topic_id": "constitutional-relations",
+          "topic": "法治与安全",
+          "topic_id": "crime-justice",
           "argument": "引用宪法第七十条规定立法院不得对行政院预算案提出增加支出的提议。",
           "quote": "根据宪法第七十条规定立法院对于行政院所提预算案不得为增加支出之提议",
           "stance": "statement",
@@ -3071,13 +3159,13 @@
             {
               "term": "宪法第七十条",
               "kind": "law",
-              "explanation": "中华民国宪法第七十条规定立法院对行政院所提预算案不得为增加支出之提议，是预算审议的重要宪政限制。",
+              "explanation": "中华民国宪法中关于立法院预算审议权限的条款，明确限制立法院不得对行政院提出的预算案增加支出。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "b354455ca947a609"
+          "source_hash": "69211028b4f4d1e2"
         }
       ],
       "translations": [
@@ -3087,15 +3175,15 @@
           "target_type": "claim",
           "id": "c_zh_21_1",
           "revision": 1,
-          "source_hash": "1170a0fc99738119",
+          "source_hash": "6ef981da596b3244",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the Executive Yuan has never ignored the Legislative Yuan, nor has it refused to communicate.",
-            "topic": "Constitutional relations",
+            "argument": "points out that the Executive Yuan has never ignored the Legislative Yuan nor refused to communicate with it.",
+            "topic": "Rule of Law and Security",
             "quote_en": "The Executive Yuan has never treated the Legislative Yuan as if it were air, nor has it refused to communicate.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -3103,19 +3191,21 @@
           "target_type": "claim",
           "id": "c_zh_21_2",
           "revision": 1,
-          "source_hash": "b354455ca947a609",
+          "source_hash": "69211028b4f4d1e2",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "Citing Article 70 of the Constitution, the Legislative Yuan is prohibited from proposing increases in expenditure on the budget submitted by the Executive Yuan.",
-            "topic": "Constitutional relations",
+            "argument": "Citing Article 70 of the Constitution, the Legislative Yuan is not permitted to propose increases in expenditure on the budget submitted by the Executive Yuan.",
+            "topic": "Rule of law and security",
+            "quote_en": "Pursuant to Article 70 of the Constitution, the Legislative Yuan may not propose increases in expenditure on the budget submitted by the Executive Yuan.",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "宪法第七十条",
-                "explanation": "Article 70 of the Constitution of the Republic of China stipulates that the Legislative Yuan may not propose increases in expenditure on the budget submitted by the Executive Yuan, serving as a key constitutional restriction on budget review."
+                "explanation": "Article 70 of the Constitution of the Republic of China, which explicitly limits the Legislative Yuan’s authority to review the budget submitted by the Executive Yuan by prohibiting increases in expenditure."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -3145,9 +3235,9 @@
           "speaker": "农业界代表",
           "member_id": null,
           "party": "人大代表",
-          "topic": "农业政策",
-          "topic_id": "agriculture",
-          "argument": "指出去年全国粮食总产量首次达到1.4万亿斤。",
+          "topic": "经济",
+          "topic_id": "economy",
+          "argument": "指出去年全国粮食总产量首次达到1.4万亿斤新台阶。",
           "quote": "去年全国粮食总产量首次迈上1.4万亿斤新台阶",
           "stance": "statement",
           "numbers": [
@@ -3159,7 +3249,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "4f38fbaad1d9ffa3"
+          "source_hash": "72f0ab7b521b8a4d"
         },
         {
           "type": "claim",
@@ -3169,9 +3259,9 @@
           "speaker": "农业界代表",
           "member_id": null,
           "party": "人大代表",
-          "topic": "农业政策",
-          "topic_id": "agriculture",
-          "argument": "表示主产区农民种粮净利润未随粮食总产量增长而同步提高。",
+          "topic": "经济",
+          "topic_id": "economy",
+          "argument": "指出主产区农民种粮净利润未同步增长。",
           "quote": "但主产区农民种粮净利润并没有同步增长",
           "stance": "statement",
           "numbers": [],
@@ -3181,7 +3271,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "136606a6bc086416"
+          "source_hash": "562e166b357fedc1"
         },
         {
           "type": "claim",
@@ -3191,8 +3281,8 @@
           "speaker": "农业界代表",
           "member_id": null,
           "party": "人大代表",
-          "topic": "农业政策",
-          "topic_id": "agriculture",
+          "topic": "经济",
+          "topic_id": "economy",
           "argument": "指出化肥和农机成本上涨抵消了近三成补贴红利。",
           "quote": "化肥和农机成本上涨抵消了近三成补贴红利",
           "stance": "statement",
@@ -3205,7 +3295,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "7aaf0c0e49c405e0"
+          "source_hash": "2e07ba3bd394540c"
         }
       ],
       "translations": [
@@ -3215,15 +3305,15 @@
           "target_type": "claim",
           "id": "c_zh_22_1",
           "revision": 1,
-          "source_hash": "4f38fbaad1d9ffa3",
+          "source_hash": "72f0ab7b521b8a4d",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "noted that last year’s national total grain output for the first time reached 1.4 trillion jin.",
-            "topic": "Agricultural policy",
-            "quote_en": "Last year the national total grain output crossed the new threshold of 1.4 trillion jin for the first time.",
+            "argument": "pointed out that last year’s national total grain output for the first time reached the new milestone of 1.4 trillion jin.",
+            "topic": "Economy",
+            "quote_en": "Last year’s national total grain output for the first time reached the new milestone of 1.4 trillion jin.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -3231,15 +3321,15 @@
           "target_type": "claim",
           "id": "c_zh_22_2",
           "revision": 1,
-          "source_hash": "136606a6bc086416",
+          "source_hash": "562e166b357fedc1",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "stated that in main grain-producing regions, farmers' net grain-growing profits have not risen in step with increases in total grain output.",
-            "topic": "Agricultural policy",
-            "quote_en": "However, in main grain-producing regions, farmers' net grain-growing profits have not risen in step.",
+            "argument": "points out that net grain-growing profits for farmers in main production areas have not grown in step.",
+            "topic": "Economy",
+            "quote_en": "However, net grain-growing profits for farmers in main production areas have not grown in step.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -3247,13 +3337,15 @@
           "target_type": "claim",
           "id": "c_zh_22_3",
           "revision": 1,
-          "source_hash": "7aaf0c0e49c405e0",
+          "source_hash": "2e07ba3bd394540c",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that rising costs of chemical fertilizers and agricultural machinery have offset nearly 30 percent of the subsidy benefits.",
-            "topic": "Agricultural policy"
-          },
-          "model": "mistral-small-2603"
+            "argument": "pointed out that the rise in fertilizer and agricultural machinery costs has offset nearly 30 percent of the subsidy benefits.",
+            "topic": "Economy",
+            "quote_en": "The rise in fertilizer and agricultural machinery costs has offset nearly 30 percent of the subsidy benefits.",
+            "quote_en_is_translation": true
+          }
         }
       ]
     },
@@ -3295,17 +3387,10 @@
           "checkable": true,
           "responds_to_turn": null,
           "t_audio": 629.0,
-          "context": [
-            {
-              "term": "赤字率",
-              "kind": "concept",
-              "explanation": "财政赤字占国内生产总值（GDP）的比例，用于衡量政府财政状况。",
-              "confidence": "high"
-            }
-          ],
+          "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "4f74e6135ef01d8d"
+          "source_hash": "74960e2f80337c54"
         },
         {
           "type": "claim",
@@ -3343,25 +3428,25 @@
           "topic": "经济",
           "topic_id": "economy",
           "argument": "宣布发行超长期特别国债1.3万亿元",
-          "quote": "同时发行超长期特别国债1.3万亿元",
+          "quote": "发行超长期特别国债1.3万亿元",
           "stance": "proposal",
           "numbers": [
             "1.3万亿元"
           ],
           "checkable": true,
           "responds_to_turn": null,
-          "t_audio": 647.6,
+          "t_audio": 648.3,
           "context": [
             {
               "term": "超长期特别国债",
               "kind": "concept",
-              "explanation": "政府为特定用途发行的长期国债，通常期限较长，用于支持重大建设或特定政策。",
+              "explanation": "指期限较长的特殊国债，通常用于支持特定重大项目或应对长期资金需求。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "4619c8975ebbaad3"
+          "source_hash": "b23032b0343a2a7e"
         }
       ],
       "translations": [
@@ -3371,19 +3456,15 @@
           "target_type": "claim",
           "id": "c_zh_23_1",
           "revision": 1,
-          "source_hash": "4f74e6135ef01d8d",
+          "source_hash": "74960e2f80337c54",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "indicates that this year’s deficit ratio is proposed to be arranged at around 4 %",
+            "argument": "indicated that this year's deficit ratio is planned to be arranged at around 4 percent",
             "topic": "Economy",
-            "context": [
-              {
-                "term": "赤字率",
-                "explanation": "The ratio of fiscal deficit to gross domestic product (GDP), used to measure the government’s fiscal position."
-              }
-            ]
-          },
-          "model": "mistral-small-2603"
+            "quote_en": "This year's deficit ratio is planned to be arranged at 3.5 percent; that was a slip of the tongue—please correct it to around 4 percent.",
+            "quote_en_is_translation": true
+          }
         },
         {
           "type": "translation",
@@ -3393,11 +3474,13 @@
           "revision": 1,
           "source_hash": "a4c16819b063b05c",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "noted that the deficit scale reached 5.66 trillion yuan, an increase of 1.6 trillion yuan compared to the previous year",
-            "topic": "Economy"
-          },
-          "model": "mistral-small-2603"
+            "argument": "noted that the deficit scale reached 5.66 trillion yuan, an increase of 1.6 trillion yuan compared with the previous year",
+            "topic": "Economy",
+            "quote_en": "The deficit scale reached 5.66 trillion yuan, an increase of 1.6 trillion yuan compared with the previous year",
+            "quote_en_is_translation": true
+          }
         },
         {
           "type": "translation",
@@ -3405,19 +3488,21 @@
           "target_type": "claim",
           "id": "c_zh_23_3",
           "revision": 1,
-          "source_hash": "4619c8975ebbaad3",
+          "source_hash": "b23032b0343a2a7e",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "announces the issuance of ultra-long-term special treasury bonds totaling 1.3 trillion yuan",
+            "argument": "Announced the issuance of ultra-long-term special treasury bonds totaling 1.3 trillion yuan",
             "topic": "Economy",
+            "quote_en": "Issue ultra-long-term special treasury bonds totaling 1.3 trillion yuan",
+            "quote_en_is_translation": true,
             "context": [
               {
                 "term": "超长期特别国债",
-                "explanation": "Long-term treasury bonds issued by the government for specific purposes, typically with extended maturities, used to support major construction projects or specific policies."
+                "explanation": "Refers to special treasury bonds with relatively long maturities, typically used to support specific major projects or address long-term funding needs."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -3458,21 +3543,21 @@
           "t_audio": 655.0,
           "context": [
             {
-              "term": "宪法诉讼法",
-              "kind": "law",
-              "explanation": "规范宪法诉讼程序的法律，涉及大法官对法律合宪性的审查机制。",
+              "term": "大法官",
+              "kind": "institution",
+              "explanation": "台湾地区负责宪法解释与宪法诉讼的最高司法机构成员，类似于大陆的宪法法庭大法官。",
               "confidence": "high"
             },
             {
-              "term": "大法官",
-              "kind": "institution",
-              "explanation": "负责宪法解释与审查的司法机构成员，通常在宪法法庭中行使职权。",
+              "term": "宪法诉讼法",
+              "kind": "law",
+              "explanation": "台湾地区规范宪法诉讼程序的法律，涉及大法官评议机制与权限。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "f2da4a80d98c73de"
+          "source_hash": "99620d2ec391749d"
         },
         {
           "type": "claim",
@@ -3504,23 +3589,25 @@
           "target_type": "claim",
           "id": "c_zh_24_1",
           "revision": 1,
-          "source_hash": "f2da4a80d98c73de",
+          "source_hash": "99620d2ec391749d",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the current Constitution Litigation Act does not stipulate a minimum quorum for Grand Justices’ deliberations, resulting in a situation where a minority of Grand Justices can overturn bills passed by a parliamentary majority.",
+            "argument": "points out that the current Constitution Litigation Act does not stipulate a minimum quorum threshold for Grand Justices’ deliberations, resulting in a situation where a minority of Grand Justices can overturn bills passed by a parliamentary majority.",
             "topic": "Rule of Law and Security",
+            "quote_en": "The current Constitution Litigation Act does not stipulate a minimum quorum threshold for Grand Justices’ deliberations, resulting in a situation where a minority of Grand Justices can overturn bills passed by a parliamentary majority.",
+            "quote_en_is_translation": true,
             "context": [
               {
-                "term": "宪法诉讼法",
-                "explanation": "A law governing constitutional litigation procedures, including mechanisms for Grand Justices to review the constitutionality of laws."
+                "term": "大法官",
+                "explanation": "Members of the highest judicial body responsible for constitutional interpretation and constitutional litigation in the Taiwan area, analogous to constitutional court justices in mainland China."
               },
               {
-                "term": "大法官",
-                "explanation": "Members of the judicial body responsible for constitutional interpretation and review, typically exercising authority within a constitutional court."
+                "term": "宪法诉讼法",
+                "explanation": "A law in the Taiwan area governing the procedures for constitutional litigation, covering the Grand Justices’ deliberation mechanism and authority."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -3530,13 +3617,13 @@
           "revision": 1,
           "source_hash": "4586eebbab96511c",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "Calls for amending the Constitutional Litigation Act to specify the statutory quorum and consent requirements.",
-            "topic": "Rule of law and security",
-            "quote_en": "We call for amending the Constitutional Litigation Act to specify the statutory quorum and consent requirements.",
+            "argument": "Calls for amending the Constitutional Litigation Act to specify the statutory quorum and the number of consenting judges required.",
+            "topic": "Rule of Law and Security",
+            "quote_en": "We call for amending the Constitutional Litigation Act to specify the statutory quorum and the number of consenting judges required.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -3576,10 +3663,17 @@
           "checkable": true,
           "responds_to_turn": null,
           "t_audio": 681.0,
-          "context": [],
+          "context": [
+            {
+              "term": "国家基本医疗保险",
+              "kind": "policy",
+              "explanation": "中国大陆覆盖城乡居民的基本医疗保障制度，由国家财政补助和个人缴费共同构成。",
+              "confidence": "high"
+            }
+          ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "49653d896e4568fd"
+          "source_hash": "10e9b3c1ef268533"
         },
         {
           "type": "claim",
@@ -3625,10 +3719,17 @@
           "checkable": true,
           "responds_to_turn": null,
           "t_audio": 698.3,
-          "context": [],
+          "context": [
+            {
+              "term": "门诊跨省直接结算",
+              "kind": "policy",
+              "explanation": "允许参保人在异地门诊就医时直接结算医疗费用的政策，旨在提升医疗便利性。",
+              "confidence": "high"
+            }
+          ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "987d1502bc0ca179"
+          "source_hash": "fad05c084c1831b1"
         }
       ],
       "translations": [
@@ -3638,15 +3739,21 @@
           "target_type": "claim",
           "id": "c_zh_25_1",
           "revision": 1,
-          "source_hash": "49653d896e4568fd",
+          "source_hash": "10e9b3c1ef268533",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the number of people covered by the National Basic Medical Insurance has remained stable at over 1.33 billion.",
-            "topic": "Healthcare",
-            "quote_en": "The number of people covered by the National Basic Medical Insurance has remained stable at over 1.33 billion.",
-            "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+            "argument": "points out that the number of people covered by the national basic medical insurance has remained stable at over 1.33 billion.",
+            "topic": "Health and medical services",
+            "quote_en": "The number of people covered by the national basic medical insurance has remained stable at over 1.33 billion.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "国家基本医疗保险",
+                "explanation": "China's basic medical security system covering urban and rural residents, jointly funded by state fiscal subsidies and individual contributions."
+              }
+            ]
+          }
         },
         {
           "type": "translation",
@@ -3656,13 +3763,13 @@
           "revision": 1,
           "source_hash": "6686c37103cc54c4",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the fiscal subsidy standard this year has been increased by 30 yuan, reaching 700 yuan per person per year.",
-            "topic": "Health and medical services",
-            "quote_en": "The fiscal subsidy standard this year has been increased by another 30 yuan, reaching 700 yuan per person per year.",
+            "argument": "Noted that the fiscal subsidy standard this year has been increased by 30 yuan, reaching 700 yuan per person per year.",
+            "topic": "Healthcare",
+            "quote_en": "The fiscal subsidy standard this year has again been increased by 30 yuan, reaching 700 yuan per person per year.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -3670,15 +3777,21 @@
           "target_type": "claim",
           "id": "c_zh_25_3",
           "revision": 1,
-          "source_hash": "987d1502bc0ca179",
+          "source_hash": "fad05c084c1831b1",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that outpatient cross-provincial direct settlement has benefited more than 180 million person-times.",
-            "topic": "Healthcare",
-            "quote_en": "Outpatient cross-provincial direct settlement has benefited more than 180 million person-times.",
-            "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+            "argument": "points out that outpatient inter-provincial direct settlement has benefited more than 180 million person-times.",
+            "topic": "Health and medical services",
+            "quote_en": "Outpatient inter-provincial direct settlement has benefited more than 180 million person-times.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "门诊跨省直接结算",
+                "explanation": "A policy allowing insured individuals to settle medical expenses directly when receiving outpatient care in a different province, aimed at improving medical convenience."
+              }
+            ]
+          }
         }
       ]
     },
@@ -3712,17 +3825,24 @@
           "topic_id": "housing",
           "argument": "指出目前没有公开统计能证明单纯取消限购可消化7.4亿平方米商品房待售面积",
           "quote": "目前没有任何一项公开统计能够证明单纯取消限购就能消化超过7.4亿平方米的商品房待售面积",
-          "stance": "statement",
+          "stance": "attack",
           "numbers": [
             "7.4亿平方米"
           ],
           "checkable": true,
           "responds_to_turn": null,
           "t_audio": 706.0,
-          "context": [],
+          "context": [
+            {
+              "term": "限购",
+              "kind": "policy",
+              "explanation": "政府为抑制房价过快上涨而实施的限制购房资格或数量的政策。",
+              "confidence": "high"
+            }
+          ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "4b30b2a704efef8b"
+          "source_hash": "d2724e74ac8c4ca9"
         },
         {
           "type": "claim",
@@ -3744,14 +3864,20 @@
           "context": [
             {
               "term": "保障性住房",
+              "kind": "policy",
+              "explanation": "政府提供的面向中低收入群体的政策性住房，旨在解决住房困难问题。",
+              "confidence": "high"
+            },
+            {
+              "term": "存量房",
               "kind": "concept",
-              "explanation": "由政府提供或补贴的面向中低收入群体的住房，旨在解决住房困难问题。",
+              "explanation": "已建成但尚未售出或空置的房屋，通常指商品房库存。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "097da670b3a79fa2"
+          "source_hash": "dd134cc49f47476d"
         }
       ],
       "translations": [
@@ -3761,15 +3887,21 @@
           "target_type": "claim",
           "id": "c_zh_26_1",
           "revision": 1,
-          "source_hash": "4b30b2a704efef8b",
+          "source_hash": "d2724e74ac8c4ca9",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes that no publicly available statistics currently demonstrate that simply rescinding purchase restrictions can absorb 740 million square meters of unsold commodity housing floor area",
+            "argument": "points out that there is currently no publicly available statistics that can prove that simply cancelling the purchase restrictions can digest 740 million square meters of unsold commodity housing area",
             "topic": "Housing",
-            "quote_en": "At present, there is no publicly available statistic that can prove that simply rescinding purchase restrictions would absorb more than 740 million square meters of unsold commodity housing floor area.",
-            "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+            "quote_en": "Currently, there is no publicly available statistics that can prove that simply cancelling the purchase restrictions can digest more than 740 million square meters of unsold commodity housing area",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "限购",
+                "explanation": "A policy implemented by the government to curb rapid price increases by restricting the qualifications or quantities for purchasing housing."
+              }
+            ]
+          }
         },
         {
           "type": "translation",
@@ -3777,21 +3909,25 @@
           "target_type": "claim",
           "id": "c_zh_26_2",
           "revision": 1,
-          "source_hash": "097da670b3a79fa2",
+          "source_hash": "dd134cc49f47476d",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "calls for the provision of dedicated funds for the acquisition of existing housing stock to be used as government-subsidised or government-provided housing",
+            "argument": "Urges that special-purpose funds for acquiring existing housing stock for use as government-subsidised housing must be provided in a coordinated manner",
             "topic": "Housing",
-            "quote_en": "dedicated funds for the acquisition of existing housing stock to be used as government-subsidised or government-provided housing",
+            "quote_en": "Special-purpose funds for acquiring existing housing stock for use as government-subsidised housing must be provided in a coordinated manner",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "保障性住房",
-                "explanation": "Housing provided or subsidised by the government for low- and middle-income groups, aimed at addressing housing difficulties."
+                "explanation": "Government-provided policy-based housing aimed at low- and middle-income groups to address housing difficulties."
+              },
+              {
+                "term": "存量房",
+                "explanation": "Houses that have been built but not yet sold or remain vacant, typically referring to commercial housing inventory."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -3823,8 +3959,8 @@
           "party": "人大代表",
           "topic": "教育",
           "topic_id": "education",
-          "argument": "指出根据《中华人民共和国义务教育法》，国家财政性教育经费支出占GDP比例不得低于4%。",
-          "quote": "依据《中华人民共和国义务教育法》，国家财政性教育经费支出占国内生产总值比例必须不低于4%",
+          "argument": "指出国家财政性教育经费支出占GDP比例必须不低于4%。",
+          "quote": "国家财政性教育经费支出占国内生产总值比例必须不低于4%",
           "stance": "statement",
           "numbers": [
             "4%",
@@ -3832,18 +3968,18 @@
           ],
           "checkable": true,
           "responds_to_turn": null,
-          "t_audio": 731.0,
+          "t_audio": 736.4,
           "context": [
             {
               "term": "《中华人民共和国义务教育法》",
               "kind": "law",
-              "explanation": "中国规定义务教育阶段经费保障的基本法律，明确国家财政性教育经费支出占GDP比例的法定下限。",
+              "explanation": "中国规定义务教育阶段基本制度的法律，明确国家对义务教育的财政投入责任。",
               "confidence": "high"
             }
           ],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "3159d69d9014e0e5"
+          "source_hash": "8b4952d750ea19ae"
         },
         {
           "type": "claim",
@@ -3855,7 +3991,7 @@
           "party": "人大代表",
           "topic": "教育",
           "topic_id": "education",
-          "argument": "列举去年国家财政性教育经费支出已超过5.2万亿元。",
+          "argument": "列举去年财政性教育经费支出已超过5.2万亿元。",
           "quote": "去年这一支出已超过5.2万亿元",
           "stance": "statement",
           "numbers": [
@@ -3867,7 +4003,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "78c0b204ae7884d5"
+          "source_hash": "1f28306989302f78"
         },
         {
           "type": "claim",
@@ -3899,21 +4035,21 @@
           "target_type": "claim",
           "id": "c_zh_27_1",
           "revision": 1,
-          "source_hash": "3159d69d9014e0e5",
+          "source_hash": "8b4952d750ea19ae",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "notes, in accordance with the Law of the People’s Republic of China on Nine-Year Compulsory Education, that the share of state fiscal education funds in GDP must not fall below 4 %.",
+            "argument": "points out that the proportion of state fiscal education expenditure to GDP must not be less than 4%.",
             "topic": "Education",
-            "quote_en": "Pursuant to the Law of the People’s Republic of China on Nine-Year Compulsory Education, the share of state fiscal education funds in gross domestic product must not be less than 4 %.",
+            "quote_en": "The proportion of state fiscal education expenditure to GDP must not be less than 4%.",
             "quote_en_is_translation": true,
             "context": [
               {
                 "term": "《中华人民共和国义务教育法》",
-                "explanation": "China’s foundational law governing funding guarantees for compulsory education, explicitly setting the statutory minimum share of state fiscal education funds in GDP."
+                "explanation": "A law in China that establishes the basic system for compulsory education and clarifies the state's responsibility for fiscal investment in compulsory education."
               }
             ]
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -3921,15 +4057,15 @@
           "target_type": "claim",
           "id": "c_zh_27_2",
           "revision": 1,
-          "source_hash": "78c0b204ae7884d5",
+          "source_hash": "1f28306989302f78",
           "lang": "en",
+          "model": "mistral-medium-2604",
           "fields": {
-            "argument": "It is noted that last year’s state fiscal expenditure on education already exceeded 5.2 trillion yuan.",
+            "argument": "List that last year's fiscal education expenditure has exceeded 5.2 trillion yuan.",
             "topic": "Education",
-            "quote_en": "Last year this expenditure already exceeded 5.2 trillion yuan.",
+            "quote_en": "Last year, this expenditure has exceeded 5.2 trillion yuan.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         },
         {
           "type": "translation",
@@ -3939,13 +4075,13 @@
           "revision": 1,
           "source_hash": "1b07955757b947d5",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that the shortage of teaching staff in county-level areas of the central and western regions remains prominent.",
+            "argument": "pointed out that the shortage of teachers in county-level areas of the central and western regions remains prominent.",
             "topic": "Education",
-            "quote_en": "However, the shortage of teaching staff in county-level areas of the central and western regions remains prominent.",
+            "quote_en": "However, the shortage of teachers in county-level areas of the central and western regions remains prominent.",
             "quote_en_is_translation": true
-          },
-          "model": "mistral-small-2603"
+          }
         }
       ]
     },
@@ -3977,7 +4113,7 @@
           "party": "政协委员",
           "topic": "能源",
           "topic_id": "energy",
-          "argument": "指出推动能源绿色转型并非立即淘汰全部煤电机组，而是在保障电网高峰负荷安全前提下稳步提升清洁能源并网消纳能力。",
+          "argument": "指出推动能源绿色转型并非立即淘汰全部煤电机组，而是在保障电网高峰负荷安全前提下稳步提升风光水核等清洁能源的并网消纳能力。",
           "quote": "推动能源绿色转型并不是要立刻淘汰全部煤电机组，而是在保障电网高峰负荷安全的前提下稳步提升风光水核清洁能源的并网消纳能力。",
           "stance": "statement",
           "numbers": [],
@@ -3987,7 +4123,7 @@
           "context": [],
           "source_lang": "zh",
           "revision": 1,
-          "source_hash": "30465b141e949c6c"
+          "source_hash": "bd86fe1d42736770"
         }
       ],
       "translations": [
@@ -3997,13 +4133,15 @@
           "target_type": "claim",
           "id": "c_zh_28_1",
           "revision": 1,
-          "source_hash": "30465b141e949c6c",
+          "source_hash": "bd86fe1d42736770",
           "lang": "en",
+          "model": "mistral-small-2603",
           "fields": {
-            "argument": "points out that advancing green energy transformation does NOT mean immediately eliminating all coal-fired power units, but rather steadily enhancing the grid integration and consumption capacity of clean energy (wind, solar, hydro, and nuclear) under the prerequisite of ensuring grid peak-load safety.",
-            "topic": "Energy"
-          },
-          "model": "mistral-small-2603"
+            "argument": "points out that promoting green energy transformation does not mean immediately eliminating all coal-fired power units, but rather steadily enhancing the grid integration and consumption capacity of clean energy sources such as wind, solar, hydro, and nuclear under the premise of ensuring grid peak load safety.",
+            "topic": "Energy",
+            "quote_en": "Promoting energy green transformation is not about immediately eliminating all coal-fired power units, but rather steadily enhancing the grid integration and consumption capacity of clean energy sources such as wind, solar, hydro, and nuclear under the premise of ensuring grid peak load safety.",
+            "quote_en_is_translation": true
+          }
         }
       ]
     },
@@ -4049,22 +4187,22 @@
     }
   ],
   "spend": {
-    "estimated_model_usd": 0.2463224,
+    "estimated_model_usd": 0.2513567,
     "model_usage": {
       "mistral-medium-2604": {
-        "calls": 32,
-        "prompt_tokens": 67862,
-        "completion_tokens": 10666
+        "calls": 31,
+        "prompt_tokens": 66614,
+        "completion_tokens": 10776
       },
       "mistral-small-2603": {
-        "calls": 66,
-        "prompt_tokens": 45426,
-        "completion_tokens": 6952
+        "calls": 67,
+        "prompt_tokens": 33336,
+        "completion_tokens": 7489
       },
       "mistral-large-4": {
         "calls": 6,
-        "prompt_tokens": 16349,
-        "completion_tokens": 20050
+        "prompt_tokens": 17156,
+        "completion_tokens": 23387
       }
     },
     "web_search_executions": 0,

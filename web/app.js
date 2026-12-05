@@ -24,10 +24,12 @@
   const verdictLabel = (code, lower = false) => t(`verdict.${code}${lower ? "_lower" : ""}`);
   const langOf = (item) => I18N.supportedLang(item?.source_lang) || I18N.sourceLang;
   const native = (text, lang = I18N.sourceLang) => `<span class="content-text" lang="${lang}">${esc(text)}</span>`;
-  const pendingMark = () => ` <small class="translation-pending" lang="${I18N.lang}">${ui("tx.pending")}</small>`;
+  const translationMark = ({ pending, failed }) => pending || failed
+    ? ` <small class="translation-status" lang="${I18N.lang}">${ui(failed ? "tx.failed" : "tx.pending")}</small>`
+    : "";
   function content(obj, field) {
-    const { text, lang, pending } = tx(obj, field);
-    return text ? native(text, lang) + (pending ? pendingMark() : "") : "";
+    const value = tx(obj, field);
+    return value.text ? native(value.text, value.lang) + translationMark(value) : "";
   }
   const quoteText = (text, lang) => t("quote.wrap", { text }, lang);
   function quoteParts(obj, field = "quote") {
@@ -42,7 +44,7 @@
     const wrapped = (value) => quoteText(limit === Infinity ? value.text : trim(value.text, limit), value.lang);
     return native(wrapped(original), original.lang)
       + (companion.text ? `<span class="translation-note" lang="${I18N.lang}">${ui("quote.translation")}: ${native(wrapped(companion), companion.lang)}</span>`
-        : obj.translation_pending && original.lang !== I18N.lang ? pendingMark() : "");
+        : original.lang !== I18N.lang ? translationMark({ pending: obj.translation_pending, failed: obj.translation_failed }) : "");
   }
   const FLAGGED_VERDICT = { contradicted: "contradicted", misleading: "misleading", context: "context" };
   const LANG_COUNTRY = { en: "uk", es: "es", ru: "ru", zh: "cn" };
@@ -305,13 +307,13 @@
         proof += `<p class="concl">${esc(verdictLabel(v))}. ${content(k, "conclusion") || ui(`meaning.${v}`)}</p>`;
         if (S.took.has(c.id)) proof += `<p class="took">${ui("proof.took", { s: S.took.get(c.id), n: k.sources?.length || 0 })}</p>`;
         if (k.summary && k.summary !== k.conclusion) proof += `<p class="summ">${content(k, "summary")}</p>`;
-        if (k.sources?.length) {
-          proof += `<h4>${ui("proof.source")}</h4>` + k.sources.slice(0, 2).map((s, i) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}${sourceBadge(s)}</p>${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}`).join("");
-        }
       } else if (v === "checking") {
         proof += `<p class="concl">${ui("proof.checking_head")}</p><p class="summ">${ui("proof.checking_body")}</p>`;
       } else {
         proof += `<p class="summ">${ui("proof.not_checkable")}</p>`;
+      }
+      if (k?.sources?.length) {
+        proof += `<h4>${ui("proof.source")}</h4>` + k.sources.slice(0, 2).map((s, i) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}${sourceBadge(s)}</p>${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}`).join("");
       }
       if (c.quote) proof += `<h4>${ui("proof.what_said")}</h4><blockquote>${quotation(c)}</blockquote>`;
       if (c.context?.length) proof += `<h4>${ui("proof.explained")}</h4><dl>${c.context.map((n, i) => `<dt>${native(n.term, langOf(c))}:</dt> <dd>${content(c, ["context", i, "explanation"])}</dd>`).join("")}</dl>`;
@@ -665,7 +667,7 @@
       .sort((a, b) => ORDER.indexOf(a.v) - ORDER.indexOf(b.v) || b.c.t_audio - a.c.t_audio);
     $("checks").innerHTML = shown.map(({ c, v }) => {
       const k = S.checks.get(c.id);
-      const src = v !== "checking" && k?.sources?.length ? k.sources.slice(0, 2).map((s, i) => `<div class="fc-src">${ui("checks.source_prefix")} <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${sourceBadge(s)}${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}</div>`).join("") : "";
+      const src = k?.sources?.length ? k.sources.slice(0, 2).map((s, i) => `<div class="fc-src">${ui("checks.source_prefix")} <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${sourceBadge(s)}${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}</div>`).join("") : "";
       const concl = v === "checking" ? ui("checks.searching") : (content(k, "conclusion") || ui(`meaning.${v}`)) +
         (k?.summary && k.summary !== k.conclusion ? ` ${content(k, "summary")}` : "");
       return `<article class="fc">${badge(v)}<div><p class="fc-who">${native(displayName(profileFor(c.speaker_key, c), c.speaker_key))}, ${hhmm(c.t_audio)}</p>
@@ -748,8 +750,8 @@
 
   function briefingText(b) {
     const words = (field) => {
-      const { text, pending } = tx(b, field);
-      return text + (pending ? ` (${t("tx.pending")})` : "");
+      const { text, pending, failed } = tx(b, field);
+      return text + (pending || failed ? ` (${t(failed ? "tx.failed" : "tx.pending")})` : "");
     };
     const L = [`# ${CFG.title}, ${CFG.date}`, "", words("headline"), "", words("summary"), "", `## ${t("brief.md_moments")}`];
     const bullets = (field, heading, line) => {
@@ -815,7 +817,7 @@
         ${b.flagged?.length ? `<h3 class="b-h">${ui("brief.flagged_h")}</h3><ul class="b-facts">${b.flagged.map((f, i) => {
           const v = FLAGGED_VERDICT[f.verdict] || "context";
           const claim = tx(b, ["flagged", i, "claim"]);
-          return `<li><span class="verdict v-${v}">${esc(verdictLabel(v))}</span><div><b>${native(f.speaker)}</b> ${native(quoteText(claim.text, claim.lang), claim.lang)}${claim.pending ? pendingMark() : ""}<span class="b-why">${html("flagged", i, "why")}</span></div></li>`;
+          return `<li><span class="verdict v-${v}">${esc(verdictLabel(v))}</span><div><b>${native(f.speaker)}</b> ${native(quoteText(claim.text, claim.lang), claim.lang)}${translationMark(claim)}<span class="b-why">${html("flagged", i, "why")}</span></div></li>`;
         }).join("")}</ul>` : ""}
         ${b.quotes?.length ? `<h3 class="b-h">${ui("brief.quotes_h")}</h3><div class="b-quotes">${b.quotes.slice(0, 3).map((q, i) => `<blockquote>${quotation(b, ["quotes", i, "quote"])}<cite>${native(q.speaker)}</cite></blockquote>`).join("")}</div>` : ""}
         <details class="b-more"${detailsOpen ? " open" : ""}><summary>${ui("brief.more_summary")}</summary>
@@ -993,7 +995,7 @@
   function putBriefing(ev) {
     const before = S.briefing;
     if (before?.revision > ev.revision) return;
-    if (translationMatches(ev, before?.translation, I18N.lang) && !translationMatches(ev, ev.translation, I18N.lang)) {
+    if (ev.translation_pending && translationMatches(ev, before?.translation, I18N.lang)) {
       ev = { ...ev, translation: before.translation, translation_pending: false };
     }
     S.briefing = ev;
@@ -1001,6 +1003,7 @@
   }
 
   function pointCompanion(event, id) {
+    if (event?.status === "failed") return event;
     const fields = event?.fields?.points?.[id];
     if (!fields) return null;
     return { ...event, fields: typeof fields === "string" ? { point: fields } : fields };
@@ -1018,7 +1021,8 @@
       const translation = translationMatches(ev, ev.translation) ? pointCompanion(ev.translation, id) : null;
       S.points.set(id, {
         ...point, revision: ev.revision, source_hash: ev.source_hash, source_lang: ev.source_lang,
-        translation, translation_pending: !translation && langOf(ev) !== I18N.lang && Boolean(point.point),
+        translation, translation_failed: ev.translation_failed,
+        translation_pending: !translation && !ev.translation_failed && langOf(ev) !== I18N.lang && Boolean(point.point),
       });
     }
     renderCard(turn);

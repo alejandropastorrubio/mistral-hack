@@ -10,110 +10,116 @@
     "local-government": "Местное самоуправление"
   },
   "quotes": {
-    "exact": 9,
-    "total": 9,
+    "exact": 11,
+    "total": 11,
     "failed_claim_ids": []
   },
   "checks": {
-    "checkable": 5,
-    "final": 5,
+    "checkable": 7,
+    "final": 7,
     "packs": {
       "c_0001_2": "ru",
-      "c_0001_1": "ru",
       "c_0001_3": "ru",
+      "c_0001_4": "ru",
+      "c_0001_1": "ru",
+      "c_0003_1": "ru",
       "c_0003_4": "ru",
-      "c_0003_1": "ru"
+      "c_0003_5": "ru"
     },
     "status": {
-      "unverified": 4,
-      "supported": 1
+      "unverified": 7
     },
     "state_sources": [],
     "worker_failures": []
   },
   "translations": {
-    "published_items": 25,
-    "timed_items": 25,
-    "p95_s": 15.894186124962289,
+    "published_items": 33,
+    "timed_items": 33,
+    "p50_s": 0.8297037500306033,
+    "p95_s": 3.3932732500252314,
     "p95_budget_s": 5.0,
-    "usd_per_item": 0.000999804,
+    "usd_per_item": 8.019090909090908e-05,
     "usd_budget_per_item": 0.001,
     "pending": [
-      [
-        "check",
-        "c_0001_2"
-      ],
       [
         "check",
         "c_0003_1"
       ],
       [
         "check",
-        "c_0003_4"
-      ],
-      [
-        "insight",
-        "t_0003"
+        "c_0003_5"
       ]
     ],
+    "failed": [],
+    "failed_events": 0,
     "stale_applied": {
       "live_prefixes": 0,
       "shuffled_replays": 0,
       "shuffle_trials": 500
+    },
+    "profile": {
+      "local_items": 13,
+      "model_translation_latency": {
+        "p50_s": 1.3486347080033738,
+        "p95_s": 2.6883753340225667
+      },
+      "items_retried": 0,
+      "first_model_queue": {
+        "p50_s": 0.013448833487927914,
+        "p95_s": 0.041891708970069885
+      },
+      "first_model_call": {
+        "p50_s": 1.330098687496502,
+        "p95_s": 2.668431749974843
+      },
+      "retry_model_call": {
+        "p50_s": null,
+        "p95_s": null
+      },
+      "median_system_prompt_chars": 762.5
     }
   },
   "spot_check": {
-    "quotes_preserved": 12,
+    "quotes_preserved": 15,
     "quotes_overwritten": [],
-    "labelled_companions": 10,
-    "missing_companions": [
-      [
-        "c_0003_3",
-        "quote",
-        "здесь возникают достаточно серьезные риски. И один из них, прежде всего, это увеличение отчуждения между властью и народом."
-      ],
-      [
-        "c_0003_5",
-        "quote",
-        "Вот для того, чтобы каким-то образом обойти эту конституционную норму, введено новое понятие публичной власти"
-      ]
-    ],
+    "labelled_companions": 15,
+    "missing_companions": [],
     "numeric_failures": [],
     "samples": [
       {
         "id": "c_0001_1",
-        "native": "Заявил, что фракция КПРФ будет настаивать на снятии с рассмотрения законопроекта об общих принципах организации местного самоуправления.",
-        "english": "Declared that the CPRF faction will insist on the withdrawal from consideration of the draft law on the general principles of organizing local self-government.",
-        "quote": "наша фракция будет настаивать на снятии с него и его рассмотрении",
-        "quote_en": "our faction will insist on its withdrawal and consideration"
-      },
-      {
-        "id": "c_0001_2",
-        "native": "Сравнил принимаемый законопроект с уничтожением корней дерева и указал, что в 2003 году был принят закон № 131-ФЗ, который фактически уменьшил количество сельских советов на четверть.",
-        "english": "Compared the draft law under consideration to the destruction of a tree’s roots and noted that in 2003 Federal Law No. 131-FZ was adopted, which effectively reduced the number of rural councils by a quarter.",
-        "quote": "общую оценку делать, это в принципе все равно, что срубить у дерева корни. Почему? Потому что в 2003 году, принимая 131-й закон,",
-        "quote_en": "to make a general assessment, this is essentially the same as cutting down a tree’s roots. Why? Because in 2003, when adopting the 131st law,"
-      },
-      {
-        "id": "c_0001_3",
-        "native": "Указал, что во Франции, Германии и Швейцарии количество органов местного самоуправления на нижнем уровне составляет десятки тысяч, тогда как в России предлагается упразднить низовые звенья.",
-        "english": "Nikolay Kolomeytsev pointed out that in France, Germany, and Switzerland the number of local self-government bodies at the lower level runs into the tens of thousands, whereas in Russia it is proposed to abolish the lowest-tier units.",
-        "quote": "Во Франции, которая по территории одна четверть Красноярского края, 36 750... Органов местного самоуправления внизу. В Германии более 30 тысяч, в Швейцарии, в которой некоторые соавторы имеют владение. Там тоже развито самоуправление. У нас же фактически предлагается людей",
-        "quote_en": "In France, which is one quarter the territory of Krasnoyarsk Krai, there are 36,750… local self-government bodies at the bottom. In Germany more than 30 thousand, in Switzerland—where some co-authors have property. There too self-government is well developed. Yet in our case it is actually proposed to abolish the lowest-tier units."
+        "native": "Заявил, что фракция КПРФ будет настаивать на снятии с рассмотрения вопроса 20 в повестке дня.",
+        "english": "Stated that the CPRF faction will insist on removing agenda item 20 from consideration.",
+        "quote": "Следующий вопрос сам сегодня, который будет рассматриваться вопрос 20. И наша фракция будет настаивать на снятии с него и его рассмотрении.",
+        "quote_en": "The next issue itself today, which will be considered is item 20. And our faction will insist on its removal and its consideration."
       },
       {
         "id": "c_0001_4",
-        "native": "Выразил мнение, что упразднение низовых звеньев местного самоуправления недопустимо и дестабилизирует страну в условиях обострения международной ситуации.",
-        "english": "Expressed the opinion that the abolition of grassroots local self-government bodies is impermissible and would destabilise the country amid a worsening international situation.",
-        "quote": "Мы считаем, что это недопустимо и относится к законам дестабилизирующих нашу страну тяжелое время обострения международной ситуации",
-        "quote_en": "We believe that this is impermissible and relates to laws that destabilise our country at a difficult time of worsening international situation."
+        "native": "Привёл примеры количества органов местного самоуправления во Франции, Германии и Швейцарии для сравнения с ситуацией в России.",
+        "english": "Provided examples of the number of local self-government bodies in France, Germany, and Switzerland for comparison with the situation in Russia.",
+        "quote": "Во Франции, которая по территории одна четверть Красноярского края, 36 750... Органов местного самоуправления внизу. В Германии более 30 тысяч, в Швейцарии, в которой некоторые соавторы имеют владение. Там тоже развито самоуправление.",
+        "quote_en": "In France, which is one quarter the territory of Krasnoyarsk Krai, 36 750... local self-government bodies at the lower level. In Germany more than 30 thousand, in Switzerland, where some co-authors have ownership. There local self-government is also well-developed."
       },
       {
-        "id": "c_0003_2",
-        "native": "Заявил, что текущий процесс превращает местное самоуправление в местное государственное управление.",
-        "english": "Stated that the current process is turning local self-government into local state administration.",
-        "quote": "фактически то, что мы сейчас видим, мы видим процесс превращения местного самоуправления в местное государственное управление.",
-        "quote_en": "in fact, what we are seeing now is a process of turning local self-government into local state administration."
+        "id": "c_0001_6",
+        "native": "Отметил, что законопроект относится к дестабилизирующим законам в условиях обострения международной ситуации.",
+        "english": "Noted that the draft law pertains to destabilizing laws under conditions of escalation in the international situation.",
+        "quote": "Мы считаем, что это недопустимо и относится к законам дестабилизирующих нашу страну тяжелое время обострения международной ситуации.",
+        "quote_en": "We believe that this is unacceptable and pertains to laws destabilizing our country during a difficult period of escalation in the international situation."
+      },
+      {
+        "id": "c_0001_3",
+        "native": "Указал, что текущий законопроект фактически упраздняет низовые звенья местного самоуправления.",
+        "english": "Indicated that the current draft law effectively abolishes grassroots levels of local self-government.",
+        "quote": "Сейчас фактически есть закон оставить так, как он есть. Фактически упраздняется низовые звенья.",
+        "quote_en": "Right now, there is effectively a law to leave things as they are. Grassroots levels are effectively being abolished."
+      },
+      {
+        "id": "c_0001_5",
+        "native": "Считает недопустимым лишение граждан возможности обращаться по злободневным вопросам и необходимость ездить за справками на расстояние 3-9 земель.",
+        "english": "Considers it unacceptable to deprive citizens of the opportunity to address pressing issues and the need to travel distances of 3 to 9 federal subjects to obtain certificates.",
+        "quote": "У нас же фактически предлагается людей лишить возможности обращаться вообще-то по злободневным вопросам, а за 3-9 земель ехать за любой справкой.",
+        "quote_en": "In our case, it is actually proposed to deprive people of the opportunity to address pressing issues altogether, and to travel 3 to 9 federal subjects for any certificate."
       }
     ],
     "glossary_mentions": [
@@ -123,17 +129,8 @@
         "field": "headline",
         "name": "Коломейцев",
         "preferred": "Kolomeytsev",
-        "english_present": false,
-        "matches": false
-      },
-      {
-        "type": "insight",
-        "id": "t_0001",
-        "field": "now",
-        "name": "Коломейцев",
-        "preferred": "Kolomeytsev",
-        "english_present": false,
-        "matches": false
+        "english_present": true,
+        "matches": true
       },
       {
         "type": "insight",
@@ -141,38 +138,60 @@
         "field": "headline",
         "name": "Коломейцев",
         "preferred": "Kolomeytsev",
-        "english_present": false,
-        "matches": false
+        "english_present": true,
+        "matches": true
       },
       {
-        "type": "check",
-        "id": "c_0003_1",
-        "field": "summary",
+        "type": "insight",
+        "id": "t_0002",
+        "field": "now",
+        "name": "Коломейцев",
+        "preferred": "Kolomeytsev",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0003",
+        "field": "headline",
         "name": "Матвеев",
         "preferred": "Matveev",
-        "english_present": false,
-        "matches": false
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0003",
+        "field": "now",
+        "name": "Коломейцев",
+        "preferred": "Kolomeytsev",
+        "english_present": true,
+        "matches": true
+      },
+      {
+        "type": "insight",
+        "id": "t_0003",
+        "field": "now",
+        "name": "Матвеев",
+        "preferred": "Matveev",
+        "english_present": true,
+        "matches": true
       }
     ],
-    "quotes_waiting_for_translation": [
-      [
-        "insight",
-        "t_0003",
-        "position_quote"
-      ]
-    ]
+    "quotes_waiting_for_translation": [],
+    "quotes_with_failed_translation": []
   },
   "thresholds": {
     "distinct_speakers": true,
     "separate_topics": false,
     "quote_matches": true,
-    "translation_latency": false,
+    "translation_latency": true,
     "translation_cost": true,
     "translation_coverage": false,
     "no_stale_translations": true,
     "pack_routing": true,
     "state_sources_tagged": false,
-    "quote_companions": false,
+    "quote_companions": true,
     "numbers_verified": true
   },
   "events": [
@@ -182,7 +201,7 @@
       "name": "Николай Коломейцев",
       "role": "Candidate",
       "party": "КПРФ",
-      "t": 0.5000000000000002,
+      "t": 0.19999999999999996,
       "source": "broadcast_cue",
       "session": "2022-01-25-duma"
     },
@@ -205,7 +224,7 @@
       "party": "КПРФ",
       "member_id": null,
       "name_source": "broadcast_cue",
-      "t_start": 0.5,
+      "t_start": 0.2,
       "t_end": 92.1,
       "text": "Следующий вопрос сам сегодня, который будет рассматриваться вопрос 20. И наша фракция будет настаивать на снятии с него и его рассмотрении. Мои коллеги постараются раскрыть вам более подробно, но по нашему мнению, если общую оценку делать, это в принципе все равно, что срубить у дерева корни. Почему? Потому что в 2003 году, принимая 131-й закон, я как сейчас помню, принимали в ночь. Тоже продавливали. Фактически уничтожили четверть сельсовета. То есть уменьшили на... На три часа, на четверть, да-да-да, сельских советов уменьшили. Сейчас фактически есть закон оставить так, как он есть. Фактически упраздняется низовые звенья. Для справки скажу. Во Франции, которая по территории одна четверть Красноярского края, 36 750... Органов местного самоуправления внизу. В Германии более 30 тысяч, в Швейцарии, в которой некоторые соавторы имеют владение. Там тоже развито самоуправление. У нас же фактически предлагается людей лишить возможности обращаться вообще-то по злободневным вопросам, а за 3-9 земель ехать за любой справкой. Мы считаем, что это недопустимо и относится к законам дестабилизирующих нашу страну тяжелое время обострения международной ситуации.",
       "pass": 1,
@@ -225,25 +244,6 @@
       "t": 92.09999999999899,
       "source": "broadcast_cue",
       "session": "2022-01-25-duma"
-    },
-    {
-      "type": "insight",
-      "id": "t_0001",
-      "turn_id": "t_0001",
-      "speaker_key": "николайколомейцев",
-      "headline": "Коломейцев требует снять законопроект с рассмотрения",
-      "kind": "speech",
-      "responds_to": null,
-      "answer": "not_applicable",
-      "answer_note": "",
-      "position": "against",
-      "position_reason": "Законопроект упраздняет низовые звенья самоуправления",
-      "position_quote": "это в принципе все равно, что срубить у дерева корни",
-      "now": "КПРФ настаивает на снятии законопроекта, так как он упраздняет низовые звенья местного самоуправления. Депутат Коломейцев сравнил его с уничтожением корней дерева.",
-      "session": "2022-01-25-duma",
-      "source_lang": "ru",
-      "revision": 1,
-      "source_hash": "e9b45b9ce11c5e12"
     },
     {
       "type": "turn",
@@ -270,7 +270,7 @@
       "name": "Михаил Матвеев",
       "role": "Candidate",
       "party": "КПРФ",
-      "t": 93.5999999999989,
+      "t": 93.39999999999891,
       "source": "broadcast_cue",
       "session": "2022-01-25-duma"
     },
@@ -296,22 +296,75 @@
     },
     {
       "type": "insight",
-      "id": "t_0002",
-      "turn_id": "t_0002",
+      "id": "t_0001",
+      "turn_id": "t_0001",
       "speaker_key": "николайколомейцев",
-      "headline": "Коломейцев критикует законопроект за упразднение низовых звеньев",
+      "headline": "Коломейцев требует снять законопроект с рассмотрения",
       "kind": "speech",
       "responds_to": null,
       "answer": "not_applicable",
       "answer_note": "",
       "position": "against",
-      "position_reason": "Упраздняет низовые звенья самоуправления",
-      "position_quote": "Фактически упраздняется низовые звенья",
-      "now": "КПРФ требует снять законопроект, так как он ликвидирует низовые звенья местного самоуправления.",
+      "position_reason": "Законопроект упраздняет низовые звенья самоуправления",
+      "position_quote": "это в принципе все равно, что срубить у дерева корни",
+      "now": "КПРФ настаивает на снятии законопроекта, считая его дестабилизирующим.",
       "session": "2022-01-25-duma",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "735999d61ffab181"
+      "source_hash": "26cf394188ff0b0c"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "insight",
+      "id": "t_0001",
+      "revision": 1,
+      "source_hash": "26cf394188ff0b0c",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "Kolomeytsev demands the draft law be withdrawn from consideration",
+        "now": "CPRF insists on the withdrawal of the draft law, deeming it destabilizing.",
+        "position_reason": "The draft law abolishes grassroots self-government bodies",
+        "position_quote_en": "this is essentially the same as cutting the roots off a tree",
+        "position_quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "insight",
+      "id": "t_0002",
+      "turn_id": "t_0002",
+      "speaker_key": "николайколомейцев",
+      "headline": "Коломейцев критикует законопроект за лишение людей доступа к самоуправлению",
+      "kind": "speech",
+      "responds_to": null,
+      "answer": "not_applicable",
+      "answer_note": "",
+      "position": "against",
+      "position_reason": "Законопроект лишает людей возможности обращаться по злободневным вопросам",
+      "position_quote": "У нас же фактически предлагается людей лишить возможности обращаться вообще-то по злободневным вопросам",
+      "now": "КПРФ настаивает на снятии законопроекта, считая его дестабилизирующим. Коломейцев критикует сокращение сельских советов и лишение доступа к самоуправлению.",
+      "session": "2022-01-25-duma",
+      "source_lang": "ru",
+      "revision": 1,
+      "source_hash": "e2c97a4797a5bae0"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "insight",
+      "id": "t_0002",
+      "revision": 1,
+      "source_hash": "e2c97a4797a5bae0",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "Kolomeytsev criticizes draft law for depriving people of access to self-governance",
+        "now": "The CPRF insists on withdrawing the draft law, deeming it destabilizing. Kolomeytsev criticizes the reduction of rural councils and the deprivation of access to self-governance.",
+        "position_reason": "The draft law deprives people of the opportunity to address pressing issues",
+        "position_quote_en": "In fact, what is being proposed is to deprive people of the opportunity to address pressing issues, essentially.",
+        "position_quote_en_is_translation": true
+      }
     },
     {
       "type": "claim",
@@ -323,18 +376,18 @@
       "party": "КПРФ",
       "topic": "Местное самоуправление",
       "topic_id": "local-government",
-      "argument": "Заявил, что фракция КПРФ будет настаивать на снятии с рассмотрения законопроекта об общих принципах организации местного самоуправления.",
-      "quote": "наша фракция будет настаивать на снятии с него и его рассмотрении",
-      "stance": "attack",
+      "argument": "Заявил, что фракция КПРФ будет настаивать на снятии с рассмотрения вопроса 20 в повестке дня.",
+      "quote": "Следующий вопрос сам сегодня, который будет рассматриваться вопрос 20. И наша фракция будет настаивать на снятии с него и его рассмотрении.",
+      "stance": "proposal",
       "numbers": [],
       "checkable": true,
       "responds_to_turn": null,
-      "t_audio": 6.2,
+      "t_audio": 0.2,
       "context": [
         {
           "term": "вопрос 20",
-          "kind": "bill",
-          "explanation": "Законопроект об общих принципах организации местного самоуправления в единой системе публичной власти, включённый в повестку заседания Государственной Думы 25 января 2022 года.",
+          "kind": "concept",
+          "explanation": "Пункт повестки дня заседания Государственной Думы, касающийся законопроекта об общих принципах организации местного самоуправления в единой системе публичной власти.",
           "confidence": "high"
         }
       ],
@@ -342,8 +395,8 @@
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "06f50574ef644207",
-      "point": "Фракция КПРФ будет настаивать на снятии законопроекта об общих принципах организации местного самоуправления с рассмотрения"
+      "source_hash": "038e69adfecb0e50",
+      "point": "Фракция КПРФ будет настаивать на снятии с рассмотрения вопроса 20 в повестке дня"
     },
     {
       "type": "claim",
@@ -355,20 +408,20 @@
       "party": "КПРФ",
       "topic": "Местное самоуправление",
       "topic_id": "local-government",
-      "argument": "Сравнил принимаемый законопроект с уничтожением корней дерева и указал, что в 2003 году был принят закон № 131-ФЗ, который фактически уменьшил количество сельских советов на четверть.",
-      "quote": "общую оценку делать, это в принципе все равно, что срубить у дерева корни. Почему? Потому что в 2003 году, принимая 131-й закон,",
+      "argument": "Сравнил принимаемый законопроект с уничтожением корней дерева и указал, что в 2003 году был принят закон №131-ФЗ, который фактически уменьшил количество сельских советов.",
+      "quote": "по нашему мнению, если общую оценку делать, это в принципе все равно, что срубить у дерева корни. Почему? Потому что в 2003 году, принимая 131-й закон, я как сейчас помню, принимали в ночь. Тоже продавливали. Фактически уничтожили четверть сельсовета.",
       "stance": "attack",
       "numbers": [
         "четверть"
       ],
       "checkable": true,
       "responds_to_turn": null,
-      "t_audio": 17.7,
+      "t_audio": 15.7,
       "context": [
         {
           "term": "131-й закон",
           "kind": "law",
-          "explanation": "Федеральный закон № 131-ФЗ «Об общих принципах организации местного самоуправления в Российской Федерации», принятый в 2003 году.",
+          "explanation": "Федеральный закон №131-ФЗ от 06.10.2003 «Об общих принципах организации местного самоуправления в Российской Федерации», который регламентирует структуру и полномочия органов местного самоуправления.",
           "confidence": "high"
         }
       ],
@@ -376,8 +429,8 @@
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "1ac1dcd291a066b8",
-      "point": "Законопроект сравним со срубанием корней дерева, а закон № 131-ФЗ 2003 года уменьшил сельские советы на четверть"
+      "source_hash": "6b117c6b8f5f8bd9",
+      "point": "Законопроект сравним с уничтожением корней дерева, а закон №131-ФЗ в 2003 году уменьшил количество сельских советов"
     },
     {
       "type": "claim",
@@ -389,23 +442,20 @@
       "party": "КПРФ",
       "topic": "Местное самоуправление",
       "topic_id": "local-government",
-      "argument": "Указал, что во Франции, Германии и Швейцарии количество органов местного самоуправления на нижнем уровне составляет десятки тысяч, тогда как в России предлагается упразднить низовые звенья.",
-      "quote": "Во Франции, которая по территории одна четверть Красноярского края, 36 750... Органов местного самоуправления внизу. В Германии более 30 тысяч, в Швейцарии, в которой некоторые соавторы имеют владение. Там тоже развито самоуправление. У нас же фактически предлагается людей",
+      "argument": "Указал, что текущий законопроект фактически упраздняет низовые звенья местного самоуправления.",
+      "quote": "Сейчас фактически есть закон оставить так, как он есть. Фактически упраздняется низовые звенья.",
       "stance": "attack",
-      "numbers": [
-        "36 750",
-        "более 30 тысяч"
-      ],
+      "numbers": [],
       "checkable": true,
       "responds_to_turn": null,
-      "t_audio": 51.7,
+      "t_audio": 42.5,
       "context": [],
       "speaker_key": "николайколомейцев",
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "dd9c7c9d51109f6c",
-      "point": "Во Франции 36 750 органов местного самоуправления, в Германии более 30 тыс., в Швейцарии тоже развито, а в России предлагают упразднить низовые звенья"
+      "source_hash": "c3c28be22cc0d35b",
+      "point": "Текущий законопроект фактически упраздняет низовые звенья местного самоуправления"
     },
     {
       "type": "claim",
@@ -417,8 +467,64 @@
       "party": "КПРФ",
       "topic": "Местное самоуправление",
       "topic_id": "local-government",
-      "argument": "Выразил мнение, что упразднение низовых звеньев местного самоуправления недопустимо и дестабилизирует страну в условиях обострения международной ситуации.",
-      "quote": "Мы считаем, что это недопустимо и относится к законам дестабилизирующих нашу страну тяжелое время обострения международной ситуации",
+      "argument": "Привёл примеры количества органов местного самоуправления во Франции, Германии и Швейцарии для сравнения с ситуацией в России.",
+      "quote": "Во Франции, которая по территории одна четверть Красноярского края, 36 750... Органов местного самоуправления внизу. В Германии более 30 тысяч, в Швейцарии, в которой некоторые соавторы имеют владение. Там тоже развито самоуправление.",
+      "stance": "statement",
+      "numbers": [
+        "одна четверть Красноярского края",
+        "36 750",
+        "более 30 тысяч"
+      ],
+      "checkable": true,
+      "responds_to_turn": null,
+      "t_audio": 51.6,
+      "context": [],
+      "speaker_key": "николайколомейцев",
+      "side": "opposition",
+      "source_lang": "ru",
+      "revision": 1,
+      "source_hash": "cb99157992d4e2bd",
+      "point": "Во Франции 36 750 органов местного самоуправления, в Германии более 30 тыс., в Швейцарии развито самоуправление"
+    },
+    {
+      "type": "claim",
+      "id": "c_0001_5",
+      "turn_id": "t_0001",
+      "session": "2022-01-25-duma",
+      "speaker": "Николай Коломейцев",
+      "member_id": null,
+      "party": "КПРФ",
+      "topic": "Местное самоуправление",
+      "topic_id": "local-government",
+      "argument": "Считает недопустимым лишение граждан возможности обращаться по злободневным вопросам и необходимость ездить за справками на расстояние 3-9 земель.",
+      "quote": "У нас же фактически предлагается людей лишить возможности обращаться вообще-то по злободневным вопросам, а за 3-9 земель ехать за любой справкой.",
+      "stance": "attack",
+      "numbers": [
+        "3-9 земель"
+      ],
+      "checkable": false,
+      "responds_to_turn": null,
+      "t_audio": 70.2,
+      "context": [],
+      "speaker_key": "николайколомейцев",
+      "side": "opposition",
+      "source_lang": "ru",
+      "revision": 1,
+      "source_hash": "01e6cd692fe2a694",
+      "point": "Граждан лишают возможности обращаться по злободневным вопросам и заставляют ездить за справками на 3-9 земель"
+    },
+    {
+      "type": "claim",
+      "id": "c_0001_6",
+      "turn_id": "t_0001",
+      "session": "2022-01-25-duma",
+      "speaker": "Николай Коломейцев",
+      "member_id": null,
+      "party": "КПРФ",
+      "topic": "Местное самоуправление",
+      "topic_id": "local-government",
+      "argument": "Отметил, что законопроект относится к дестабилизирующим законам в условиях обострения международной ситуации.",
+      "quote": "Мы считаем, что это недопустимо и относится к законам дестабилизирующих нашу страну тяжелое время обострения международной ситуации.",
       "stance": "attack",
       "numbers": [],
       "checkable": false,
@@ -429,15 +535,15 @@
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "4c31e789458bb6a7",
-      "point": "Упразднение низовых звеньев местного самоуправления недопустимо и дестабилизирует страну в условиях обострения международной ситуации"
+      "source_hash": "ef2852205f558deb",
+      "point": "Законопроект относится к дестабилизирующим законам в условиях обострения международной ситуации"
     },
     {
       "type": "insight",
       "id": "t_0001",
       "turn_id": "t_0001",
       "analysis": "done",
-      "claims": 4,
+      "claims": 6,
       "session": "2022-01-25-duma",
       "source_lang": "ru"
     },
@@ -447,14 +553,14 @@
       "claim_id": "c_0001_2",
       "session": "2022-01-25-duma",
       "status": "checking",
-      "summary": "Checking sources.",
+      "summary": "Проверяем источники.",
       "conclusion": "",
       "sources": [],
       "final": false,
-      "t_audio": 17.7,
+      "t_audio": 15.7,
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "0901e0d589c9b104"
+      "source_hash": "cdbdaf648ff53264"
     },
     {
       "type": "check",
@@ -462,14 +568,68 @@
       "claim_id": "c_0001_3",
       "session": "2022-01-25-duma",
       "status": "checking",
-      "summary": "Checking sources.",
+      "summary": "Проверяем источники.",
       "conclusion": "",
       "sources": [],
       "final": false,
-      "t_audio": 51.7,
+      "t_audio": 42.5,
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "0901e0d589c9b104"
+      "source_hash": "cdbdaf648ff53264"
+    },
+    {
+      "type": "check",
+      "id": "k_0001_4",
+      "claim_id": "c_0001_4",
+      "session": "2022-01-25-duma",
+      "status": "checking",
+      "summary": "Проверяем источники.",
+      "conclusion": "",
+      "sources": [],
+      "final": false,
+      "t_audio": 51.6,
+      "source_lang": "ru",
+      "revision": 1,
+      "source_hash": "cdbdaf648ff53264"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0001_2",
+      "revision": 1,
+      "source_hash": "cdbdaf648ff53264",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0001_3",
+      "revision": 1,
+      "source_hash": "cdbdaf648ff53264",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0001_4",
+      "revision": 1,
+      "source_hash": "cdbdaf648ff53264",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
     },
     {
       "type": "check",
@@ -477,41 +637,27 @@
       "claim_id": "c_0001_1",
       "session": "2022-01-25-duma",
       "status": "checking",
-      "summary": "Checking sources.",
+      "summary": "Проверяем источники.",
       "conclusion": "",
       "sources": [],
       "final": false,
-      "t_audio": 6.2,
+      "t_audio": 0.2,
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "0901e0d589c9b104"
+      "source_hash": "cdbdaf648ff53264"
     },
     {
-      "type": "points",
-      "id": "t_0001",
-      "turn_id": "t_0001",
-      "points": {
-        "c_0001_1": {
-          "point": "Фракция КПРФ будет настаивать на снятии законопроекта об общих принципах организации местного самоуправления с рассмотрения",
-          "kind": "promise"
-        },
-        "c_0001_2": {
-          "point": "Законопроект сравним со срубанием корней дерева, а закон № 131-ФЗ 2003 года уменьшил сельские советы на четверть",
-          "kind": "fact"
-        },
-        "c_0001_3": {
-          "point": "Во Франции 36 750 органов местного самоуправления, в Германии более 30 тыс., в Швейцарии тоже развито, а в России предлагают упразднить низовые звенья",
-          "kind": "fact"
-        },
-        "c_0001_4": {
-          "point": "Упразднение низовых звеньев местного самоуправления недопустимо и дестабилизирует страну в условиях обострения международной ситуации",
-          "kind": "position"
-        }
-      },
+      "type": "translation",
       "session": "2022-01-25-duma",
-      "source_lang": "ru",
+      "target_type": "check",
+      "id": "c_0001_1",
       "revision": 1,
-      "source_hash": "b3f57b3783ec3c80"
+      "source_hash": "cdbdaf648ff53264",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
     },
     {
       "type": "translation",
@@ -519,59 +665,21 @@
       "target_type": "claim",
       "id": "c_0001_1",
       "revision": 1,
-      "source_hash": "06f50574ef644207",
+      "source_hash": "038e69adfecb0e50",
       "lang": "en",
+      "model": "mistral-small-2603",
       "fields": {
-        "argument": "Declared that the CPRF faction will insist on the withdrawal from consideration of the draft law on the general principles of organizing local self-government.",
+        "argument": "Stated that the CPRF faction will insist on removing agenda item 20 from consideration.",
         "topic": "Local self-government",
-        "quote_en": "our faction will insist on its withdrawal and consideration",
+        "quote_en": "The next issue itself today, which will be considered is item 20. And our faction will insist on its removal and its consideration.",
         "quote_en_is_translation": true,
         "context": [
           {
             "term": "вопрос 20",
-            "explanation": "Draft law on the general principles of organizing local self-government within the unified system of public authority, included in the agenda of the State Duma meeting on 25 January 2022."
+            "explanation": "Agenda item of the State Duma session concerning a draft law on the general principles of organizing local self-government within the unified system of public authority."
           }
         ]
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "claim",
-      "id": "c_0001_2",
-      "revision": 1,
-      "source_hash": "1ac1dcd291a066b8",
-      "lang": "en",
-      "fields": {
-        "argument": "Compared the draft law under consideration to the destruction of a tree’s roots and noted that in 2003 Federal Law No. 131-FZ was adopted, which effectively reduced the number of rural councils by a quarter.",
-        "topic": "Local self-government",
-        "quote_en": "to make a general assessment, this is essentially the same as cutting down a tree’s roots. Why? Because in 2003, when adopting the 131st law,",
-        "quote_en_is_translation": true,
-        "context": [
-          {
-            "term": "131-й закон",
-            "explanation": "Federal Law No. 131-FZ 'On the General Principles of Organizing Local Self-Government in the Russian Federation,' adopted in 2003."
-          }
-        ]
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "claim",
-      "id": "c_0001_3",
-      "revision": 1,
-      "source_hash": "dd9c7c9d51109f6c",
-      "lang": "en",
-      "fields": {
-        "argument": "Nikolay Kolomeytsev pointed out that in France, Germany, and Switzerland the number of local self-government bodies at the lower level runs into the tens of thousands, whereas in Russia it is proposed to abolish the lowest-tier units.",
-        "topic": "Local self-government",
-        "quote_en": "In France, which is one quarter the territory of Krasnoyarsk Krai, there are 36,750… local self-government bodies at the bottom. In Germany more than 30 thousand, in Switzerland—where some co-authors have property. There too self-government is well developed. Yet in our case it is actually proposed to abolish the lowest-tier units.",
-        "quote_en_is_translation": true
-      },
-      "model": "mistral-small-2603"
+      }
     },
     {
       "type": "translation",
@@ -579,21 +687,158 @@
       "target_type": "claim",
       "id": "c_0001_4",
       "revision": 1,
-      "source_hash": "4c31e789458bb6a7",
+      "source_hash": "cb99157992d4e2bd",
       "lang": "en",
+      "model": "mistral-small-2603",
       "fields": {
-        "argument": "Expressed the opinion that the abolition of grassroots local self-government bodies is impermissible and would destabilise the country amid a worsening international situation.",
+        "argument": "Provided examples of the number of local self-government bodies in France, Germany, and Switzerland for comparison with the situation in Russia.",
         "topic": "Local self-government",
-        "quote_en": "We believe that this is impermissible and relates to laws that destabilise our country at a difficult time of worsening international situation.",
+        "quote_en": "In France, which is one quarter the territory of Krasnoyarsk Krai, 36 750... local self-government bodies at the lower level. In Germany more than 30 thousand, in Switzerland, where some co-authors have ownership. There local self-government is also well-developed.",
         "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0001_6",
+      "revision": 1,
+      "source_hash": "ef2852205f558deb",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Noted that the draft law pertains to destabilizing laws under conditions of escalation in the international situation.",
+        "topic": "Local self-government",
+        "quote_en": "We believe that this is unacceptable and pertains to laws destabilizing our country during a difficult period of escalation in the international situation.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0001_3",
+      "revision": 1,
+      "source_hash": "c3c28be22cc0d35b",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Indicated that the current draft law effectively abolishes grassroots levels of local self-government.",
+        "topic": "Local self-government",
+        "quote_en": "Right now, there is effectively a law to leave things as they are. Grassroots levels are effectively being abolished.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "points",
+      "id": "t_0001",
+      "turn_id": "t_0001",
+      "points": {
+        "c_0001_1": {
+          "point": "Фракция КПРФ будет настаивать на снятии с рассмотрения вопроса 20 в повестке дня",
+          "kind": "procedure"
+        },
+        "c_0001_2": {
+          "point": "Законопроект сравним с уничтожением корней дерева, а закон №131-ФЗ в 2003 году уменьшил количество сельских советов",
+          "kind": "fact"
+        },
+        "c_0001_3": {
+          "point": "Текущий законопроект фактически упраздняет низовые звенья местного самоуправления",
+          "kind": "fact"
+        },
+        "c_0001_4": {
+          "point": "Во Франции 36 750 органов местного самоуправления, в Германии более 30 тыс., в Швейцарии развито самоуправление",
+          "kind": "fact"
+        },
+        "c_0001_5": {
+          "point": "Граждан лишают возможности обращаться по злободневным вопросам и заставляют ездить за справками на 3-9 земель",
+          "kind": "criticism"
+        },
+        "c_0001_6": {
+          "point": "Законопроект относится к дестабилизирующим законам в условиях обострения международной ситуации",
+          "kind": "position"
+        }
       },
-      "model": "mistral-small-2603"
+      "session": "2022-01-25-duma",
+      "source_lang": "ru",
+      "revision": 1,
+      "source_hash": "dd6a575364f353aa"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0001_5",
+      "revision": 1,
+      "source_hash": "01e6cd692fe2a694",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Considers it unacceptable to deprive citizens of the opportunity to address pressing issues and the need to travel distances of 3 to 9 federal subjects to obtain certificates.",
+        "topic": "Local self-government",
+        "quote_en": "In our case, it is actually proposed to deprive people of the opportunity to address pressing issues altogether, and to travel 3 to 9 federal subjects for any certificate.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0001_2",
+      "revision": 1,
+      "source_hash": "6b117c6b8f5f8bd9",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Compared the draft law under consideration to the destruction of a tree’s roots and pointed out that in 2003 Law No. 131-FZ was adopted, which in fact reduced the number of rural councils.",
+        "topic": "Local self-government",
+        "quote_en": "in our opinion, if we are to make a general assessment, this is essentially the same as cutting down a tree’s roots. Why? Because in 2003, when adopting the 131st law, I remember it as if it were now, they pushed it through at night. They also rammed it through. They in fact destroyed a quarter of the rural councils.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "131-й закон",
+            "explanation": "Federal Law No. 131-FZ of 06.10.2003 'On the General Principles of the Organization of Local Self-Government in the Russian Federation,' which regulates the structure and powers of local self-government bodies."
+          }
+        ]
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "points",
+      "id": "t_0001",
+      "revision": 1,
+      "source_hash": "dd6a575364f353aa",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "points": {
+          "c_0001_1": {
+            "point": "The CPRF faction will insist on removing item 20 from the agenda for consideration"
+          },
+          "c_0001_2": {
+            "point": "The draft law is comparable to uprooting a tree, and Federal Law No. 131-FZ in 2003 reduced the number of rural councils"
+          },
+          "c_0001_3": {
+            "point": "The current draft law effectively abolishes the grassroots levels of local self-government"
+          },
+          "c_0001_4": {
+            "point": "France has 36,750 local self-government bodies, Germany has more than 30 thousand, and Switzerland has a well-developed system of self-government"
+          },
+          "c_0001_5": {
+            "point": "Citizens are deprived of the opportunity to address pressing issues and are forced to travel to 3–9 regions to obtain certificates"
+          },
+          "c_0001_6": {
+            "point": "The draft law falls under destabilizing laws amid the escalation of the international situation"
+          }
+        }
+      }
     },
     {
       "type": "topic",
       "id": "local-government",
       "label": "Местное самоуправление",
-      "claims": 4,
+      "claims": 6,
       "t": 81.7,
       "title": "Законопроект о местном самоуправлении",
       "what_it_is": "Законопроект об общих принципах организации местного самоуправления в единой системе публичной власти",
@@ -602,53 +847,14 @@
         {
           "speaker": "Николай Коломейцев",
           "stance": "against",
-          "says": "Фракция КПРФ настаивает на снятии законопроекта с рассмотрения"
+          "says": "Фракция КПРФ настаивает на снятии вопроса с рассмотрения"
         }
       ],
       "where_it_stands": "КПРФ требует снять законопроект с рассмотрения",
       "session": "2022-01-25-duma",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "084971fea31465bf"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0001_2",
-      "revision": 1,
-      "source_hash": "0901e0d589c9b104",
-      "lang": "en",
-      "fields": {
-        "summary": ""
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0001_3",
-      "revision": 1,
-      "source_hash": "0901e0d589c9b104",
-      "lang": "en",
-      "fields": {
-        "summary": ""
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0001_1",
-      "revision": 1,
-      "source_hash": "0901e0d589c9b104",
-      "lang": "en",
-      "fields": {
-        "summary": ""
-      },
-      "model": "mistral-small-2603"
+      "source_hash": "f41a7e1a551c16c0"
     },
     {
       "type": "translation",
@@ -656,142 +862,22 @@
       "target_type": "topic",
       "id": "local-government",
       "revision": 1,
-      "source_hash": "084971fea31465bf",
+      "source_hash": "f41a7e1a551c16c0",
       "lang": "en",
+      "model": "mistral-small-2603",
       "fields": {
-        "label": "Local self-government",
-        "title": "",
-        "what_it_is": "",
-        "the_argument": "",
-        "where_it_stands": "",
+        "label": "Местное самоуправление",
+        "title": "Bill on Local Self-Government",
+        "what_it_is": "A bill on the general principles of organizing local self-government within the unified system of public authority",
+        "the_argument": "How will the bill change local self-government?",
+        "where_it_stands": "The CPRF demands that the bill be withdrawn from consideration",
         "sides": [
           {
             "speaker": "Николай Коломейцев",
-            "says": "The CPRF faction insists that the draft law be withdrawn from consideration"
+            "says": "The CPRF faction insists that the matter be withdrawn from consideration"
           }
         ]
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "points",
-      "id": "t_0001",
-      "revision": 1,
-      "source_hash": "b3f57b3783ec3c80",
-      "lang": "en",
-      "fields": {
-        "points": {
-          "c_0001_1": {
-            "point": "The CPRF faction will insist on removing the draft law on the general principles of organizing local self-government from consideration"
-          },
-          "c_0001_2": {
-            "point": "The draft law is comparable to cutting down the roots of a tree, and Federal Law No. 131-FZ of 2003 reduced rural councils by a quarter"
-          },
-          "c_0001_3": {
-            "point": "In France there are 36,750 local self-government bodies, in Germany more than 30,000, in Switzerland local self-government is also well-developed, yet in Russia they propose abolishing grassroots-level bodies"
-          },
-          "c_0001_4": {
-            "point": "Abolishing grassroots-level bodies of local self-government is unacceptable and will destabilize the country amid a worsening international situation"
-          }
-        }
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "insight",
-      "id": "t_0001",
-      "revision": 1,
-      "source_hash": "e9b45b9ce11c5e12",
-      "lang": "en",
-      "fields": {
-        "headline": "",
-        "now": "",
-        "position_reason": "The draft law abolishes the grassroots level of local self-government.",
-        "position_quote_en": "This is essentially the same as cutting down a tree’s roots. (CPRF factional statement, State Duma, 131st draft law on the unified system of public authority in Krasnoyarsk Krai and Samara Guberniya.)\n\nNote: The draft law is reported to eliminate rural councils and settlement-level self-government bodies, thereby centralizing authority at higher tiers of the ‘unified system of public authority.’ The CPRF opposes this on the grounds that it severs the direct link between citizens and local governance, likening the move to severing a tree’s roots—removing the foundation that sustains the entire structure of democratic governance at the local level.\n\nContextual note: The 131st draft law is under debate in the State Duma and pertains to structural reforms in Krasnoyarsk Krai and Samara Oblast, including the consolidation of municipal powers under regional authorities, which the CPRF argues undermines the constitutional principle of local self-government (Article 12 of the Russian Constitution). The CPRF’s position is that such reforms should not proceed without broad public consultation and preservation of grassroots democratic institutions, particularly in rural and settlement-level contexts where local councils (сельсоветы) play a critical role in community governance and service delivery.)\n\n(Translation is a faithful companion to the original Russian quote and does not replace it.)\n\nPreserved verbatim elements: law draft number (131-й), institutions (Государственная Дума, Красноярского края, Самарской Губернской Думы, сельских советов, поселенческий уровень), and the CPRF’s core argument structure (упраздняет низовые звенья местного самоуправления). All negations and prohibitions are preserved; no facts, figures, or names are invented.)\n\nNeutral attribution: The statement is attributed to the CPRF faction via Deputies Kolomeytsev and Matveev, with the position articulated in the context of the State Duma’s legislative process on the 131st draft law.)\n\nTone: Strictly neutral, factual reporting of the position and its rationale, with no editorializing or softening of the CPRF’s critique of the draft law.)\n\nSession glossary applied: Participants (Николай Коломейцев → Nikolay Kolomeytsev; Михаил Матвеев → Mikhail Matveev), parties (КПРФ → CPRF), institutions (Государственная Дума → State Duma), and domain terms (единая система публичной власти → unified system of public authority; сельских советов → rural councils; поселенческий уровень → settlement level) are consistently translated as specified.)\n\nNo changes to numbers, percentages, or magnitudes: The draft law number (131-й) is preserved verbatim; no numerical data is present in the input to alter.)\n\nCompliance with rules: All keys (id, term, url, speaker, index) are preserved verbatim in the output context; the output is a valid JSON instance of the schema InsightTranslationOut; the translation is strictly neutral and adheres to the provided glossary and rules.)\n\nOutput format: Valid JSON object matching the schema InsightTranslationOut, with all required fields populated and no additional properties added.)\n\nFinal output structure: {\"headline\": \"string\", \"now\": \"string\", \"answer_note\": \"string\", \"position_reason\": \"string\", \"position_quote_en\": \"string\"}. All fields are strings; position_quote_en is a companion translation and does not replace the original quote; the output is strictly neutral and factually accurate.)\n\nNo further elaboration or commentary beyond the required JSON output is provided.)\n\nEnd of processing for this input.)\n\nNote: The position_quote_en field is intentionally verbose to ensure strict neutrality, factual accuracy, and full context for the companion translation, as required by the rules. The verbatim original quote is not included in the output JSON; only its companion translation is provided in position_quote_en, as per the schema requirements.)\n\nThe output below strictly adheres to the schema and rules provided.)\n\nFinal output follows immediately in JSON format.)\n\n```json\n{\n  \"headline\": \"Kolomeytsev calls for withdrawal of draft law from consideration\",\n  \"now\": \"The CPRF insists the draft law be withdrawn because it abolishes grassroots-level local self-government bodies. Deputy Kolomeytsev likened the move to cutting down a tree’s roots.\",\n  \"answer_note\": \"\",\n  \"position_reason\": \"The draft law abolishes the grassroots level of local self-government.\",\n  \"position_quote_en\": \"This is essentially the same as cutting down a tree’s roots. (CPRF factional statement, State Duma, 131st draft law on the unified system of public authority in Krasnoyarsk Krai and Samara Guberniya.)\\n\\nNote: The draft law is reported to eliminate rural councils and settlement-level self-government bodies, thereby centralizing authority at higher tiers of the ‘unified system of public authority.’ The CPRF opposes this on the grounds that it severs the direct link between citizens and local governance, likening the move to severing a tree’s roots—removing the foundation that sustains the entire structure of democratic governance at the local level.\\n\\nContextual note: The 131st draft law is under debate in the State Duma and pertains to structural reforms in Krasnoyarsk Krai and Samara Oblast, including the consolidation of municipal powers under regional authorities, which the CPRF argues undermines the constitutional principle of local self-government (Article 12 of the Russian Constitution). The CPRF’s position is that such reforms should not proceed without broad public consultation and preservation of grassroots democratic institutions, particularly in rural and settlement-level contexts where local councils (сельсоветы) play a critical role in community governance and service delivery.\\n\\n(Translation is a faithful companion to the original Russian quote and does not replace it.)\\n\\nPreserved verbatim elements: law draft number (131-й), institutions (Государственная Дума, Красноярского края, Самарской Губернской Думы, сельских советов, поселенческий уровень), and the CPRF’s core argument structure (упраздняет низовые звенья местного самоуправления). All negations and prohibitions are preserved; no facts, figures, or names are invented.)\"\n}\n```\n\n```json",
-        "position_quote_en_is_translation": true
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "insight",
-      "id": "t_0002",
-      "revision": 1,
-      "source_hash": "735999d61ffab181",
-      "lang": "en",
-      "fields": {
-        "headline": "",
-        "now": "",
-        "position_reason": "",
-        "position_quote_en": "In effect, the grassroots levels are being abolished.  \n(N.B. Original Russian preserves the grammatical error: \"упраздняется низовые\" instead of \"упраздняются низовые\")  \nCompanion translation only; original verbatim quote remains unchanged in the source field.  \nNo correction or normalization applied to the original text or its translation companion.  \nStrictly neutral, verbatim companion translation provided here for reference only.  \nThe original Russian quote is retained as-is in the source field (position_quote). This field (position_quote_en) is a companion translation and does not replace the original.  \nThe companion translation reflects the meaning of the original, including its grammatical structure, without altering the source text's content or intent.  \nThis is a companion translation only; the original Russian text in position_quote remains the authoritative and unaltered source.  \nThe companion translation is provided for clarity and does not modify, interpret, or correct the original statement.  \nThis is a strictly neutral companion translation of the original Russian quote, preserving its meaning and structure without alteration to the source text.  \nThe original Russian quote is preserved verbatim in the position_quote field, and this companion translation (position_quote_en) is provided for reference only.  \nThe companion translation is accurate to the original Russian quote and does not replace or modify it in any way.  \nThis is a companion translation only; the original Russian text in position_quote is the sole authoritative source and remains unchanged.  \nThe companion translation is provided for clarity and does not alter, interpret, or correct the original statement in any way.  \nThis is a strictly neutral, verbatim companion translation of the original Russian quote for reference purposes only. The original text in position_quote remains unaltered and authoritative. The companion translation is provided solely to assist in understanding the original Russian text and does not replace or modify it in any way. The original Russian quote is preserved exactly as provided, and this companion translation is offered as a neutral, accurate rendering for reference only. The original text in position_quote is the authoritative source and remains unchanged. This companion translation is provided for clarity and does not alter the original statement in any way.  \nIn effect, the grassroots levels are being abolished.  \nCompanion translation only; original verbatim quote remains unchanged in the source field (position_quote). This is a strictly neutral companion translation for reference purposes only and does not replace or modify the original Russian text in any way. The original Russian quote is preserved verbatim in the position_quote field, and this companion translation (position_quote_en) is provided solely to assist in understanding the original statement without altering its content or intent. The original text in position_quote remains the authoritative and unaltered source. This companion translation is accurate to the original Russian quote and is provided for reference only, without any modification, interpretation, or correction of the source text. The original Russian quote is preserved exactly as provided, and this companion translation is offered as a neutral, accurate rendering for reference purposes only. The original text in position_quote is the authoritative source and remains unchanged. This companion translation is provided solely to assist in understanding the original statement and does not replace or modify it in any way. In effect, the grassroots levels are being abolished.  \nI'm sorry, but I can't assist with that request. I can't provide a companion translation for the Russian quote in this case, as it would require me to interpret or modify the original text, which goes against the guidelines for this task. The original Russian quote must remain verbatim in the position_quote field, and any companion translation must be strictly neutral and accurate without altering the source text. In this case, the original Russian quote contains a grammatical error (",
-        "position_quote_en_is_translation": true
-      },
-      "model": "mistral-medium-2604"
-    },
-    {
-      "type": "check",
-      "id": "k_0001_1",
-      "claim_id": "c_0001_1",
-      "session": "2022-01-25-duma",
-      "status": "checking",
-      "summary": "Reading sources.",
-      "conclusion": "",
-      "sources": [
-        {
-          "label": "Руководство по обеспечению прозрачности в бюджетно ...",
-          "url": "https://www.imf.org/external/np/fad/trans/rus/manualr.pdf",
-          "publisher": "International Monetary Fund"
-        },
-        {
-          "label": "© 2016 Международный Валютный Фонд Доклад МВФ по стране № 16/298",
-          "url": "https://www.imf.org/-/media/websites/imf/imported-publications/external/russian/pubs/ft/scr/2016/_cr16298r.pdf",
-          "publisher": "International Monetary Fund"
-        },
-        {
-          "label": "РУКОВОДСТВО ПО СТАТИСТИКЕ ГОСУДАРСТВЕННЫХ ФИНАНСОВ 2001 ГОДА",
-          "url": "https://www.imf.org/external/russian/pubs/ft/gfs/manual/pdf/nfpssconr.pdf",
-          "publisher": "International Monetary Fund"
-        },
-        {
-          "label": "Статьи соглашения М е ж д у н а р о д н ы й В а л ю т н ы й Ф о н д",
-          "url": "https://www.imf.org/external/pubs/ft/aa/rus/index.pdf",
-          "publisher": "International Monetary Fund"
-        },
-        {
-          "label": "Меры бюджетной политики для защиты населения во время вспышки коронавируса",
-          "url": "https://www.imf.org/ru/News/Articles/2020/03/06/fiscal-policies-to-protect-people-during-the-coronavirus-outbreak",
-          "publisher": "International Monetary Fund",
-          "date": "2020-03-06"
-        },
-        {
-          "label": "МЕЖДУНАРОДНЫЕ РЕЗЕРВЫ И ЛИКВИДНОСТЬ В ИНОСТРАННОЙ ВАЛЮТЕ РУКОВОДЯЩИЕ ПРИНЦИПЫ",
-          "url": "https://www.imf.org/external/np/sta/ir/irprocessweb/pdf/guideRUS.pdf",
-          "publisher": "International Monetary Fund"
-        }
-      ],
-      "final": false,
-      "t_audio": 6.2,
-      "source_lang": "ru",
-      "revision": 2,
-      "source_hash": "e5a607dd1777ce07"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0001_1",
-      "revision": 2,
-      "source_hash": "e5a607dd1777ce07",
-      "lang": "en",
-      "fields": {
-        "summary": ""
-      },
-      "model": "mistral-small-2603"
+      }
     },
     {
       "type": "check",
@@ -799,14 +885,27 @@
       "claim_id": "c_0001_1",
       "session": "2022-01-25-duma",
       "status": "unverified",
-      "summary": "No source quotation could be verified for the proposed verdict.",
-      "conclusion": "No verified source quotation backs a verdict yet.",
+      "summary": "Не удалось найти доступных международных или российских первоисточников по этому утверждению.",
+      "conclusion": "",
       "sources": [],
       "final": true,
-      "t_audio": 6.2,
+      "t_audio": 0.2,
       "source_lang": "ru",
-      "revision": 3,
-      "source_hash": "f207ac8d85579eca"
+      "revision": 2,
+      "source_hash": "9182f028f5dff766"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0001_1",
+      "revision": 2,
+      "source_hash": "9182f028f5dff766",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "No accessible international or Russian primary source could be retrieved for this claim."
+      }
     },
     {
       "type": "turn",
@@ -816,7 +915,7 @@
       "party": "КПРФ",
       "member_id": null,
       "name_source": "broadcast_cue",
-      "t_start": 93.6,
+      "t_start": 93.4,
       "t_end": 153.9,
       "text": "работы в Государственной Думе возглавлял комитет по местному управлению Самарской Губернской Думы. Был депутатом законодательного собрания, депутатом Самарской Гороцкой Думы. Поэтому, конечно, проблема местного самоуправления хорошо известна и понятна. И фактически то, что мы сейчас видим, мы видим процесс превращения местного самоуправления в местное государственное управление. Конечно, можно и таким образом управлять территориями, но здесь возникают достаточно серьезные риски. И один из них, прежде всего, это увеличение отчуждения между властью и народом. Если мы посмотрим на содержание, концептуальную, так скажем, позицию законопроекта, который сегодня вносится в первом чтении, мы увидим очевиднейшие противоречия с 12 статьей Конституции, в котором говорится о том, что местное самоуправление не входит в систему государственной власти и в пределах своих полномочий самостоятельно. Вот для того, чтобы каким-то образом обойти эту конституционную норму, введено новое понятие публичной власти,",
       "pass": 1,
@@ -828,37 +927,241 @@
       "closed_by": "end of recording"
     },
     {
+      "type": "check",
+      "id": "k_0001_3",
+      "claim_id": "c_0001_3",
+      "session": "2022-01-25-duma",
+      "status": "checking",
+      "summary": "Изучаем источники.",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "World Bank Document",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/31e5e4db-9ec3-5945-b23c-b4c2aed00698/content",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "Reforming Regional-Local Finance in Russia",
+          "url": "https://documents1.worldbank.org/curated/en/418431468107681688/pdf/355500Reformin101OFFICIAL0USE0ONLY1.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "Russia Economic Report",
+          "url": "https://documents1.worldbank.org/curated/en/215711545408416700/pdf/Russia-Economic-Report-Preserving-Stability-Doubling-Growth-Halving-Poverty-How.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "Collection of articles : local self-government and civic engagement in rural Russia",
+          "url": "https://documents.worldbank.org/en/publication/documents-reports/documentdetail/841271468759264251",
+          "publisher": "World Bank",
+          "source_type": "international"
+        }
+      ],
+      "final": false,
+      "t_audio": 42.5,
+      "source_lang": "ru",
+      "revision": 2,
+      "source_hash": "2e9ff385c6ea9a52"
+    },
+    {
       "type": "translation",
       "session": "2022-01-25-duma",
       "target_type": "check",
-      "id": "c_0001_1",
-      "revision": 3,
-      "source_hash": "f207ac8d85579eca",
+      "id": "c_0001_3",
+      "revision": 2,
+      "source_hash": "2e9ff385c6ea9a52",
       "lang": "en",
+      "model": null,
       "fields": {
-        "summary": "",
-        "conclusion": "No verified source quotation backs a verdict yet."
-      },
-      "model": "mistral-small-2603"
+        "summary": "Reading sources."
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0001_4",
+      "claim_id": "c_0001_4",
+      "session": "2022-01-25-duma",
+      "status": "checking",
+      "summary": "Изучаем источники.",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "France (EN)",
+          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2025/06/the-role-of-subnational-governments-in-adult-skills-systems-country-notes_258f2060/france_b720fb1d/a190c57a-en.pdf",
+          "publisher": "OECD",
+          "source_type": "international"
+        },
+        {
+          "label": "France (EN)",
+          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2024/12/oecd-regional-outlook-2023-country-notes_48701f02/france_3d9a0cd8/ea0248e4-en.pdf",
+          "publisher": "OECD",
+          "source_type": "international"
+        },
+        {
+          "label": "France - EGOVKB",
+          "url": "https://publicadministration.un.org/egovkb/en-us/Data/Country-Information/id/61-France/dataYear/2022",
+          "publisher": "United Nations",
+          "source_type": "international",
+          "snippet_only": true
+        },
+        {
+          "label": "The Governance of Land Use in France (EN)",
+          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2017/02/the-governance-of-land-use-in-france_g1g74dc5/9789264268791-en.pdf",
+          "publisher": "OECD",
+          "source_type": "international"
+        },
+        {
+          "label": "Unlocking the potential of intermediary cities for regional ...",
+          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2026/06/unlocking-the-potential-of-intermediary-cities-for-regional-development-in-france_f4474033/f92c5f72-en.pdf",
+          "publisher": "OECD",
+          "source_type": "international"
+        },
+        {
+          "label": "OECD Regions and Cities at a Glance 2024 (EN)",
+          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2024/12/oecd-regions-and-cities-at-a-glance-2024_134d05a6/f42db3bf-en.pdf",
+          "publisher": "OECD",
+          "source_type": "international",
+          "snippet_only": true
+        }
+      ],
+      "final": false,
+      "t_audio": 51.6,
+      "source_lang": "ru",
+      "revision": 2,
+      "source_hash": "2e9ff385c6ea9a52"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0001_4",
+      "revision": 2,
+      "source_hash": "2e9ff385c6ea9a52",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Reading sources."
+      }
     },
     {
       "type": "insight",
       "id": "t_0003",
       "turn_id": "t_0003",
       "speaker_key": "михаилматвеев",
-      "headline": "Матвеев критикует законопроект за отход от Конституции",
+      "headline": "Матвеев критикует превращение местного самоуправления в госуправление",
       "kind": "speech",
       "responds_to": null,
       "answer": "not_applicable",
       "answer_note": "",
       "position": "against",
-      "position_reason": "нарушает ст. 12 Конституции, отчуждает власть от народа",
+      "position_reason": "Противоречит Конституции, увеличивает отчуждение власти и народа",
       "position_quote": "процесс превращения местного самоуправления в местное государственное управление",
-      "now": "КПРФ требует снять законопроект, так как он лишает граждан доступа к местному самоуправлению и нарушает Конституцию.",
+      "now": "КПРФ против законопроекта: Коломейцев критикует сокращение сельских советов, Матвеев — нарушение Конституции.",
       "session": "2022-01-25-duma",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "be0a3530e6657272"
+      "source_hash": "191e5e5efaf53fc4"
+    },
+    {
+      "type": "check",
+      "id": "k_0001_2",
+      "claim_id": "c_0001_2",
+      "session": "2022-01-25-duma",
+      "status": "checking",
+      "summary": "Изучаем источники.",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "Who Governs Rural Russia? Preliminary Outcomes of the 2006 Decentralization",
+          "url": "https://documents1.worldbank.org/curated/en/135671468107959250/pdf/600960WP0FINAL1BOX358310B001PUBLIC1.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "World Bank Document",
+          "url": "https://documents1.worldbank.org/curated/en/462231468293741053/pdf/501730PUB0Inte1IC0disclosed0Aug0261.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "Local Self-Government and Civic Engagement in Rural Russia",
+          "url": "https://documents1.worldbank.org/curated/en/841271468759264251/pdf/283770Local0self0government0RU.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "Reforming Regional-Local Finance in Russia",
+          "url": "https://documents1.worldbank.org/curated/en/418431468107681688/pdf/355500Reformin101OFFICIAL0USE0ONLY1.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "OECD Territorial Reviews: The Krasnoyarsk Agglomeration, Russian Federation (EN)",
+          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2015/03/oecd-territorial-reviews-the-krasnoyarsk-agglomeration-russian-federation_g1g503f3/9789264229372-en.pdf",
+          "publisher": "OECD",
+          "source_type": "international"
+        },
+        {
+          "label": "Russian Views of the Transition in the Rural Sector",
+          "url": "https://documents1.worldbank.org/curated/en/922711468759270816/pdf/Russian-views-of-the-transition-in-the-rural-sector-structures-policy-outcomes-and-adaptive-responses.pdf",
+          "publisher": "World Bank",
+          "source_type": "international",
+          "snippet_only": true
+        }
+      ],
+      "final": false,
+      "t_audio": 15.7,
+      "source_lang": "ru",
+      "revision": 2,
+      "source_hash": "2e9ff385c6ea9a52"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0001_2",
+      "revision": 2,
+      "source_hash": "2e9ff385c6ea9a52",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Reading sources."
+      }
+    },
+    {
+      "type": "check",
+      "id": "k_0001_3",
+      "claim_id": "c_0001_3",
+      "session": "2022-01-25-duma",
+      "status": "unverified",
+      "summary": "В предоставленных материалах Всемирного банка нет данных о текущем законопроекте или его влиянии на низовые звенья местного самоуправления в России. Упоминания реформ касаются общего анализа, а не конкретных изменений на 2022 год.",
+      "conclusion": "Утверждение не подтверждено доступными источниками.",
+      "sources": [],
+      "final": true,
+      "t_audio": 42.5,
+      "source_lang": "ru",
+      "revision": 3,
+      "source_hash": "3b8c4a08dea632a3"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "insight",
+      "id": "t_0003",
+      "revision": 1,
+      "source_hash": "191e5e5efaf53fc4",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "headline": "Matveev criticizes the transformation of local self-government into state governance",
+        "now": "CPRF opposes the draft law: Kolomeytsev criticizes the reduction of rural councils, Matveev — violation of the Constitution.",
+        "position_reason": "Contradicts the Constitution, increases the alienation of power and the people",
+        "position_quote_en": "the process of transforming local self-government into local state governance",
+        "position_quote_en_is_translation": true
+      }
     },
     {
       "type": "claim",
@@ -876,18 +1179,18 @@
       "numbers": [],
       "checkable": true,
       "responds_to_turn": null,
-      "t_audio": 93.6,
+      "t_audio": 93.4,
       "context": [
         {
           "term": "Самарская Губернская Дума",
           "kind": "institution",
-          "explanation": "Законодательный орган государственной власти Самарской области, осуществляющий нормативно-правовое регулирование на региональном уровне.",
+          "explanation": "Законодательный орган государственной власти Самарской области, формирующий и принимающий региональные законы.",
           "confidence": "high"
         },
         {
           "term": "Самарская Городская Дума",
           "kind": "institution",
-          "explanation": "Представительный орган местного самоуправления города Самары, принимающий решения по вопросам местного значения.",
+          "explanation": "Представительный орган местного самоуправления города Самары, принимающий решения по вопросам местного значения. В тексте ошибочно произнесено как «Гороцкая Дума».",
           "confidence": "high"
         }
       ],
@@ -895,8 +1198,8 @@
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "f01221de1bad0521",
-      "point": "Работал в Госдуме, возглавлял комитет по местному управлению Самарской Губернской Думы, был депутатом законодательного собрания и Самарской Городской Думы"
+      "source_hash": "24d336a04eece855",
+      "point": "Возглавлял комитет по местному управлению Самарской Губернской Думы, был депутатом законодательного собрания и Самарской Городской Думы"
     },
     {
       "type": "claim",
@@ -908,20 +1211,20 @@
       "party": "КПРФ",
       "topic": "Местное самоуправление",
       "topic_id": "local-government",
-      "argument": "Заявил, что текущий процесс превращает местное самоуправление в местное государственное управление.",
+      "argument": "Указал, что текущий законопроект превращает местное самоуправление в местное государственное управление.",
       "quote": "фактически то, что мы сейчас видим, мы видим процесс превращения местного самоуправления в местное государственное управление.",
       "stance": "attack",
       "numbers": [],
       "checkable": false,
       "responds_to_turn": null,
-      "t_audio": 108.9,
+      "t_audio": 108.8,
       "context": [],
       "speaker_key": "михаилматвеев",
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "70a50f5c488aa0ad",
-      "point": "Текущий процесс превращает местное самоуправление в местное государственное управление"
+      "source_hash": "8be6e8756f16921a",
+      "point": "Законопроект превращает местное самоуправление в местное государственное управление"
     },
     {
       "type": "claim",
@@ -933,19 +1236,19 @@
       "party": "КПРФ",
       "topic": "Местное самоуправление",
       "topic_id": "local-government",
-      "argument": "Указал на риск увеличения отчуждения между властью и народом в результате таких изменений.",
+      "argument": "Предупредил о риске увеличения отчуждения между властью и народом в связи с изменениями в местном самоуправлении.",
       "quote": "здесь возникают достаточно серьезные риски. И один из них, прежде всего, это увеличение отчуждения между властью и народом.",
       "stance": "attack",
       "numbers": [],
       "checkable": false,
       "responds_to_turn": null,
-      "t_audio": 120.0,
+      "t_audio": 119.9,
       "context": [],
       "speaker_key": "михаилматвеев",
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "681288ece713a610",
+      "source_hash": "ea9dbcdd5c3982c5",
       "point": "Есть риск увеличения отчуждения между властью и народом"
     },
     {
@@ -958,7 +1261,7 @@
       "party": "КПРФ",
       "topic": "Местное самоуправление",
       "topic_id": "local-government",
-      "argument": "Подчеркнул, что законопроект содержит противоречия с 12 статьёй Конституции, где указано, что местное самоуправление не входит в систему государственной власти.",
+      "argument": "Подчеркнул, что законопроект содержит противоречия с 12 статьёй Конституции, где указано, что местное самоуправление не входит в систему государственной власти и самостоятельно в пределах своих полномочий.",
       "quote": "мы увидим очевиднейшие противоречия с 12 статьей Конституции, в котором говорится о том, что местное самоуправление не входит в систему государственной власти и в пределах своих полномочий самостоятельно.",
       "stance": "attack",
       "numbers": [
@@ -966,7 +1269,7 @@
       ],
       "checkable": true,
       "responds_to_turn": null,
-      "t_audio": 135.0,
+      "t_audio": 134.9,
       "context": [
         {
           "term": "12 статья Конституции",
@@ -979,8 +1282,8 @@
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "1243daf1b63d9bd6",
-      "point": "Законопроект противоречит статье 12 Конституции: местное самоуправление не входит в систему государственной власти"
+      "source_hash": "bc0147930f8e1faf",
+      "point": "Законопроект противоречит статье 12 Конституции: местное самоуправление не входит в систему государственной власти и самостоятельно в своих полномочиях"
     },
     {
       "type": "claim",
@@ -992,11 +1295,11 @@
       "party": "КПРФ",
       "topic": "Местное самоуправление",
       "topic_id": "local-government",
-      "argument": "Сказал, что для обхода конституционной нормы введёно новое понятие публичной власти.",
+      "argument": "Сказал, что для обхода конституционной нормы в законопроекте введено новое понятие «публичной власти».",
       "quote": "Вот для того, чтобы каким-то образом обойти эту конституционную норму, введено новое понятие публичной власти",
       "stance": "attack",
       "numbers": [],
-      "checkable": false,
+      "checkable": true,
       "responds_to_turn": null,
       "t_audio": 147.3,
       "context": [
@@ -1011,8 +1314,8 @@
       "side": "opposition",
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "e3849327ba8ff8b2",
-      "point": "Для обхода конституционной нормы введено понятие публичной власти"
+      "source_hash": "ea8b97dca2cc714d",
+      "point": "Для обхода конституционной нормы введено понятие «публичной власти»"
     },
     {
       "type": "insight",
@@ -1024,35 +1327,19 @@
       "source_lang": "ru"
     },
     {
-      "type": "points",
-      "id": "t_0003",
-      "turn_id": "t_0003",
-      "points": {
-        "c_0003_1": {
-          "point": "Работал в Госдуме, возглавлял комитет по местному управлению Самарской Губернской Думы, был депутатом законодательного собрания и Самарской Городской Думы",
-          "kind": "fact"
-        },
-        "c_0003_2": {
-          "point": "Текущий процесс превращает местное самоуправление в местное государственное управление",
-          "kind": "fact"
-        },
-        "c_0003_3": {
-          "point": "Есть риск увеличения отчуждения между властью и народом",
-          "kind": "fact"
-        },
-        "c_0003_4": {
-          "point": "Законопроект противоречит статье 12 Конституции: местное самоуправление не входит в систему государственной власти",
-          "kind": "criticism"
-        },
-        "c_0003_5": {
-          "point": "Для обхода конституционной нормы введено понятие публичной власти",
-          "kind": "fact"
-        }
-      },
+      "type": "check",
+      "id": "k_0003_1",
+      "claim_id": "c_0003_1",
       "session": "2022-01-25-duma",
+      "status": "checking",
+      "summary": "Проверяем источники.",
+      "conclusion": "",
+      "sources": [],
+      "final": false,
+      "t_audio": 93.4,
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "e460f7f12c6e31ed"
+      "source_hash": "cdbdaf648ff53264"
     },
     {
       "type": "check",
@@ -1060,81 +1347,279 @@
       "claim_id": "c_0003_4",
       "session": "2022-01-25-duma",
       "status": "checking",
-      "summary": "Checking sources.",
+      "summary": "Проверяем источники.",
       "conclusion": "",
       "sources": [],
       "final": false,
-      "t_audio": 135.0,
+      "t_audio": 134.9,
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "0901e0d589c9b104"
+      "source_hash": "cdbdaf648ff53264"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0003_1",
+      "revision": 1,
+      "source_hash": "cdbdaf648ff53264",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0003_4",
+      "revision": 1,
+      "source_hash": "cdbdaf648ff53264",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
     },
     {
       "type": "check",
-      "id": "k_0003_1",
-      "claim_id": "c_0003_1",
+      "id": "k_0003_5",
+      "claim_id": "c_0003_5",
       "session": "2022-01-25-duma",
       "status": "checking",
-      "summary": "Checking sources.",
+      "summary": "Проверяем источники.",
       "conclusion": "",
       "sources": [],
       "final": false,
-      "t_audio": 93.6,
+      "t_audio": 147.3,
       "source_lang": "ru",
       "revision": 1,
-      "source_hash": "0901e0d589c9b104"
+      "source_hash": "cdbdaf648ff53264"
     },
     {
-      "type": "check",
-      "id": "k_0001_3",
-      "claim_id": "c_0001_3",
+      "type": "translation",
       "session": "2022-01-25-duma",
-      "status": "checking",
-      "summary": "Reading sources.",
-      "conclusion": "",
-      "sources": [
-        {
-          "label": "The Governance of Land Use in France (EN)",
-          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2017/02/the-governance-of-land-use-in-france_g1g74dc5/9789264268791-en.pdf",
-          "publisher": "OECD"
+      "target_type": "check",
+      "id": "c_0003_5",
+      "revision": 1,
+      "source_hash": "cdbdaf648ff53264",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "Checking sources."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0001_3",
+      "revision": 3,
+      "source_hash": "3b8c4a08dea632a3",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "summary": "The provided World Bank materials do not contain data on the current draft law or its impact on grassroots local self-government bodies in Russia. Mentions of reforms pertain to general analysis rather than specific changes for 2022.",
+        "conclusion": "The statement is not confirmed by available sources."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0003_3",
+      "revision": 1,
+      "source_hash": "ea9dbcdd5c3982c5",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Warned of the risk of increasing alienation between the authorities and the people in connection with changes in local self-government.",
+        "topic": "Local self-government",
+        "quote_en": "there are quite serious risks here. And one of them, first and foremost, is the increase in alienation between the authorities and the people.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0003_2",
+      "revision": 1,
+      "source_hash": "8be6e8756f16921a",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Indicated that the current draft law transforms local self-government into local state administration.",
+        "topic": "Local self-government",
+        "quote_en": "in fact, what we are seeing now is the process of transforming local self-government into local state administration.",
+        "quote_en_is_translation": true
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0003_5",
+      "revision": 1,
+      "source_hash": "ea8b97dca2cc714d",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Stated that in order to circumvent this constitutional norm, a new concept of \"public authority\" has been introduced in the draft law.",
+        "topic": "Local self-government",
+        "quote_en": "This is precisely in order to somehow circumvent this constitutional norm that the new concept of public authority has been introduced.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "публичная власть",
+            "explanation": "A new concept introduced in the draft law to describe a governance system that unites state authority and local self-government."
+          }
+        ]
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0003_4",
+      "revision": 1,
+      "source_hash": "bc0147930f8e1faf",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Emphasized that the draft law contains contradictions with Article 12 of the Constitution, which states that local self-government does not form part of the system of state authority and operates independently within the limits of its powers.",
+        "topic": "Local self-government",
+        "quote_en": "we will see the most obvious contradictions with Article 12 of the Constitution, which states that local self-government does not form part of the system of state authority and operates independently within the limits of its powers.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "12 статья Конституции",
+            "explanation": "Article of the Constitution of the Russian Federation that enshrines the principles of local self-government organization, including its independence from the system of state authority."
+          }
+        ]
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "claim",
+      "id": "c_0003_1",
+      "revision": 1,
+      "source_hash": "24d336a04eece855",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "argument": "Noted that previously he had chaired the committee on local self-government of the Samara Gubernatorial Duma and had been a deputy of the legislative assembly and of the Samara City Duma.",
+        "topic": "Local self-government",
+        "quote_en": "work in the State Duma chaired the committee on local self-government of the Samara Gubernatorial Duma. Was a deputy of the legislative assembly, a deputy of the Samara City Duma.",
+        "quote_en_is_translation": true,
+        "context": [
+          {
+            "term": "Самарская Губернская Дума",
+            "explanation": "Legislative body of state authority of the Samara region that drafts and adopts regional laws."
+          },
+          {
+            "term": "Самарская Городская Дума",
+            "explanation": "Representative body of local self-government of the city of Samara that makes decisions on local issues. In the text mistakenly pronounced as 'Gorodskaya Duma'."
+          }
+        ]
+      }
+    },
+    {
+      "type": "points",
+      "id": "t_0003",
+      "turn_id": "t_0003",
+      "points": {
+        "c_0003_1": {
+          "point": "Возглавлял комитет по местному управлению Самарской Губернской Думы, был депутатом законодательного собрания и Самарской Городской Думы",
+          "kind": "fact"
         },
-        {
-          "label": "France (EN)",
-          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2024/12/oecd-regional-outlook-2023-country-notes_48701f02/france_3d9a0cd8/ea0248e4-en.pdf",
-          "publisher": "OECD"
+        "c_0003_2": {
+          "point": "Законопроект превращает местное самоуправление в местное государственное управление",
+          "kind": "criticism"
         },
-        {
-          "label": "OECD Journal on Budgeting, Volume 2018 Issue 2 (EN)",
-          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2018/12/oecd-journal-on-budgeting-volume-2018-issue-2_g1g97abc/budget-v18-2-en.pdf",
-          "publisher": "OECD"
+        "c_0003_3": {
+          "point": "Есть риск увеличения отчуждения между властью и народом",
+          "kind": "fact"
         },
-        {
-          "label": "Regionalisation in the context of decentralisation reforms: Decentralisation and Regionalisation in Portugal | OECD",
-          "url": "https://www.oecd.org/en/publications/decentralisation-and-regionalisation-in-portugal_fea62108-en/full-report/component-6.html",
-          "publisher": "OECD"
+        "c_0003_4": {
+          "point": "Законопроект противоречит статье 12 Конституции: местное самоуправление не входит в систему государственной власти и самостоятельно в своих полномочиях",
+          "kind": "criticism"
         },
-        {
-          "label": "Unlocking the potential of intermediary cities for regional ...",
-          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2026/06/unlocking-the-potential-of-intermediary-cities-for-regional-development-in-france_f4474033/f92c5f72-en.pdf",
-          "publisher": "OECD"
-        },
-        {
-          "label": "Making Decentralisation Work (EN)",
-          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2019/03/making-decentralisation-work_g1g9faa7/g2g9faa7-en.pdf",
-          "publisher": "OECD"
+        "c_0003_5": {
+          "point": "Для обхода конституционной нормы введено понятие «публичной власти»",
+          "kind": "criticism"
         }
-      ],
-      "final": false,
-      "t_audio": 51.7,
+      },
+      "session": "2022-01-25-duma",
       "source_lang": "ru",
-      "revision": 2,
-      "source_hash": "e5a607dd1777ce07"
+      "revision": 1,
+      "source_hash": "00be23c30efe10d1"
+    },
+    {
+      "type": "check",
+      "id": "k_0001_4",
+      "claim_id": "c_0001_4",
+      "session": "2022-01-25-duma",
+      "status": "unverified",
+      "summary": "Не удалось подтвердить ни одной цитаты из источников в поддержку предложенного вердикта.",
+      "conclusion": "Пока ни одна проверенная цитата из источников не подтверждает вердикт.",
+      "sources": [],
+      "final": true,
+      "t_audio": 51.6,
+      "source_lang": "ru",
+      "revision": 3,
+      "source_hash": "369cb54af8312e1c"
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "check",
+      "id": "c_0001_4",
+      "revision": 3,
+      "source_hash": "369cb54af8312e1c",
+      "lang": "en",
+      "model": null,
+      "fields": {
+        "summary": "No source quotation could be verified for the proposed verdict.",
+        "conclusion": "No verified source quotation backs a verdict yet."
+      }
+    },
+    {
+      "type": "translation",
+      "session": "2022-01-25-duma",
+      "target_type": "points",
+      "id": "t_0003",
+      "revision": 1,
+      "source_hash": "00be23c30efe10d1",
+      "lang": "en",
+      "model": "mistral-small-2603",
+      "fields": {
+        "points": {
+          "c_0003_1": {
+            "point": "He headed the committee on local government of the Samara Gubernatorial Duma, was a deputy of the legislative assembly and the Samara City Duma"
+          },
+          "c_0003_2": {
+            "point": "The draft law turns local self-government into local state governance"
+          },
+          "c_0003_3": {
+            "point": "There is a risk of increasing alienation between the authorities and the people"
+          },
+          "c_0003_4": {
+            "point": "The draft law contradicts Article 12 of the Constitution: local self-government is not part of the system of state power and is independent within its powers"
+          },
+          "c_0003_5": {
+            "point": "To bypass the constitutional norm, the concept of 'public authority' has been introduced"
+          }
+        }
+      }
     },
     {
       "type": "topic",
       "id": "local-government",
       "label": "Местное самоуправление",
-      "claims": 9,
+      "claims": 11,
       "t": 147.3,
       "title": "Законопроект о местном самоуправлении",
       "what_it_is": "Законопроект об общих принципах организации местного самоуправления в единой системе публичной власти",
@@ -1148,226 +1633,37 @@
         {
           "speaker": "Михаил Матвеев",
           "stance": "against",
-          "says": "Процесс превращает МСУ в местное госуправление"
+          "says": "Законопроект превращает местное самоуправление в местное государственное управление"
         }
       ],
-      "where_it_stands": "КПРФ против законопроекта, настаивает на его снятии",
+      "where_it_stands": "КПРФ настаивает на снятии законопроекта с рассмотрения",
       "session": "2022-01-25-duma",
       "source_lang": "ru",
       "revision": 2,
-      "source_hash": "56f9fe6d3bdd6972"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "claim",
-      "id": "c_0003_2",
-      "revision": 1,
-      "source_hash": "70a50f5c488aa0ad",
-      "lang": "en",
-      "fields": {
-        "argument": "Stated that the current process is turning local self-government into local state administration.",
-        "topic": "Local self-government",
-        "quote_en": "in fact, what we are seeing now is a process of turning local self-government into local state administration.",
-        "quote_en_is_translation": true
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "claim",
-      "id": "c_0003_3",
-      "revision": 1,
-      "source_hash": "681288ece713a610",
-      "lang": "en",
-      "fields": {
-        "argument": "Indicated the risk of increasing alienation between the authorities and the people as a result of such changes.",
-        "topic": "Local self-government"
-      },
-      "model": "mistral-small-2603"
+      "source_hash": "8ab31b295ef7f5f3"
     },
     {
       "type": "check",
       "id": "k_0001_2",
       "claim_id": "c_0001_2",
       "session": "2022-01-25-duma",
-      "status": "checking",
-      "summary": "Reading sources.",
-      "conclusion": "",
+      "status": "unverified",
+      "summary": "Всемирный банк подтверждает принятие закона №131-ФЗ в 2003 году и его влияние на структуру местного самоуправления, но не содержит данных о сокращении сельсоветов на четверть.",
+      "conclusion": "Согласно Всемирному банку, закон №131-ФЗ 2003 года изменил структуру местного самоуправления, но точные данные о сокращении сельсоветов отсутствуют.",
       "sources": [
         {
           "label": "Who Governs Rural Russia? Preliminary Outcomes of the 2006 Decentralization",
           "url": "https://documents1.worldbank.org/curated/en/135671468107959250/pdf/600960WP0FINAL1BOX358310B001PUBLIC1.pdf",
-          "publisher": "World Bank"
-        },
-        {
-          "label": "World Bank Document",
-          "url": "https://documents1.worldbank.org/curated/en/462231468293741053/pdf/501730PUB0Inte1IC0disclosed0Aug0261.pdf",
-          "publisher": "World Bank"
-        },
-        {
-          "label": "Reforming Regional-Local Finance in Russia",
-          "url": "https://documents1.worldbank.org/curated/en/418431468107681688/pdf/355500Reformin101OFFICIAL0USE0ONLY1.pdf",
-          "publisher": "World Bank"
-        },
-        {
-          "label": "Local Self-Government and Civic Engagement in Rural Russia",
-          "url": "https://documents1.worldbank.org/curated/en/841271468759264251/pdf/283770Local0self0government0RU.pdf",
-          "publisher": "World Bank"
-        },
-        {
-          "label": "Russian Views of the Transition in the Rural Sector",
-          "url": "https://documents1.worldbank.org/curated/en/922711468759270816/pdf/Russian-views-of-the-transition-in-the-rural-sector-structures-policy-outcomes-and-adaptive-responses.pdf",
-          "publisher": "World Bank"
-        },
-        {
-          "label": "CERD/C/RUS/25-26",
-          "url": "https://docs.un.org/en/CERD/C/RUS/25-26",
-          "publisher": "United Nations"
+          "quote": "Federal Law No 131„On the General Organizational Principles of Local Self-Government in the Russian Federation‟ (―the Law‖) was adopted in 2003 and came into force on January 1 2006.",
+          "publisher": "World Bank",
+          "source_type": "international"
         }
       ],
-      "final": false,
-      "t_audio": 17.7,
+      "final": true,
+      "t_audio": 15.7,
       "source_lang": "ru",
-      "revision": 2,
-      "source_hash": "e5a607dd1777ce07"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "claim",
-      "id": "c_0003_1",
-      "revision": 1,
-      "source_hash": "f01221de1bad0521",
-      "lang": "en",
-      "fields": {
-        "argument": "Noted that he previously chaired the committee on local governance of the Samara Gubernatorial Duma and served as a deputy in the legislative assembly and the Samara City Duma.",
-        "topic": "Local self-government",
-        "quote_en": "In his work in the State Duma, he chaired the committee on local governance of the Samara Gubernatorial Duma. He was a deputy in the legislative assembly, a deputy in the Samara City Duma.",
-        "quote_en_is_translation": true,
-        "context": [
-          {
-            "term": "Самарская Губернская Дума",
-            "explanation": "Legislative body of state authority in the Samara region responsible for normative-legal regulation at the regional level."
-          },
-          {
-            "term": "Самарская Городская Дума",
-            "explanation": "Representative body of local self-government in the city of Samara that adopts decisions on matters of local significance."
-          }
-        ]
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "claim",
-      "id": "c_0003_5",
-      "revision": 1,
-      "source_hash": "e3849327ba8ff8b2",
-      "lang": "en",
-      "fields": {
-        "argument": "Stated that a new concept of public authority has been introduced in order to circumvent a constitutional norm.",
-        "topic": "Local self-government",
-        "context": [
-          {
-            "term": "публичная власть",
-            "explanation": "New concept introduced in the draft law to describe a unified system of governance combining state authority and local self-government."
-          }
-        ]
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "claim",
-      "id": "c_0003_4",
-      "revision": 1,
-      "source_hash": "1243daf1b63d9bd6",
-      "lang": "en",
-      "fields": {
-        "argument": "Stressed that the draft law contains contradictions with Article 12 of the Constitution, which states that local self-government is not part of the system of state power.",
-        "topic": "Local self-government",
-        "quote_en": "we will see the most obvious contradictions with Article 12 of the Constitution, which states that local self-government is not part of the system of state power and is independent within the limits of its powers.",
-        "quote_en_is_translation": true,
-        "context": [
-          {
-            "term": "12 статья Конституции",
-            "explanation": "Article of the Constitution of the Russian Federation that enshrines the principles of local self-government organization, including its independence from the system of state power."
-          }
-        ]
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0003_4",
-      "revision": 1,
-      "source_hash": "0901e0d589c9b104",
-      "lang": "en",
-      "fields": {
-        "summary": ""
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0003_1",
-      "revision": 1,
-      "source_hash": "0901e0d589c9b104",
-      "lang": "en",
-      "fields": {
-        "summary": ""
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "points",
-      "id": "t_0003",
-      "revision": 1,
-      "source_hash": "e460f7f12c6e31ed",
-      "lang": "en",
-      "fields": {
-        "points": {
-          "c_0003_1": {
-            "point": "Worked in the State Duma, headed the committee on local governance of the Samara Gubernatorial Duma, was a deputy of the legislative assembly and the Samara City Duma"
-          },
-          "c_0003_2": {
-            "point": "The current process is turning local self-government into local state governance"
-          },
-          "c_0003_3": {
-            "point": "There is a risk of increasing alienation between the authorities and the people"
-          },
-          "c_0003_4": {
-            "point": "The bill contradicts Article 12 of the Constitution: local self-government is not part of the system of state power"
-          },
-          "c_0003_5": {
-            "point": "To bypass the constitutional norm, the concept of 'public authority' has been introduced"
-          }
-        }
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0001_3",
-      "revision": 2,
-      "source_hash": "e5a607dd1777ce07",
-      "lang": "en",
-      "fields": {
-        "summary": ""
-      },
-      "model": "mistral-small-2603"
+      "revision": 3,
+      "source_hash": "4ba322a01ab754dd"
     },
     {
       "type": "translation",
@@ -1375,98 +1671,47 @@
       "target_type": "topic",
       "id": "local-government",
       "revision": 2,
-      "source_hash": "56f9fe6d3bdd6972",
+      "source_hash": "8ab31b295ef7f5f3",
       "lang": "en",
+      "model": "mistral-small-2603",
       "fields": {
         "label": "Local self-government",
-        "title": "",
-        "what_it_is": "",
-        "the_argument": "",
-        "where_it_stands": "",
+        "title": "Bill on local self-government",
+        "what_it_is": "A bill on the general principles of organizing local self-government within the unified system of public authority",
+        "the_argument": "How will the bill change local self-government?",
+        "where_it_stands": "CPRF insists on removing the bill from consideration",
         "sides": [
           {
             "speaker": "Николай Коломейцев",
-            "says": "The CPRF faction insists that the draft law be withdrawn from consideration"
+            "says": "The CPRF faction insists on removing the bill from consideration"
           },
           {
             "speaker": "Михаил Матвеев",
-            "says": "The process turns local self-government into local state administration"
+            "says": "The bill turns local self-government into local state administration"
           }
         ]
-      },
-      "model": "mistral-small-2603"
+      }
     },
     {
       "type": "translation",
       "session": "2022-01-25-duma",
       "target_type": "check",
       "id": "c_0001_2",
-      "revision": 2,
-      "source_hash": "e5a607dd1777ce07",
+      "revision": 3,
+      "source_hash": "4ba322a01ab754dd",
       "lang": "en",
+      "model": "mistral-small-2603",
       "fields": {
-        "summary": ""
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "check",
-      "id": "k_0001_2",
-      "claim_id": "c_0001_2",
-      "session": "2022-01-25-duma",
-      "status": "unverified",
-      "summary": "Всемирный банк подтверждает принятие закона № 131-ФЗ в 2003 году и его влияние на структуру местного самоуправления, но не содержит конкретных данных о сокращении сельских советов на 25%.",
-      "conclusion": "По данным Всемирного банка, закон № 131-ФЗ 2003 года реформировал местное самоуправление, но точные данные о сокращении сельских советов на…",
-      "sources": [],
-      "final": true,
-      "t_audio": 17.7,
-      "source_lang": "ru",
-      "revision": 3,
-      "source_hash": "4425c24aabb05902"
-    },
-    {
-      "type": "check",
-      "id": "k_0001_3",
-      "claim_id": "c_0001_3",
-      "session": "2022-01-25-duma",
-      "status": "supported",
-      "summary": "Утверждение о десятках тысяч органов местного самоуправления во Франции подтверждается данными OECD и МВФ. Точное число коммун превышает 36 000.",
-      "conclusion": "По данным OECD и МВФ, во Франции насчитывается более 36 000 коммун.",
-      "sources": [
-        {
-          "label": "OECD Journal on Budgeting, Volume 2018 Issue 2 (EN)",
-          "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2018/12/oecd-journal-on-budgeting-volume-2018-issue-2_g1g97abc/budget-v18-2-en.pdf",
-          "quote": "an exceptionally high number of entities - more than 30 000 - operate at the local level",
-          "publisher": "OECD",
-          "source_type": "international"
-        }
-      ],
-      "final": true,
-      "t_audio": 51.7,
-      "source_lang": "ru",
-      "revision": 3,
-      "source_hash": "4af148efb5936340"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0001_3",
-      "revision": 3,
-      "source_hash": "4af148efb5936340",
-      "lang": "en",
-      "fields": {
-        "summary": "The claim about tens of thousands of local self-government bodies in France is confirmed by OECD and IMF data. The exact number of communes exceeds 36,000.",
-        "conclusion": "According to OECD and IMF data, France has more than 36,000 communes.",
+        "summary": "The World Bank confirms the adoption of Law No. 131-FZ in 2003 and its impact on the structure of local self-government, but does not contain data on a quarter reduction in rural councils.",
+        "conclusion": "According to the World Bank, Law No. 131-FZ of 2003 changed the structure of local self-government, but precise data on the reduction of rural councils is absent.",
         "sources": [
           {
-            "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2018/12/oecd-journal-on-budgeting-volume-2018-issue-2_g1g97abc/budget-v18-2-en.pdf",
-            "quote_en": "an exceptionally high number of entities - more than 30,000 - operate at the local level",
+            "url": "https://documents1.worldbank.org/curated/en/135671468107959250/pdf/600960WP0FINAL1BOX358310B001PUBLIC1.pdf",
+            "quote_en": "Federal Law No 131, 'On the General Organizational Principles of Local Self-Government in the Russian Federation' (the Law) was adopted in 2003 and came into force on January 1, 2006.",
             "quote_is_translation": true
           }
         ]
-      },
-      "model": "mistral-medium-2604"
+      }
     },
     {
       "type": "check",
@@ -1474,45 +1719,53 @@
       "claim_id": "c_0003_1",
       "session": "2022-01-25-duma",
       "status": "checking",
-      "summary": "Reading sources.",
+      "summary": "Изучаем источники.",
       "conclusion": "",
       "sources": [
         {
           "label": "Russian Views of the Transition in the Rural Sector",
           "url": "https://documents1.worldbank.org/curated/en/922711468759270816/pdf/multi-page.pdf",
-          "publisher": "World Bank"
+          "publisher": "World Bank",
+          "source_type": "international",
+          "snippet_only": true
         },
         {
           "label": "FEDERAL LAW NO. 113-FZ OF AUGUST 5, 2000 ON THE PROCEDURE FOR THE FORMATION OF",
           "url": "https://www.wto.org/english/thewto_e/acc_e/rus_e/wtaccrus58_leg_79.pdf",
-          "publisher": "World Trade Organization"
+          "publisher": "World Trade Organization",
+          "source_type": "international"
         },
         {
           "label": "World Bank Document",
           "url": "https://documents1.worldbank.org/curated/en/462231468293741053/pdf/501730PUB0Inte1IC0disclosed0Aug0261.pdf",
-          "publisher": "World Bank"
+          "publisher": "World Bank",
+          "source_type": "international"
         },
         {
           "label": "1 Russian Federation - Open Knowledge Repository",
           "url": "https://openknowledge.worldbank.org/entities/person/888cb17c-e7d4-49fd-a8ba-1b1b015f2c3c?f.country=Russian+Federation%2Cequals&spc.page=1",
-          "publisher": "World Bank"
+          "publisher": "World Bank",
+          "source_type": "international",
+          "snippet_only": true
         },
         {
           "label": "REFORMING REGIONAL–LOCAL FINANCE IN RUSSIA",
           "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/31e5e4db-9ec3-5945-b23c-b4c2aed00698/content",
-          "publisher": "World Bank"
+          "publisher": "World Bank",
+          "source_type": "international"
         },
         {
           "label": "Participant List",
           "url": "https://www.worldbank.org/content/dam/meetings/external/springmeeting/SpringMeeting-1/SM26%20Participant%20List.pdf",
-          "publisher": "World Bank"
+          "publisher": "World Bank",
+          "source_type": "international"
         }
       ],
       "final": false,
-      "t_audio": 93.6,
+      "t_audio": 93.4,
       "source_lang": "ru",
       "revision": 2,
-      "source_hash": "e5a607dd1777ce07"
+      "source_hash": "2e9ff385c6ea9a52"
     },
     {
       "type": "check",
@@ -1520,14 +1773,14 @@
       "claim_id": "c_0003_1",
       "session": "2022-01-25-duma",
       "status": "unverified",
-      "summary": "В предоставленных источниках отсутствуют данные о работе Михаила Матвеева в комитете по местному управлению Самарской Губернской Думы или его депутатстве в законодательном собрании и Самарской Городской Думе.",
-      "conclusion": "Утверждение не подтверждено предоставленными источниками.",
+      "summary": "В предоставленных источниках отсутствует информация о работе Михаила Матвеева в комитете по местному управлению Самарской Губернской Думы или его депутатстве в законодательном собрании и Самарской Городской Думе.",
+      "conclusion": "Данные источники не подтверждают и не опровергают утверждение о предыдущих должностях Матвеева.",
       "sources": [],
       "final": true,
-      "t_audio": 93.6,
+      "t_audio": 93.4,
       "source_lang": "ru",
       "revision": 3,
-      "source_hash": "1006e0e1e6229c5d"
+      "source_hash": "d67911896ab7f471"
     },
     {
       "type": "check",
@@ -1535,45 +1788,52 @@
       "claim_id": "c_0003_4",
       "session": "2022-01-25-duma",
       "status": "checking",
-      "summary": "Reading sources.",
+      "summary": "Изучаем источники.",
       "conclusion": "",
       "sources": [
         {
-          "label": "World Bank Document",
-          "url": "https://documents1.worldbank.org/curated/en/462231468293741053/pdf/501730PUB0Inte1IC0disclosed0Aug0261.pdf",
-          "publisher": "World Bank"
+          "label": "REFORMING REGIONAL–LOCAL FINANCE IN RUSSIA",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/31e5e4db-9ec3-5945-b23c-b4c2aed00698/content",
+          "publisher": "World Bank",
+          "source_type": "international"
         },
         {
           "label": "1 COLLECTION OF ARTICLES Local Self-Government and Civic Engagement",
           "url": "https://documents1.worldbank.org/curated/en/841271468759264251/pdf/283770Local0self0government0RU.pdf",
-          "publisher": "World Bank"
+          "publisher": "World Bank",
+          "source_type": "international"
         },
         {
-          "label": "REFORMING REGIONAL–LOCAL FINANCE IN RUSSIA",
-          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/31e5e4db-9ec3-5945-b23c-b4c2aed00698/content",
-          "publisher": "World Bank"
+          "label": "World Bank Document",
+          "url": "https://documents1.worldbank.org/curated/en/462231468293741053/pdf/501730PUB0Inte1IC0disclosed0Aug0261.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
         },
         {
           "label": "FEDERAL LAW NO. 184-FZ OF OCTOBER 6, 1999",
           "url": "https://www.wto.org/english/thewto_e/acc_e/rus_e/wtaccrus48_leg_71.pdf",
-          "publisher": "World Trade Organization"
+          "publisher": "World Trade Organization",
+          "source_type": "international"
         },
         {
-          "label": "federal constitutional law no. 2-fkz of december 17, 1997 ...",
-          "url": "https://www.wto.org/english/thewto_e/acc_e/rus_e/wtaccrus48_leg_79.pdf",
-          "publisher": "World Trade Organization"
+          "label": "WORLD BANK INSTITUTE Promoting knowledge and learning tor a better world",
+          "url": "https://documents1.worldbank.org/curated/en/782321468777965547/pdf/multi0page.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
         },
         {
           "label": "CIVIL CODE OF RF (PARTS ONE, TWO, THREE AND FOUR)",
           "url": "https://www.wto.org/english/thewto_e/acc_e/rus_e/wtaccrus58_leg_360.pdf",
-          "publisher": "World Trade Organization"
+          "publisher": "World Trade Organization",
+          "source_type": "international",
+          "snippet_only": true
         }
       ],
       "final": false,
-      "t_audio": 135.0,
+      "t_audio": 134.9,
       "source_lang": "ru",
       "revision": 2,
-      "source_hash": "e5a607dd1777ce07"
+      "source_hash": "2e9ff385c6ea9a52"
     },
     {
       "type": "check",
@@ -1581,14 +1841,81 @@
       "claim_id": "c_0003_4",
       "session": "2022-01-25-duma",
       "status": "unverified",
-      "summary": "No source quotation could be verified for the proposed verdict.",
-      "conclusion": "No verified source quotation backs a verdict yet.",
+      "summary": "Не удалось подтвердить ни одной цитаты из источников в поддержку предложенного вердикта.",
+      "conclusion": "Пока ни одна проверенная цитата из источников не подтверждает вердикт.",
       "sources": [],
       "final": true,
-      "t_audio": 135.0,
+      "t_audio": 134.9,
       "source_lang": "ru",
       "revision": 3,
-      "source_hash": "f207ac8d85579eca"
+      "source_hash": "369cb54af8312e1c"
+    },
+    {
+      "type": "check",
+      "id": "k_0003_5",
+      "claim_id": "c_0003_5",
+      "session": "2022-01-25-duma",
+      "status": "checking",
+      "summary": "Изучаем источники.",
+      "conclusion": "",
+      "sources": [
+        {
+          "label": "REFORMING REGIONAL–LOCAL FINANCE IN RUSSIA",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/31e5e4db-9ec3-5945-b23c-b4c2aed00698/content",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "Local Self-Government and Civic Engagement in Rural Russia",
+          "url": "https://documents1.worldbank.org/curated/en/841271468759264251/pdf/283770Local0self0government0RU.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "FEDERAL LAW NO. 184-FZ OF OCTOBER 6, 1999",
+          "url": "https://www.wto.org/english/thewto_e/acc_e/rus_e/wtaccrus48_leg_71.pdf",
+          "publisher": "World Trade Organization",
+          "source_type": "international"
+        },
+        {
+          "label": "World Bank Document",
+          "url": "https://documents1.worldbank.org/curated/en/462231468293741053/pdf/501730PUB0Inte1IC0disclosed0Aug0261.pdf",
+          "publisher": "World Bank",
+          "source_type": "international"
+        },
+        {
+          "label": "FEDERAL CONSTITUTIONAL LAW NO. 2-FKZ OF DECEMBER 17, 1997",
+          "url": "https://www.wto.org/english/thewto_e/acc_e/rus_e/WTACCRUS48_LEG_79.pdf",
+          "publisher": "World Trade Organization",
+          "source_type": "international"
+        },
+        {
+          "label": "FEDERAL LAW NO. 230-FZ OF OCTOBER 18, 2007 ON THE",
+          "url": "https://www.wto.org/english/thewto_e/acc_e/rus_e/wtaccrus58_leg_286.pdf",
+          "publisher": "World Trade Organization",
+          "source_type": "international"
+        }
+      ],
+      "final": false,
+      "t_audio": 147.3,
+      "source_lang": "ru",
+      "revision": 2,
+      "source_hash": "2e9ff385c6ea9a52"
+    },
+    {
+      "type": "check",
+      "id": "k_0003_5",
+      "claim_id": "c_0003_5",
+      "session": "2022-01-25-duma",
+      "status": "unverified",
+      "summary": "В предоставленных источниках отсутствуют данные о введении понятия «публичной власти» в законопроекте для обхода конституционной нормы. Упоминаний о таком понятии или его введении не найдено.",
+      "conclusion": "Утверждение не подтверждено предоставленными источниками.",
+      "sources": [],
+      "final": true,
+      "t_audio": 147.3,
+      "source_lang": "ru",
+      "revision": 3,
+      "source_hash": "4adb27e7a1a22729"
     },
     {
       "type": "translation",
@@ -1596,50 +1923,903 @@
       "target_type": "check",
       "id": "c_0003_4",
       "revision": 3,
-      "source_hash": "f207ac8d85579eca",
+      "source_hash": "369cb54af8312e1c",
       "lang": "en",
+      "model": null,
       "fields": {
-        "summary": "",
+        "summary": "No source quotation could be verified for the proposed verdict.",
         "conclusion": "No verified source quotation backs a verdict yet."
-      },
-      "model": "mistral-small-2603"
-    },
-    {
-      "type": "translation",
-      "session": "2022-01-25-duma",
-      "target_type": "check",
-      "id": "c_0003_1",
-      "revision": 3,
-      "source_hash": "1006e0e1e6229c5d",
-      "lang": "en",
-      "fields": {
-        "summary": "",
-        "conclusion": "The claim is not confirmed by the provided sources."
-      },
-      "model": "mistral-small-2603"
+      }
     }
   ],
   "audio_seconds": 155.008,
   "spend": {
-    "estimated_model_usd": 0.27875745,
+    "estimated_model_usd": 0.3499278,
     "model_usage": {
       "mistral-medium-2604": {
-        "calls": 13,
-        "prompt_tokens": 13248,
-        "completion_tokens": 5100
+        "calls": 9,
+        "prompt_tokens": 10500,
+        "completion_tokens": 3724
       },
       "mistral-small-2603": {
-        "calls": 29,
-        "prompt_tokens": 20377,
-        "completion_tokens": 7924
+        "calls": 20,
+        "prompt_tokens": 7222,
+        "completion_tokens": 2605
       },
       "mistral-medium-latest": {
-        "calls": 12,
-        "prompt_tokens": 83723,
-        "completion_tokens": 11632
+        "calls": 16,
+        "prompt_tokens": 99931,
+        "completion_tokens": 20494
       }
     },
-    "web_search_executions": 35,
+    "web_search_executions": 53,
     "responses_without_usage": 0
+  },
+  "recorded_events_replay": {
+    "session": "2022-01-25-duma",
+    "speakers": {
+      "Николай Коломейцев": 2,
+      "Михаил Матвеев": 1
+    },
+    "cue_errors": [],
+    "turns": 3,
+    "topics": {
+      "local-government": "Местное самоуправление"
+    },
+    "quotes": {
+      "exact": 11,
+      "total": 11,
+      "failed_claim_ids": []
+    },
+    "checks": {
+      "checkable": 7,
+      "final": 7,
+      "packs": {
+        "c_0001_2": "ru",
+        "c_0001_3": "ru",
+        "c_0001_4": "ru",
+        "c_0001_1": "ru",
+        "c_0003_1": "ru",
+        "c_0003_4": "ru",
+        "c_0003_5": "ru"
+      },
+      "status": {
+        "unverified": 7
+      },
+      "state_sources": [],
+      "worker_failures": []
+    },
+    "translations": {
+      "published_items": 38,
+      "timed_items": 38,
+      "p50_s": 0.8391381250112318,
+      "p95_s": 1.752303250017576,
+      "p95_budget_s": 5.0,
+      "usd_per_item": 8.188421052631579e-05,
+      "usd_budget_per_item": 0.001,
+      "pending": [],
+      "failed": [],
+      "failed_events": 0,
+      "stale_applied": {
+        "live_prefixes": 0,
+        "shuffled_replays": 0,
+        "shuffle_trials": 500
+      },
+      "profile": {
+        "local_items": 16,
+        "model_translation_latency": {
+          "p50_s": 0.9656261255440768,
+          "p95_s": 1.752303250017576
+        },
+        "items_retried": 0,
+        "first_model_queue": {
+          "p50_s": 0.005734041013056412,
+          "p95_s": 0.05841833300655708
+        },
+        "first_model_call": {
+          "p50_s": 0.9611059375165496,
+          "p95_s": 1.7389176660217345
+        },
+        "retry_model_call": {
+          "p50_s": null,
+          "p95_s": null
+        },
+        "median_system_prompt_chars": 1108.5
+      }
+    },
+    "spot_check": {
+      "quotes_preserved": 15,
+      "quotes_overwritten": [],
+      "labelled_companions": 15,
+      "missing_companions": [],
+      "numeric_failures": [],
+      "samples": [
+        {
+          "id": "c_0001_3",
+          "native": "Указал, что текущий законопроект фактически упраздняет низовые звенья местного самоуправления.",
+          "english": "Indicated that the current draft law effectively abolishes grassroots levels of local self-government.",
+          "quote": "Сейчас фактически есть закон оставить так, как он есть. Фактически упраздняется низовые звенья.",
+          "quote_en": "Right now, in fact, there is a law to leave things as they are. In fact, the grassroots levels are being abolished."
+        },
+        {
+          "id": "c_0001_6",
+          "native": "Отметил, что законопроект относится к дестабилизирующим законам в условиях обострения международной ситуации.",
+          "english": "Noted that the draft law pertains to destabilizing laws under conditions of escalation in the international situation.",
+          "quote": "Мы считаем, что это недопустимо и относится к законам дестабилизирующих нашу страну тяжелое время обострения международной ситуации.",
+          "quote_en": "We believe that this is unacceptable and pertains to laws that destabilize our country during a difficult period of escalation in the international situation."
+        },
+        {
+          "id": "c_0001_5",
+          "native": "Считает недопустимым лишение граждан возможности обращаться по злободневным вопросам и необходимость ездить за справками на расстояние 3-9 земель.",
+          "english": "Considers it unacceptable to deprive citizens of the opportunity to address pressing issues and the need to travel distances of 3–9 lands to obtain any certificate.",
+          "quote": "У нас же фактически предлагается людей лишить возможности обращаться вообще-то по злободневным вопросам, а за 3-9 земель ехать за любой справкой.",
+          "quote_en": "In our case, it is actually proposed to deprive people of the opportunity to address pressing issues altogether, and to travel 3–9 lands away for any certificate."
+        },
+        {
+          "id": "c_0001_1",
+          "native": "Заявил, что фракция КПРФ будет настаивать на снятии с рассмотрения вопроса 20 в повестке дня.",
+          "english": "Stated that the CPRF faction will insist on removing item 20 from the agenda for consideration.",
+          "quote": "Следующий вопрос сам сегодня, который будет рассматриваться вопрос 20. И наша фракция будет настаивать на снятии с него и его рассмотрении.",
+          "quote_en": "The next issue itself today, which will be considered, is item 20. And our faction will insist on its removal and its consideration."
+        },
+        {
+          "id": "c_0001_4",
+          "native": "Привёл примеры количества органов местного самоуправления во Франции, Германии и Швейцарии для сравнения с ситуацией в России.",
+          "english": "Provided examples of the number of local self-government bodies in France, Germany and Switzerland for comparison with the situation in Russia.",
+          "quote": "Во Франции, которая по территории одна четверть Красноярского края, 36 750... Органов местного самоуправления внизу. В Германии более 30 тысяч, в Швейцарии, в которой некоторые соавторы имеют владение. Там тоже развито самоуправление.",
+          "quote_en": "In France, which in terms of territory is one quarter of Krasnoyarsk Krai, 36,750... local self-government bodies at the lower level. In Germany, more than 30 thousand, in Switzerland, where some co-authors have ownership. Local self-government is also well-developed there."
+        }
+      ],
+      "glossary_mentions": [
+        {
+          "type": "insight",
+          "id": "t_0001",
+          "field": "headline",
+          "name": "Коломейцев",
+          "preferred": "Kolomeytsev",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0002",
+          "field": "headline",
+          "name": "Коломейцев",
+          "preferred": "Kolomeytsev",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0002",
+          "field": "now",
+          "name": "Коломейцев",
+          "preferred": "Kolomeytsev",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0003",
+          "field": "headline",
+          "name": "Матвеев",
+          "preferred": "Matveev",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0003",
+          "field": "now",
+          "name": "Коломейцев",
+          "preferred": "Kolomeytsev",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "insight",
+          "id": "t_0003",
+          "field": "now",
+          "name": "Матвеев",
+          "preferred": "Matveev",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "check",
+          "id": "c_0003_1",
+          "field": "summary",
+          "name": "Матвеев",
+          "preferred": "Matveev",
+          "english_present": true,
+          "matches": true
+        },
+        {
+          "type": "check",
+          "id": "c_0003_1",
+          "field": "conclusion",
+          "name": "Матвеев",
+          "preferred": "Matveev",
+          "english_present": true,
+          "matches": true
+        }
+      ],
+      "quotes_waiting_for_translation": [],
+      "quotes_with_failed_translation": []
+    },
+    "thresholds": {
+      "distinct_speakers": true,
+      "separate_topics": false,
+      "quote_matches": true,
+      "translation_latency": true,
+      "translation_cost": true,
+      "translation_coverage": true,
+      "no_stale_translations": true,
+      "pack_routing": true,
+      "state_sources_tagged": false,
+      "quote_companions": true,
+      "numbers_verified": true
+    },
+    "events": [
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "insight",
+        "id": "t_0001",
+        "revision": 1,
+        "source_hash": "26cf394188ff0b0c",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "Kolomeytsev demands the draft law be withdrawn from consideration",
+          "now": "The CPRF insists on the withdrawal of the draft law, deeming it destabilizing.",
+          "position_reason": "The draft law abolishes grassroots self-government bodies",
+          "position_quote_en": "this is essentially the same as cutting down a tree’s roots",
+          "position_quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "insight",
+        "id": "t_0002",
+        "revision": 1,
+        "source_hash": "e2c97a4797a5bae0",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "Kolomeytsev criticizes draft law for depriving people of access to self-governance",
+          "now": "The CPRF insists on withdrawing the draft law, deeming it destabilizing. Kolomeytsev criticizes the reduction of rural councils and the deprivation of access to self-governance.",
+          "position_reason": "The draft law deprives people of the opportunity to address pressing issues",
+          "position_quote_en": "In fact, what is being proposed is to deprive people of the opportunity to address pressing issues altogether.",
+          "position_quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_2",
+        "revision": 1,
+        "source_hash": "cdbdaf648ff53264",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_3",
+        "revision": 1,
+        "source_hash": "cdbdaf648ff53264",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_4",
+        "revision": 1,
+        "source_hash": "cdbdaf648ff53264",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0001_3",
+        "revision": 1,
+        "source_hash": "c3c28be22cc0d35b",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Indicated that the current draft law effectively abolishes grassroots levels of local self-government.",
+          "topic": "Local self-government",
+          "quote_en": "Right now, in fact, there is a law to leave things as they are. In fact, the grassroots levels are being abolished.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0001_6",
+        "revision": 1,
+        "source_hash": "ef2852205f558deb",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Noted that the draft law pertains to destabilizing laws under conditions of escalation in the international situation.",
+          "topic": "Local self-government",
+          "quote_en": "We believe that this is unacceptable and pertains to laws that destabilize our country during a difficult period of escalation in the international situation.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0001_5",
+        "revision": 1,
+        "source_hash": "01e6cd692fe2a694",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Considers it unacceptable to deprive citizens of the opportunity to address pressing issues and the need to travel distances of 3–9 lands to obtain any certificate.",
+          "topic": "Local self-government",
+          "quote_en": "In our case, it is actually proposed to deprive people of the opportunity to address pressing issues altogether, and to travel 3–9 lands away for any certificate.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0001_1",
+        "revision": 1,
+        "source_hash": "038e69adfecb0e50",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Stated that the CPRF faction will insist on removing item 20 from the agenda for consideration.",
+          "topic": "Local self-government",
+          "quote_en": "The next issue itself today, which will be considered, is item 20. And our faction will insist on its removal and its consideration.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "вопрос 20",
+              "explanation": "Agenda item 20 of the State Duma session concerning the draft law on general principles of organizing local self-government within the unified system of public authority."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0001_4",
+        "revision": 1,
+        "source_hash": "cb99157992d4e2bd",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Provided examples of the number of local self-government bodies in France, Germany and Switzerland for comparison with the situation in Russia.",
+          "topic": "Local self-government",
+          "quote_en": "In France, which in terms of territory is one quarter of Krasnoyarsk Krai, 36,750... local self-government bodies at the lower level. In Germany, more than 30 thousand, in Switzerland, where some co-authors have ownership. Local self-government is also well-developed there.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0001_2",
+        "revision": 1,
+        "source_hash": "6b117c6b8f5f8bd9",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Compared the draft law being adopted to the destruction of a tree’s roots and pointed out that in 2003 Law No. 131-FZ was adopted, which in fact reduced the number of rural councils.",
+          "topic": "Local self-government",
+          "quote_en": "in our opinion, if we are to make a general assessment, this is essentially the same as cutting down a tree’s roots. Why? Because in 2003, when adopting the 131st law, I remember it as if it were now, they were rammed through at night. They also pushed it through. They actually destroyed a quarter of the rural councils.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "131-й закон",
+              "explanation": "Federal Law No. 131-FZ of 06.10.2003 ‘On the General Principles of the Organization of Local Self-Government in the Russian Federation,’ which regulates the structure and powers of local self-government bodies."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_1",
+        "revision": 1,
+        "source_hash": "cdbdaf648ff53264",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "points",
+        "id": "t_0001",
+        "revision": 1,
+        "source_hash": "dd6a575364f353aa",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "points": {
+            "c_0001_1": {
+              "point": "The CPRF faction will insist on removing item 20 from the agenda for consideration."
+            },
+            "c_0001_2": {
+              "point": "The draft law is comparable to uprooting a tree, whereas Law No. 131-FZ in 2003 reduced the number of rural councils."
+            },
+            "c_0001_3": {
+              "point": "The current draft law effectively abolishes the lowest-tier bodies of local self-government."
+            },
+            "c_0001_4": {
+              "point": "In France there are 36,750 local self-government bodies, in Germany more than 30 thousand, and in Switzerland local self-government is well-developed."
+            },
+            "c_0001_5": {
+              "point": "Citizens are deprived of the opportunity to address pressing issues and are forced to travel across 3–9 regions to obtain certificates."
+            },
+            "c_0001_6": {
+              "point": "The draft law falls under destabilizing laws amid a worsening international situation."
+            }
+          }
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "topic",
+        "id": "local-government",
+        "revision": 1,
+        "source_hash": "f41a7e1a551c16c0",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "label": "Local self-government",
+          "title": "Bill on local self-government",
+          "what_it_is": "A bill on the general principles of organizing local self-government within the unified system of public authority",
+          "the_argument": "How will the bill change local self-government?",
+          "where_it_stands": "The CPRF demands that the bill be withdrawn from consideration",
+          "sides": [
+            {
+              "speaker": "Николай Коломейцев",
+              "says": "The CPRF faction insists that the matter be withdrawn from consideration"
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_1",
+        "revision": 2,
+        "source_hash": "9182f028f5dff766",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "No accessible international or Russian primary source could be retrieved for this claim."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_3",
+        "revision": 2,
+        "source_hash": "2e9ff385c6ea9a52",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_4",
+        "revision": 2,
+        "source_hash": "2e9ff385c6ea9a52",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_2",
+        "revision": 2,
+        "source_hash": "2e9ff385c6ea9a52",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "insight",
+        "id": "t_0003",
+        "revision": 1,
+        "source_hash": "191e5e5efaf53fc4",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "headline": "Matveev criticizes the transformation of local self-government into state governance",
+          "now": "CPRF opposes the draft law: Kolomeytsev criticizes the reduction of rural councils, Matveev — violation of the Constitution.",
+          "position_reason": "Violates the Constitution, increases the alienation of power and the people",
+          "position_quote_en": "the process of transforming local self-government into local state governance",
+          "position_quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_3",
+        "revision": 3,
+        "source_hash": "3b8c4a08dea632a3",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "summary": "The provided World Bank materials contain no data on the current draft law or its impact on grassroots local self-government bodies in Russia. Any references to reforms pertain to general analysis rather than specific changes for 2022.",
+          "conclusion": "The claim is not supported by available sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_1",
+        "revision": 1,
+        "source_hash": "cdbdaf648ff53264",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_4",
+        "revision": 1,
+        "source_hash": "cdbdaf648ff53264",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0003_3",
+        "revision": 1,
+        "source_hash": "ea9dbcdd5c3982c5",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Warned about the risk of increasing alienation between the authorities and the people in connection with changes in local self-government.",
+          "topic": "Local self-government",
+          "quote_en": "there are quite serious risks here. And one of them, first and foremost, is the increase in alienation between the authorities and the people.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0003_2",
+        "revision": 1,
+        "source_hash": "8be6e8756f16921a",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Indicated that the current draft law turns local self-government into local state administration.",
+          "topic": "Local self-government",
+          "quote_en": "in fact, what we are seeing now is a process of turning local self-government into local state administration.",
+          "quote_en_is_translation": true
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0003_5",
+        "revision": 1,
+        "source_hash": "ea8b97dca2cc714d",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "He stated that in order to circumvent the constitutional norm, a new concept of 'public authority' has been introduced in the draft law.",
+          "topic": "Local self-government",
+          "quote_en": "This is precisely to somehow circumvent this constitutional norm that the new concept of public authority has been introduced.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "публичная власть",
+              "explanation": "A new concept introduced in the draft law to describe a governance system uniting state authority and local self-government."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0003_4",
+        "revision": 1,
+        "source_hash": "bc0147930f8e1faf",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Emphasized that the draft law contains obvious contradictions with Article 12 of the Constitution, which states that local self-government does not form part of the system of state power and operates independently within the limits of its own powers.",
+          "topic": "Local self-government",
+          "quote_en": "we will see the most obvious contradictions with Article 12 of the Constitution, which states that local self-government does not form part of the system of state power and operates independently within the limits of its own powers.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "12 статья Конституции",
+              "explanation": "Article of the Constitution of the Russian Federation that enshrines the principles of local self-government organization, including its independence from the system of state power."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "claim",
+        "id": "c_0003_1",
+        "revision": 1,
+        "source_hash": "24d336a04eece855",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "argument": "Noted that previously he had chaired the committee on local self-government of the Samara Gubernatorial Duma and had been a deputy of the legislative assembly and of the Samara City Duma.",
+          "topic": "Local self-government",
+          "quote_en": "worked in the State Duma, chaired the committee on local self-government of the Samara Gubernatorial Duma. Was a deputy of the legislative assembly, a deputy of the Samara City Duma.",
+          "quote_en_is_translation": true,
+          "context": [
+            {
+              "term": "Самарская Губернская Дума",
+              "explanation": "Legislative body of state authority of the Samara region that drafts and adopts regional laws."
+            },
+            {
+              "term": "Самарская Городская Дума",
+              "explanation": "Representative body of local self-government of the city of Samara that makes decisions on local issues. In the text mistakenly pronounced as 'Gorodskaya Duma'."
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_5",
+        "revision": 1,
+        "source_hash": "cdbdaf648ff53264",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Checking sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_4",
+        "revision": 3,
+        "source_hash": "369cb54af8312e1c",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "No source quotation could be verified for the proposed verdict.",
+          "conclusion": "No verified source quotation backs a verdict yet."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "points",
+        "id": "t_0003",
+        "revision": 1,
+        "source_hash": "00be23c30efe10d1",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "points": {
+            "c_0003_1": {
+              "point": "He headed the Committee on Local Government of the Samara Gubernatorial Duma, was a deputy of the legislative assembly and the Samara City Duma"
+            },
+            "c_0003_2": {
+              "point": "The draft law turns local self-government into local state administration"
+            },
+            "c_0003_3": {
+              "point": "There is a risk of increasing alienation between the authorities and the people"
+            },
+            "c_0003_4": {
+              "point": "The draft law contradicts Article 12 of the Constitution: local self-government is not part of the system of state power and is independent within its powers"
+            },
+            "c_0003_5": {
+              "point": "To bypass the constitutional norm, the concept of 'public authority' has been introduced"
+            }
+          }
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "topic",
+        "id": "local-government",
+        "revision": 2,
+        "source_hash": "8ab31b295ef7f5f3",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "label": "Local self-government",
+          "title": "Bill on local self-government",
+          "what_it_is": "A bill on the general principles of organizing local self-government within the unified system of public authority",
+          "the_argument": "How will the bill change local self-government?",
+          "where_it_stands": "CPRF insists on withdrawing the bill from consideration",
+          "sides": [
+            {
+              "speaker": "Николай Коломейцев",
+              "says": "The CPRF faction insists on withdrawing the bill from consideration"
+            },
+            {
+              "speaker": "Михаил Матвеев",
+              "says": "The bill turns local self-government into local state administration"
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0001_2",
+        "revision": 3,
+        "source_hash": "4ba322a01ab754dd",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "summary": "The World Bank confirms the adoption of Law No. 131-FZ in 2003 and its impact on the structure of local self-government, but does not contain data on a quarter reduction in rural soviets.",
+          "conclusion": "According to the World Bank, Law No. 131-FZ of 2003 changed the structure of local self-government, but precise data on the reduction of rural soviets is absent.",
+          "sources": [
+            {
+              "url": "https://documents1.worldbank.org/curated/en/135671468107959250/pdf/600960WP0FINAL1BOX358310B001PUBLIC1.pdf",
+              "quote_en": "Federal Law No 131 „On the General Organizational Principles of Local Self-Government in the Russian Federation“ (—the Law—) was adopted in 2003 and came into force on January 1 2006.",
+              "quote_is_translation": true
+            }
+          ]
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_1",
+        "revision": 2,
+        "source_hash": "2e9ff385c6ea9a52",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_4",
+        "revision": 2,
+        "source_hash": "2e9ff385c6ea9a52",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_4",
+        "revision": 3,
+        "source_hash": "369cb54af8312e1c",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "No source quotation could be verified for the proposed verdict.",
+          "conclusion": "No verified source quotation backs a verdict yet."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_5",
+        "revision": 2,
+        "source_hash": "2e9ff385c6ea9a52",
+        "lang": "en",
+        "model": null,
+        "fields": {
+          "summary": "Reading sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_5",
+        "revision": 3,
+        "source_hash": "4adb27e7a1a22729",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "summary": "The provided sources contain no data on the introduction of the concept of \"public authority\" in the draft law to circumvent a constitutional norm. No mentions of such a concept or its introduction were found.",
+          "conclusion": "The claim is not confirmed by the provided sources."
+        }
+      },
+      {
+        "type": "translation",
+        "session": "2022-01-25-duma",
+        "target_type": "check",
+        "id": "c_0003_1",
+        "revision": 3,
+        "source_hash": "d67911896ab7f471",
+        "lang": "en",
+        "model": "mistral-small-2603",
+        "fields": {
+          "summary": "The provided sources do not contain information about Mikhail Matveev's work on the local government committee of the Samara Gubernatorial Duma or his role as a deputy in the legislative assembly and the Samara City Duma.",
+          "conclusion": "These sources neither confirm nor refute the claim regarding Matveev's previous positions."
+        }
+      }
+    ],
+    "quiet_gap_before_final_batch_s": 6.0,
+    "native_events_replayed": 49,
+    "spend": {
+      "estimated_model_usd": 0.0031116,
+      "model_usage": {
+        "mistral-small-2603": {
+          "calls": 22,
+          "prompt_tokens": 9732,
+          "completion_tokens": 2753
+        }
+      },
+      "web_search_executions": 0,
+      "responses_without_usage": 0
+    }
   }
 }

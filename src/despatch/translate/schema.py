@@ -9,6 +9,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+from despatch.text import strip_urls
+
 CONTENT_TYPES = frozenset({"claim", "check", "topic", "points", "point", "insight", "briefing"})
 INSIGHT_TEXT_KEYS = ("headline", "now", "answer_note", "position_reason", "position_quote")
 
@@ -204,6 +206,8 @@ def apply_translation_companion(
     target = normalize_lang(lang)
     src = normalize_lang(item.get("source_lang") or source_lang)
     if translation_matches(item, tx, target):
+        if tx.get("status") == "failed":
+            return {**item, "translation": None, "translation_pending": False, "translation_failed": True}
         return {
             **item,
             "translation": {
@@ -214,17 +218,19 @@ def apply_translation_companion(
                 "fields": tx.get("fields", {}),
             },
             "translation_pending": False,
+            "translation_failed": False,
         }
     needs_tx = target != src and has_translatable_content(item)
     return {
         **item,
         "translation": None,
         "translation_pending": needs_tx,
+        "translation_failed": False,
     }
 
 
-def numeric_field_pairs(event: dict, translated_fields: dict, lang: str = "en") -> list[tuple[str, str, str]]:
-    """Return `(field_path, source_text, translated_text)` pairs for deterministic numeric verification."""
+def translated_text_pairs(event: dict, translated_fields: dict, lang: str = "en") -> list[tuple[str, str, str]]:
+    """Pair translatable text with its companion. Structural keys are used only for alignment."""
     kind = event.get("type")
     q_key = f"quote_{normalize_lang(lang)}"
     pq_key = f"position_quote_{normalize_lang(lang)}"
@@ -234,8 +240,8 @@ def numeric_field_pairs(event: dict, translated_fields: dict, lang: str = "en") 
         for k in ("argument", "topic"):
             if event.get(k):
                 pairs.append((k, str(event[k]), str(translated_fields.get(k) or "")))
-        if event.get("quote") and translated_fields.get(q_key):
-            pairs.append((q_key, str(event["quote"]), str(translated_fields[q_key])))
+        if event.get("quote"):
+            pairs.append((q_key, str(event["quote"]), str(translated_fields.get(q_key) or "")))
         src_ctx = [c for c in (event.get("context") or []) if isinstance(c, dict)]
         tx_ctx = [c for c in (translated_fields.get("context") or []) if isinstance(c, dict)]
         tx_by_term = {c.get("term"): c.get("explanation", "") for c in tx_ctx}
@@ -254,11 +260,8 @@ def numeric_field_pairs(event: dict, translated_fields: dict, lang: str = "en") 
         tx_sources = [s for s in (translated_fields.get("sources") or []) if isinstance(s, dict)]
         tx_by_url = {s.get("url"): s.get(q_key, "") for s in tx_sources}
         for i, s in enumerate(src_sources):
-            tx_q = tx_by_url.get(s.get("url"))
-            if tx_q is None and i < len(tx_sources):
-                tx_q = tx_sources[i].get(q_key, "")
-            if tx_q:
-                pairs.append((f"sources[{i}].{q_key}", str(s["quote"]), str(tx_q)))
+            tx_q = tx_by_url.get(s.get("url") or "", "")
+            pairs.append((f"sources[{i}].{q_key}", str(s["quote"]), str(tx_q)))
 
     elif kind == "topic":
         for k in ("label", "title", "what_it_is", "the_argument", "where_it_stands"):
@@ -291,8 +294,8 @@ def numeric_field_pairs(event: dict, translated_fields: dict, lang: str = "en") 
         for k in ("headline", "now", "answer_note", "position_reason"):
             if event.get(k):
                 pairs.append((k, str(event[k]), str(translated_fields.get(k) or "")))
-        if event.get("position_quote") and translated_fields.get(pq_key):
-            pairs.append((pq_key, str(event["position_quote"]), str(translated_fields[pq_key])))
+        if event.get("position_quote"):
+            pairs.append((pq_key, str(event["position_quote"]), str(translated_fields.get(pq_key) or "")))
 
     elif kind == "briefing":
         for k in ("headline", "summary"):
@@ -330,14 +333,24 @@ def numeric_field_pairs(event: dict, translated_fields: dict, lang: str = "en") 
         for i, q in enumerate(event.get("quotes") or []):
             tx_list = translated_fields.get("quotes") or []
             tx_q = tx_list[i] if i < len(tx_list) and isinstance(tx_list[i], dict) else {}
-            if isinstance(q, dict) and q.get("quote") and tx_q.get(q_key):
-                pairs.append((f"quotes[{i}].{q_key}", str(q["quote"]), str(tx_q[q_key])))
+            if isinstance(q, dict) and q.get("quote"):
+                pairs.append((f"quotes[{i}].{q_key}", str(q["quote"]), str(tx_q.get(q_key) or "")))
         tx_watch = translated_fields.get("watch_next") or []
         for i, w in enumerate(event.get("watch_next") or []):
             if w:
                 tx_w = tx_watch[i] if i < len(tx_watch) else ""
                 pairs.append((f"watch_next[{i}]", str(w), str(tx_w or "")))
 
+    return pairs
+
+
+def numeric_field_pairs(event: dict, translated_fields: dict, lang: str = "en") -> list[tuple[str, str, str]]:
+    """Return text pairs for numeric verification, excluding citation metadata and URLs."""
+    pairs = []
+    for path, source, translation in translated_text_pairs(event, translated_fields, lang):
+        source = strip_urls(source)
+        if source.strip():
+            pairs.append((path, source, strip_urls(translation)))
     return pairs
 
 

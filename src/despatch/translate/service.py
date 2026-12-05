@@ -16,12 +16,14 @@ from collections.abc import Callable
 import json
 import logging
 import os
+import re
 from typing import Any
 
 import httpx
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model
 from pydantic import BaseModel, Field
 
+from despatch.factcheck.messages import fixed_check_translation
 from despatch.live.sessions import SessionConfig, all_sessions
 from despatch.text import NumericVerification, verify_numbers
 
@@ -33,6 +35,7 @@ from .schema import (
     has_translatable_content,
     normalize_lang,
     numeric_field_pairs,
+    translated_text_pairs,
     translation_matches,
 )
 
@@ -49,6 +52,7 @@ LANG_NAMES = {
 }
 
 SUBSCRIBE_TYPES = "claim,check,topic,points,point,insight,briefing,session.reset,claim.retract"
+_NATIVE_SCRIPT_RE = re.compile(r"[\u0400-\u052f\u3400-\u9fff\U00020000-\U0002ebef]")
 
 
 def get_primary_model() -> str:
@@ -70,19 +74,19 @@ class ContextItemTranslation(BaseModel):
 class ClaimTranslationOut(BaseModel):
     argument: str = Field(description="Neutral translation preserving every figure, unit, negation, and attribution verb")
     topic: str = Field(description="Short translated topic label")
-    quote_en: str = Field("", description="Companion translation of the verbatim quote (always fill when source quote is non-empty; empty string only when source quote is empty)")
+    quote_en: str = Field(description="Translate quote; empty only if the original is empty")
     context: list[ContextItemTranslation] = Field(default_factory=list)
 
 
 class SourceQuoteTranslation(BaseModel):
     url: str = Field(description="Exact source URL verbatim; do not modify")
-    quote_en: str = Field("", description="Companion translation of the original evidence quote")
+    quote_en: str = Field(description="Translation of the original evidence quote")
 
 
 class CheckTranslationOut(BaseModel):
-    summary: str = Field("", description="Translation of the fact-check summary")
-    conclusion: str = Field("", description="Translation of the fact-check conclusion")
-    source_quotes: list[SourceQuoteTranslation] = Field(default_factory=list)
+    summary: str
+    conclusion: str
+    source_quotes: list[SourceQuoteTranslation]
 
 
 class TopicSideTranslation(BaseModel):
@@ -91,12 +95,12 @@ class TopicSideTranslation(BaseModel):
 
 
 class TopicTranslationOut(BaseModel):
-    label: str = ""
-    title: str = ""
-    what_it_is: str = ""
-    the_argument: str = ""
-    where_it_stands: str = ""
-    sides: list[TopicSideTranslation] = Field(default_factory=list)
+    label: str
+    title: str
+    what_it_is: str
+    the_argument: str
+    where_it_stands: str
+    sides: list[TopicSideTranslation]
 
 
 class PointItemTranslation(BaseModel):
@@ -113,11 +117,11 @@ class SinglePointTranslationOut(BaseModel):
 
 
 class InsightTranslationOut(BaseModel):
-    headline: str = ""
-    now: str = ""
-    answer_note: str = ""
-    position_reason: str = ""
-    position_quote_en: str = Field("", description="Companion translation of position_quote; empty if source is empty")
+    headline: str
+    now: str
+    answer_note: str
+    position_reason: str
+    position_quote_en: str = Field(description="Translate position_quote; empty only if the original is empty")
 
 
 class BriefingMomentTranslation(BaseModel):
@@ -169,29 +173,23 @@ class BriefingTranslationOut(BaseModel):
 # ------------------------------------------------------------------------------------ prompts & normalization
 
 
-def _system_prompt(source_lang: str, target_lang: str, glossary: SessionGlossary) -> str:
+def _system_prompt(source_lang: str, target_lang: str, glossary: SessionGlossary, payload: dict) -> str:
     src_name = LANG_NAMES.get(normalize_lang(source_lang), source_lang)
     dst_name = LANG_NAMES.get(normalize_lang(target_lang), target_lang)
     base = (
-        f"You are a strictly neutral parliamentary translator translating structured political-debate cards "
-        f"from {src_name} into {dst_name}.\n"
-        "Rules:\n"
-        "- Preserve every key (id, term, url, speaker, index) verbatim.\n"
-        "- Preserve every number, percentage, currency, unit, and magnitude EXACTLY:\n"
-        "  * Chinese: 1万 = 10 thousand (10,000), 1亿 = 100 million (10^8), 1万亿 = 1 trillion (10^12). "
-        "For example, 6万亿元 = 6 trillion yuan (NEVER 60,000 billion yuan), 10万亿元 = 10 trillion yuan.\n"
-        "  * Russian: тыс. = thousand, млн = million, млрд = billion, трлн = trillion; space-grouped thousands "
-        "(e.g. 1 000 000 = 1,000,000) and decimal commas (e.g. 9,52% = 9.52%).\n"
-        "- Preserve ALL negations, contrastive negations (e.g. 不是…而是…, 并不是…而是…, не…а…), "
-        "and legal caps or prohibitions (e.g. 不得超过, 不得突破, 不低于, не должен превышать). "
-        "Never drop the negated half or soften a mandatory cap.\n"
-        "- Maintain strictly neutral reporting tone and attribution verbs.\n"
-        "- Never invent facts, figures, names, or verdicts.\n"
-        "- For quote companion fields (quote_en / position_quote_en), provide an accurate companion translation; "
-        "it accompanies and never replaces the verbatim original quote.\n"
-        "- Output valid JSON matching the schema only."
+        f"Translate this parliamentary card from {src_name} to {dst_name}. Return JSON in the output schema.\n"
+        "Translate each nonempty text field in full, including repeated information. Preserve every figure, unit, "
+        "attribution and negation in its own field. Preserve both halves of contrasts and mandatory caps. "
+        "Keep the neutral tone and preserve who is named. Transliterate unfamiliar names without guessing an identity. "
+        "Use the destination language even for titles, labels and units. Copy id, term, url, speaker and index verbatim. "
+        "Put the translation of each quote (including position_quote) in the corresponding _en field. "
+        "Return empty strings and lists for empty input fields."
     )
-    gloss_text = glossary.format_for_prompt(target_lang)
+    if source_lang == "zh":
+        base += "\n1万 = 10,000; 1亿 = 100 million; 6万亿元 = 6 trillion yuan. Preserve 不是…而是, 不得超过, 不得突破 and 不低于."
+    elif source_lang == "ru":
+        base += "\nтыс. = thousand; млн = million; млрд = billion; трлн = trillion; 9,52% = 9.52%. Preserve не…а and не должен превышать."
+    gloss_text = glossary.format_for_prompt(target_lang, text=json.dumps(payload, ensure_ascii=False))
     if gloss_text:
         base += "\n\nSESSION GLOSSARY (apply consistently):\n" + gloss_text
     return base
@@ -366,11 +364,9 @@ def _normalize_output(event: dict, parsed: BaseModel, target_lang: str) -> dict:
         if src_sources:
             by_url = {s.url: s.quote_en.strip() for s in parsed.source_quotes}
             out_sources = []
-            for i, s in enumerate(src_sources):
+            for s in src_sources:
                 url = str(s.get("url") or "")
                 q_tx = by_url.get(url)
-                if q_tx is None and i < len(parsed.source_quotes):
-                    q_tx = parsed.source_quotes[i].quote_en.strip()
                 if q_tx:
                     out_sources.append({"url": url, q_key: q_tx, "quote_is_translation": True})
             if out_sources:
@@ -519,7 +515,7 @@ class TranslatorService:
         sessions_fn: Callable[[], dict[str, SessionConfig]] = all_sessions,
         primary_model: str | None = None,
         fallback_model: str | None = None,
-        concurrency: int = 4,
+        concurrency: int = 8,
         prewarm_all: bool = False,
         explicit_glossaries: dict[str, dict[str, str]] | None = None,
         publish_fn: Callable[[dict], Any] | None = None,
@@ -542,6 +538,8 @@ class TranslatorService:
         self.inflight: dict[tuple[str, str, str, int, str, str], asyncio.Task] = {}
         self._bg_tasks: set[asyncio.Task] = set()
         self._client: httpx.AsyncClient | None = None
+        self._processed_seq = 0
+        self._stream_progress = asyncio.Event()
 
     @property
     def primary_model(self) -> str:
@@ -636,7 +634,7 @@ class TranslatorService:
         user_payload: dict,
         retry_hint: str | None = None,
     ) -> BaseModel:
-        user_text = json.dumps(user_payload, ensure_ascii=False)
+        user_text = json.dumps(user_payload, ensure_ascii=False, separators=(",", ":"))
         if retry_hint:
             user_text += "\n\n" + retry_hint
         response = await self.mistral().chat.complete_async(
@@ -661,7 +659,7 @@ class TranslatorService:
     ) -> dict | None:
         """Translate one content event to `target_lang`, verify numbers, retry on fallback, and optionally publish.
 
-        Returns the published `translation` event dict, or `None` if skipped or failed verification.
+        Returns a translation event (including terminal failures), or `None` if skipped.
         """
         kind = event.get("type")
         if kind not in CONTENT_TYPES:
@@ -681,83 +679,57 @@ class TranslatorService:
         if not isinstance(revision, int):
             revision = 1
 
-        req = _build_request(event, target)
-        if req is None:
-            return None
-        schema, payload = req
-        glossary = self.glossary_for(session)
-        system = _system_prompt(src_lang, target, glossary)
         tx_key = (session, kind, eid, revision, source_hash, target)
-
         if tx_key in self.failed:
             return None
 
-        async with self._sem:
-            chosen_model = self.primary_model
-            fields: dict | None = None
-            failures: list[tuple[str, NumericVerification]] = []
+        fields = None
+        chosen_model = None
+        if kind == "check" and not any(source.get("quote") for source in event.get("sources") or []
+                                       if isinstance(source, dict)):
+            fixed = {}
+            for key in ("summary", "conclusion"):
+                if event.get(key):
+                    fixed[key] = fixed_check_translation(event[key], src_lang, target)
+            if fixed and all(fixed.values()):
+                fields = fixed
 
-            # Attempt 1: primary model (mistral-small-2603)
-            try:
-                parsed = await self._call_model(chosen_model, schema, system, payload)
-                candidate = _normalize_output(event, parsed, target)
-                failures = verify_translation_numbers(event, candidate, target)
-                if not failures:
-                    fields = candidate
-                else:
-                    missing_desc = "; ".join(
-                        f"{path}: missing {[m.raw for m in res.missing]}"
-                        for path, res in failures
-                    )
-                    logger.warning(
-                        "Numeric mismatch on %s/%s rev=%d with %s (%s); retrying with %s",
-                        kind, eid, revision, chosen_model, missing_desc, self.fallback_model,
-                    )
-            except Exception as exc:
-                logger.warning(
-                    "Primary translation failed for %s/%s with %s (%s); retrying with %s",
-                    kind, eid, chosen_model, type(exc).__name__, self.fallback_model,
-                )
-
-            # Attempt 2: fallback model (mistral-medium-2604)
-            if fields is None:
-                chosen_model = self.fallback_model
-                retry_hint = None
-                if failures:
-                    missing_items = [
-                        f"{m.raw} (magnitude {m.value:g}, kind={m.kind})"
-                        for _, res in failures
-                        for m in res.missing
-                    ]
-                    retry_hint = (
-                        "CRITICAL NUMERIC CHECK FAILED on the previous attempt. "
-                        "You MUST preserve these exact figures and magnitudes in your translation: "
-                        + ", ".join(missing_items)
-                    )
+        if fields is None:
+            req = _build_request(event, target)
+            if req is None:
+                return None
+            schema, payload = req
+            system = _system_prompt(src_lang, target, self.glossary_for(session), payload)
+            retry_hint = None
+            for chosen_model in (self.primary_model, self.fallback_model):
                 try:
-                    parsed2 = await self._call_model(chosen_model, schema, system, payload, retry_hint=retry_hint)
-                    candidate2 = _normalize_output(event, parsed2, target)
-                    failures2 = verify_translation_numbers(event, candidate2, target)
-                    if not failures2:
-                        fields = candidate2
-                    else:
-                        missing_desc2 = "; ".join(
-                            f"{path}: missing {[m.raw for m in res.missing]}"
-                            for path, res in failures2
-                        )
-                        logger.error(
-                            "Translation failed numeric verification on %s/%s rev=%d with fallback %s (%s); dropping translation",
-                            kind, eid, revision, chosen_model, missing_desc2,
-                        )
-                        self.failed.add(tx_key)
-                        return None
-                except Exception as exc:
-                    logger.error(
-                        "Fallback translation failed for %s/%s rev=%d with %s: %s",
-                        kind, eid, revision, chosen_model, exc,
+                    async with self._sem:
+                        parsed = await self._call_model(chosen_model, schema, system, payload, retry_hint)
+                    candidate = _normalize_output(event, parsed, target)
+                    missing = [path for path, src, dst in translated_text_pairs(event, candidate, target)
+                               if src.strip() and (not dst.strip() or (
+                                   target == "en" and src_lang in {"ru", "zh"}
+                                   and src.strip() == dst.strip() and _NATIVE_SCRIPT_RE.search(src)
+                               ))]
+                    numbers = verify_translation_numbers(event, candidate, target)
+                    problems = [f"{path}: provide the missing translation" for path in missing]
+                    problems.extend(
+                        f"{path}: preserve " + ", ".join(f"{n.raw} (value {n.value:g})" for n in result.missing)
+                        for path, result in numbers if result.missing
                     )
-                    self.failed.add(tx_key)
-                    return None
+                    problems.extend(
+                        f"{path}: remove incorrect added amounts " + ", ".join(n.raw for n in result.unexpected)
+                        for path, result in numbers if result.unexpected
+                    )
+                    if not problems:
+                        fields = candidate
+                        break
+                    retry_hint = "Fix these fields in your translation: " + "; ".join(problems)
+                except Exception as exc:
+                    retry_hint = "Return the complete JSON object with all required output fields."
+                    problems = [type(exc).__name__]
+                logger.warning("Translation rejected for %s/%s rev=%d with %s (%s)",
+                               kind, eid, revision, chosen_model, "; ".join(problems))
 
         tx_event = {
             "type": "translation",
@@ -767,9 +739,12 @@ class TranslatorService:
             "revision": revision,
             "source_hash": source_hash,
             "lang": target,
-            "fields": fields,
             "model": chosen_model,
         }
+        if fields is None:
+            tx_event["status"] = "failed"
+        else:
+            tx_event["fields"] = fields
 
         if publish:
             if self._publish_fn is not None:
@@ -786,7 +761,8 @@ class TranslatorService:
                         resp = await tmp_client.post(f"{self.hub_url}/events", json=tx_event, timeout=10)
                         resp.raise_for_status()
 
-        self.done.add(tx_key)
+        if publish:
+            (self.failed if fields is None else self.done).add(tx_key)
         return tx_event
 
     def schedule(
@@ -829,6 +805,14 @@ class TranslatorService:
         self.inflight[key] = task
         return task
 
+    async def drain(self, *, through_seq: int = 0) -> None:
+        """Wait for the subscriber to consume a hub cursor and finish its queued work."""
+        while self._processed_seq < through_seq:
+            self._stream_progress.clear()
+            await self._stream_progress.wait()
+        while tasks := {*self.inflight.values(), *self._bg_tasks}:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     # -- restart backfill ----------------------------------------------------------
     def _items_from_snapshot(self, snap: dict) -> list[dict]:
         items: list[dict] = []
@@ -847,6 +831,7 @@ class TranslatorService:
         *,
         session: str | None = None,
         langs: list[str] | None = None,
+        wait: bool = True,
     ) -> int:
         """Read hub state and translate any content item missing a matching translation.
 
@@ -887,13 +872,14 @@ class TranslatorService:
                         continue
                     tx = existing_tx.get(kind, {}).get(eid, {}).get(lang)
                     if translation_matches(item, tx, lang):
-                        self.done.add((sess_id, kind, eid, rev, shash, lang))
+                        completed = self.failed if tx.get("status") == "failed" else self.done
+                        completed.add((sess_id, kind, eid, rev, shash, lang))
                         continue
                     task = self.schedule(item, lang, client=client)
                     if task is not None:
                         tasks.append(task)
 
-        if tasks:
+        if wait and tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         return seq
 
@@ -936,7 +922,9 @@ class TranslatorService:
             backoff = 1.0
             while last_seq is None:
                 try:
-                    last_seq = await self.backfill(http)
+                    last_seq = await self.backfill(http, wait=False)
+                    self._processed_seq = last_seq
+                    self._stream_progress.set()
                     logger.info("Translator backfilled hub %s at seq=%d", self.hub_url, last_seq)
                 except (httpx.HTTPError, OSError, ValueError) as exc:
                     logger.warning("Waiting for hub at %s (%s); retry in %.1fs", self.hub_url, type(exc).__name__, backoff)
@@ -950,16 +938,12 @@ class TranslatorService:
                     async with http.stream("GET", f"{self.hub_url}/stream", params=params, timeout=None) as response:
                         response.raise_for_status()
                         logger.info("Translator listening at %s (since=%s)", self.hub_url, last_seq)
+                        event_seq = last_seq
                         async for line in response.aiter_lines():
                             if line.startswith("id:"):
                                 raw = line[3:].strip()
                                 if raw.isdigit():
-                                    last_seq = int(raw)
-                                continue
-                            if line.startswith(": connected") and last_seq is None:
-                                tail = line.split()[-1]
-                                if tail.isdigit():
-                                    last_seq = int(tail)
+                                    event_seq = int(raw)
                                 continue
                             if not line.startswith("data:"):
                                 continue
@@ -968,6 +952,8 @@ class TranslatorService:
                                 self.handle_event(ev, client=http)
                             except (ValueError, KeyError, TypeError):
                                 logger.warning("Ignoring invalid hub event in translator")
+                            last_seq = self._processed_seq = event_seq
+                            self._stream_progress.set()
                 except asyncio.CancelledError:
                     raise
                 except (httpx.HTTPError, OSError) as exc:

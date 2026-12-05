@@ -134,7 +134,7 @@ async def evaluate(lang, client, previous=None):
                                                            "numbers", "topic", "topic_en")} for claim in claims],
             "translated_claims": [{"argument_translated": tx["fields"]["argument"],
                                    "topic_translated": tx["fields"]["topic"],
-                                   "quote_en": tx["fields"].get("quote_en")} if tx else None
+                                   "quote_en": tx["fields"].get("quote_en")} if tx and tx.get("status") != "failed" else None
                                   for tx in row["translations"]],
         })
     review_sem = asyncio.Semaphore(5)
@@ -161,7 +161,7 @@ async def evaluate(lang, client, previous=None):
     quotes = [(claim["quote"], row["turn"]["text"]) for row in rows for claim in row["claims"]]
     matched = sum(bool(quote) and quote in turn for quote, turn in quotes)
     admitted = sum(row["admitted"] for row in substantive)
-    missing = sum(tx is None for row in rows for tx in row["translations"])
+    missing = sum(tx is None or tx.get("status") == "failed" for row in rows for tx in row["translations"])
     return {
         "language": lang, "analyzer_model": NATIVE_PINNED_MODEL, "translator_model": "mistral-small-2603",
         "translator_fallback_model": NATIVE_PINNED_MODEL,

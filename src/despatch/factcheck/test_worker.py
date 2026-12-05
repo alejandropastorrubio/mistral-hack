@@ -222,7 +222,8 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         async def fake_spanish(_client, _mistral, _claim, _turn, report_sources, *, pack, session=None):
             self.assertEqual(pack.code, "es")
             self.assertIs(session, imported)
-            await report_sources([{"label": "BOE", "url": "https://www.boe.es/example"}])
+            await report_sources([{"label": "BOE", "url": "https://www.boe.es/example",
+                                   "source_type": "state", "snippet_only": True, "text": "An excerpt"}])
             return expected
         with patch("despatch.factcheck.worker.all_sessions", return_value={imported.id: imported}), \
              patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, \
@@ -235,9 +236,12 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         uk_mock.assert_not_awaited()
         self.assertEqual(publish.await_count, 3)
         self.assertEqual(publish.await_args_list[0].args[1]["status"], "checking")
-        self.assertEqual(publish.await_args_list[0].args[1]["summary"], "Checking sources.")
+        self.assertEqual(publish.await_args_list[0].args[1]["summary"], "Comprobando fuentes.")
         self.assertEqual(publish.await_args_list[1].args[1]["status"], "checking")
-        self.assertEqual(publish.await_args_list[1].args[1]["summary"], "Reading sources.")
+        self.assertEqual(publish.await_args_list[1].args[1]["summary"], "Leyendo las fuentes.")
+        self.assertEqual(publish.await_args_list[1].args[1]["sources"], [
+            {"label": "BOE", "url": "https://www.boe.es/example", "source_type": "state", "snippet_only": True},
+        ])
         self.assertEqual(publish.await_args_list[2].args[1]["status"], "context")
         self.assertTrue(publish.await_args_list[2].args[1]["final"])
 

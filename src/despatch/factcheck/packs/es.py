@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from ..messages import check_message
 from . import Pack, SourceType, publication_date
 from .uk import EDITOR_RULES as UK_EDITOR_RULES
 
@@ -98,7 +99,7 @@ ES = Pack(
     prefer_international=False,
     cap_uncorroborated_state=False,
     snippet_fallback=False,
-    no_evidence_summary="No dated Spanish or EU primary source could be retrieved for this claim.",
+    no_evidence_summary=check_message("no_evidence_es", "es"),
     documents_fn=documents,
     date_extractor=publication_date,
 )

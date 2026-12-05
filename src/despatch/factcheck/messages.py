@@ -1,0 +1,64 @@
+"""Fixed fact-check copy shared by the publisher and the translation service."""
+
+_MESSAGES = {
+    "checking": {
+        "en": "Checking sources.",
+        "es": "Comprobando fuentes.",
+        "ru": "Проверяем источники.",
+        "zh": "正在核查来源。",
+    },
+    "reading": {
+        "en": "Reading sources.",
+        "es": "Leyendo las fuentes.",
+        "ru": "Изучаем источники.",
+        "zh": "正在查阅来源。",
+    },
+    "quote_unverified": {
+        "en": "No source quotation could be verified for the proposed verdict.",
+        "es": "No se pudo verificar ninguna cita que respaldara el veredicto propuesto.",
+        "ru": "Не удалось подтвердить ни одной цитаты из источников в поддержку предложенного вердикта.",
+        "zh": "未能核实任何支持拟议判定的来源引文。",
+    },
+    "no_verdict_quote": {
+        "en": "No verified source quotation backs a verdict yet.",
+        "es": "Aún no hay citas verificadas que respalden un veredicto.",
+        "ru": "Пока ни одна проверенная цитата из источников не подтверждает вердикт.",
+        "zh": "目前没有经核实的来源引文支持作出判定。",
+    },
+    "no_context": {
+        "en": "No verified source passage establishes the context.",
+        "es": "Ningún pasaje verificado de las fuentes permite establecer el contexto.",
+        "ru": "Ни один проверенный фрагмент источников не устанавливает контекст.",
+        "zh": "没有经核实的来源段落可以证实这一背景。",
+    },
+    "no_evidence_es": {
+        "en": "No dated Spanish or EU primary source could be retrieved for this claim.",
+        "es": "No se encontró ninguna fuente primaria española o de la UE con fecha para esta afirmación.",
+    },
+    "no_evidence_ru": {
+        "en": "No accessible international or Russian primary source could be retrieved for this claim.",
+        "ru": "Не удалось найти доступных международных или российских первоисточников по этому утверждению.",
+    },
+    "no_evidence_cn": {
+        "en": "No accessible international or Chinese primary source could be retrieved for this claim.",
+        "zh": "未能找到可访问的国际或中国一手来源来核查这项说法。",
+    },
+    "unavailable": {
+        "en": "Fact-check unavailable; no verdict was reached.",
+        "es": "Verificación no disponible. No se llegó a un veredicto.",
+        "ru": "Проверка недоступна. Вердикт не вынесен.",
+        "zh": "事实核查暂不可用，未得出判定。",
+    },
+}
+
+
+def check_message(key: str, lang: str = "en") -> str:
+    messages = _MESSAGES[key]
+    return messages.get(lang, messages["en"])
+
+
+def fixed_check_translation(text: str, source_lang: str, target_lang: str) -> str | None:
+    for messages in _MESSAGES.values():
+        if text in (messages.get(source_lang), messages["en"]):
+            return messages.get(target_lang)
+    return None

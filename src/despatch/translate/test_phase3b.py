@@ -37,10 +37,13 @@ from despatch.translate import (
     DEFAULT_TRANSLATE_MODEL,
     RevisionTracker,
     TranslatorService,
+    apply_translation_companion,
     build_glossary,
     compute_source_hash,
     translation_matches,
 )
+from despatch.translate.schema import numeric_field_pairs
+from despatch.translate.service import verify_translation_numbers
 
 
 def _mock_mistral_response(payload: dict | str) -> SimpleNamespace:
@@ -118,6 +121,13 @@ class NumericVerifierTests(unittest.TestCase):
         self.assertEqual([m.value for m in res_bad.missing], [6e12])
         self.assertFalse(verify_numbers(src, bad_drop).ok)
 
+    def test_zh_release_gate_rejects_wrong_yuan_amount_beside_correct_conversion(self):
+        result = verify_numbers("拟安排3.9万亿元，不对，更正一下，是4.4万亿元",
+                                "Planned 39,000 yuan (3.9 trillion yuan), no, corrected to 44,000 yuan (4.4 trillion yuan).")
+        self.assertFalse(result.ok)
+        self.assertEqual(result.missing, ())
+        self.assertEqual([number.value for number in result.unexpected], [39_000, 44_000])
+
     def test_phase0_zh15_legal_cap_case(self):
         # Exact text of zh_15 from Phase 0 dataset (scripts/lang_spike/turns_dataset.py).
         zh_15 = (
@@ -183,6 +193,88 @@ class NumericVerifierTests(unittest.TestCase):
         self.assertTrue(verify_numbers("增长百分之3.5", "Growth of 3.5%").ok)
         parsed = parse_numbers("1 000 000 and 1,000,000 and 1 million")
         self.assertEqual([p.value for p in parsed], [1e6, 1e6, 1e6])
+
+    def test_zh_replay_imf_consultation_matches_roman_ordinals_and_ignores_citation_urls(self):
+        url = "https://www.imf.org/zh/news/articles/2026/02/18/pr-26053-china-imf-executive-board-concludes-2025-article-iv-consultation"
+        quote = "2022: 123,341 · 2023: 129,427 · 2024: 134,921 · <strong>2025: 140,188</strong> · 2026: 145,473"
+        check = {
+            "type": "check", "claim_id": "c_0003_1",
+            "summary": "据IMF公布的2025年第四条磋商数据，2025年中国名义GDP为140.188万亿元，直接支持“去年（2025年）经济总量已超过140万亿元”的说法。",
+            "conclusion": "据IMF数据，2025年中国GDP为140.188万亿元。",
+            "sources": [{"url": url, "id": "report-26053", "quote": quote}],
+        }
+        summary = ("The IMF's 2025 {} consultation shows China's nominal GDP reached 140.188 trillion yuan "
+                   "in 2025, supporting the claim that the economy surpassed 140 trillion yuan in 2025.")
+        fields = {
+            "conclusion": "According to the IMF, China's GDP was 140.188 trillion yuan in 2025.",
+            "sources": [{"url": url, "quote_en": quote}],
+        }
+        for ordinal in ("Article IV", "4th article", "fourth article"):
+            with self.subTest(ordinal=ordinal):
+                check_with_link = {**check, "summary": f"{check['summary']}（{url}）"}
+                fields["summary"] = summary.format(ordinal)
+                self.assertEqual(verify_translation_numbers(check_with_link, fields), [])
+                self.assertTrue(all(url not in source and "26053" not in source
+                                    for _, source, _ in numeric_field_pairs(check_with_link, fields)))
+        self.assertEqual(parse_numbers(url), [])
+        self.assertTrue(verify_numbers("Заседание 4-го созыва проходило в 2026 году.",
+                                       "The fourth convocation met in 2026.").ok)
+        self.assertTrue(verify_numbers("宣布日期为2026年5月14日。",
+                                       "It was announced on the 14th of May, 2026.").ok)
+
+    def test_zh_replay_increment_still_requires_six_trillion(self):
+        check = {
+            "type": "check", "claim_id": "c_0006_1",
+            "summary": "IMF多份报告预测2026年中国GDP增速为4.5%，但未提供经济总量增量数据。该说法为预测而非已实现事实，且无独立数据支持6万亿元增量。",
+            "conclusion": "IMF预测2026年中国增速为4.5%。",
+            "sources": [{
+                "url": "https://www.imf.org/en/news/articles/2025/12/10/pr-25415-china-imf-staff-completes-2025-article-iv-mission-to-the-peoples-republic-of-china",
+                "quote": "IMF staff projects China’s economy to grow by 5.0 percent in 2025 and <strong>4.5 percent in 2026</strong>.",
+            }],
+        }
+        fields = {
+            "summary": "IMF reports forecast 4.5% GDP growth in 2026 but give no figure for the increase. "
+                       "It is a forecast and no independent data supports a 6 trillion yuan increase.",
+            "conclusion": "The IMF projects 4.5% growth in 2026.",
+            "sources": [{"url": check["sources"][0]["url"], "quote_en":
+                         "IMF staff projects 5.0% growth in 2025 and 4.5% in 2026."}],
+        }
+        self.assertEqual(verify_translation_numbers(check, fields), [])
+        fields["summary"] = fields["summary"].replace("6 trillion", "60,000 billion")
+        failures = verify_translation_numbers(check, fields)
+        self.assertEqual([(path, [n.value for n in result.missing]) for path, result in failures], [("summary", [6e12])])
+
+    def test_zh_replay_economy_requires_figures_in_each_field(self):
+        topic = {
+            "type": "topic", "id": "economy", "label": "经济", "title": "2026年经济增长目标",
+            "what_it_is": "2026年政府工作报告设定的经济增长预期目标范围",
+            "the_argument": "中国如何实现4.5%至5%的经济增长预期目标？",
+            "sides": [{"speaker": "郑栅洁", "says": "2025年目标为4.5%至5%，由党中央国务院综合研判提出"}],
+        }
+        fields = {
+            "label": "Economy", "title": "2026 economic growth target",
+            "what_it_is": "The range set in the 2026 Government Work Report",
+            "the_argument": "How will China meet the economic growth target of 4.5% to 5%?",
+            "sides": [{"speaker": "郑栅洁", "says": "The Party Central Committee and State Council proposed a 2025 target of 4.5% to 5%."}],
+        }
+        self.assertEqual(verify_translation_numbers(topic, fields), [])
+        self.assertEqual([path for path, _ in verify_translation_numbers(topic, {**fields, "the_argument": ""})],
+                         ["the_argument"])
+
+    def test_ru_replay_legal_reference_keeps_year_and_percentage(self):
+        check = {
+            "type": "check", "claim_id": "c_0001_2",
+            "summary": "Всемирный банк подтверждает принятие закона № 131-ФЗ в 2003 году и его влияние на структуру местного самоуправления, но не содержит конкретных данных о сокращении сельских советов на 25%.",
+            "conclusion": "По данным Всемирного банка, закон № 131-ФЗ 2003 года реформировал местное самоуправление, но точные данные о сокращении сельских советов на…",
+        }
+        fields = {
+            "summary": "The World Bank confirms the adoption of Law No. 131-FZ in 2003 and its effect on local government, "
+                       "but provides no specific data on a 25% reduction in village councils.",
+            "conclusion": "The World Bank says Law No. 131-FZ of 2003 reformed local government, but gives no exact figures on the reduction in village councils…",
+        }
+        self.assertEqual(verify_translation_numbers(check, fields), [])
+        fields["summary"] = fields["summary"].replace("25%", "2.5%")
+        self.assertEqual([path for path, _ in verify_translation_numbers(check, fields)], ["summary"])
 
 
 # ------------------------------------------------------------------------------------ 2. Shuffled replay, reset & retraction
@@ -502,7 +594,7 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tx["model"], DEFAULT_FALLBACK_MODEL)
         self.assertIn("6 trillion yuan", tx["fields"]["argument"])
 
-    async def test_numeric_mismatch_both_models_emits_no_event_and_marks_failed(self):
+    async def test_numeric_mismatch_both_models_emit_exact_match_failure_and_new_revision_retries(self):
         zh_cfg = _zh_session()
         published: list[dict] = []
         mistral = MagicMock()
@@ -534,10 +626,30 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
         )
         tx = await svc.translate_event(claim, "en", publish=True)
 
-        self.assertIsNone(tx)
-        self.assertEqual(published, [])
+        self.assertEqual(published, [tx])
+        self.assertEqual(tx["status"], "failed")
+        self.assertNotIn("fields", tx)
+        self.assertTrue(translation_matches(claim, tx, "en"))
+        self.assertIsNone(svc.schedule(claim, "en"))
+        folded = server.fold([claim, tx])
+        result = apply_translation_companion(claim, folded["translations"]["claim"][claim["id"]]["en"], lang="en")
+        self.assertTrue(result["translation_failed"])
+        self.assertFalse(result["translation_pending"])
+        self.assertIsNone(result["translation"])
+        self.assertEqual(result["quote"], claim["quote"])
         self.assertEqual(mistral.chat.complete_async.await_count, 2)
         self.assertEqual(len(svc.failed), 1)
+        mistral.chat.complete_async.side_effect = None
+        mistral.chat.complete_async.return_value = _mock_mistral_response({
+            **bad_payload, "argument": "Under Article 35 of the Budget Law, provinces may issue bonds "
+                                       "but must not exceed the 10 trillion yuan cap.",
+            "quote_en": "Must not exceed the 10 trillion yuan cap.",
+        })
+        newer = tracker.stamp(dict(claim), "zh")
+        self.assertTrue(apply_translation_companion(newer, tx, lang="en")["translation_pending"])
+        repaired = await svc.schedule(newer, "en")
+        self.assertTrue(translation_matches(newer, repaired, "en"))
+        self.assertFalse(apply_translation_companion(newer, repaired, lang="en")["translation_failed"])
 
     async def test_models_are_env_overridable_and_glossary_included(self):
         ru_cfg = _ru_session()
@@ -560,7 +672,7 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
         tracker = RevisionTracker()
         claim = tracker.stamp({
             "type": "claim", "session": ru_cfg.id, "id": "c_1", "turn_id": "t_1",
-            "argument": "Заявил, что инфляция достигла 9,52%.", "topic": "Бюджет", "quote": "", "context": [],
+            "argument": "Коломейцев заявил, что инфляция достигла 9,52%.", "topic": "Бюджет", "quote": "", "context": [],
         }, "ru")
 
         with patch.dict(os.environ, {
@@ -575,7 +687,7 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
             sys_msg = mistral.chat.complete_async.await_args.kwargs["messages"][0]["content"]
             self.assertIn("SESSION GLOSSARY", sys_msg)
             self.assertIn("Коломейцев", sys_msg)
-            self.assertIn("МРОТ", sys_msg)
+            self.assertNotIn("МРОТ", sys_msg)
 
     async def test_factcheck_translation_preserves_status_citations_and_verbatim_quote(self):
         ru_cfg = _ru_session()
@@ -613,6 +725,135 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("quote", tx["fields"]["sources"][0])
         # Original check evidence quote stays untouched
         self.assertEqual(check["sources"][0]["quote"], "Инфляция в 2024 году составила 9,52%.")
+
+    async def test_required_quote_companions_retry_on_missing_blank_or_wrong_source(self):
+        cfg = _ru_session()
+        url = "https://rosstat.gov.ru/2025/01"
+        cases = (
+            ({"type": "claim", "argument": "Бюджет утверждён.", "quote": "Бюджет утверждён"},
+             {"argument": "The budget was approved.", "topic": ""},
+             {"quote_en": "The budget was approved"}, "quote_en"),
+            ({"type": "check", "summary": "Аргумент подтверждён.", "sources": [{"url": url, "quote": "Бюджет утверждён"}]},
+             {"summary": "The claim is supported.", "conclusion": "", "source_quotes": [
+                 {"url": f"{url}/other", "quote_en": "An unrelated source"}]},
+             {"source_quotes": [{"url": url, "quote_en": "The budget was approved"}]}, "sources"),
+            ({"type": "insight", "headline": "Бюджет утверждён.", "position_quote": "Бюджет утверждён"},
+             {"headline": "The budget was approved.", "now": "", "answer_note": "", "position_reason": "",
+              "position_quote_en": "  "},
+             {"position_quote_en": "The budget was approved"}, "position_quote_en"),
+        )
+        for source, incomplete, replacement, key in cases:
+            with self.subTest(kind=source["type"]):
+                mistral = MagicMock()
+                mistral.chat.complete_async = AsyncMock(side_effect=[
+                    _mock_mistral_response(incomplete), _mock_mistral_response(incomplete | replacement),
+                ])
+                svc = TranslatorService(mistral=mistral, sessions_fn=lambda: {cfg.id: cfg})
+                event = RevisionTracker().stamp({**source, "session": cfg.id, "id": "one"}, "ru")
+                result = await svc.translate_event(event, "en", publish=False)
+                self.assertEqual(result["model"], DEFAULT_FALLBACK_MODEL)
+                self.assertTrue(result["fields"][key])
+                self.assertNotIn("quote", result["fields"])
+                self.assertNotIn("position_quote", result["fields"])
+
+    async def test_fixed_check_messages_publish_without_a_model(self):
+        cfg = _ru_session()
+        mistral = MagicMock()
+        mistral.chat.complete_async = AsyncMock()
+        svc = TranslatorService(mistral=mistral, sessions_fn=lambda: {cfg.id: cfg})
+        tracker = RevisionTracker()
+        for source, expected in [
+            ("Проверяем источники.", "Checking sources."),
+            ("Reading sources.", "Reading sources."),
+            ("Не удалось подтвердить ни одной цитаты из источников в поддержку предложенного вердикта.",
+             "No source quotation could be verified for the proposed verdict."),
+        ]:
+            event = tracker.stamp({"type": "check", "session": cfg.id, "claim_id": "c_0003_4", "summary": source}, "ru")
+            result = await svc.translate_event(event, "en", publish=False)
+            self.assertEqual(result["fields"]["summary"], expected)
+        mistral.chat.complete_async.assert_not_awaited()
+
+    async def test_topic_retries_when_model_copies_native_heading(self):
+        cfg = _zh_session()
+        event = RevisionTracker().stamp({
+            "type": "topic", "id": "economy", "session": cfg.id, "label": "经济", "title": "2026年经济增长目标",
+        }, "zh")
+        native = {"label": "经济", "title": "2026年经济增长目标", "what_it_is": "", "the_argument": "",
+                  "where_it_stands": "", "sides": []}
+        english = {**native, "label": "Economy", "title": "2026 economic growth target"}
+        mistral = MagicMock()
+        mistral.chat.complete_async = AsyncMock(side_effect=[_mock_mistral_response(native), _mock_mistral_response(english)])
+        svc = TranslatorService(mistral=mistral, sessions_fn=lambda: {cfg.id: cfg})
+        result = await svc.translate_event(event, "en", publish=False)
+        self.assertEqual(result["model"], DEFAULT_FALLBACK_MODEL)
+        self.assertEqual(result["fields"]["title"], "2026 economic growth target")
+
+    async def test_drain_waits_for_unread_revision_and_allows_newer_work_to_overtake(self):
+        cfg = _ru_session()
+        tracker = RevisionTracker()
+        hub = Hub()
+        stream = asyncio.Queue()
+        old_started, old_release, new_published = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+        class EventStream(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                while True:
+                    yield await stream.get()
+
+        def serve(request):
+            if request.url.path == "/state":
+                return httpx.Response(200, json={"seq": 0, "sessions": {}})
+            return httpx.Response(200, stream=EventStream())
+
+        def push(summary):
+            event = tracker.stamp({"type": "check", "session": cfg.id, "claim_id": "c_0003_1", "summary": summary}, "ru")
+            seq, = hub.publish([event])
+            stream.put_nowait(f"id: {seq}\ndata: {json.dumps(event)}\n\n".encode())
+            return seq
+
+        async def complete(**kwargs):
+            payload = json.loads(kwargs["messages"][1]["content"].split("\n\n", 1)[0])
+            if payload["summary"] == "Первый вывод.":
+                old_started.set()
+                await old_release.wait()
+                summary = "First finding."
+            else:
+                summary = "" if kwargs["model"] == DEFAULT_TRANSLATE_MODEL else "New finding."
+            return _mock_mistral_response({"summary": summary, "conclusion": "", "source_quotes": []})
+
+        def publish(event):
+            hub.publish([event])
+            if event["revision"] == 2:
+                new_published.set()
+
+        mistral = MagicMock()
+        mistral.chat.complete_async = AsyncMock(side_effect=complete)
+        svc = TranslatorService(hub_url="https://hub.test", mistral=mistral, concurrency=2,
+                                sessions_fn=lambda: {cfg.id: cfg}, publish_fn=publish)
+        svc.viewer_joined(cfg.id, "en", trigger_backfill=False)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+            async with asyncio.timeout(5):
+                runner = asyncio.create_task(svc.run(client))
+                drain = asyncio.create_task(svc.drain(through_seq=2))
+                try:
+                    await asyncio.sleep(0)
+                    self.assertFalse(drain.done())
+                    push("Первый вывод.")
+                    await old_started.wait()
+                    self.assertEqual(push("Новый вывод."), 2)
+                    await new_published.wait()
+                    self.assertFalse(drain.done())
+                    old_release.set()
+                    await drain
+                finally:
+                    runner.cancel()
+                    drain.cancel()
+                    await asyncio.gather(runner, drain, return_exceptions=True)
+
+        self.assertEqual([e["revision"] for e in hub.events if e["type"] == "translation"], [2, 1])
+        tx = server.fold(hub.events)["translations"]["check"]["c_0003_1"]["en"]
+        self.assertEqual(tx["fields"]["summary"], "New finding.")
+        self.assertEqual(tx["model"], DEFAULT_FALLBACK_MODEL)
 
     async def test_skip_session_when_source_language_equals_target_language(self):
         mistral = MagicMock()

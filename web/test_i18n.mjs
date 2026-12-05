@@ -89,6 +89,23 @@ test("evidence quote translations match native sources by URL", () => {
   assert.equal(tx(item, ["sources", 1, "quote_en"]).text, "Second source");
 });
 
+test("an exact terminal failure shows native text and clears the pending marker", () => {
+  setSession({ source_language: "zh", output_languages: ["en"] });
+  const item = { source_lang: "zh", revision: 2, source_hash: "current", summary: "预算", translation_pending: true };
+  const failed = { lang: "en", revision: 2, source_hash: "current", status: "failed" };
+  for (const stale of [{ revision: 1 }, { source_hash: "old" }, { lang: "ru" }]) {
+    assert.equal(attachTranslation(item, { ...failed, ...stale }), false);
+    assert.deepEqual(tx(item, "summary"), { text: "预算", lang: "zh", pending: true });
+  }
+  assert.equal(attachTranslation(item, failed), true);
+  assert.equal(item.translation, null);
+  assert.deepEqual(tx(item, "summary"), { text: "预算", lang: "zh", pending: false, failed: true });
+  assert.equal(t("tx.failed"), "translation unavailable");
+  assert.equal(t("tx.failed", null, "ru"), "перевод недоступен");
+  setSession({ source_language: "zh" });
+  assert.deepEqual(tx(item, "summary"), { text: "预算", lang: "zh", pending: false });
+});
+
 test("English keeps the existing dashboard copy, including punctuation and plurals", () => {
   setSession({ source_language: "en" });
   const examples = [
@@ -107,8 +124,10 @@ test("English keeps the existing dashboard copy, including punctuation and plura
   ];
   for (const [key, vars, expected] of examples) assert.equal(t(key, vars), expected, key);
 
-  // Pin the full English table so changes to less common labels also require review.
-  const digest = createHash("sha256").update(JSON.stringify(STRINGS.en)).digest("hex");
+  // Pin the legacy copy separately from the new failure message.
+  const { "tx.failed": failure, ...legacy } = STRINGS.en;
+  assert.equal(failure, "translation unavailable");
+  const digest = createHash("sha256").update(JSON.stringify(legacy)).digest("hex");
   assert.equal(digest, "ae4703ea8df0000232d73c103783b7d607e9aa749ae46775feda7eca799d2898");
   for (const lang of ["es", "ru", "zh"]) assert.deepEqual(Object.keys(STRINGS[lang]).sort(), Object.keys(STRINGS.en).sort());
 });

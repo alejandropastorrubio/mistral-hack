@@ -465,6 +465,40 @@ class PackRegistryAndSnapshotsTests(unittest.TestCase):
 
 
 class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pack_fallbacks_and_progress_use_native_copy(self):
+        for pack, expected in (
+            (ES, ("Comprobando fuentes.", "No se encontró ninguna fuente primaria española o de la UE con fecha para esta afirmación.",
+                  "Ningún pasaje verificado de las fuentes permite establecer el contexto.",
+                  "No se pudo verificar ninguna cita que respaldara el veredicto propuesto.")),
+            (RU, ("Проверяем источники.", "Не удалось найти доступных международных или российских первоисточников по этому утверждению.",
+                  "Ни один проверенный фрагмент источников не устанавливает контекст.",
+                  "Не удалось подтвердить ни одной цитаты из источников в поддержку предложенного вердикта.")),
+            (CN, ("正在核查来源。", "未能找到可访问的国际或中国一手来源来核查这项说法。",
+                  "没有经核实的来源段落可以证实这一背景。", "未能核实任何支持拟议判定的来源引文。")),
+        ):
+            with self.subTest(pack=pack.code):
+                checking, no_evidence, no_context, quote_unverified = expected
+                claim = {"id": "c_1", "session": "test", "source_lang": pack.language, "argument": "Claim"}
+                self.assertEqual(initial_check(claim)["summary"], checking)
+                mistral = MagicMock()
+                url = "https://www.boe.es/example" if pack is ES else "https://www.imf.org/example"
+                mistral.beta.conversations.start_async = AsyncMock(return_value=_ToolSearchResponse({
+                    "1": {"url": url, "title": "Primary source", "date": "2025-01-01", "snippet": "GDP source excerpt."},
+                }))
+                report = AsyncMock()
+                with patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock) as fetch, \
+                     patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock) as editor:
+                    fetch.return_value = None
+                    self.assertEqual((await check_pack_claim(None, mistral, claim, None, report, pack=pack)).summary,
+                                     no_evidence)
+                    fetch.return_value = {"url": url, "text": "GDP source excerpt from the IMF."}
+                    editor.return_value = Verdict(status="context", summary="Without evidence")
+                    self.assertEqual((await check_pack_claim(None, mistral, claim, None, report, pack=pack)).summary,
+                                     no_context)
+                    editor.return_value = Verdict(status="supported", summary="Without evidence")
+                    self.assertEqual((await check_pack_claim(None, mistral, claim, None, report, pack=pack)).summary,
+                                     quote_unverified)
+
     async def test_fetch_source_decodes_windows_1251_and_gbk_pages(self):
         ru_body = "Ключевая ставка Банка России была повышена до 21 процента годовых в октябре 2024 года. " * 6
         zh_body = "国家统计局发布数据，2024年中国国内生产总值达到134.9万亿元，同比增长5.0%，全国居民人均可支配收入达到41314元。" * 6

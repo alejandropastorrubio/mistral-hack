@@ -226,7 +226,7 @@ def truncate(
 class ParsedNumber:
     """A number extracted from text with its normalized magnitude and kind."""
     value: float
-    kind: str  # "pct" | "pp" | "num"
+    kind: str  # "pct" | "pp" | "num" | "ordinal"
     raw: str
 
 
@@ -237,6 +237,7 @@ class NumericVerification:
     source_numbers: tuple[ParsedNumber, ...]
     translation_numbers: tuple[ParsedNumber, ...]
     missing: tuple[ParsedNumber, ...]
+    unexpected: tuple[ParsedNumber, ...] = ()
 
 
 _ZH_DIGITS = {
@@ -327,10 +328,22 @@ _ZH_PREFIX_PCT_RE = re.compile(
     r"百分之\s*(?P<num>\d+(?:\.\d+)?|[零〇一二两兩三四五六七八九十百]+[点點][零〇一二三四五六七八九]+|[零〇一二两兩三四五六七八九十百]+)"
 )
 
-# Chinese legal citation ordinals: 第三十五条 / 第七十条
-_ZH_ARTICLE_RE = re.compile(
-    r"第(?P<num>[零〇一二两兩三四五六七八九十百千]+)(?=[条款章节项号條款章節項號])"
+_URL_RE = re.compile(
+    r"""(?:\b[a-z][a-z0-9+.-]*://|\bwww\.|\b(?:[a-z0-9-]+\.)+[a-z]{2,}/)"""
+    r"""(?:[^\s()<>"'「」『』，。；、！？【】（）《》]|\([^()\s]*\))+""",
+    re.IGNORECASE,
 )
+_ORDINAL_RE = re.compile(
+    r"第\s*(?P<zh>\d+|[零〇一二两兩三四五六七八九十百千]+)"
+    r"|(?<!\w)(?P<digit>\d+)[-‑](?:й|я|е|ю|м|го|му|ой|ую|ых|ми|ом|ым)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def strip_urls(text: str) -> str:
+    """Remove URL tokens before comparing numeric content."""
+    return _URL_RE.sub(" ", text)
+
 
 # Chinese character numeral with an explicit magnitude scale: 六万亿 / 十万亿元 / 三亿 / 一点五万亿
 _ZH_SCALED_RE = re.compile(
@@ -339,6 +352,7 @@ _ZH_SCALED_RE = re.compile(
 )
 
 _RANGE_CONNECTOR_RE = re.compile(r"^\s*(?:[-–—~～至到]|(?:to|до)\s*)$", re.IGNORECASE)
+_YUAN_SUFFIX_RE = re.compile(r"\s*(?:元|yuan\b)", re.IGNORECASE)
 
 
 def _parse_zh_numeral(token: str) -> float | None:
@@ -456,7 +470,7 @@ def parse_numbers(text: str | None, *, bare_m_as_million: bool = False) -> list[
     """Parse numbers and magnitudes across English, Russian, Chinese and Spanish text.
 
     Handles:
-    - Chinese scales: 万, 亿, 万亿, 千 (plus Traditional 萬, 億, 萬億, 兆, 千万/百万/十万) and 百分之 / 第N条;
+    - Chinese scales: 万, 亿, 万亿, 千 (plus Traditional 萬, 億, 萬億, 兆, 千万/百万/十万) and 百分之;
     - Russian scales: тыс., млн, млрд, трлн (and inflected forms) plus space-grouped thousands
       (ASCII space, NBSP, narrow NBSP) and decimal commas;
     - English scales: k/thousand, m/million, bn/billion, tn/trillion and comma grouping;
@@ -469,7 +483,7 @@ def parse_numbers(text: str | None, *, bare_m_as_million: bool = False) -> list[
     if not text:
         return []
     # NFKC turns NBSP (\u00a0), narrow NBSP (\u202f), thin space (\u2009), fullwidth digits and ％ into ASCII.
-    norm = unicodedata.normalize("NFKC", text)
+    norm = strip_urls(unicodedata.normalize("NFKC", strip_urls(text)))
     # Collapse any remaining Unicode horizontal space separators (e.g. U+2007 figure space) to ASCII space.
     norm = re.sub(r"[\u00a0\u2007\u2009\u202f]", " ", norm)
 
@@ -479,14 +493,20 @@ def parse_numbers(text: str | None, *, bare_m_as_million: bool = False) -> list[
     def _overlaps(start: int, end: int) -> bool:
         return any(not (end <= s or start >= e) for s, e in occupied)
 
-    # 1. Chinese prefix percentages (百分之4, 百分之3.5, 百分之三十)
+    for m in _ORDINAL_RE.finditer(norm):
+        val = _parse_zh_numeral(m.group("zh") or m.group("digit"))
+        if val is not None:
+            found.append((m.start(), m.end(), ParsedNumber(val, "ordinal", m.group(0)), True))
+            occupied.append((m.start(), m.end()))
+
+    # Chinese prefix percentages (百分之4, 百分之3.5, 百分之三十)
     for m in _ZH_PREFIX_PCT_RE.finditer(norm):
         val = _parse_zh_numeral(m.group("num"))
         if val is not None:
             found.append((m.start(), m.end(), ParsedNumber(val, "pct", m.group(0)), True))
             occupied.append((m.start(), m.end()))
 
-    # 2. Arabic numbers with optional currency and unit/scale
+    # Arabic numbers with optional currency and unit/scale
     for m in _ARABIC_NUM_RE.finditer(norm):
         if _overlaps(m.start(), m.end()):
             continue
@@ -511,26 +531,21 @@ def parse_numbers(text: str | None, *, bare_m_as_million: bool = False) -> list[
             # while keeping durations like "6个月" ("6 months").
             if not cur and val == int(val) and 1 <= val <= 12 and norm[m.end():m.end() + 1] == "月":
                 continue
-        found.append((m.start(), m.end(), ParsedNumber(_scale_value(val, scale), kind, m.group(0).strip()), has_unit))
+        yuan_suffix = _YUAN_SUFFIX_RE.match(norm, m.end()) if kind == "num" else None
+        end = yuan_suffix.end() if yuan_suffix else m.end()
+        found.append((m.start(), end, ParsedNumber(_scale_value(val, scale), kind, norm[m.start():end].strip()), has_unit))
         occupied.append((m.start(), m.end()))
 
-    # 3. Chinese legal ordinals (第三十五条 -> 35)
-    for m in _ZH_ARTICLE_RE.finditer(norm):
-        if _overlaps(m.start(), m.end()):
-            continue
-        val = _parse_zh_numeral(m.group("num"))
-        if val is not None:
-            found.append((m.start(), m.end(), ParsedNumber(val, "num", m.group(0)), False))
-            occupied.append((m.start(), m.end()))
-
-    # 4. Chinese character numerals with magnitude scale (六万亿, 十万亿, 三亿)
+    # Chinese character numerals with magnitude scale (六万亿, 十万亿, 三亿)
     for m in _ZH_SCALED_RE.finditer(norm):
         if _overlaps(m.start(), m.end()):
             continue
         val = _parse_zh_numeral(m.group("num"))
         if val is not None:
             kind, scale = _unit_kind_and_scale(m.group("unit"))
-            found.append((m.start(), m.end(), ParsedNumber(_scale_value(val, scale), kind, m.group(0)), True))
+            yuan_suffix = _YUAN_SUFFIX_RE.match(norm, m.end())
+            end = yuan_suffix.end() if yuan_suffix else m.end()
+            found.append((m.start(), end, ParsedNumber(_scale_value(val, scale), kind, norm[m.start():end]), True))
             occupied.append((m.start(), m.end()))
 
     found.sort(key=lambda item: item[0])
@@ -569,20 +584,22 @@ def verify_numbers(
     rel_tol: float = 1e-4,
     abs_tol: float = 1e-9,
 ) -> NumericVerification:
-    """Verify that every number in `source` appears with the same kind and magnitude in `translation`."""
+    """Check magnitudes, allowing ordinals to be rendered as words or Roman numerals."""
     src_nums = tuple(parse_numbers(source))
     tx_nums = tuple(parse_numbers(translation))
-    missing: list[ParsedNumber] = []
-    for s in src_nums:
-        matched = any(
-            t.kind == s.kind and math.isclose(s.value, t.value, rel_tol=rel_tol, abs_tol=abs_tol)
-            for t in tx_nums
-        )
-        if not matched:
-            missing.append(s)
+    def matches(number, candidates):
+        return any(other.kind == number.kind and math.isclose(number.value, other.value, rel_tol=rel_tol, abs_tol=abs_tol)
+                   for other in candidates)
+
+    missing = tuple(s for s in src_nums if s.kind != "ordinal" and not matches(s, tx_nums))
+    # A correct conversion in parentheses cannot excuse a second, incorrect yuan amount.
+    unexpected = ()
+    if any(s.raw.endswith("元") for s in src_nums):
+        unexpected = tuple(t for t in tx_nums if t.raw.casefold().endswith(("元", "yuan")) and not matches(t, src_nums))
     return NumericVerification(
-        ok=not missing,
+        ok=not missing and not unexpected,
         source_numbers=src_nums,
         translation_numbers=tx_nums,
-        missing=tuple(missing),
+        missing=missing,
+        unexpected=unexpected,
     )

@@ -52,7 +52,8 @@ def _figures(text: str) -> list[tuple[str, float]]:
     (万/亿/万亿/千, 百分之), Russian (тыс./млн/млрд/трлн, space-grouped thousands, decimal
     commas) and English figures are all parsed and compared by numeric magnitude.
     """
-    return [(n.kind, n.value) for n in parse_numbers(text, bare_m_as_million=True)]
+    return [("num" if n.kind == "ordinal" else n.kind, n.value)
+            for n in parse_numbers(text, bare_m_as_million=True)]
 
 
 def _same_figure(a: tuple[str, float], b: tuple[str, float]) -> bool:

@@ -55,6 +55,7 @@ from mistralai.client import Mistral  # noqa: E402
 from mistralai.client.models import AudioFormat  # noqa: E402
 
 from despatch.analysis import TurnAnalyzer  # noqa: E402
+from despatch.factcheck.messages import check_message  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState  # noqa: E402
@@ -653,7 +654,8 @@ class Runtime:
     async def precheck(self, claim: dict, verdict: dict):
         base = {"type": "check", "id": "k_" + claim["id"][2:], "claim_id": claim["id"], "t_audio": claim["t_audio"]}
         await asyncio.sleep(0.3)
-        self.publish({**base, "status": "checking", "summary": "Checking sources.", "sources": [], "final": False})
+        summary = check_message("checking", normalize_lang(self.cfg.source_language))
+        self.publish({**base, "status": "checking", "summary": summary, "sources": [], "final": False})
         await asyncio.sleep(4 + (hash(claim["id"]) % 5))
         self.publish({**base, **verdict, "final": True})
 
@@ -946,7 +948,9 @@ async def state(session: str = DEFAULT, lang: str | None = None):
     for tid, pts_map in st["points"].items():
         meta = points_meta.get(tid)
         tx = tx_tree.get("points", {}).get(tid, {}).get(target_lang)
-        tx_pts = (tx.get("fields") or {}).get("points", {}) if (meta and translation_matches(meta, tx, target_lang)) else {}
+        matched = translation_matches(meta, tx, target_lang)
+        failed = matched and tx.get("status") == "failed"
+        tx_pts = (tx.get("fields") or {}).get("points", {}) if matched else {}
         item_src = normalize_lang((meta or {}).get("source_lang") or source_lang)
         meta_fields = {}
         if meta:
@@ -973,13 +977,15 @@ async def state(session: str = DEFAULT, lang: str | None = None):
                         "fields": tx_pts[cid] if isinstance(tx_pts[cid], dict) else {"point": tx_pts[cid]},
                     },
                     "translation_pending": False,
+                    "translation_failed": False,
                 }
             else:
                 out_map[cid] = {
                     **entry,
                     **meta_fields,
                     "translation": None,
-                    "translation_pending": target_lang != item_src and bool(entry.get("point")),
+                    "translation_pending": not failed and target_lang != item_src and bool(entry.get("point")),
+                    "translation_failed": failed,
                 }
         points_out[tid] = out_map
 

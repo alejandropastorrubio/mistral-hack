@@ -602,12 +602,12 @@ button { cursor: pointer; }
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-.translation-note, .translation-pending {
+.translation-note, .translation-status {
   color: var(--muted);
   font: 400 0.875em/1.45 var(--sans);
 }
 .translation-note { display: block; margin-top: 4px; }
-.translation-pending { white-space: nowrap; }
+.translation-status { white-space: nowrap; }
 
 :lang(ru) {
   --sans: "Atkinson Hyperlegible Next", "Noto Sans", system-ui, Arial, sans-serif;
