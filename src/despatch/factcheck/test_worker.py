@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,10 +9,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 from mistralai import agents
 
-from despatch.factcheck.worker import Source, Verdict, country_for_session, deep_search, fetch_cached, fetch_source, guard_verdict, initial_check, investigate, process, run_editor, run_fast_editor, search_results, session_supported, trusted_url
+from despatch.factcheck import worker
+from despatch.factcheck.worker import Source, Verdict, country_for_session, deep_search, fetch_cached, fetch_source, guard_verdict, investigate, process, run_editor, run_fast_editor, search_results, session_supported, trusted_url
 from despatch.factcheck.retrieval import gov_search, parliament_votes, query_terms, relevant_excerpt
 from despatch.factcheck.prechecked import fingerprint, load_prechecked
+from despatch.hub.store import Hub
 from despatch.live.sessions import SessionConfig
+from despatch.translate.schema import RevisionTracker
 
 
 class Response:
@@ -179,10 +183,82 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
     async def test_prechecked_hit_skips_live_research(self):
         claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True}
         ready = {"status": "unverified", "summary": "Precomputed, marked as human-reviewed: insufficient evidence", "sources": []}
-        with patch.dict("despatch.factcheck.worker.prechecked", {fingerprint(claim): ready}, clear=True), patch("despatch.factcheck.worker.publish", new_callable=AsyncMock) as publish, patch("despatch.factcheck.worker.investigate", new_callable=AsyncMock) as investigate_mock:
-            await process(None, None, claim, None)
-        self.assertEqual(publish.await_count, 2)
+        hub = Hub()
+        hub.publish([{**worker.initial_check(claim), "revision": 8}])
+        published = []
+
+        def handle(request):
+            if request.method == "GET":
+                return httpx.Response(200, json=hub.state(claim["session"]))
+            hub.publish([json.loads(request.content)])
+            published.append(hub.state(claim["session"])["checks"][0])
+            return httpx.Response(200)
+
+        with (
+            patch.dict(worker.prechecked, {fingerprint(claim): ready}, clear=True),
+            patch.object(worker, "check_revisions", RevisionTracker()),
+            patch.object(worker, "investigate", new_callable=AsyncMock) as investigate_mock,
+        ):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+                await process(client, None, claim, None)
+        self.assertEqual([(event["revision"], event["status"]) for event in published],
+                         [(9, "checking"), (10, "unverified")])
         investigate_mock.assert_not_awaited()
+
+    async def test_session_reset_cancels_work_and_allows_same_claim_to_be_checked_again(self):
+        claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True}
+        reset = {"type": "session.reset", "session": claim["session"]}
+        revisions = RevisionTracker()
+        revisions.seed_revision("s", "check", "c_1", 8)
+        revisions.seed_revision("other", "check", "c_1", 5)
+        started, restarted, cancelled = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        stamps = []
+
+        async def fake_process(_client, _mistral, incoming, _semaphore):
+            stamps.append(worker.stamp_check(worker.initial_check(incoming))["revision"])
+            if started.is_set():
+                restarted.set()
+                return
+            started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                cancelled.set()
+
+        class EventStream(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                yield f"data: {json.dumps(claim)}\n\n".encode()
+                await started.wait()
+                yield f"data: {json.dumps(reset)}\n\n".encode()
+                yield f"data: {json.dumps(claim)}\n\n".encode()
+                await asyncio.Future()
+
+        def handle(request):
+            self.assertEqual(request.url.params["types"], "claim,session.reset")
+            return httpx.Response(200, stream=EventStream())
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+        with (
+            patch.dict(os.environ, {"MISTRAL_API_KEY": "offline-test"}),
+            patch.dict(worker.prechecked, {}, clear=True),
+            patch.object(worker, "load_prechecked", return_value={}),
+            patch.object(worker, "Mistral"),
+            patch.object(worker.httpx, "AsyncClient", return_value=client),
+            patch.object(worker.library, "preload", new_callable=AsyncMock),
+            patch.object(worker, "check_revisions", revisions),
+            patch.object(worker, "process", side_effect=fake_process),
+        ):
+            task = asyncio.create_task(worker.main())
+            try:
+                await asyncio.wait_for(restarted.wait(), timeout=2)
+                await asyncio.wait_for(cancelled.wait(), timeout=2)
+            finally:
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+
+        self.assertEqual(stamps, [9, 1])
+        self.assertEqual(revisions.next_revision("other", "check", "c_1"), 6)
 
     async def test_initial_and_final_event(self):
         claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True, "t_audio": 1}

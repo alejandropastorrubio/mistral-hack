@@ -49,7 +49,7 @@ os.environ.setdefault("DESPATCH_HUB", f"http://127.0.0.1:{PORT}/hub")   # before
 
 import uvicorn  # noqa: E402
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect  # noqa: E402
-from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
+from fastapi.responses import JSONResponse, Response, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from mistralai.client import Mistral  # noqa: E402
 from mistralai.client.models import AudioFormat  # noqa: E402
@@ -845,7 +845,7 @@ async def lifespan(app):
             from despatch.factcheck import worker
             await worker.main()
         background.add(asyncio.create_task(factcheck()))
-    if os.getenv("DESPATCH_TRANSLATE", "1") == "1" and os.getenv("MISTRAL_API_KEY"):
+    if _can_translate_live():
         async def run_translator():
             await asyncio.sleep(1.0)        # let uvicorn start serving /hub first
             await translator.run()
@@ -873,7 +873,9 @@ def known(session: str) -> bool:
 
 
 def _can_translate_live() -> bool:
-    return translator._mistral is not None or bool(os.getenv("MISTRAL_API_KEY"))
+    return os.getenv("DESPATCH_TRANSLATE", "1") == "1" and (
+        translator._mistral is not None or bool(os.getenv("MISTRAL_API_KEY"))
+    )
 
 
 def _schedule_missing_translations(session: str, st: dict, points_meta: dict[str, dict], target_lang: str, source_lang: str) -> None:
@@ -1153,26 +1155,30 @@ async def prepare(session: str = DEFAULT):
 
 
 @api.post("/live/briefing")
-async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool = False):
+async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool = False, existing_only: bool = False):
     """End-of-sitting briefing from everything analysed so far (about 10-20 s).
 
     Generation stays in the session's native language. When `?lang=` is provided, the
-    translated variant is cached per language and per briefing revision.
+    translated variant is cached per language and per briefing revision. `existing_only`
+    serves the last saved briefing even if more turns have arrived.
     """
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
     st = fold([e for e in hub.events if e.get("session") == session])
+    existing = st["briefing"]
+    if existing_only and existing is None:
+        return Response(status_code=204)
+
     turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
-    if len([t for t in turns if t["side"] != "chair"]) < 2:
+    if not existing_only and len([t for t in turns if t["side"] != "chair"]) < 2:
         return JSONResponse({"error": "Not enough has been said yet. Play more of the sitting first."}, status_code=400)
 
     target_lang = normalize_lang(lang) if lang else None
     source_lang = normalize_lang(rt.cfg.source_language)
-    latest_until = round(turns[-1]["t_end"], 1)
+    latest_until = round(turns[-1]["t_end"], 1) if turns else 0.0
 
-    existing = st["briefing"]
-    reuse_existing = (
+    reuse_existing = existing_only or (
         target_lang is not None
         and not force
         and existing is not None
@@ -1230,7 +1236,7 @@ async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool 
     if translation_matches(event, cached_tx, target_lang):
         return apply_translation_companion(event, cached_tx, lang=target_lang, source_lang=source_lang)
 
-    tx = await translator.translate_event(event, target_lang, publish=True)
+    tx = await translator.translate_event(event, target_lang, publish=True) if _can_translate_live() else None
     return apply_translation_companion(event, tx, lang=target_lang, source_lang=source_lang)
 
 

@@ -72,7 +72,9 @@ class ContextItemTranslation(BaseModel):
 
 
 class ClaimTranslationOut(BaseModel):
-    argument: str = Field(description="Neutral translation preserving every figure, unit, negation, and attribution verb")
+    argument: str = Field(
+        description="Neutral translation preserving every figure, unit, negation, and attribution verb"
+    )
     topic: str = Field(description="Short translated topic label")
     quote_en: str = Field(description="Translate quote; empty only if the original is empty")
     context: list[ContextItemTranslation] = Field(default_factory=list)
@@ -181,14 +183,21 @@ def _system_prompt(source_lang: str, target_lang: str, glossary: SessionGlossary
         "Translate each nonempty text field in full, including repeated information. Preserve every figure, unit, "
         "attribution and negation in its own field. Preserve both halves of contrasts and mandatory caps. "
         "Keep the neutral tone and preserve who is named. Transliterate unfamiliar names without guessing an identity. "
-        "Use the destination language even for titles, labels and units. Copy id, term, url, speaker and index verbatim. "
+        "Use the destination language even for titles, labels and units. "
+        "Copy id, term, url, speaker and index verbatim. "
         "Put the translation of each quote (including position_quote) in the corresponding _en field. "
         "Return empty strings and lists for empty input fields."
     )
     if source_lang == "zh":
-        base += "\n1万 = 10,000; 1亿 = 100 million; 6万亿元 = 6 trillion yuan. Preserve 不是…而是, 不得超过, 不得突破 and 不低于."
+        base += (
+            "\n1万 = 10,000; 1亿 = 100 million; 6万亿元 = 6 trillion yuan. "
+            "Preserve 不是…而是, 不得超过, 不得突破 and 不低于."
+        )
     elif source_lang == "ru":
-        base += "\nтыс. = thousand; млн = million; млрд = billion; трлн = trillion; 9,52% = 9.52%. Preserve не…а and не должен превышать."
+        base += (
+            "\nтыс. = thousand; млн = million; млрд = billion; трлн = trillion; 9,52% = 9.52%. "
+            "Preserve не…а and не должен превышать."
+        )
     gloss_text = glossary.format_for_prompt(target_lang, text=json.dumps(payload, ensure_ascii=False))
     if gloss_text:
         base += "\n\nSESSION GLOSSARY (apply consistently):\n" + gloss_text
@@ -851,7 +860,9 @@ class TranslatorService:
         tasks: list[asyncio.Task] = []
         for sess_id, snap in snapshots.items():
             src_lang = self.session_source_lang(sess_id)
-            target_langs = [normalize_lang(l) for l in langs] if langs is not None else self.active_target_langs(sess_id, src_lang)
+            target_langs = (
+                [normalize_lang(l) for l in langs] if langs is not None else self.active_target_langs(sess_id, src_lang)
+            )
             target_langs = [l for l in dict.fromkeys(target_langs) if l != src_lang]
             if not target_langs:
                 continue
@@ -927,7 +938,9 @@ class TranslatorService:
                     self._stream_progress.set()
                     logger.info("Translator backfilled hub %s at seq=%d", self.hub_url, last_seq)
                 except (httpx.HTTPError, OSError, ValueError) as exc:
-                    logger.warning("Waiting for hub at %s (%s); retry in %.1fs", self.hub_url, type(exc).__name__, backoff)
+                    logger.warning(
+                        "Waiting for hub at %s (%s); retry in %.1fs", self.hub_url, type(exc).__name__, backoff
+                    )
                     await asyncio.sleep(backoff)
                     backoff = min(backoff * 2, 15.0)
 

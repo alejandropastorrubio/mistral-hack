@@ -11,7 +11,6 @@ Three structured Mistral calls, all fed only with what was said so far:
 from __future__ import annotations
 
 import os
-import re
 from typing import Literal
 
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model

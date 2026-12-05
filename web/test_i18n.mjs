@@ -5,7 +5,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 await import("./i18n.js");
-const { t, tx, setSession, attachTranslation, fmtTime, fmtDate, joinCaptions, trim, tokenCount, STRINGS } = globalThis.I18N;
+const { t, tx, quoteParts, setSession, attachTranslation, fmtTime, fmtDate, joinCaptions, trim, tokenCount, STRINGS } = globalThis.I18N;
 
 test("Russian selects all three integer plural forms, including 21", () => {
   setSession({ source_language: "ru" });
@@ -87,6 +87,98 @@ test("evidence quote translations match native sources by URL", () => {
   };
   assert.equal(tx(item, ["sources", 0, "quote_en"]).text, "");
   assert.equal(tx(item, ["sources", 1, "quote_en"]).text, "Second source");
+});
+
+test("Latin-script evidence in Russian and Chinese debates keeps English punctuation without a duplicate", () => {
+  for (const [lang, native] of [["ru", "Бюджет опубликован."], ["zh", "预算已公布。"]]) {
+    const english = "  The café's budget was published. ";
+    const item = {
+      source_lang: lang, revision: 1, source_hash: "current",
+      sources: [{ url: "/english", quote: english }, { url: "/native", quote: native }],
+      translation: { lang: "en", revision: 1, source_hash: "current", fields: {
+        sources: [{ url: "/english", quote_en: english.trim() }, { url: "/native", quote_en: "The budget was published." }],
+      } },
+    };
+    const path = ["sources", 0, "quote"];
+    for (const display of [lang, "en"]) {
+      setSession({ source_language: lang, output_languages: [display] });
+      const { original, companion } = quoteParts(item, path);
+      assert.equal(original.lang, "en");
+      assert.equal(original.text, english);
+      assert.equal(t("quote.wrap", { text: original.text.trim() }, original.lang), "“The café's budget was published.”");
+      assert.equal(companion.text, "");
+    }
+    const translated = quoteParts(item, ["sources", 1, "quote"]);
+    assert.equal(translated.original.lang, lang);
+    assert.equal(translated.original.text, native);
+    assert.equal(translated.companion.text, "The budget was published.");
+    item.translation.fields.sources[1].quote_en = ` ${native} `;
+    assert.equal(quoteParts(item, ["sources", 1, "quote"]).companion.text, "");
+  }
+});
+
+test("dashboard language changes only request an existing briefing", async () => {
+  const elements = new Map();
+  const noOp = () => {};
+  const element = () => ({
+    hidden: true, children: [], dataset: {}, options: [{}, {}],
+    classList: { add: noOp, remove: noOp, toggle: noOp },
+    addEventListener: noOp, removeAttribute: noOp, setAttribute: noOp,
+    append(child) { this.children.push(child); },
+    querySelector: () => element(), querySelectorAll: () => [],
+  });
+  const getElementById = (id) => {
+    if (!elements.has(id)) elements.set(id, element());
+    return elements.get(id);
+  };
+  const benches = { children: [element(), element()] };
+  const cfg = {
+    id: "s", title: "Бюджет", source_language: "ru", output_languages: ["en", "ru"],
+    available: true, date: "2026-12-01", clip_start_utc: "2026-12-01T12:00:00Z",
+  };
+  const state = {
+    seq: 1, speakers: [], claims: [], checks: [], topics: [], turns: [], insights: [], floor: [], divisions: [],
+    briefing: null,
+  };
+  const requests = [];
+  let subscriptions = 0;
+  const context = vm.createContext({
+    URLSearchParams, location: { search: "?session=s" },
+    document: {
+      getElementById, addEventListener: noOp, createElement: element, querySelectorAll: () => [],
+      querySelector: (selector) => selector === ".benches" ? benches : element(),
+    },
+    addEventListener: noOp, setInterval: noOp,
+    ResizeObserver: class { observe() {} },
+    MutationObserver: class { observe() {} },
+    EventSource: class { constructor() { subscriptions++; } close() {} },
+    fetch: async (path, options) => {
+      const { pathname, searchParams } = new URL(path, "http://test");
+      if (pathname === "/live/briefing") requests.push({ method: options.method, params: searchParams });
+      const body = pathname === "/live/sessions" ? { sessions: [cfg] } : structuredClone(state);
+      return { ok: true, status: 200, json: async () => pathname === "/live/briefing" ? body.briefing : body };
+    },
+  });
+  context.window = context;
+  for (const file of ["i18n.js", "app.js"]) {
+    vm.runInContext(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context, { filename: file });
+  }
+  const flush = () => new Promise(setImmediate);
+  await flush();
+  assert.equal(subscriptions, 1, getElementById("screen-note").textContent);
+
+  context.I18N.set("en");
+  await flush();
+  assert.equal(subscriptions, 2);
+  assert.deepEqual(requests, []);
+
+  state.briefing = { headline: "Бюджет", until: 20, turns: 2 };
+  context.I18N.set("ru");
+  await flush();
+  assert.equal(subscriptions, 3);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].params.get("existing_only"), "true");
 });
 
 test("an exact terminal failure shows native text and clears the pending marker", () => {

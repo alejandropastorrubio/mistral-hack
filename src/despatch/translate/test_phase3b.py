@@ -71,8 +71,20 @@ def _ru_session(sid: str = "2026-12-01-ru-duma") -> SessionConfig:
         uk_commons=False,
         participant_parties={"Николай Коломейцев": "КПРФ", "Андрей Макаров": "Единая Россия"},
         participants=(
-            {"name": "Николай Коломейцев", "display_name": "Николай Коломейцев", "surname": "Коломейцев", "party": "КПРФ", "side": "against"},
-            {"name": "Андрей Макаров", "display_name": "Андрей Макаров", "surname": "Макаров", "party": "Единая Россия", "side": "for"},
+            {
+                "name": "Николай Коломейцев",
+                "display_name": "Николай Коломейцев",
+                "surname": "Коломейцев",
+                "party": "КПРФ",
+                "side": "against",
+            },
+            {
+                "name": "Андрей Макаров",
+                "display_name": "Андрей Макаров",
+                "surname": "Макаров",
+                "party": "Единая Россия",
+                "side": "for",
+            },
         ),
         context_bias=("МРОТ", "НДФЛ", "Банк России", "Росстат"),
         topics=(("budget", "Федеральный бюджет"), ("taxes", "Налоговая реформа")),
@@ -122,8 +134,10 @@ class NumericVerifierTests(unittest.TestCase):
         self.assertFalse(verify_numbers(src, bad_drop).ok)
 
     def test_zh_release_gate_rejects_wrong_yuan_amount_beside_correct_conversion(self):
-        result = verify_numbers("拟安排3.9万亿元，不对，更正一下，是4.4万亿元",
-                                "Planned 39,000 yuan (3.9 trillion yuan), no, corrected to 44,000 yuan (4.4 trillion yuan).")
+        result = verify_numbers(
+            "拟安排3.9万亿元，不对，更正一下，是4.4万亿元",
+            "Planned 39,000 yuan (3.9 trillion yuan), no, corrected to 44,000 yuan (4.4 trillion yuan).",
+        )
         self.assertFalse(result.ok)
         self.assertEqual(result.missing, ())
         self.assertEqual([number.value for number in result.unexpected], [39_000, 44_000])
@@ -160,11 +174,17 @@ class NumericVerifierTests(unittest.TestCase):
 
     def test_zh_scales_wan_yi_qian_and_calendar_months(self):
         src = "2024年9月27日公布：产量达到1288.8万辆，覆盖13.3亿人，补助500千元，周期6个月。"
-        tx = "Announced on September 27, 2024: output reached 12.888 million vehicles, covering 1.33 billion people, 500 thousand yuan subsidy over 6 months."
+        tx = (
+            "Announced on September 27, 2024: output reached 12.888 million vehicles, "
+            "covering 1.33 billion people, 500 thousand yuan subsidy over 6 months."
+        )
         self.assertTrue(verify_numbers(src, tx).ok, verify_numbers(src, tx))
 
         # 10x error on 亿 rejected
-        bad = "Announced on September 27, 2024: output reached 12.888 million vehicles, covering 13.3 billion people, 500 thousand yuan subsidy over 6 months."
+        bad = (
+            "Announced on September 27, 2024: output reached 12.888 million vehicles, "
+            "covering 13.3 billion people, 500 thousand yuan subsidy over 6 months."
+        )
         self.assertFalse(verify_numbers(src, bad).ok)
 
     def test_russian_space_grouped_nbsp_narrow_nbsp_decimal_commas_and_scales(self):
@@ -198,8 +218,12 @@ class NumericVerifierTests(unittest.TestCase):
         url = "https://www.imf.org/zh/news/articles/2026/02/18/pr-26053-china-imf-executive-board-concludes-2025-article-iv-consultation"
         quote = "2022: 123,341 · 2023: 129,427 · 2024: 134,921 · <strong>2025: 140,188</strong> · 2026: 145,473"
         check = {
-            "type": "check", "claim_id": "c_0003_1",
-            "summary": "据IMF公布的2025年第四条磋商数据，2025年中国名义GDP为140.188万亿元，直接支持“去年（2025年）经济总量已超过140万亿元”的说法。",
+            "type": "check",
+            "claim_id": "c_0003_1",
+            "summary": (
+                "据IMF公布的2025年第四条磋商数据，2025年中国名义GDP为140.188万亿元，"
+                "直接支持“去年（2025年）经济总量已超过140万亿元”的说法。"
+            ),
             "conclusion": "据IMF数据，2025年中国GDP为140.188万亿元。",
             "sources": [{"url": url, "id": "report-26053", "quote": quote}],
         }
@@ -224,13 +248,22 @@ class NumericVerifierTests(unittest.TestCase):
 
     def test_zh_replay_increment_still_requires_six_trillion(self):
         check = {
-            "type": "check", "claim_id": "c_0006_1",
-            "summary": "IMF多份报告预测2026年中国GDP增速为4.5%，但未提供经济总量增量数据。该说法为预测而非已实现事实，且无独立数据支持6万亿元增量。",
+            "type": "check",
+            "claim_id": "c_0006_1",
+            "summary": (
+                "IMF多份报告预测2026年中国GDP增速为4.5%，但未提供经济总量增量数据。"
+                "该说法为预测而非已实现事实，且无独立数据支持6万亿元增量。"
+            ),
             "conclusion": "IMF预测2026年中国增速为4.5%。",
-            "sources": [{
-                "url": "https://www.imf.org/en/news/articles/2025/12/10/pr-25415-china-imf-staff-completes-2025-article-iv-mission-to-the-peoples-republic-of-china",
-                "quote": "IMF staff projects China’s economy to grow by 5.0 percent in 2025 and <strong>4.5 percent in 2026</strong>.",
-            }],
+            "sources": [
+                {
+                    "url": "https://www.imf.org/en/news/articles/2025/12/10/pr-25415-china-imf-staff-completes-2025-article-iv-mission-to-the-peoples-republic-of-china",
+                    "quote": (
+                        "IMF staff projects China’s economy to grow by 5.0 percent in 2025 "
+                        "and <strong>4.5 percent in 2026</strong>."
+                    ),
+                }
+            ],
         }
         fields = {
             "summary": "IMF reports forecast 4.5% GDP growth in 2026 but give no figure for the increase. "
@@ -242,7 +275,9 @@ class NumericVerifierTests(unittest.TestCase):
         self.assertEqual(verify_translation_numbers(check, fields), [])
         fields["summary"] = fields["summary"].replace("6 trillion", "60,000 billion")
         failures = verify_translation_numbers(check, fields)
-        self.assertEqual([(path, [n.value for n in result.missing]) for path, result in failures], [("summary", [6e12])])
+        self.assertEqual(
+            [(path, [n.value for n in result.missing]) for path, result in failures], [("summary", [6e12])]
+        )
 
     def test_zh_replay_economy_requires_figures_in_each_field(self):
         topic = {
@@ -252,10 +287,16 @@ class NumericVerifierTests(unittest.TestCase):
             "sides": [{"speaker": "郑栅洁", "says": "2025年目标为4.5%至5%，由党中央国务院综合研判提出"}],
         }
         fields = {
-            "label": "Economy", "title": "2026 economic growth target",
+            "label": "Economy",
+            "title": "2026 economic growth target",
             "what_it_is": "The range set in the 2026 Government Work Report",
             "the_argument": "How will China meet the economic growth target of 4.5% to 5%?",
-            "sides": [{"speaker": "郑栅洁", "says": "The Party Central Committee and State Council proposed a 2025 target of 4.5% to 5%."}],
+            "sides": [
+                {
+                    "speaker": "郑栅洁",
+                    "says": "The Party Central Committee and State Council proposed a 2025 target of 4.5% to 5%.",
+                }
+            ],
         }
         self.assertEqual(verify_translation_numbers(topic, fields), [])
         self.assertEqual([path for path, _ in verify_translation_numbers(topic, {**fields, "the_argument": ""})],
@@ -263,21 +304,34 @@ class NumericVerifierTests(unittest.TestCase):
 
     def test_ru_replay_legal_reference_keeps_year_and_percentage(self):
         check = {
-            "type": "check", "claim_id": "c_0001_2",
-            "summary": "Всемирный банк подтверждает принятие закона № 131-ФЗ в 2003 году и его влияние на структуру местного самоуправления, но не содержит конкретных данных о сокращении сельских советов на 25%.",
-            "conclusion": "По данным Всемирного банка, закон № 131-ФЗ 2003 года реформировал местное самоуправление, но точные данные о сокращении сельских советов на…",
+            "type": "check",
+            "claim_id": "c_0001_2",
+            "summary": (
+                "Всемирный банк подтверждает принятие закона № 131-ФЗ в 2003 году и его влияние "
+                "на структуру местного самоуправления, но не содержит конкретных данных "
+                "о сокращении сельских советов на 25%."
+            ),
+            "conclusion": (
+                "По данным Всемирного банка, закон № 131-ФЗ 2003 года реформировал местное самоуправление, "
+                "но точные данные о сокращении сельских советов на…"
+            ),
         }
         fields = {
-            "summary": "The World Bank confirms the adoption of Law No. 131-FZ in 2003 and its effect on local government, "
-                       "but provides no specific data on a 25% reduction in village councils.",
-            "conclusion": "The World Bank says Law No. 131-FZ of 2003 reformed local government, but gives no exact figures on the reduction in village councils…",
+            "summary": (
+                "The World Bank confirms the adoption of Law No. 131-FZ in 2003 and its effect on local government, "
+                "but provides no specific data on a 25% reduction in village councils."
+            ),
+            "conclusion": (
+                "The World Bank says Law No. 131-FZ of 2003 reformed local government, "
+                "but gives no exact figures on the reduction in village councils…"
+            ),
         }
         self.assertEqual(verify_translation_numbers(check, fields), [])
         fields["summary"] = fields["summary"].replace("25%", "2.5%")
         self.assertEqual([path for path, _ in verify_translation_numbers(check, fields)], ["summary"])
 
 
-# ------------------------------------------------------------------------------------ 2. Shuffled replay, reset & retraction
+# 2. Shuffled replay, reset and retraction
 
 
 class FoldPinningTests(unittest.TestCase):
@@ -289,32 +343,88 @@ class FoldPinningTests(unittest.TestCase):
         # 8 claims across 2 revisions (odd claims omit rev 2 tx; all get a corrupted-hash rev 2 tx!)
         for i in range(1, 9):
             cid = f"c_{i}_1"
-            c1 = {"type": "claim", "session": sess, "id": cid, "turn_id": f"t_{i}", "revision": 1,
-                  "source_lang": "ru", "argument": f"Заявление {i} версия 1", "topic": "Бюджет", "quote": f"цитата {i} v1"}
+            c1 = {
+                "type": "claim",
+                "session": sess,
+                "id": cid,
+                "turn_id": f"t_{i}",
+                "revision": 1,
+                "source_lang": "ru",
+                "argument": f"Заявление {i} версия 1",
+                "topic": "Бюджет",
+                "quote": f"цитата {i} v1",
+            }
             c1["source_hash"] = compute_source_hash(c1)
-            c2 = {"type": "claim", "session": sess, "id": cid, "turn_id": f"t_{i}", "revision": 2,
-                  "source_lang": "ru", "argument": f"Заявление {i} версия 2", "topic": "Бюджет", "quote": f"цитата {i} v2"}
+            c2 = {
+                "type": "claim",
+                "session": sess,
+                "id": cid,
+                "turn_id": f"t_{i}",
+                "revision": 2,
+                "source_lang": "ru",
+                "argument": f"Заявление {i} версия 2",
+                "topic": "Бюджет",
+                "quote": f"цитата {i} v2",
+            }
             c2["source_hash"] = compute_source_hash(c2)
-            events.extend([
-                c1,
-                {"type": "translation", "session": sess, "target_type": "claim", "id": cid, "revision": 1,
-                 "source_hash": c1["source_hash"], "lang": "en", "fields": {"argument": f"Claim {i} v1"}, "model": DEFAULT_TRANSLATE_MODEL},
-                c2,
-                {"type": "translation", "session": sess, "target_type": "claim", "id": cid, "revision": 2,
-                 "source_hash": "deadbeef00000000", "lang": "en", "fields": {"argument": f"CORRUPT {i}"}, "model": DEFAULT_TRANSLATE_MODEL},
-            ])
+            events.extend(
+                [
+                    c1,
+                    {
+                        "type": "translation",
+                        "session": sess,
+                        "target_type": "claim",
+                        "id": cid,
+                        "revision": 1,
+                        "source_hash": c1["source_hash"],
+                        "lang": "en",
+                        "fields": {"argument": f"Claim {i} v1"},
+                        "model": DEFAULT_TRANSLATE_MODEL,
+                    },
+                    c2,
+                    {
+                        "type": "translation",
+                        "session": sess,
+                        "target_type": "claim",
+                        "id": cid,
+                        "revision": 2,
+                        "source_hash": "deadbeef00000000",
+                        "lang": "en",
+                        "fields": {"argument": f"CORRUPT {i}"},
+                        "model": DEFAULT_TRANSLATE_MODEL,
+                    },
+                ]
+            )
             if i % 2 == 0:
-                events.append({
-                    "type": "translation", "session": sess, "target_type": "claim", "id": cid, "revision": 2,
-                    "source_hash": c2["source_hash"], "lang": "en", "fields": {"argument": f"Claim {i} v2"}, "model": DEFAULT_TRANSLATE_MODEL,
-                })
+                events.append(
+                    {
+                        "type": "translation",
+                        "session": sess,
+                        "target_type": "claim",
+                        "id": cid,
+                        "revision": 2,
+                        "source_hash": c2["source_hash"],
+                        "lang": "en",
+                        "fields": {"argument": f"Claim {i} v2"},
+                        "model": DEFAULT_TRANSLATE_MODEL,
+                    }
+                )
 
         # 4 checks across 4 stages (checking -> reading -> quick -> final)
         for i in range(1, 5):
             cid = f"c_{i}_1"
             for rev, status in enumerate(("checking", "checking", "misleading", "contradicted"), start=1):
-                chk = {"type": "check", "session": sess, "id": f"k_{i}_1", "claim_id": cid, "revision": rev,
-                       "source_lang": "ru", "status": status, "summary": f"Итог {i}: {status} r{rev}", "conclusion": f"Вывод {rev}"}
+                chk = {
+                    "type": "check",
+                    "session": sess,
+                    "id": f"k_{i}_1",
+                    "claim_id": cid,
+                    "revision": rev,
+                    "source_lang": "ru",
+                    "status": status,
+                    "summary": f"Итог {i}: {status} r{rev}",
+                    "conclusion": f"Вывод {rev}",
+                }
                 chk["source_hash"] = compute_source_hash(chk)
                 events.append(chk)
                 if rev < 4 or i % 2 == 0:
@@ -431,12 +541,35 @@ class FoldPinningTests(unittest.TestCase):
 
     def test_reset_and_retraction_boundary(self):
         sess = "ru-reset"
-        c1 = {"type": "claim", "session": sess, "id": "c_1", "revision": 1, "source_lang": "ru", "argument": "До сброса"}
+        c1 = {
+            "type": "claim",
+            "session": sess,
+            "id": "c_1",
+            "revision": 1,
+            "source_lang": "ru",
+            "argument": "До сброса",
+        }
         c1["source_hash"] = compute_source_hash(c1)
-        tx1 = {"type": "translation", "session": sess, "target_type": "claim", "id": "c_1", "revision": 1,
-               "source_hash": c1["source_hash"], "lang": "en", "fields": {"argument": "Before reset"}, "model": DEFAULT_TRANSLATE_MODEL}
+        tx1 = {
+            "type": "translation",
+            "session": sess,
+            "target_type": "claim",
+            "id": "c_1",
+            "revision": 1,
+            "source_hash": c1["source_hash"],
+            "lang": "en",
+            "fields": {"argument": "Before reset"},
+            "model": DEFAULT_TRANSLATE_MODEL,
+        }
 
-        c_after = {"type": "claim", "session": sess, "id": "c_1", "revision": 1, "source_lang": "ru", "argument": "После сброса"}
+        c_after = {
+            "type": "claim",
+            "session": sess,
+            "id": "c_1",
+            "revision": 1,
+            "source_lang": "ru",
+            "argument": "После сброса",
+        }
         c_after["source_hash"] = compute_source_hash(c_after)
 
         # Stale pre-reset translation arrives AFTER session.reset and new content with different source_hash
@@ -456,7 +589,7 @@ class FoldPinningTests(unittest.TestCase):
         self.assertEqual(st3["translations"], {})
 
 
-# ------------------------------------------------------------------------------------ 3. Fact-check fingerprint & never republish claim
+# 3. Fact-check fingerprint and claim publication
 
 
 class FactcheckFingerprintAndStampTests(unittest.IsolatedAsyncioTestCase):
@@ -523,14 +656,27 @@ class FactcheckFingerprintAndStampTests(unittest.IsolatedAsyncioTestCase):
         }))
 
         tracker = RevisionTracker()
-        claim = tracker.stamp({
-            "type": "claim", "session": ru_cfg.id, "id": "c_0001_1", "turn_id": "t_0001",
-            "argument": "Заявил, что МРОТ вырос до 22 440 рублей.",
-            "topic": "Социальная политика",
-            "quote": "МРОТ вырос до 22 440 рублей",
-            "checkable": True,
-            "context": [{"term": "МРОТ", "kind": "acronym", "explanation": "Минимальный размер оплаты труда.", "confidence": "high"}],
-        }, "ru")
+        claim = tracker.stamp(
+            {
+                "type": "claim",
+                "session": ru_cfg.id,
+                "id": "c_0001_1",
+                "turn_id": "t_0001",
+                "argument": "Заявил, что МРОТ вырос до 22 440 рублей.",
+                "topic": "Социальная политика",
+                "quote": "МРОТ вырос до 22 440 рублей",
+                "checkable": True,
+                "context": [
+                    {
+                        "term": "МРОТ",
+                        "kind": "acronym",
+                        "explanation": "Минимальный размер оплаты труда.",
+                        "confidence": "high",
+                    }
+                ],
+            },
+            "ru",
+        )
         hub.publish([claim])
         published_events.clear()  # only watch what the translator emits
 
@@ -551,7 +697,7 @@ class FactcheckFingerprintAndStampTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tx["fields"]["context"][0]["term"], "МРОТ")
 
 
-# ------------------------------------------------------------------------------------ 4. Translator service: retry, fallback, backfill, glossary, prewarm
+# 4. Translator retry, fallback, backfill, glossary and prewarm
 
 
 class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -670,10 +816,19 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
         }))
 
         tracker = RevisionTracker()
-        claim = tracker.stamp({
-            "type": "claim", "session": ru_cfg.id, "id": "c_1", "turn_id": "t_1",
-            "argument": "Коломейцев заявил, что инфляция достигла 9,52%.", "topic": "Бюджет", "quote": "", "context": [],
-        }, "ru")
+        claim = tracker.stamp(
+            {
+                "type": "claim",
+                "session": ru_cfg.id,
+                "id": "c_1",
+                "turn_id": "t_1",
+                "argument": "Коломейцев заявил, что инфляция достигла 9,52%.",
+                "topic": "Бюджет",
+                "quote": "",
+                "context": [],
+            },
+            "ru",
+        )
 
         with patch.dict(os.environ, {
             "DESPATCH_TRANSLATE_MODEL": "custom-small",
@@ -730,17 +885,38 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
         cfg = _ru_session()
         url = "https://rosstat.gov.ru/2025/01"
         cases = (
-            ({"type": "claim", "argument": "Бюджет утверждён.", "quote": "Бюджет утверждён"},
-             {"argument": "The budget was approved.", "topic": ""},
-             {"quote_en": "The budget was approved"}, "quote_en"),
-            ({"type": "check", "summary": "Аргумент подтверждён.", "sources": [{"url": url, "quote": "Бюджет утверждён"}]},
-             {"summary": "The claim is supported.", "conclusion": "", "source_quotes": [
-                 {"url": f"{url}/other", "quote_en": "An unrelated source"}]},
-             {"source_quotes": [{"url": url, "quote_en": "The budget was approved"}]}, "sources"),
-            ({"type": "insight", "headline": "Бюджет утверждён.", "position_quote": "Бюджет утверждён"},
-             {"headline": "The budget was approved.", "now": "", "answer_note": "", "position_reason": "",
-              "position_quote_en": "  "},
-             {"position_quote_en": "The budget was approved"}, "position_quote_en"),
+            (
+                {"type": "claim", "argument": "Бюджет утверждён.", "quote": "Бюджет утверждён"},
+                {"argument": "The budget was approved.", "topic": ""},
+                {"quote_en": "The budget was approved"},
+                "quote_en",
+            ),
+            (
+                {
+                    "type": "check",
+                    "summary": "Аргумент подтверждён.",
+                    "sources": [{"url": url, "quote": "Бюджет утверждён"}],
+                },
+                {
+                    "summary": "The claim is supported.",
+                    "conclusion": "",
+                    "source_quotes": [{"url": f"{url}/other", "quote_en": "An unrelated source"}],
+                },
+                {"source_quotes": [{"url": url, "quote_en": "The budget was approved"}]},
+                "sources",
+            ),
+            (
+                {"type": "insight", "headline": "Бюджет утверждён.", "position_quote": "Бюджет утверждён"},
+                {
+                    "headline": "The budget was approved.",
+                    "now": "",
+                    "answer_note": "",
+                    "position_reason": "",
+                    "position_quote_en": "  ",
+                },
+                {"position_quote_en": "The budget was approved"},
+                "position_quote_en",
+            ),
         )
         for source, incomplete, replacement, key in cases:
             with self.subTest(kind=source["type"]):
@@ -782,7 +958,9 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
                   "where_it_stands": "", "sides": []}
         english = {**native, "label": "Economy", "title": "2026 economic growth target"}
         mistral = MagicMock()
-        mistral.chat.complete_async = AsyncMock(side_effect=[_mock_mistral_response(native), _mock_mistral_response(english)])
+        mistral.chat.complete_async = AsyncMock(
+            side_effect=[_mock_mistral_response(native), _mock_mistral_response(english)]
+        )
         svc = TranslatorService(mistral=mistral, sessions_fn=lambda: {cfg.id: cfg})
         result = await svc.translate_event(event, "en", publish=False)
         self.assertEqual(result["model"], DEFAULT_FALLBACK_MODEL)
@@ -806,7 +984,9 @@ class TranslatorServiceTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, stream=EventStream())
 
         def push(summary):
-            event = tracker.stamp({"type": "check", "session": cfg.id, "claim_id": "c_0003_1", "summary": summary}, "ru")
+            event = tracker.stamp(
+                {"type": "check", "session": cfg.id, "claim_id": "c_0003_1", "summary": summary}, "ru"
+            )
             seq, = hub.publish([event])
             stream.put_nowait(f"id: {seq}\ndata: {json.dumps(event)}\n\n".encode())
             return seq
@@ -1007,7 +1187,7 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
             publish_fn=lambda ev: self.test_hub.publish([ev]),
         )
 
-    def _patch_server(self):
+    def _patch_server(self, *, translate="0"):
         sessions_map = {self.ru_cfg.id: self.ru_cfg, CAMERON.id: CAMERON, SPAIN_DEBATE.id: SPAIN_DEBATE}
         return (
             patch.object(server, "hub", self.test_hub),
@@ -1015,7 +1195,7 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
             patch.object(server, "translator", self.test_translator),
             patch.object(server, "runtimes", {}),
             patch("despatch.live.server.all_sessions", return_value=sessions_map),
-            patch.dict(os.environ, {"DESPATCH_FACTCHECK": "0", "DESPATCH_TRANSLATE": "0"}),
+            patch.dict(os.environ, {"DESPATCH_FACTCHECK": "0", "DESPATCH_TRANSLATE": translate}),
         )
 
     def test_state_without_lang_is_byte_identical_to_legacy_shape(self):
@@ -1034,8 +1214,6 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
             client = TestClient(server.api)
             res = client.get("/live/state", params={"session": CAMERON.id})
             self.assertEqual(res.status_code, 200)
-            body = res.json()
-
             # Exact legacy key set (no 'lang', no 'translations', no 'translation_pending')
             expected = {
                 "session": CAMERON.id,
@@ -1075,17 +1253,41 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
             "headline": "Макаров о ставке", "now": "Обсуждают ставку.", "position_quote": "ставка 21%",
         }, "ru")
 
-        self.test_hub.publish([
-            c1, c2, pts, ins,
-            {"type": "translation", "session": self.ru_cfg.id, "target_type": "claim", "id": "c_1",
-             "revision": c1["revision"], "source_hash": c1["source_hash"], "lang": "en",
-             "fields": {"argument": "Stated the rate is 21%.", "topic": "Economy", "quote_en": "rate is 21%", "quote_en_is_translation": True},
-             "model": DEFAULT_TRANSLATE_MODEL},
-            {"type": "translation", "session": self.ru_cfg.id, "target_type": "points", "id": "t_1",
-             "revision": pts["revision"], "source_hash": pts["source_hash"], "lang": "en",
-             "fields": {"points": {"c_1": {"point": "Rate is 21%."}}},
-             "model": DEFAULT_TRANSLATE_MODEL},
-        ])
+        self.test_hub.publish(
+            [
+                c1,
+                c2,
+                pts,
+                ins,
+                {
+                    "type": "translation",
+                    "session": self.ru_cfg.id,
+                    "target_type": "claim",
+                    "id": "c_1",
+                    "revision": c1["revision"],
+                    "source_hash": c1["source_hash"],
+                    "lang": "en",
+                    "fields": {
+                        "argument": "Stated the rate is 21%.",
+                        "topic": "Economy",
+                        "quote_en": "rate is 21%",
+                        "quote_en_is_translation": True,
+                    },
+                    "model": DEFAULT_TRANSLATE_MODEL,
+                },
+                {
+                    "type": "translation",
+                    "session": self.ru_cfg.id,
+                    "target_type": "points",
+                    "id": "t_1",
+                    "revision": pts["revision"],
+                    "source_hash": pts["source_hash"],
+                    "lang": "en",
+                    "fields": {"points": {"c_1": {"point": "Rate is 21%."}}},
+                    "model": DEFAULT_TRANSLATE_MODEL,
+                },
+            ]
+        )
 
         # Disable lazy background task inside sync TestClient by setting _mistral=None
         self.test_translator._mistral = None
@@ -1187,8 +1389,12 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
             rt = server.Runtime(self.ru_cfg, AsyncMock())
             rt.publish({"type": "claim", "id": "c_1", "turn_id": "t_1", "argument": "V1", "topic": "T", "quote": "q"})
             rt.publish({"type": "claim", "id": "c_1", "turn_id": "t_1", "argument": "V2", "topic": "T", "quote": "q"})
-            rt.publish({"type": "topic", "id": "budget", "label": "Бюджет", "title": "Бюджет", "what_it_is": "Описание"})
-            rt.publish({"type": "points", "id": "t_1", "turn_id": "t_1", "points": {"c_1": {"point": "Пункт", "kind": "fact"}}})
+            rt.publish(
+                {"type": "topic", "id": "budget", "label": "Бюджет", "title": "Бюджет", "what_it_is": "Описание"}
+            )
+            rt.publish(
+                {"type": "points", "id": "t_1", "turn_id": "t_1", "points": {"c_1": {"point": "Пункт", "kind": "fact"}}}
+            )
             rt.publish({"type": "insight", "id": "t_1", "turn_id": "t_1", "headline": "Заголовок", "now": "Сейчас"})
             rt.publish({"type": "insight", "id": "t_1", "turn_id": "t_1", "analysis": "done", "claims": 1})
             rt.publish({"type": "briefing", "id": "briefing", "headline": "Брифинг", "summary": "Итог"})
@@ -1211,22 +1417,87 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(by_type["briefing"][0]["revision"], 1)
             self.assertTrue(by_type["briefing"][0]["source_hash"])
 
+    async def test_disabled_translation_skips_live_backfill_and_briefing_translation(self):
+        session = self.ru_cfg.id
+        self.test_hub.publish([{
+            "type": "turn", "session": session, "id": f"t_{i}", "speaker": "Депутат",
+            "side": "government", "t_start": 10 * i, "t_end": 10 * i + 5, "text": "Бюджет.",
+        } for i in (1, 2)])
+        briefing = self.test_revisions.stamp({
+            "type": "briefing", "id": "briefing", "session": session,
+            "turns": 2, "until": 25, "headline": "Бюджет",
+        }, "ru")
+        self.test_hub.publish([briefing])
+        p1, p2, p3, p4, p5, p6 = self._patch_server()
+        with (
+            p1, p2, p3, p4, p5, p6,
+            patch.object(server, "runtime", AsyncMock(return_value=SimpleNamespace(cfg=self.ru_cfg))),
+            patch.object(self.test_translator, "schedule") as schedule,
+            patch.object(self.test_translator, "translate_event", AsyncMock()) as translate,
+        ):
+            transport = httpx.ASGITransport(app=server.api)
+            async with httpx.AsyncClient(transport=transport, base_url="http://live.test") as client:
+                params = {"session": session, "lang": "en"}
+                self.assertEqual((await client.get("/live/state", params=params)).status_code, 200)
+                response = await client.post("/live/briefing", params=params)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["headline"], "Бюджет")
+        self.assertIsNone(response.json()["translation"])
+        schedule.assert_not_called()
+        translate.assert_not_awaited()
+
     async def test_post_briefing_native_generation_and_cached_per_lang_and_revision(self):
         # Seed 2 Russian turns in the hub
-        self.test_hub.publish([
-            {"type": "turn", "session": self.ru_cfg.id, "id": "t_0001", "speaker": "Николай Коломейцев",
-             "party": "КПРФ", "side": "opposition", "t_start": 10.0, "t_end": 20.0, "text": "Инфляция составила 9,52%."},
-            {"type": "turn", "session": self.ru_cfg.id, "id": "t_0002", "speaker": "Андрей Макаров",
-             "party": "Единая Россия", "side": "government", "t_start": 25.0, "t_end": 40.0, "text": "Бюджет 40,29 трлн рублей."},
-        ])
+        self.test_hub.publish(
+            [
+                {
+                    "type": "turn",
+                    "session": self.ru_cfg.id,
+                    "id": "t_0001",
+                    "speaker": "Николай Коломейцев",
+                    "party": "КПРФ",
+                    "side": "opposition",
+                    "t_start": 10.0,
+                    "t_end": 20.0,
+                    "text": "Инфляция составила 9,52%.",
+                },
+                {
+                    "type": "turn",
+                    "session": self.ru_cfg.id,
+                    "id": "t_0002",
+                    "speaker": "Андрей Макаров",
+                    "party": "Единая Россия",
+                    "side": "government",
+                    "t_start": 25.0,
+                    "t_end": 40.0,
+                    "text": "Бюджет 40,29 трлн рублей.",
+                },
+            ]
+        )
 
         native_briefing_v1 = Briefing(
             headline="Дебаты о бюджете на 40,29 трлн рублей",
             summary="Обсудили инфляцию 9,52% и бюджет 40,29 трлн рублей.",
             key_moments=[Moment(time="12:00", speaker="Николай Коломейцев", what="Указал на инфляцию 9,52%.")],
-            sides=[SideCase(side="Правительство", case="Бюджет 40,29 трлн.", strongest="Рост доходов.", weakest="Инфляция 9,52%.")],
-            unanswered=[Unanswered(asked_by="Николай Коломейцев", asked_to="Андрей Макаров", question="Как снизить инфляцию?")],
-            flagged=[Flagged(speaker="Николай Коломейцев", claim="Ставка 21%", verdict="context", why="Ставка действовала в 2024 году.")],
+            sides=[
+                SideCase(
+                    side="Правительство",
+                    case="Бюджет 40,29 трлн.",
+                    strongest="Рост доходов.",
+                    weakest="Инфляция 9,52%.",
+                )
+            ],
+            unanswered=[
+                Unanswered(asked_by="Николай Коломейцев", asked_to="Андрей Макаров", question="Как снизить инфляцию?")
+            ],
+            flagged=[
+                Flagged(
+                    speaker="Николай Коломейцев",
+                    claim="Ставка 21%",
+                    verdict="context",
+                    why="Ставка действовала в 2024 году.",
+                )
+            ],
             commitments=[Commitment(speaker="Андрей Макаров", commitment="Сохранить МРОТ.")],
             quotes=[Quote(speaker="Николай Коломейцев", quote="Инфляция составила 9,52%.")],
             watch_next=["Проверить исполнение бюджета."],
@@ -1236,7 +1507,15 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
             "headline": "Debate on the 40.29 trillion ruble budget",
             "summary": "Discussed 9.52% inflation and the 40.29 trillion ruble budget.",
             "key_moments": [{"index": 0, "what": "Pointed to 9.52% inflation."}],
-            "sides": [{"index": 0, "side": "Government", "case": "40.29 trillion budget.", "strongest": "Revenue growth.", "weakest": "9.52% inflation."}],
+            "sides": [
+                {
+                    "index": 0,
+                    "side": "Government",
+                    "case": "40.29 trillion budget.",
+                    "strongest": "Revenue growth.",
+                    "weakest": "9.52% inflation.",
+                }
+            ],
             "unanswered": [{"index": 0, "question": "How to lower inflation?"}],
             "flagged": [{"index": 0, "claim": "21% rate", "why": "Rate was in effect in 2024."}],
             "commitments": [{"index": 0, "commitment": "Maintain MROT."}],
@@ -1246,11 +1525,24 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
 
         self.mock_mistral.chat.complete_async = AsyncMock(return_value=_mock_mistral_response(tx_payload_v1))
 
-        p1, p2, p3, p4, p5, p6 = self._patch_server()
-        with p1, p2, p3, p4, p5, p6, \
-             patch("despatch.live.reader.write_briefing", new_callable=AsyncMock, return_value=native_briefing_v1) as mock_write:
+        p1, p2, p3, p4, p5, p6 = self._patch_server(translate="1")
+        with (
+            p1,
+            p2,
+            p3,
+            p4,
+            p5,
+            p6,
+            patch(
+                "despatch.live.reader.write_briefing", new_callable=AsyncMock, return_value=native_briefing_v1
+            ) as mock_write,
+        ):
             transport = httpx.ASGITransport(app=server.api)
             async with httpx.AsyncClient(transport=transport, base_url="http://live.test") as client:
+                existing_only = {"session": self.ru_cfg.id, "lang": "en", "existing_only": "true"}
+                self.assertEqual((await client.post("/live/briefing", params=existing_only)).status_code, 204)
+                mock_write.assert_not_awaited()
+
                 # 1. First POST /live/briefing?lang=en -> generates native rev 1 + translates + caches
                 r1 = await client.post("/live/briefing", params={"session": self.ru_cfg.id, "lang": "en"})
                 self.assertEqual(r1.status_code, 200, r1.text)
@@ -1278,6 +1570,11 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
                     {"type": "turn", "session": self.ru_cfg.id, "id": "t_0003", "speaker": "Николай Коломейцев",
                      "party": "КПРФ", "side": "opposition", "t_start": 45.0, "t_end": 60.0, "text": "Новый вопрос."}
                 ])
+                saved = await client.post("/live/briefing", params=existing_only)
+                self.assertEqual(saved.status_code, 200)
+                self.assertEqual(saved.json()["revision"], 1)
+                self.assertEqual(mock_write.await_count, 1)
+
                 r3 = await client.post("/live/briefing", params={"session": self.ru_cfg.id, "lang": "en"})
                 self.assertEqual(r3.status_code, 200)
                 b3 = r3.json()

@@ -7,7 +7,7 @@ import json
 import os
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import httpx
 
@@ -32,7 +32,6 @@ from despatch.analysis.models import (
 from despatch.analysis.prompt import SYSTEM_PROMPT, build_system_prompt, normalize_lang
 from despatch.graph.engine import LiveGraph
 from despatch.graph.models import Claim as GraphClaim
-from despatch.live import reader as reader_mod
 from despatch.live import server, sessions
 from despatch.live.reader import (
     NATIVE_MODEL as READER_NATIVE_MODEL,

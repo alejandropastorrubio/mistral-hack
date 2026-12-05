@@ -839,6 +839,12 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
     speculative = None
     started = time.perf_counter()
     try:
+        state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
+        state.raise_for_status()
+        state_data = state.json()
+        for existing_check in state_data.get("checks", []):
+            if existing_check.get("claim_id") == claim["id"] and isinstance(existing_check.get("revision"), int):
+                check_revisions.seed_revision(claim["session"], "check", claim["id"], existing_check["revision"])
         await publish(client, check.copy())
         ready = prechecked.get(fingerprint(claim))
         if ready is not None:
@@ -852,12 +858,6 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         use_uk_pipeline = pack.code == "uk"
         if DEEP_FALLBACK and use_uk_pipeline:
             speculative = asyncio.create_task(exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim))
-        state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
-        state.raise_for_status()
-        state_data = state.json()
-        for existing_check in state_data.get("checks", []):
-            if existing_check.get("claim_id") == claim["id"] and isinstance(existing_check.get("revision"), int):
-                check_revisions.seed_revision(claim["session"], "check", claim["id"], existing_check["revision"])
         turn = next((item for item in state_data.get("turns", []) if item.get("id") == claim.get("turn_id")), None)
 
         async def report_sources(sources):
@@ -935,7 +935,7 @@ async def main():
         asyncio.create_task(library.preload(client, fetch_cached))
         while True:
             try:
-                params = {"types": "claim"} | ({"since": str(last_seq)} if last_seq is not None else {})
+                params = {"types": "claim,session.reset"} | ({"since": str(last_seq)} if last_seq is not None else {})
                 async with client.stream("GET", f"{HUB}/stream", params=params, timeout=None) as response:
                     response.raise_for_status()
                     logger.info("Listening for claims at %s", HUB)
@@ -949,23 +949,32 @@ async def main():
                         if not line.startswith("data:"):
                             continue
                         try:
-                            claim = json.loads(line[5:].strip())
-                            if not session_supported(claim.get("session")):
+                            event = json.loads(line[5:].strip())
+                            session = event["session"]
+                            if event.get("type") == "session.reset":
+                                check_revisions.clear_session(session)
+                                for key in [key for key in seen if key[0] == session]:
+                                    seen.pop(key)
+                                    pending = tasks.pop(key, None)
+                                    if pending is not None:
+                                        pending.cancel()
                                 continue
-                            if claim.get("type") != "claim" or claim.get("checkable") is not True:
+                            if event.get("type") != "claim" or event.get("checkable") is not True:
                                 continue
-                            key = (claim["session"], claim["id"])
-                            digest = fingerprint(claim)
+                            if not session_supported(session):
+                                continue
+                            key = (session, event["id"])
+                            digest = fingerprint(event)
                             if seen.get(key) == digest:
                                 continue  # same claim replayed after a reconnect
                             seen[key] = digest
                             if key in tasks and not tasks[key].done():
                                 tasks[key].cancel()
-                            task = asyncio.create_task(process(client, mistral, claim, semaphore))
+                            task = asyncio.create_task(process(client, mistral, event, semaphore))
                             tasks[key] = task
                             task.add_done_callback(lambda finished, key=key: tasks.pop(key, None) if tasks.get(key) is finished else None)
                         except (ValueError, KeyError, TypeError):
-                            logger.warning("Ignoring invalid claim event")
+                            logger.warning("Ignoring invalid fact-check input event")
             except (httpx.HTTPError, OSError) as error:
                 logger.warning("Hub disconnected: %s; retrying", error)
                 await asyncio.sleep(2)

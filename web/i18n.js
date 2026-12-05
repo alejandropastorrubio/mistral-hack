@@ -1434,6 +1434,11 @@
     const key = path.at(-1);
     const quote = ["quote", "position_quote"].includes(key);
     const code = ["status", "verdict", "vote", "stance", "position", "answer"].includes(key);
+    if (quote && path[0] === "sources" && (lang === "ru" || lang === "zh")) {
+      const letters = String(native).match(/\p{Letter}/gu) || [];
+      const latin = letters.filter((letter) => /\p{Script=Latin}/u.test(letter));
+      if (latin.length > letters.length / 2) return { text: native, lang: "en", pending: false };
+    }
     if (current === lang || quote || code) return { text: native, lang, pending: false };
     if (native && obj?.translation_failed) return { text: native, lang, pending: false, failed: true };
 
@@ -1448,6 +1453,15 @@
       }
     }
     return { text: native, lang, pending: Boolean(native && obj?.translation_pending) };
+  }
+
+  function quoteParts(obj, field = "quote") {
+    const path = Array.isArray(field) ? field : [field];
+    const original = tx(obj, path);
+    if (original.lang === current) return { original, companion: { text: "" } };
+    const companion = tx(obj, [...path.slice(0, -1), `${path.at(-1)}_${current}`]);
+    if (String(companion.text).trim() === String(original.text).trim()) companion.text = "";
+    return { original, companion };
   }
 
   // ------------------------------------------------------------------ script-safe text helpers
@@ -1590,6 +1604,7 @@
     translationMatches,
     attachTranslation,
     tx,
+    quoteParts,
     isCjk,
     trim,
     tokenCount,

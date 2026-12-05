@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 from pydantic import ValidationError
 
@@ -14,12 +15,14 @@ from despatch.contracts import (
     CheckEvent,
     ClaimEvent,
     GraphPatchEvent,
+    TranslationEvent,
     TurnEvent,
     validate_event,
 )
 from despatch.graph.models import Claim as GraphClaim
 from despatch.graph.reducer import apply_patch, as_sorted, empty
 from despatch.hub.store import Hub
+from despatch.translate.service import TranslatorService
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures"
@@ -55,14 +58,44 @@ class ContractFixtureTests(unittest.TestCase):
         patches = _load_jsonl(FIXTURES / "graph_live_example.jsonl")
         expected = json.loads((FIXTURES / "graph_live_snapshot.json").read_text(encoding="utf-8"))
         state = empty()
-        for patch in patches:
-            self.assertIsInstance(validate_event(patch), GraphPatchEvent)
-            apply_patch(state, patch)
+        for event in patches:
+            self.assertIsInstance(validate_event(event), GraphPatchEvent)
+            apply_patch(state, event)
         expected_graph = {"nodes": expected["nodes"], "edges": expected["edges"]}
         self.assertEqual(as_sorted(state), expected_graph)
         # Idempotence: re-applying the last patch leaves state unchanged
         apply_patch(state, patches[-1])
         self.assertEqual(as_sorted(state), expected_graph)
+
+
+class TranslationContractTests(unittest.IsolatedAsyncioTestCase):
+    async def test_translator_success_and_failure_conform_to_contract(self):
+        translator = TranslatorService(sessions_fn=dict)
+        event = {
+            "type": "claim", "session": "s", "id": "c_1", "source_lang": "zh", "revision": 2,
+            "argument": "公开预算",
+        }
+
+        def respond(_model, schema, *_args):
+            return schema.model_validate({"argument": "Publish the budget", "topic": "", "quote_en": ""})
+
+        with patch.object(translator, "_call_model", AsyncMock(side_effect=respond)):
+            success = await translator.translate_event(event, "en", publish=False)
+        parsed = validate_event(success)
+        self.assertIsInstance(parsed, TranslationEvent)
+        self.assertEqual(parsed.fields["argument"], "Publish the budget")
+        self.assertEqual(parsed.revision, event["revision"])
+        self.assertIsNone(parsed.status)
+        with self.assertRaises(ValidationError):
+            validate_event({key: value for key, value in success.items() if key != "fields"})
+
+        with patch.object(translator, "_call_model", AsyncMock(side_effect=ValueError)):
+            failure = await translator.translate_event(event, "en", publish=False)
+        parsed = validate_event(failure)
+        self.assertIsInstance(parsed, TranslationEvent)
+        self.assertEqual(parsed.status, "failed")
+        self.assertEqual(parsed.fields, {})
+        self.assertEqual(parsed.source_hash, success["source_hash"])
 
 
 class ContractGuardrailTests(unittest.TestCase):

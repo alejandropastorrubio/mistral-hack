@@ -24,10 +24,10 @@ from difflib import SequenceMatcher
 from despatch.text import parse_numbers, to_simplified, token_count
 
 from .briefing import briefing_for
-from .llm import DEFAULT_MODEL, DEFAULT_REASONING, extract, model_for_language
+from .llm import DEFAULT_REASONING, extract, model_for_language
 from .models import Claim, ClaimRetract, Event, ProjectedTurnAnalysis
 from .postprocess import estimate_t_audio, locate_quote, neutral_argument, slugify
-from .prompt import SYSTEM_PROMPT, build_system_prompt, build_user_prompt, normalize_lang
+from .prompt import build_system_prompt, build_user_prompt, normalize_lang
 
 MIN_WORDS = 8  # por debajo (y sin cifras) es protocolo: "Prime Minister.", "Order."
 
@@ -178,6 +178,8 @@ def is_ritual_topic(topic: str, topic_id: str, lang: str | None = "en") -> bool:
         return True
     if code == "en":
         for raw in (topic, topic_id):
+            if not raw:
+                continue
             ceremonial_slug = slugify(raw)
             if ceremonial_slug in CEREMONIAL_TOPICS or _CEREMONIAL_WORD.search(ceremonial_slug):
                 return True

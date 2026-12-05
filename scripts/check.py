@@ -24,10 +24,11 @@ def main() -> int:
         ("analysis.selftest", [sys.executable, "-m", "despatch.analysis.selftest"]),
         ("graph.selftest", [sys.executable, "-m", "despatch.graph.selftest"]),
         (
-            "factcheck.test_worker",
-            [sys.executable, "-m", "unittest", "discover", "-s", "src/despatch/factcheck", "-p", "test_*.py"],
+            "despatch unit tests",
+            [sys.executable, "-m", "unittest", "discover", "-s", "src/despatch", "-t", "src"],
         ),
-        ("tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"]),
+        ("repository unit tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "tests"]),
+        ("web i18n", ["node", "web/test_i18n.mjs"]),
     ])
     for name, cmd in steps:
         print(f"=== {name} ===", flush=True)

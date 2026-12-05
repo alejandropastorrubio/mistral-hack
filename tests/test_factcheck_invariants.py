@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import unittest
 
-from despatch.contracts import CheckEvent
+from despatch.contracts import DECISIVE_CHECK_STATUSES, CheckEvent
 from despatch.factcheck.worker import Source, Verdict, guard_verdict, initial_check, search_results
+from despatch.hub.store import Hub
 
 
 class _FakeWebResponse:
@@ -63,8 +64,12 @@ class FactcheckInvariantTests(unittest.TestCase):
         chk = initial_check(claim)
         parsed = CheckEvent.model_validate(chk)
         self.assertEqual(parsed.id, "k_0011_5")
-        self.assertEqual(parsed.status, "unverified")
+        self.assertEqual(parsed.status, "checking")
+        self.assertNotIn(parsed.status, DECISIVE_CHECK_STATUSES)
         self.assertIs(parsed.final, False)
+        hub = Hub()
+        hub.publish([chk])
+        self.assertEqual(hub.state(claim["session"])["checks"][0]["status"], "checking")
 
 
 if __name__ == "__main__":

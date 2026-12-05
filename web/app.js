@@ -13,7 +13,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const params = new URLSearchParams(location.search);
   const observer = params.has("watch");
-  const { t, tx, trim, tokenCount, joinCaptions, fmtDate, fmtTime, fmtNumber, translationMatches, attachTranslation } = I18N;
+  const { t, tx, quoteParts, trim, tokenCount, joinCaptions, fmtDate, fmtTime, fmtNumber, translationMatches, attachTranslation } = I18N;
   const ui = (key, vars) => esc(t(key, vars));
   function setLabel(id, key) {
     const el = $(id);
@@ -32,12 +32,6 @@
     return value.text ? native(value.text, value.lang) + translationMark(value) : "";
   }
   const quoteText = (text, lang) => t("quote.wrap", { text }, lang);
-  function quoteParts(obj, field = "quote") {
-    const path = Array.isArray(field) ? field : [field];
-    const original = tx(obj, path);
-    const companion = original.lang === I18N.lang ? { text: "" } : tx(obj, [...path.slice(0, -1), `${path.at(-1)}_${I18N.lang}`]);
-    return { original, companion };
-  }
   function quotation(obj, field = "quote", limit = Infinity) {
     const { original, companion } = quoteParts(obj, field);
     if (!original.text) return "";
@@ -731,7 +725,9 @@
     }
     if (auto) toast(`<b>${ui("brief.toast_writing_h")}</b><span>${ui("brief.toast_writing_p")}</span>`, "info");
     try {
-      const res = await fetch(`${liveUrl("briefing")}${force ? "&force=true" : ""}`, { method: "POST" });
+      const option = background ? "&existing_only=true" : force ? "&force=true" : "";
+      const res = await fetch(liveUrl("briefing") + option, { method: "POST" });
+      if (res.status === 204) return;
       const data = await res.json();
       if (request !== briefingRequest || lang !== I18N.lang) return;
       if (!res.ok) {
@@ -2304,7 +2300,7 @@
     renderLocale();
     if (!$("drawer").hidden) renderSittings();
     try {
-      if (await hydrate()) writeBriefing({ background: true });
+      if (await hydrate() && S.briefing) writeBriefing({ background: true });
     } catch (err) {
       if (lang !== I18N.lang) return;
       listen();

@@ -21,7 +21,7 @@ from pathlib import Path
 from dotenv import find_dotenv, load_dotenv
 
 from .analyzer import analyse_turns, should_analyse
-from .llm import DEFAULT_MODEL, DEFAULT_REASONING
+from .llm import DEFAULT_REASONING
 from .models import Claim, ClaimRetract
 from .worker import run as run_worker
 

@@ -29,6 +29,7 @@ from despatch.text import (
     is_cjk,
     name_key,
     parse_numbers,
+    verify_numbers,
     sentences,
     to_simplified,
     token_count,
@@ -135,7 +136,9 @@ class NameKeyTests(unittest.TestCase):
         feed = FloorFeed()
         feed.entries = [
             FloorEntry(t=10.0, utc="2026-12-04T00:00:10Z", kind="member", label="翁晓玲", name="翁晓玲"),
-            FloorEntry(t=20.0, utc="2026-12-04T00:00:20Z", kind="member", label="Николай Коломейцев", name="Николай Коломейцев"),
+            FloorEntry(
+                t=20.0, utc="2026-12-04T00:00:20Z", kind="member", label="Николай Коломейцев", name="Николай Коломейцев"
+            ),
         ]
         self.assertTrue(feed.mentioned_near(name_key("翁曉玲"), 12.0, 25.0))
         self.assertTrue(feed.mentioned_near(name_key("Николай Коломейцев"), 22.0, 25.0))
@@ -281,7 +284,11 @@ class AnalyzerAndGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(should_analyse({"speaker": "Mr Speaker", "party": "Speaker", "text": zh_turn["text"]}))
         # English baseline unchanged
         self.assertFalse(should_analyse({"speaker": "Jane Doe", "party": "Labour", "text": "Prime Minister."}))
-        self.assertTrue(should_analyse({"speaker": "Jane Doe", "party": "Labour", "text": "one two three four five six seven eight"}))
+        self.assertTrue(
+            should_analyse(
+                {"speaker": "Jane Doe", "party": "Labour", "text": "one two three four five six seven eight"}
+            )
+        )
 
     async def test_ru_zh_context_notes_are_kept(self):
         self.assertEqual(_term_key("МРОТ"), "мрот")
@@ -303,8 +310,15 @@ class AnalyzerAndGraphTests(unittest.IsolatedAsyncioTestCase):
                             numbers=[],
                             checkable=True,
                             context=[
-                                ContextNote(term="МРОТ", explanation="Минимальный размер оплаты труда.", kind="acronym", confidence="high"),
-                                ContextNote(term="МРОТ", explanation="Дубликат термина.", kind="acronym", confidence="high"),
+                                ContextNote(
+                                    term="МРОТ",
+                                    explanation="Минимальный размер оплаты труда.",
+                                    kind="acronym",
+                                    confidence="high",
+                                ),
+                                ContextNote(
+                                    term="МРОТ", explanation="Дубликат термина.", kind="acronym", confidence="high"
+                                ),
                             ],
                         )
                     ],
@@ -321,8 +335,12 @@ class AnalyzerAndGraphTests(unittest.IsolatedAsyncioTestCase):
                         numbers=[],
                         checkable=False,
                         context=[
-                            ContextNote(term="十五五", explanation="第十五个五年规划。", kind="policy", confidence="high"),
-                            ContextNote(term="綠色轉型", explanation="向低碳能源过渡。", kind="concept", confidence="high"),
+                            ContextNote(
+                                term="十五五", explanation="第十五个五年规划。", kind="policy", confidence="high"
+                            ),
+                            ContextNote(
+                                term="綠色轉型", explanation="向低碳能源过渡。", kind="concept", confidence="high"
+                            ),
                             ContextNote(term="绿色转型", explanation="重复说明。", kind="concept", confidence="high"),
                         ],
                     )
@@ -475,6 +493,40 @@ class LegacyKeyTest(unittest.TestCase):
 
 
 class Phase5cNumberParsingTests(unittest.TestCase):
+    def test_chinese_compound_thousands_and_hundred_billions(self):
+        expressions = {
+            "两千亿元": 2e11,
+            "2千亿元": 2e11,
+            "2千億元": 2e11,
+            "一千二百万": 1.2e7,
+            "三千五百亿": 3.5e11,
+        }
+        for source, amount in expressions.items():
+            with self.subTest(source=source):
+                self.assertEqual([n.value for n in parse_numbers(source)], [amount])
+        self.assertTrue(verify_numbers("两千亿元", "200 billion yuan").ok)
+
+    def test_chinese_ranges_and_yuan_without_currency_suffix(self):
+        for source in ("五至六万亿元", "5至6万亿元", "五至6万亿元", "5至六万亿元"):
+            with self.subTest(source=source):
+                self.assertEqual([n.value for n in parse_numbers(source)], [5e12, 6e12])
+        for source in ("6万亿元", "6万亿", "6萬億"):
+            with self.subTest(source=source):
+                self.assertTrue(verify_numbers(source, "6 trillion yuan").ok)
+                wrong = verify_numbers(source, "60,000 billion yuan")
+                self.assertFalse(wrong.ok)
+                self.assertEqual([n.value for n in wrong.unexpected], [60e12])
+        self.assertTrue(verify_numbers("第四条", "Article IV").ok)
+
+    def test_decimal_comma_and_signed_numbers_preserve_ranges(self):
+        for source, expected in (("1,250%", 1.25), ("-3,5%", -3.5), ("−3,5%", -3.5)):
+            with self.subTest(source=source):
+                self.assertEqual([(n.kind, n.value) for n in parse_numbers(source)], [("pct", expected)])
+        self.assertFalse(verify_numbers("-3,5%", "3.5%").ok)
+        self.assertTrue(verify_numbers("−3,5%", "-3.5%").ok)
+        self.assertEqual([n.value for n in parse_numbers("5-6")], [5, 6])
+        self.assertEqual([n.value for n in parse_numbers("5−6%")], [5, 6])
+
     def test_parse_numbers_scales_precision_and_bare_m_option(self):
         # Decimal-exact scaling avoids IEEE-754 drift (e.g. 1.1 * 1e8, 4.4 * 1e8).
         self.assertEqual([n.value for n in parse_numbers("1.1亿")], [110_000_000.0])
@@ -497,7 +549,9 @@ class Phase5cNumberParsingTests(unittest.TestCase):
         self.assertEqual([n.value for n in parse_numbers("100m")], [100.0])
         self.assertEqual([n.value for n in parse_numbers("100m", bare_m_as_million=True)], [100_000_000.0])
         self.assertEqual([n.value for n in parse_numbers("100 m", bare_m_as_million=True)], [100_000_000.0])
-        self.assertEqual([n.value for n in parse_numbers("10-20m", bare_m_as_million=True)], [10_000_000.0, 20_000_000.0])
+        self.assertEqual(
+            [n.value for n in parse_numbers("10-20m", bare_m_as_million=True)], [10_000_000.0, 20_000_000.0]
+        )
 
         # Chinese percentage points with or without 个.
         self.assertEqual([(n.kind, n.value) for n in parse_numbers("2个百分点 0.5百分点")], [("pp", 2.0), ("pp", 0.5)])
