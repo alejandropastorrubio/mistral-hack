@@ -21,7 +21,7 @@ import re
 import unicodedata
 from difflib import SequenceMatcher
 
-from despatch.text import to_simplified, token_count
+from despatch.text import parse_numbers, to_simplified, token_count
 
 from .briefing import briefing_for
 from .llm import DEFAULT_MODEL, DEFAULT_REASONING, extract, model_for_language
@@ -208,7 +208,7 @@ def should_analyse(turn: dict) -> bool:
     if _is_speaker(turn):
         return False
     text = turn.get("text") or ""
-    return token_count(text) >= MIN_WORDS or bool(re.search(r"\d", text))
+    return token_count(text) >= MIN_WORDS or bool(re.search(r"\d", text)) or bool(parse_numbers(text))
 
 
 class TurnAnalyzer:

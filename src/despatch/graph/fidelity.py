@@ -19,14 +19,12 @@ makes the fallback more conservative).
 """
 from __future__ import annotations
 
+import math
 import re
+from collections.abc import Iterable
 
-_SCALE = {"bn": 1e9, "billion": 1e9, "m": 1e6, "million": 1e6, "k": 1e3, "thousand": 1e3,
-          "trillion": 1e12, "tn": 1e12}
-_NUM = re.compile(
-    r"(?P<cur>[£$€])?\s?(?P<val>\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?"
-    r"(?P<unit>%|percentage\s+points?|per\s?cent(?![a-z])|pp|bn|billion|tn|trillion|m(?![a-z])|million|k(?![a-z])|thousand)?",
-    re.IGNORECASE)
+from despatch.text import parse_numbers
+
 _CORRECTION = re.compile(
     r"(?P<bad>[£$€]?\s?\d[\d,.]*\s?(?:bn|billion|m|million|k|thousand|%|per\s?cent)?)\s*"
     r"(?:—|–|-|,|\.{3}|…)?\s*(?:sorry|i mean|or rather|rather|correction|i should say)[,:]?\s*"
@@ -48,22 +46,21 @@ _SCOPES = ["england", "scotland", "wales", "northern ireland", "uk", "united kin
 
 
 def _figures(text: str) -> list[tuple[str, float]]:
-    """(kind, value) pairs: kind is 'pct', 'pp' or 'num' (scale applied, currency ignored)."""
-    out = []
-    for m in _NUM.finditer(text):
-        raw = m.group("val").replace(",", "")
-        try:
-            v = float(raw)
-        except ValueError:
-            continue
-        unit = (m.group("unit") or "").lower().replace(" ", "")
-        if unit in ("%", "percent"):
-            out.append(("pct", v))
-        elif unit.startswith("percentagepoint") or unit == "pp":
-            out.append(("pp", v))
-        else:
-            out.append(("num", v * _SCALE.get(unit, 1.0)))
-    return out
+    """(kind, value) pairs: kind is 'pct', 'pp' or 'num' (scale applied, currency ignored).
+
+    Delegates to the single script-aware parser in `despatch.text.parse_numbers` so Chinese
+    (万/亿/万亿/千, 百分之), Russian (тыс./млн/млрд/трлн, space-grouped thousands, decimal
+    commas) and English figures are all parsed and compared by numeric magnitude.
+    """
+    return [(n.kind, n.value) for n in parse_numbers(text, bare_m_as_million=True)]
+
+
+def _same_figure(a: tuple[str, float], b: tuple[str, float]) -> bool:
+    return a[0] == b[0] and math.isclose(a[1], b[1], rel_tol=1e-9, abs_tol=1e-9)
+
+
+def _has_figure(target: tuple[str, float], pool: Iterable[tuple[str, float]]) -> bool:
+    return any(_same_figure(target, other) for other in pool)
 
 
 def _corrections(text: str) -> list[tuple[tuple[str, float], tuple[str, float]]]:
@@ -88,21 +85,20 @@ def _scopes(text: str) -> set[str]:
 def issues(generated: str, source: str) -> list[str]:
     found: list[str] = []
     gen_figs, src_figs = _figures(generated), _figures(source)
-    src_set = set(src_figs)
     corrections = _corrections(source)
-    retracted = {bad for bad, good in corrections if bad != good}
+    retracted = [bad for bad, good in corrections if not _same_figure(bad, good)]
     for f in gen_figs:
-        if f in retracted:
+        if _has_figure(f, retracted):
             found.append(f"uses a figure the speaker corrected ({f[1]:g})")
-        elif f not in src_set:
-            if f[0] in ("pct", "pp") and ((("pp" if f[0] == "pct" else "pct"), f[1]) in src_set):
+        elif not _has_figure(f, src_figs):
+            if f[0] in ("pct", "pp") and _has_figure(("pp" if f[0] == "pct" else "pct", f[1]), src_figs):
                 found.append("confuses percent and percentage points")
-            elif not (f[0] == "num" and 1900 <= f[1] <= 2100 and ("num", f[1]) in src_set):
+            elif not (f[0] == "num" and 1900 <= f[1] <= 2100 and _has_figure(("num", f[1]), src_figs)):
                 found.append(f"figure not in the cited source ({f[1]:g})")
     if gen_figs:
         if _ANNUAL.search(generated) and not _ANNUAL.search(source):
             found.append("adds 'per year' to a figure the source does not give as annual")
-        if _ANNUAL.search(source) and not _ANNUAL.search(generated) and any(f in src_set for f in gen_figs):
+        if _ANNUAL.search(source) and not _ANNUAL.search(generated) and any(_has_figure(f, src_figs) for f in gen_figs):
             found.append("drops 'per year' from an annual figure")
     # Forecast / proposal wording in the source's STATEMENTS (a question such as "will the
     # Prime Minister...?" is not a forecast). Flag only when the generated text then gives a

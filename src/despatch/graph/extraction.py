@@ -31,7 +31,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from despatch.text import SENTENCE_SPLIT_RE, is_cjk, to_simplified, token_count
+from despatch.text import SENTENCE_SPLIT_RE, is_cjk, parse_numbers, to_simplified, token_count
 
 from . import fidelity
 from .models import SUGGESTED_TOPICS, fingerprint, looks_neutral
@@ -90,7 +90,7 @@ SUBSTANCE = re.compile(
 
 
 def has_substance(text: str) -> bool:
-    return bool(SUBSTANCE.search(text or ""))
+    return bool(SUBSTANCE.search(text or "") or parse_numbers(text))
 
 
 def sentences_of(text: str) -> list[tuple[int, int, str]]:

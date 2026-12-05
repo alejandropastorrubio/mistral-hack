@@ -28,6 +28,7 @@ from despatch.text import (
     ends_sentence,
     is_cjk,
     name_key,
+    parse_numbers,
     sentences,
     to_simplified,
     token_count,
@@ -471,6 +472,41 @@ class LegacyKeyTest(unittest.TestCase):
         self.assertEqual(legacy_name_key("Rt Hon Sir Edward Leigh MP"), "edwardleigh")
         self.assertEqual(legacy_name_key("María Casado"), "maracasado")
         self.assertEqual(legacy_name_key("Владимир Путин"), "")
+
+
+class Phase5cNumberParsingTests(unittest.TestCase):
+    def test_parse_numbers_scales_precision_and_bare_m_option(self):
+        # Decimal-exact scaling avoids IEEE-754 drift (e.g. 1.1 * 1e8, 4.4 * 1e8).
+        self.assertEqual([n.value for n in parse_numbers("1.1亿")], [110_000_000.0])
+        self.assertEqual([n.value for n in parse_numbers("4.4亿")], [440_000_000.0])
+        self.assertEqual([n.value for n in parse_numbers("6万亿元")], [6e12])
+        self.assertEqual([n.value for n in parse_numbers("4.4万亿")], [4.4e12])
+        self.assertEqual([n.value for n in parse_numbers("44万亿")], [44e12])
+        self.assertNotEqual(parse_numbers("4.4万亿")[0].value, parse_numbers("44万亿")[0].value)
+
+        # Russian space-grouped thousands (ASCII space, NBSP, narrow NBSP) and decimal commas.
+        self.assertEqual([n.value for n in parse_numbers("1 000 000")], [1_000_000.0])
+        self.assertEqual([n.value for n in parse_numbers("1 000 000,5")], [1_000_000.5])
+        self.assertEqual([n.value for n in parse_numbers("1\u00a0000\u00a0000")], [1_000_000.0])
+        self.assertEqual([n.value for n in parse_numbers("1\u00a0000\u00a0000,5")], [1_000_000.5])
+        self.assertEqual([n.value for n in parse_numbers("1\u202f000\u202f000,5")], [1_000_000.5])
+        self.assertEqual([n.value for n in parse_numbers("2,5 млрд")], [2.5e9])
+
+        # Currency-prefixed spaced 'm' scales in default mode; bare 'm' only when requested.
+        self.assertEqual([n.value for n in parse_numbers("£180 m")], [180_000_000.0])
+        self.assertEqual([n.value for n in parse_numbers("100m")], [100.0])
+        self.assertEqual([n.value for n in parse_numbers("100m", bare_m_as_million=True)], [100_000_000.0])
+        self.assertEqual([n.value for n in parse_numbers("100 m", bare_m_as_million=True)], [100_000_000.0])
+        self.assertEqual([n.value for n in parse_numbers("10-20m", bare_m_as_million=True)], [10_000_000.0, 20_000_000.0])
+
+        # Chinese percentage points with or without 个.
+        self.assertEqual([(n.kind, n.value) for n in parse_numbers("2个百分点 0.5百分点")], [("pp", 2.0), ("pp", 0.5)])
+
+    def test_should_analyse_admits_short_zh_character_numerals(self):
+        self.assertTrue(should_analyse({"speaker": "郑栅洁", "party": None, "text": "六万亿元"}))
+        self.assertTrue(should_analyse({"speaker": "郑栅洁", "party": None, "text": "百分之五"}))
+        self.assertFalse(should_analyse({"speaker": "郑栅洁", "party": None, "text": "谢谢主席"}))
+        self.assertFalse(should_analyse({"speaker": "Jane Doe", "party": "Labour", "text": "Ten million"}))
 
 
 if __name__ == "__main__":

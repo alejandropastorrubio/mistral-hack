@@ -37,6 +37,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from despatch.text import parse_numbers
+
 from .extraction import has_substance, is_chair
 from .models import Claim, slug
 
@@ -188,7 +190,7 @@ def procedural_slug(value: str | None) -> bool:
 
 def specific(text: str, numbers: list[str] | None = None) -> bool:
     """A figure, a question, a proposal/commitment or a concrete case."""
-    return bool(numbers or _FIGURE.search(text) or _QUESTION.search(text)
+    return bool(numbers or _FIGURE.search(text) or parse_numbers(text) or _QUESTION.search(text)
                 or _PROPOSAL.search(text) or _CASE.search(text))
 
 
@@ -264,7 +266,12 @@ def without_dates(text: str) -> str:
 
 
 def real_numbers(numbers: list[str] | None) -> list[str]:
-    return [n for n in numbers or [] if re.search(r"\d", without_dates(n))]
+    out = []
+    for n in numbers or []:
+        cleaned = without_dates(n)
+        if re.search(r"\d", cleaned) or parse_numbers(cleaned):
+            out.append(n)
+    return out
 
 
 def _around_ceremony(arg: str, m: re.Match) -> tuple[str, str]:
@@ -287,7 +294,8 @@ def heuristic(claim: Claim) -> tuple[int, str]:
     decision until the model's verdict arrives). Conservative: substance is the default."""
     arg = spoken(claim.argument)
     text = f"{arg} {claim.quote or ''}"
-    if real_numbers(claim.numbers) or _FIGURE.search(without_dates(arg)):
+    arg_no_dates = without_dates(arg)
+    if real_numbers(claim.numbers) or _FIGURE.search(arg_no_dates) or parse_numbers(arg_no_dates):
         return 2, "figure"
     if _QUESTION.search(arg):
         return 2, "question"

@@ -7,6 +7,7 @@ unchanged while avoiding silent failures on Cyrillic and unspaced CJK text.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 import math
 import re
 import unicodedata
@@ -274,7 +275,7 @@ _RU_SCALE_PREFIXES = (
 )
 
 _UNIT_PP_RE = (
-    r"个百分点|個百分點"
+    r"个?百分点|個?百分點"
     r"|percentage\s+points?"
     r"|процентн[а-яё]*\s+пункт[а-яё]*"
     r"|puntos?\s+porcentuales?"
@@ -317,7 +318,7 @@ _ARABIC_NUM_RE = re.compile(
     r")"
     r"(?:\s*(?P<unit>"
     + _UNIT_PP_RE + r"|" + _UNIT_PCT_RE + r"|" + _UNIT_SCALE_RE
-    + r")|(?P<tight_m>m)(?![a-z]))?",
+    + r")|\s*(?P<tight_m>m)(?![a-z]))?",
     re.IGNORECASE,
 )
 
@@ -441,7 +442,17 @@ def _unit_kind_and_scale(unit: str) -> tuple[str, float]:
     return "num", 1.0
 
 
-def parse_numbers(text: str | None) -> list[ParsedNumber]:
+def _scale_value(val: float, scale: float) -> float:
+    """Multiply `val` by an integer power-of-10 `scale` without IEEE-754 decimal drift."""
+    if scale == 1.0:
+        return val
+    try:
+        return float(Decimal(str(val)) * Decimal(int(scale)))
+    except (InvalidOperation, ValueError, OverflowError):
+        return val * scale
+
+
+def parse_numbers(text: str | None, *, bare_m_as_million: bool = False) -> list[ParsedNumber]:
     """Parse numbers and magnitudes across English, Russian, Chinese and Spanish text.
 
     Handles:
@@ -450,6 +461,10 @@ def parse_numbers(text: str | None) -> list[ParsedNumber]:
       (ASCII space, NBSP, narrow NBSP) and decimal commas;
     - English scales: k/thousand, m/million, bn/billion, tn/trillion and comma grouping;
     - Percentages (`%`, `percent`, `процент*`, `por ciento`, `百分之`) and percentage points (`pp`, `п.п.`, `个百分点`).
+
+    Set `bare_m_as_million=True` to treat standalone `m` without a currency prefix (e.g. `100m`,
+    `100 m`) as millions; by default only currency-prefixed `m` (`£180m`, `$5 m`) is scaled so
+    distances like `50m` are not mistaken for millions.
     """
     if not text:
         return []
@@ -485,8 +500,8 @@ def parse_numbers(text: str | None) -> list[ParsedNumber]:
         if unit:
             kind, scale = _unit_kind_and_scale(unit)
             has_unit = True
-        elif tight_m and cur:
-            # Currency-prefixed tight 'm' like £180m or $5m -> million
+        elif tight_m and (cur or bare_m_as_million):
+            # Currency-prefixed 'm' (£180m, $5 m) or bare 'm' when requested -> million
             kind, scale = "num", 1e6
             has_unit = True
         else:
@@ -496,7 +511,7 @@ def parse_numbers(text: str | None) -> list[ParsedNumber]:
             # while keeping durations like "6个月" ("6 months").
             if not cur and val == int(val) and 1 <= val <= 12 and norm[m.end():m.end() + 1] == "月":
                 continue
-        found.append((m.start(), m.end(), ParsedNumber(val * scale, kind, m.group(0).strip()), has_unit))
+        found.append((m.start(), m.end(), ParsedNumber(_scale_value(val, scale), kind, m.group(0).strip()), has_unit))
         occupied.append((m.start(), m.end()))
 
     # 3. Chinese legal ordinals (第三十五条 -> 35)
@@ -515,7 +530,7 @@ def parse_numbers(text: str | None) -> list[ParsedNumber]:
         val = _parse_zh_numeral(m.group("num"))
         if val is not None:
             kind, scale = _unit_kind_and_scale(m.group("unit"))
-            found.append((m.start(), m.end(), ParsedNumber(val * scale, kind, m.group(0)), True))
+            found.append((m.start(), m.end(), ParsedNumber(_scale_value(val, scale), kind, m.group(0)), True))
             occupied.append((m.start(), m.end()))
 
     found.sort(key=lambda item: item[0])
@@ -534,10 +549,14 @@ def parse_numbers(text: str | None) -> list[ParsedNumber]:
                     elif next_num.kind == "num" and next_num.value >= 1e3 and num.value < 1e3:
                         # Infer next number's scale from its raw value if available
                         m_next = _ARABIC_NUM_RE.match(next_num.raw)
-                        if m_next and m_next.group("unit"):
-                            _, next_scale = _unit_kind_and_scale(m_next.group("unit"))
-                            if next_scale >= 1e3:
-                                num = ParsedNumber(num.value * next_scale, "num", num.raw)
+                        next_scale = 1.0
+                        if m_next:
+                            if m_next.group("unit"):
+                                _, next_scale = _unit_kind_and_scale(m_next.group("unit"))
+                            elif m_next.group("tight_m") and (m_next.group("cur") or bare_m_as_million):
+                                next_scale = 1e6
+                        if next_scale >= 1e3:
+                            num = ParsedNumber(_scale_value(num.value, next_scale), "num", num.raw)
         out.append(num)
 
     return out
