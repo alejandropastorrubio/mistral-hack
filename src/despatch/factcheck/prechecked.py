@@ -9,10 +9,12 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger("despatch.factcheck")
 STATUSES = {"supported", "contradicted", "misleading", "context", "unverified"}
+_FINGERPRINT_EXCLUDE = frozenset({"revision", "source_hash", "source_lang"})
 
 
 def fingerprint(claim: dict) -> str:
-    encoded = json.dumps(claim, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    cleaned = {k: v for k, v in claim.items() if k not in _FINGERPRINT_EXCLUDE}
+    encoded = json.dumps(cleaned, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
