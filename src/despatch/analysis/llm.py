@@ -20,11 +20,27 @@ import asyncio
 import os
 
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model
+from pydantic import BaseModel
 
 from .models import TurnAnalysis
+from .prompt import normalize_lang
 
 DEFAULT_MODEL = "mistral-medium-latest"  # alternativa más rápida: mistral-small-latest
+NATIVE_PINNED_MODEL = "mistral-medium-2604"  # Phase 0 pin for ru/zh native generation
 DEFAULT_REASONING: str | None = None    # solo si el modelo razona: low | medium | high
+
+
+def model_for_language(lang: str | None) -> str:
+    """Default model for a source language: en/es stay on DEFAULT_MODEL; ru/zh pin mistral-medium-2604."""
+    code = normalize_lang(lang)
+    if code in ("ru", "zh"):
+        return (
+            os.getenv(f"DESPATCH_ANALYSIS_MODEL_{code.upper()}")
+            or os.getenv("DESPATCH_NATIVE_MODEL")
+            or os.getenv("DESPATCH_ANALYSIS_MODEL")
+            or NATIVE_PINNED_MODEL
+        )
+    return DEFAULT_MODEL
 
 _client = None
 
@@ -55,7 +71,8 @@ def _text_of(content) -> str:
     return "".join(parts)
 
 
-async def _extract_chat(system: str, user: str, model: str, reasoning: str | None) -> TurnAnalysis:
+async def _extract_chat(system: str, user: str, model: str, reasoning: str | None,
+                        response_model: type[BaseModel] = TurnAnalysis):
     kwargs = {"reasoning_effort": reasoning} if reasoning else {}
     res = await _chat_client().chat.complete_async(
         model=model,
@@ -63,7 +80,7 @@ async def _extract_chat(system: str, user: str, model: str, reasoning: str | Non
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
-        response_format=response_format_from_pydantic_model(TurnAnalysis),
+        response_format=response_format_from_pydantic_model(response_model),
         temperature=0.2,
         max_tokens=6000,
         **kwargs,
@@ -72,10 +89,11 @@ async def _extract_chat(system: str, user: str, model: str, reasoning: str | Non
     text = _text_of(choice.message.content)
     if not text.strip():
         raise ValueError(f"Mistral no devolvió respuesta (finish_reason={choice.finish_reason})")
-    return TurnAnalysis.model_validate_json(text)
+    return response_model.model_validate_json(text)
 
 
-async def _extract_agents(system: str, user: str, model: str, reasoning: str | None) -> TurnAnalysis:
+async def _extract_agents(system: str, user: str, model: str, reasoning: str | None,
+                          response_model: type[BaseModel] = TurnAnalysis):
     from mistralai import agents
 
     agent = agents.Agent(
@@ -86,19 +104,20 @@ async def _extract_agents(system: str, user: str, model: str, reasoning: str | N
         reasoning_effort=reasoning,
         builtins=agents.Builtins(skills=False, subagents=False, programmatic_tool_calling=False),
     )
-    res = await agent.run(user, output_type=TurnAnalysis)
+    res = await agent.run(user, output_type=response_model)
     out = getattr(res, "output", None)
-    if not isinstance(out, TurnAnalysis):
+    if not isinstance(out, response_model):
         raise ValueError(f"El agente no terminó bien: {type(res).__name__}")
     return out
 
 
 async def extract(system: str, user: str, model: str = DEFAULT_MODEL, backend: str = "chat",
-                  reasoning: str | None = DEFAULT_REASONING, retries: int = 2) -> TurnAnalysis:
+                  reasoning: str | None = DEFAULT_REASONING, retries: int = 2,
+                  response_model: type[BaseModel] = TurnAnalysis):
     fn = _extract_agents if backend == "agents" else _extract_chat
     for attempt in range(retries + 1):
         try:
-            return await fn(system, user, model, reasoning)
+            return await fn(system, user, model, reasoning, response_model)
         except Exception:
             if attempt == retries:
                 raise

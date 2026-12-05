@@ -99,6 +99,20 @@ class Claim(BaseModel):
     stance: str | None = None
     numbers: list[str] = Field(default_factory=list)
     t_audio: float
+    argument_en: str | None = None
+    topic_en: str | None = None
+
+    def project_english(self) -> "Claim":
+        """For non-English claims carrying an English graph projection, use `argument_en` and
+        `topic_en` while keeping `topic_id` and verbatim `quote` untouched."""
+        updates: dict[str, str] = {}
+        arg_en = (self.argument_en or "").strip()
+        topic_en = (self.topic_en or "").strip()
+        if arg_en and arg_en != self.argument:
+            updates["argument"] = arg_en
+        if topic_en and topic_en != self.topic:
+            updates["topic"] = topic_en
+        return self.model_copy(update=updates) if updates else self
 
     def content_key(self) -> str:
         """What was said and where it belongs: a change means the claim is placed again."""

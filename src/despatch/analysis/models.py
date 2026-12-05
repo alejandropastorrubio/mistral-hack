@@ -54,6 +54,16 @@ class TurnAnalysis(BaseModel):
     claims: list[IdeaChunk]
 
 
+class ProjectedIdeaChunk(IdeaChunk):
+    argument_en: str = Field(description="Concise neutral English reporting sentence matching argument")
+    topic_en: str = Field(description="Short plain English topic label matching topic_id")
+
+
+class ProjectedTurnAnalysis(BaseModel):
+    responds_to_previous: bool
+    claims: list[ProjectedIdeaChunk]
+
+
 class Claim(BaseModel):
     """Evento `claim` (sección 3 del README) + `context`."""
 
@@ -74,6 +84,16 @@ class Claim(BaseModel):
     responds_to_turn: str | None
     t_audio: float
     context: list[ContextNote]
+    argument_en: str | None = None
+    topic_en: str | None = None
+
+    def model_dump(self, **kwargs):
+        data = super().model_dump(**kwargs)
+        if data.get("argument_en") is None:
+            data.pop("argument_en", None)
+        if data.get("topic_en") is None:
+            data.pop("topic_en", None)
+        return data
 
 
 class ClaimRetract(BaseModel):
