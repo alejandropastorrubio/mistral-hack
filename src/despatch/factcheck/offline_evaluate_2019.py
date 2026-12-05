@@ -2,8 +2,6 @@
 
 import asyncio
 import json
-from pathlib import Path
-import re
 
 import httpx
 from dotenv import load_dotenv

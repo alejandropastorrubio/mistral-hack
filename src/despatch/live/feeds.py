@@ -13,7 +13,6 @@ Both give `FloorEntry` items with `t`, seconds from the start of our video.
 
 from __future__ import annotations
 
-import asyncio
 import html
 import re
 from dataclasses import asdict, dataclass

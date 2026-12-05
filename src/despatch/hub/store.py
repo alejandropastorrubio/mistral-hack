@@ -11,9 +11,10 @@ import asyncio
 import json
 from pathlib import Path
 
+from despatch.contracts import DECISIVE_CHECK_STATUSES, has_valid_source_url
 from despatch.graph.reducer import apply_patch, as_sorted, empty
 
-# Campos mínimos para poder colocar cada tipo en la foto (README §3).
+# Campos mínimos para poder colocar cada tipo en la foto.
 REQUIRED = {
     "turn": ("id",),
     "claim": ("id",),
@@ -31,7 +32,13 @@ def validate(event) -> str | None:
     if not isinstance(event.get("session"), str) or not event["session"]:
         return f"{event['type']}: falta 'session'"
     missing = [k for k in REQUIRED.get(event["type"], ()) if not event.get(k)]
-    return f"{event['type']}: falta {', '.join(missing)}" if missing else None
+    if missing:
+        return f"{event['type']}: falta {', '.join(missing)}"
+    if event["type"] == "check" and event.get("status") in DECISIVE_CHECK_STATUSES:
+        sources = event.get("sources")
+        if not isinstance(sources, list) or not any(has_valid_source_url(s) for s in sources):
+            return f"check: status '{event['status']}' requiere al menos una fuente con URL"
+    return None
 
 
 class SessionState:
