@@ -308,8 +308,8 @@ _UNIT_SCALE_RE = _ZH_SCALE_RE + (
 _CYRILLIC_UNIT_RE = re.compile(r"[а-яё]", re.IGNORECASE)
 _ZH_NUMERAL_CHARS = "零〇一二两兩三四五六七八九十百千"
 _ZH_NUMERAL_RE = rf"[{_ZH_NUMERAL_CHARS}]+(?:[点點][零〇一二三四五六七八九]+)?"
-# A hyphen directly after a numeral remains a range separator.
-_SIGN_RE = rf"(?P<sign>(?<![\d{_ZH_NUMERAL_CHARS}])[-−])?"
+# A hyphen after a letter, digit or numeral is a range or a name (5-6, G-20, Ту-154), not a sign.
+_SIGN_RE = r"(?P<sign>(?<![\w])[-−])?"
 
 # Combined Arabic number + optional currency + optional unit/scale.
 # Order of value alternatives matters: multi-group forms before plain decimals/integers.
@@ -585,13 +585,18 @@ def verify_numbers(
     rel_tol: float = 1e-4,
     abs_tol: float = 1e-9,
 ) -> NumericVerification:
-    """Check magnitudes, allowing ordinals to be rendered as words or Roman numerals."""
+    """Check magnitudes, allowing ordinals to be rendered as words or Roman numerals.
+
+    Signs are compared by magnitude only: a minus can legitimately become a word
+    ("минус 0,5%" -> "-0.5%", "负增长0.5%" -> "-0.5% growth", "-3,5%" -> "fell 3.5%").
+    """
     src_nums = tuple(parse_numbers(source))
     tx_nums = tuple(parse_numbers(translation))
 
     def matches(number, candidates):
         return any(
-            other.kind == number.kind and math.isclose(number.value, other.value, rel_tol=rel_tol, abs_tol=abs_tol)
+            other.kind == number.kind
+            and math.isclose(abs(number.value), abs(other.value), rel_tol=rel_tol, abs_tol=abs_tol)
             for other in candidates
         )
 

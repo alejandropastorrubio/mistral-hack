@@ -522,8 +522,19 @@ class Phase5cNumberParsingTests(unittest.TestCase):
         for source, expected in (("1,250%", 1.25), ("-3,5%", -3.5), ("−3,5%", -3.5)):
             with self.subTest(source=source):
                 self.assertEqual([(n.kind, n.value) for n in parse_numbers(source)], [("pct", expected)])
-        self.assertFalse(verify_numbers("-3,5%", "3.5%").ok)
         self.assertTrue(verify_numbers("−3,5%", "-3.5%").ok)
+        # Signs are compared by magnitude: a minus sign and a negative word are interchangeable.
+        for source, translation in (
+            ("-3,5%", "fell 3.5%"),
+            ("инфляция составила минус 0,5%", "inflation was -0.5%"),
+            ("负增长0.5%", "-0.5% growth"),
+            ("温度-5度", "minus 5 degrees"),
+            ("G-20峰会", "G20 summit"),
+            ("самолёт Ту-154", "the Tu-154 aircraft"),
+        ):
+            with self.subTest(source=source):
+                self.assertTrue(verify_numbers(source, translation).ok)
+        self.assertEqual([n.value for n in parse_numbers("G-20")], [20])
         self.assertEqual([n.value for n in parse_numbers("5-6")], [5, 6])
         self.assertEqual([n.value for n in parse_numbers("5−6%")], [5, 6])
 
