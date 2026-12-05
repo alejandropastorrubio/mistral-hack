@@ -46,7 +46,10 @@ class FloorEntry:
     member_id: int | None = None
 
     def event(self, session: str) -> dict:
-        return {"type": "floor", "session": session, "source": "annunciator", **asdict(self)}
+        out = {"type": "floor", "session": session, "source": "annunciator", **asdict(self)}
+        if self.kind == "item":
+            out["display_label"] = re.sub(r"^Debate - ", "", self.label)
+        return out
 
 
 def parse_label(label: str) -> dict:

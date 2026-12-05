@@ -590,6 +590,7 @@ class Runtime:
         self.publish({"type": "division", "id": f"div_{number}", "status": "result", "t": entry.t,
                       "utc": entry.utc, "title": d.get("Title"), "ayes": d.get("AyeCount"),
                       "noes": d.get("NoCount"), "number": d.get("Number"), "votes": votes, "verdict": verdict,
+                      "is_main": "main motion" in (d.get("Title") or "").lower(),
                       "source": f"https://votes.parliament.uk/Votes/Commons/Division/{d['DivisionId']}"})
 
     # -- turns ---------------------------------------------------------------------
@@ -946,6 +947,14 @@ async def state(session: str = DEFAULT, lang: str | None = None):
         tx = tx_tree.get("points", {}).get(tid, {}).get(target_lang)
         tx_pts = (tx.get("fields") or {}).get("points", {}) if (meta and translation_matches(meta, tx, target_lang)) else {}
         item_src = normalize_lang((meta or {}).get("source_lang") or source_lang)
+        meta_fields = {}
+        if meta:
+            if meta.get("revision") is not None:
+                meta_fields["revision"] = meta["revision"]
+            if meta.get("source_hash"):
+                meta_fields["source_hash"] = meta["source_hash"]
+            if meta.get("source_lang"):
+                meta_fields["source_lang"] = meta["source_lang"]
         out_map = {}
         for cid, entry in pts_map.items():
             if not isinstance(entry, dict):
@@ -954,6 +963,7 @@ async def state(session: str = DEFAULT, lang: str | None = None):
             if tx and cid in tx_pts:
                 out_map[cid] = {
                     **entry,
+                    **meta_fields,
                     "translation": {
                         "lang": tx["lang"],
                         "revision": tx["revision"],
@@ -966,6 +976,7 @@ async def state(session: str = DEFAULT, lang: str | None = None):
             else:
                 out_map[cid] = {
                     **entry,
+                    **meta_fields,
                     "translation": None,
                     "translation_pending": target_lang != item_src and bool(entry.get("point")),
                 }
