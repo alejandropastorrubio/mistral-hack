@@ -231,8 +231,8 @@
       "scorecard.checks": "Fact-checks:",
       "result.approved": "Approved",
       "result.rejected": "Rejected",
-      "result.approved_by": { one: "Approved by {n} vote", other: "Approved by {n} votes" },
-      "result.rejected_by": { one: "Rejected by {n} vote", other: "Rejected by {n} votes" },
+      "result.approved_by": { other: "Approved by {n} votes" },
+      "result.rejected_by": { other: "Rejected by {n} votes" },
       "result.ayes": "Ayes {n}",
       "result.noes": "Noes {n}",
       "result.matched": "The live reading matched {matched} of {compared} speakers' votes.",
@@ -263,6 +263,9 @@
       "brief.empty_h": "The briefing",
       "brief.empty_p": "One page for the team: what happened, each side's case, the facts that did not hold up and the lines worth quoting.",
       "brief.write_btn": "Write the briefing",
+      "brief.not_enough": "Not enough has been said yet. Play more of the sitting first.",
+      "brief.failed": "The briefing could not be written. Try again.",
+      "setup.add_required": "Add at least one participant.",
       "brief.writing": "Writing the briefing from everything analysed so far…",
       "brief.closing": "Closing the last speech, then writing…",
       "brief.toast_writing_h": "Writing the end-of-sitting briefing",
@@ -280,7 +283,6 @@
       "brief.copy_btn": "Copy as text",
       "brief.again_btn": "Write it again",
       "brief.written_meta": {
-        one: "Written live in {s} s from {n} speech.",
         other: "Written live in {s} s from {n} speeches.",
       },
       "brief.copied": "Copied.",
@@ -309,6 +311,7 @@
       "mic.blocked": "The browser did not allow the microphone. Allow it and try again.",
       "mic.script_hint": "Speakers follow the rehearsed order. If one is missed, press N or click a name.",
       "mic.click_speaking": "Click when {name} starts speaking",
+      "mic.arguing": "Arguing {label}",
       "mic.moderator": "Moderator",
 
       // Drawer (sittings + mic setup + reset; parliamentlive import stays English)
@@ -563,6 +566,9 @@
       "brief.empty_h": "El resumen",
       "brief.empty_p": "Una página para el equipo: qué ocurrió, los argumentos de cada parte, los datos que no se sostuvieron y las citas destacadas.",
       "brief.write_btn": "Redactar el resumen",
+      "brief.not_enough": "Todavía se ha dicho muy poco. Reproduce un tramo más de la sesión.",
+      "brief.failed": "No se pudo escribir el informe. Inténtalo de nuevo.",
+      "setup.add_required": "Añade al menos un participante.",
       "brief.writing": "Redactando el resumen a partir de todo lo analizado…",
       "brief.closing": "Cerrando la última intervención y redactando…",
       "brief.toast_writing_h": "Redactando el resumen de fin de sesión",
@@ -608,6 +614,7 @@
       "mic.blocked": "El navegador no permitió usar el micrófono. Concédele permiso e inténtalo de nuevo.",
       "mic.script_hint": "Los oradores siguen el orden ensayado. Si se omite alguno, pulsa N o haz clic en un nombre.",
       "mic.click_speaking": "Pulsa cuando empiece a hablar {name}",
+      "mic.arguing": "Defiende: {label}",
       "mic.moderator": "Moderador",
 
       "drawer.title": "Sesiones",
@@ -651,7 +658,7 @@
 
       "tx.pending": "traduciendo…",
       "quote.translation": "Traducción",
-      "quote.wrap": "«{text}»",
+      "quote.wrap": "“{text}”",
     },
 
     ru: {
@@ -907,6 +914,9 @@
       "brief.empty_h": "Сводка",
       "brief.empty_p": "Одна страница для команды: что произошло, позиция каждой стороны, неподтверждённые факты и главные цитаты.",
       "brief.write_btn": "Составить сводку",
+      "brief.not_enough": "Пока сказано слишком мало. Воспроизведите ещё часть заседания.",
+      "brief.failed": "Не удалось составить сводку. Повторите попытку.",
+      "setup.add_required": "Добавьте хотя бы одного участника.",
       "brief.writing": "Составляем сводку по всему разобранному материалу…",
       "brief.closing": "Завершаем последнее выступление и составляем сводку…",
       "brief.toast_writing_h": "Составляется итоговая сводка",
@@ -954,6 +964,7 @@
       "mic.blocked": "Браузер заблокировал микрофон. Разрешите доступ и попробуйте снова.",
       "mic.script_hint": "Участники выступают по заранее заданному порядку. Если кто-то пропущен, нажмите N или выберите имя.",
       "mic.click_speaking": "Нажмите, когда начнёт говорить {name}",
+      "mic.arguing": "Позиция: {label}",
       "mic.moderator": "Модератор",
 
       "drawer.title": "Заседания",
@@ -1203,6 +1214,9 @@
       "brief.empty_h": "会后简报",
       "brief.empty_p": "一页纵览全场：发生了什么、各方立场、未能成立的事实陈述以及值得引用的原话。",
       "brief.write_btn": "生成简报",
+      "brief.not_enough": "目前发言太少，请先继续播放会议。",
+      "brief.failed": "无法撰写简报，请重试。",
+      "setup.add_required": "请至少添加一名参与者。",
       "brief.writing": "正在根据已分析的全部内容撰写简报…",
       "brief.closing": "正在整理最后一段发言并生成简报…",
       "brief.toast_writing_h": "正在生成会后简报",
@@ -1245,6 +1259,7 @@
       "mic.blocked": "浏览器未允许访问麦克风，请授予权限后重试。",
       "mic.script_hint": "系统按预设顺序切换发言人。如识别遗漏，可按 N 键或点击姓名切换。",
       "mic.click_speaking": "在 {name} 开始发言时点击",
+      "mic.arguing": "立场：{label}",
       "mic.moderator": "主持人",
 
       "drawer.title": "会议列表",
@@ -1333,12 +1348,8 @@
     urlLang = supportedLang(new URLSearchParams(location.search).get("lang"));
   }
   let storedLang = null;
-  if (typeof localStorage !== "undefined") {
-    try {
-      storedLang = supportedLang(localStorage.getItem(KEY));
-    } catch {
-      /* storage blocked: use default */
-    }
+  if (typeof location !== "undefined") {
+    try { storedLang = supportedLang(globalThis.localStorage?.getItem(KEY)); } catch { /* storage blocked */ }
   }
 
   let current = urlLang || storedLang || "en";
@@ -1350,7 +1361,7 @@
   function t(key, vars = null, langOverride = null) {
     const lang = supportedLang(langOverride) || current;
     const table = STRINGS[lang] || STRINGS.en;
-    let entry = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : STRINGS.en[key];
+    const entry = Object.hasOwn(table, key) ? table[key] : undefined;
     if (entry == null) return key;
     let template = entry;
     if (typeof entry === "object") {
@@ -1359,8 +1370,11 @@
       const form = pluralRules(lang).select(count);
       template = entry[form] ?? entry.other ?? entry.one ?? Object.values(entry)[0] ?? "";
     }
-    if (!vars) return String(template);
-    return String(template).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ""));
+    if (!vars) return template;
+    return template.replace(/\{(\w+)\}/g, (_, k) => {
+      const value = vars[k];
+      return typeof value === "number" ? fmtNumber(value, { maximumFractionDigits: 20 }, lang) : String(value ?? "");
+    });
   }
 
   function fmtTime(dateOrMs, tz = sessionTimezone, langOverride = null) {
@@ -1372,11 +1386,12 @@
     const lang = supportedLang(langOverride) || current;
     const locale = LOCALES[lang] || "en-GB";
     const d = dateOrIso instanceof Date ? dateOrIso : new Date(dateOrIso);
-    const merged = { timeZone: "UTC", ...opts };
+    const options = { timeZone: sessionTimezone, ...opts };
+    if (!Number.isFinite(d.valueOf())) return "";
     try {
-      return new Intl.DateTimeFormat(locale, merged).format(d);
+      return new Intl.DateTimeFormat(locale, options).format(d);
     } catch {
-      return new Intl.DateTimeFormat("en-GB", merged).format(d);
+      return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(d);
     }
   }
 
@@ -1399,41 +1414,34 @@
     return txObj.revision === item.revision && txObj.source_hash === item.source_hash;
   }
 
-  function txMeta(obj, field, opts = {}) {
-    const viewerLang = normalizeLang(opts.viewerLang || current);
-    const fallbackSrc = normalizeLang(opts.sourceLang || sessionSourceLang || "en");
-    if (!obj || typeof obj !== "object") {
-      return { text: "", lang: viewerLang, translated: false, pending: false };
-    }
-    const srcLang = normalizeLang(obj.source_lang || fallbackSrc);
-    const nativeVal = obj[field] ?? "";
-    if (viewerLang === srcLang) {
-      return { text: nativeVal, lang: srcLang, translated: false, pending: false };
-    }
-    const tr = obj.translation;
-    if (tr && translationMatches(obj, tr, viewerLang) && tr.fields && tr.fields[field] != null && tr.fields[field] !== "") {
-      return { text: tr.fields[field], lang: viewerLang, translated: true, pending: false };
-    }
-    const isPending = Boolean(obj.translation_pending) && Boolean(nativeVal);
-    return { text: nativeVal, lang: srcLang, translated: false, pending: isPending };
+  function attachTranslation(item, companion, lang = current) {
+    if (!translationMatches(item, companion, lang)) return false;
+    item.translation = companion;
+    item.translation_pending = false;
+    return true;
   }
 
-  function tx(obj, field, opts = {}) {
-    return txMeta(obj, field, opts).text;
-  }
+  function tx(obj, field) {
+    const path = Array.isArray(field) ? field : [field];
+    const read = (item, keys) => keys.reduce((value, key) => value?.[key], item);
+    const native = read(obj, path) ?? "";
+    const lang = normalizeLang(obj?.source_lang || sessionSourceLang);
+    const key = path.at(-1);
+    const quote = ["quote", "position_quote"].includes(key);
+    const code = ["status", "verdict", "vote", "stance", "position", "answer"].includes(key);
+    if (current === lang || quote || code) return { text: native, lang, pending: false };
 
-  // Companion translation for a verbatim quote field (e.g. quote -> quote_en, position_quote -> position_quote_en).
-  // Never overwrites or replaces the verbatim quote itself.
-  function txQuote(obj, baseField = "quote", opts = {}) {
-    const viewerLang = normalizeLang(opts.viewerLang || current);
-    const fallbackSrc = normalizeLang(opts.sourceLang || sessionSourceLang || "en");
-    if (!obj || typeof obj !== "object") return "";
-    const srcLang = normalizeLang(obj.source_lang || fallbackSrc);
-    if (viewerLang === srcLang) return "";
-    const tr = obj.translation;
-    if (!tr || !translationMatches(obj, tr, viewerLang) || !tr.fields) return "";
-    const key = `${baseField}_${viewerLang}`;
-    return tr.fields[key] ? String(tr.fields[key]) : "";
+    const companion = obj?.translation;
+    if (translationMatches(obj, companion, current)) {
+      // Evidence quote companions may skip untranslated sources. Join by URL.
+      const translated = path[0] === "sources"
+        ? companion.fields?.sources?.find((s) => s.url === obj.sources?.[path[1]]?.url)?.[key]
+        : read(companion.fields, path);
+      if (typeof translated === "string" && translated) {
+        return { text: translated, lang: current, pending: false };
+      }
+    }
+    return { text: native, lang, pending: Boolean(native && obj?.translation_pending) };
   }
 
   // ------------------------------------------------------------------ script-safe text helpers
@@ -1446,25 +1454,17 @@
 
   function trim(s, n) {
     const str = String(s || "").trim();
-    if (str.length <= n) return str;
-    const cutLen = Math.max(1, n - 1);
-    const cut = str.slice(0, cutLen);
-    if (isCjk(str)) {
-      let end = cut.length;
-      if (
-        end < str.length &&
-        !CJK_RE.test(str[end - 1]) &&
-        !CJK_RE.test(str[end]) &&
-        /[\p{L}\p{N}]/u.test(str[end - 1]) &&
-        /[\p{L}\p{N}]/u.test(str[end])
-      ) {
-        let i = end;
-        while (i > 0 && !CJK_RE.test(str[i - 1]) && /[\p{L}\p{N}]/u.test(str[i - 1])) i--;
-        if (i > 0) end = i;
-      }
-      return cut.slice(0, end).replace(/[\s,;:，；：、]+$/, "") + "…";
+    if (!isCjk(str)) return str.length > n ? str.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : str;
+    const chars = Array.from(str);
+    if (chars.length <= n) return str;
+    let end = Math.max(0, n - 1);
+    const latinWord = (c) => c && !CJK_RE.test(c) && /[\p{L}\p{N}]/u.test(c);
+    if (latinWord(chars[end])) {
+      const original = end;
+      while (end > 0 && latinWord(chars[end - 1])) end--;
+      if (!end) end = original;
     }
-    return cut.replace(/\s+\S*$/, "") + "…";
+    return chars.slice(0, end).join("").replace(/[\s,;:，；：、]+$/, "") + "…";
   }
 
   function tokenCount(text) {
@@ -1482,7 +1482,7 @@
   function joinCaptions(parts, lang = sessionSourceLang) {
     const list = (parts || []).filter(Boolean);
     if (!list.length) return "";
-    if (normalizeLang(lang) === "zh" || isCjk(list[0])) return list.join("");
+    if (normalizeLang(lang) === "zh") return list.join("");
     return list.join(" ");
   }
 
@@ -1491,7 +1491,7 @@
     if (typeof document === "undefined") return;
     const el = document.getElementById("lang-switch");
     if (!el) return;
-    const unique = [...new Set(sessionOutputLangs.map((l) => supportedLang(l)).filter(Boolean))];
+    const unique = sessionOutputLangs;
     if (unique.length <= 1) {
       el.hidden = true;
       el.innerHTML = "";
@@ -1500,8 +1500,8 @@
     el.setAttribute("aria-label", t("lang.group_aria"));
     el.title = t("lang.group_title");
     el.innerHTML = unique.map((code) => {
-      const info = LANG_LABELS[code] || { short: code.toUpperCase(), name: code };
-      return `<button type="button" data-lang="${code}" aria-pressed="${code === current}" title="${info.name}">${info.short}</button>`;
+      const info = LANG_LABELS[code];
+      return `<button type="button" data-lang="${code}" lang="${code}" aria-pressed="${code === current}" aria-label="${info.name}" title="${info.name}">${info.short}</button>`;
     }).join("");
     el.hidden = false;
   }
@@ -1513,9 +1513,6 @@
     }
     root.querySelectorAll("[data-i18n]").forEach((el) => {
       el.textContent = t(el.dataset.i18n);
-    });
-    root.querySelectorAll("[data-i18n-html]").forEach((el) => {
-      el.innerHTML = t(el.dataset.i18nHtml);
     });
     root.querySelectorAll("[data-i18n-title]").forEach((el) => {
       el.title = t(el.dataset.i18nTitle);
@@ -1529,53 +1526,36 @@
     renderLangSwitch();
   }
 
-  function set(lang, { persist = true, silent = false } = {}) {
+  function set(lang) {
     const next = supportedLang(lang);
-    if (!next) return false;
-    const changed = next !== current;
-    current = next;
-    if (persist && typeof localStorage !== "undefined") {
-      try {
-        localStorage.setItem(KEY, next);
-      } catch {
-        /* still switches for this page */
-      }
+    if (next === current || !sessionOutputLangs.includes(next)) return;
+    const focused = globalThis.document?.activeElement?.closest("#lang-switch");
+    current = storedLang = next;
+    if (typeof location !== "undefined") {
+      try { globalThis.localStorage?.setItem(KEY, next); } catch { /* storage blocked */ }
+    }
+    if (urlLang) {
+      const url = new URL(location.href);
+      url.searchParams.set("lang", next);
+      history.replaceState(null, "", url);
+      urlLang = next;
     }
     applyDom();
-    if (changed && !silent) {
-      for (const fn of listeners) {
-        try { fn(current); } catch (err) { console.error(err); }
-      }
-    }
-    return changed;
+    if (focused) document.querySelector(`#lang-switch [data-lang="${next}"]`)?.focus();
+    for (const fn of listeners) fn(current);
   }
 
   function setSession(cfg) {
     sessionSourceLang = supportedLang(cfg?.source_language) || "en";
     sessionTimezone = cfg?.timezone || "Europe/London";
-    const rawOut = Array.isArray(cfg?.output_languages) && cfg.output_languages.length
-      ? cfg.output_languages
-      : [sessionSourceLang, "en"];
-    const unique = [...new Set(rawOut.map((l) => supportedLang(l)).filter(Boolean))];
-    sessionOutputLangs = unique.length ? unique : ["en"];
-
-    // Resolve language precedence with session context:
-    // 1. Explicit ?lang= always wins.
-    // 2. Stored localStorage preference wins if offered by this session.
-    // 3. Otherwise default to session source_language (native-first), fallback English.
-    let target = "en";
-    if (urlLang) {
-      target = urlLang;
-    } else if (storedLang && sessionOutputLangs.includes(storedLang)) {
-      target = storedLang;
-    } else if (sessionOutputLangs.includes(sessionSourceLang)) {
-      target = sessionSourceLang;
-    } else {
-      target = sessionOutputLangs[0] || "en";
-    }
-    current = target;
+    const configured = cfg?.output_languages;
+    const offered = Array.isArray(configured) && configured.length
+      ? configured.map(supportedLang) : ["en", sessionSourceLang];
+    sessionOutputLangs = [...new Set(["en", sessionSourceLang])].filter((lang) => offered.includes(lang));
+    if (!sessionOutputLangs.length) sessionOutputLangs = ["en"];
+    current = [urlLang, storedLang, sessionSourceLang, ...sessionOutputLangs]
+      .find((lang) => sessionOutputLangs.includes(lang));
     applyDom();
-    return current;
   }
 
   function onChange(fn) {
@@ -1602,9 +1582,8 @@
     fmtDate,
     fmtNumber,
     translationMatches,
-    txMeta,
+    attachTranslation,
     tx,
-    txQuote,
     isCjk,
     trim,
     tokenCount,
