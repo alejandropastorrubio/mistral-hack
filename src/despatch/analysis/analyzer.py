@@ -49,6 +49,18 @@ RITUAL_TOPICS_BY_LANG: dict[str, tuple[str, ...]] = {
     ),
 }
 
+CEREMONIAL_TOPICS = frozenset({
+    "engagements",
+    "parliamentary-business",
+    "points-of-order",
+    "business-of-the-house",
+    "presentation-of-bills",
+    "congratulations",
+    "courtesy",
+})
+_CEREMONIAL_WORD = re.compile(r"\b(tribute|condolence)", re.IGNORECASE)
+
+
 CONTEXT_STOPLIST = {
     "welfare", "dispatchbox", "mrspeaker", "speaker", "primeminister", "thehouse", "house",
     "nhs", "honourablemember", "righthonourablelady", "righthonourablegentleman", "parliament",
@@ -159,12 +171,16 @@ def context_stoplist_for(lang: str | None = "en") -> set[str]:
     return set(CONTEXT_STOPLIST) | {t for t in extra if t}
 
 
-def is_ritual_topic(topic_id: str, topic: str, lang: str | None = "en") -> bool:
+def is_ritual_topic(topic: str, topic_id: str, lang: str | None = "en") -> bool:
     code = normalize_lang(lang)
     slug = slugify(topic_id or topic)
     if slug.startswith(RITUAL_TOPICS):
         return True
     if code == "en":
+        for raw in (topic, topic_id):
+            ceremonial_slug = slugify(raw)
+            if ceremonial_slug in CEREMONIAL_TOPICS or _CEREMONIAL_WORD.search(ceremonial_slug):
+                return True
         return False
     prefixes = RITUAL_TOPICS_BY_LANG.get(code, RITUAL_TOPICS)
     for raw in (topic_id, topic):
@@ -338,8 +354,7 @@ class TurnAnalyzer:
         turn_num = turn["id"].removeprefix("t_")
         claims: list[Claim] = []
         seen_terms: set[str] = context_stoplist_for(self.lang)
-        ideas = [i for i in result.claims
-                 if not is_ritual_topic(i.topic_id, i.topic, self.lang)]
+        ideas = [i for i in result.claims if not is_ritual_topic(i.topic, i.topic_id, self.lang)]
         for k, idea in enumerate(ideas, start=1):
             context = []
             for note in idea.context:  # un término se explica una sola vez por intervención

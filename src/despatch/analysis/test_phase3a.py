@@ -332,17 +332,17 @@ class SessionLanguageAndSeedTopicsTests(unittest.TestCase):
         self.assertEqual(seed_topics_for("zh")["economy"], "经济")
 
         # Per-language ritual filtering catches native ritual labels without dropping real topics.
-        self.assertTrue(is_ritual_topic("", "Приветствие", "ru"))
-        self.assertTrue(is_ritual_topic("procedure", "Процедура", "ru"))
-        self.assertFalse(is_ritual_topic("economy", "Экономика", "ru"))
+        self.assertTrue(is_ritual_topic("Приветствие", "", "ru"))
+        self.assertTrue(is_ritual_topic("Процедура", "procedure", "ru"))
+        self.assertFalse(is_ritual_topic("Экономика", "economy", "ru"))
 
-        self.assertTrue(is_ritual_topic("", "致谢", "zh"))
-        self.assertTrue(is_ritual_topic("", "议事程序", "zh"))
-        self.assertFalse(is_ritual_topic("energy", "能源", "zh"))
+        self.assertTrue(is_ritual_topic("致谢", "", "zh"))
+        self.assertTrue(is_ritual_topic("议事程序", "", "zh"))
+        self.assertFalse(is_ritual_topic("能源", "energy", "zh"))
 
-        self.assertTrue(is_ritual_topic("", "Saludo", "es"))
-        self.assertTrue(is_ritual_topic("", "Cortesía", "es"))
-        self.assertFalse(is_ritual_topic("housing", "Vivienda", "es"))
+        self.assertTrue(is_ritual_topic("Saludo", "", "es"))
+        self.assertTrue(is_ritual_topic("Cortesía", "", "es"))
+        self.assertFalse(is_ritual_topic("Vivienda", "housing", "es"))
 
 
 class ReaderNativeLanguageTests(unittest.IsolatedAsyncioTestCase):

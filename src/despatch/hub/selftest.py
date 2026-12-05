@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 import tempfile
 from pathlib import Path
@@ -40,6 +39,9 @@ def test_post_validates_and_is_all_or_nothing():
     assert r.status_code == 400 and "id" in r.json()["error"], r.text
     assert c.get("/state").json()["seq"] == 0, "una lista con un evento malo no publica nada"
     assert c.post("/events", json=[turn("t_0001"), claim("c_0001_1")]).json() == {"seq": [1, 2]}
+    # Safety rule: decisive check verdicts require at least one source with a valid URL
+    bad_check = {"type": "check", "id": "k_bad", "claim_id": "c_0001_1", "session": S, "status": "supported", "sources": []}
+    assert c.post("/events", json=bad_check).status_code == 400
 
 
 def test_state_applies_passes_retracts_checks_and_patches():
@@ -48,7 +50,8 @@ def test_state_applies_passes_retracts_checks_and_patches():
         turn("t_0001", "first pass"), turn("t_0001", "second pass", pass_=2),
         claim("c_0001_1"), claim("c_0001_2"),
         {"type": "check", "id": "k1", "claim_id": "c_0001_1", "session": S, "status": "unverified"},
-        {"type": "check", "id": "k2", "claim_id": "c_0001_1", "session": S, "status": "supported"},
+        {"type": "check", "id": "k2", "claim_id": "c_0001_1", "session": S, "status": "supported",
+         "sources": [{"label": "OBR", "url": "https://obr.uk/example"}]},
         {"type": "check", "id": "k3", "claim_id": "c_0001_2", "session": S, "status": "unverified"},
         {"type": "claim.retract", "id": "c_0001_2", "session": S, "turn_id": "t_0001"},
         patch(add=[{"id": "topic:x", "kind": "topic"}, {"id": "mp:x/a", "kind": "mp"}],

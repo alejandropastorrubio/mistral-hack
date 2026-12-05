@@ -4,7 +4,6 @@ import argparse
 import asyncio
 import json
 import os
-from pathlib import Path
 import socket
 import sys
 import time
@@ -103,6 +102,7 @@ async def main():
             except asyncio.TimeoutError:
                 print("TIMEOUT: unfinished claims are censored, not zero-latency", flush=True)
             listener.cancel()
+            diagnostic_task.cancel()
             await asyncio.gather(listener, return_exceptions=True)
             print("RESULT " + json.dumps({"speed": args.speed, "analysis_delay": args.analysis_delay, "retriever": args.retriever, "audio_origin_seconds": base, "observed": observed, "missing": sorted(identifier for identifier in expected if not observed.get(identifier) or not observed[identifier][-1].get("final"))}, ensure_ascii=False), flush=True)
     finally:

@@ -8,13 +8,15 @@ poder reconectar sin perder nada.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from pathlib import Path
 
+from despatch.contracts import DECISIVE_CHECK_STATUSES, has_valid_source_url
 from despatch.graph.reducer import apply_patch, as_sorted, empty
 from despatch.translate.schema import INSIGHT_TEXT_KEYS, content_id, has_translatable_content, normalize_lang
 
-# Campos mínimos para poder colocar cada tipo en la foto (README §3).
+# Campos mínimos para poder colocar cada tipo en la foto.
 REQUIRED = {
     "turn": ("id",),
     "claim": ("id",),
@@ -33,7 +35,23 @@ def validate(event) -> str | None:
     if not isinstance(event.get("session"), str) or not event["session"]:
         return f"{event['type']}: falta 'session'"
     missing = [k for k in REQUIRED.get(event["type"], ()) if not event.get(k)]
-    return f"{event['type']}: falta {', '.join(missing)}" if missing else None
+    if missing:
+        return f"{event['type']}: falta {', '.join(missing)}"
+    if event["type"] == "check" and event.get("status") in DECISIVE_CHECK_STATUSES:
+        sources = event.get("sources")
+        if not isinstance(sources, list) or not any(has_valid_source_url(s) for s in sources):
+            return f"check: status '{event['status']}' requiere al menos una fuente con URL"
+    return None
+
+
+def _safe_check(check: dict) -> dict:
+    """Return a deep copy of a check, downgrading unsourced decisive verdicts to unverified."""
+    out = copy.deepcopy(check)
+    if out.get("status") in DECISIVE_CHECK_STATUSES:
+        sources = out.get("sources")
+        if not isinstance(sources, list) or not any(has_valid_source_url(s) for s in sources):
+            out["status"] = "unverified"
+    return out
 
 
 class SessionState:
@@ -81,7 +99,7 @@ class SessionState:
             prev = self.checks.get(kid)
             if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
                     and event["revision"] < prev["revision"]):
-                self.checks[kid] = event
+                self.checks[kid] = _safe_check(event)
         elif kind == "topic":
             tid = event.get("id")
             if tid:
@@ -132,7 +150,7 @@ class SessionState:
             apply_patch(self.graph, event)
 
     def snapshot(self, seq: int) -> dict:
-        return {
+        return copy.deepcopy({
             "session": self.session,
             "seq": seq,
             "turns": sorted(self.turns.values(), key=lambda t: (t.get("t_start") or 0, t["id"])),
@@ -144,7 +162,7 @@ class SessionState:
             "briefing": self.briefing,
             "translations": self.translations,
             "graph": as_sorted(self.graph),
-        }
+        })
 
 
 class Subscription:
