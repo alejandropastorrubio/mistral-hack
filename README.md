@@ -55,7 +55,8 @@ flowchart TD
 | Step | Mistral |
 |---|---|
 | Live transcription and speaker diarization | **Voxtral Realtime** (`voxtral-mini-transcribe-realtime-3`) |
-| Arguments and context, the reader, the briefing, the topic map | **Mistral Medium** (`mistral-medium-latest`), with structured outputs |
+| Arguments and context, the reader, the briefing, the topic map | **Mistral Medium**, with structured outputs. Russian and Chinese native generation defaults to `mistral-medium-2604` |
+| English translations | **Mistral Small** (`mistral-small-2603`), with `mistral-medium-2604` as fallback |
 | Fact-checking search | **Mistral web search** tool (Conversations API) |
 | Independent review of decisive verdicts | **Mistral Large** (`mistral-large-4`), via the Agents SDK |
 
@@ -78,6 +79,29 @@ uv run --no-sync python -m despatch.live
 ```
 
 Then open http://127.0.0.1:8080 and press **Start live analysis**.
+
+`uv sync --no-install-package pyaudio` runs the video demos on machines without PortAudio. Install PortAudio and run `uv sync` if you use a tool that opens a local audio device through PyAudio.
+
+### Russian and Chinese demos
+
+Arco analyses English (`en`), Spanish (`es`), Russian (`ru`), and Simplified Chinese (`zh`). The **Language** switch next to the brand switch changes the dashboard and cards between English and the session language. Transcript excerpts and source quotes stay in the original language. An English translation appears beside the original when available.
+
+With `ffmpeg` on your path, fetch both demo recordings, then start the server.
+
+```bash
+scripts/lang_spike/fetch_clips.sh
+uv run --no-sync python -m despatch.live
+```
+
+Pass `ru` or `zh` to fetch one recording. In the session picker, select **Брифинг КПРФ о местном самоуправлении** or **十四届全国人大四次会议经济主题记者会**, then press **Start live analysis**. The session picker marks demos unavailable until their video files exist under `_local/video/`. The Chinese demo is available for evaluation. Public release requires bilingual sign-off. [Clip sources and evaluation](docs/lang-e2e-results.md)
+
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `DESPATCH_TRANSLATE` | `1` | Set to `0` to disable English card translation. |
+| `DESPATCH_TRANSLATE_MODEL` | `mistral-small-2603` | Primary English translator. |
+| `DESPATCH_TRANSLATE_FALLBACK_MODEL` | `mistral-medium-2604` | Retry model after a numeric mismatch or primary failure. |
+| `DESPATCH_NATIVE_MODEL` | `mistral-medium-2604` | Native generation for Russian and Chinese. `DESPATCH_ANALYSIS_MODEL_RU` and `DESPATCH_ANALYSIS_MODEL_ZH` override this pin for argument extraction. |
+| `DESPATCH_ASR_DELAY` | `0.5` seconds | Timestamp compensation. The replay evaluation used `1.1` seconds based on the Phase 0 timing measurements. |
 
 The full guide, with the other sessions, the demo script and the guided tour, is in [web/README.md](web/README.md) (in Spanish). It also covers:
 - PMQs, 18 Nov 2026;

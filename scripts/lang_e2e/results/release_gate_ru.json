@@ -1,0 +1,3308 @@
+{
+  "language": "ru",
+  "analyzer_model": "mistral-medium-2604",
+  "translator_model": "mistral-small-2603",
+  "translator_fallback_model": "mistral-medium-2604",
+  "review_model": "mistral-large-4",
+  "review_method": "Model review, reasoning effort low",
+  "reviewed_turns": 28,
+  "unreviewed_turn_ids": [],
+  "review_errors": [],
+  "substantive_turns": 28,
+  "admitted": 28,
+  "ritual_turns_with_claims": [],
+  "substantive_turns_without_claims": [],
+  "quotes_total": 50,
+  "quotes_exact": 50,
+  "translations_missing": 0,
+  "changed_verdict_or_stance": 0,
+  "changed_figure": 0,
+  "changed_negation": 0,
+  "quote_translated_in_place": 0,
+  "thresholds": {
+    "changed_verdict_or_stance": true,
+    "changed_figure": true,
+    "changed_negation": true,
+    "quote_translated_in_place": true,
+    "quote_matches": true,
+    "turn_admission": true,
+    "translation_coverage": true
+  },
+  "reviews": [
+    {
+      "turn_id": "ru_01",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_02",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_03",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_04",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_05",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_06",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_07",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_08",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_09",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_10",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_11",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_12",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_13",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_14",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_15",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_16",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_17",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_18",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_19",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_20",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_21",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_22",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_23",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_24",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_25",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_26",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_27",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    },
+    {
+      "turn_id": "ru_28",
+      "changed_verdict_or_stance": false,
+      "changed_figure": false,
+      "changed_negation": false,
+      "quote_translated_in_place": false,
+      "severity": "none",
+      "note": ""
+    }
+  ],
+  "turns": [
+    {
+      "turn": {
+        "id": "ru_01",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real",
+          "procedure_substance"
+        ],
+        "speaker": "Николай Коломейцев",
+        "party": "КПРФ",
+        "t_start": 0.0,
+        "t_end": 19.7,
+        "text": "Главнейшим вопросом сегодня, который будет рассматриваться, является вопрос 20, и наша фракция будет настаивать на снятии его с рассмотрения. По нашему мнению, если общую оценку делать, этот закон о местном самоуправлении — всё равно что срубить у дерева корни.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_01_1",
+          "turn_id": "ru_01",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Законодательный процесс",
+          "topic_id": "legislative-process",
+          "argument": "Заявил, что фракция КПРФ будет настаивать на снятии вопроса 20 с рассмотрения.",
+          "quote": "наша фракция будет настаивать на снятии его с рассмотрения",
+          "stance": "proposal",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": null,
+          "t_audio": 6.2,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "03d551899682a6d5"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_01_2",
+          "turn_id": "ru_01",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Охарактеризовал законопроект о местном самоуправлении как эквивалент срубания корней у дерева.",
+          "quote": "этот закон о местном самоуправлении — всё равно что срубить у дерева корни",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": null,
+          "t_audio": 14.0,
+          "context": [
+            {
+              "term": "закон о местном самоуправлении",
+              "kind": "bill",
+              "explanation": "Законопроект «Об общих принципах организации местного самоуправления в единой системе публичной власти», рассматриваемый в текущей сессии Госдумы.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "cf5d909864c38f9a"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_01_1",
+          "revision": 1,
+          "source_hash": "03d551899682a6d5",
+          "lang": "en",
+          "fields": {
+            "argument": "stated that the CPRF faction would insist on removing item 20 from consideration",
+            "topic": "Legislative process"
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_01_2",
+          "revision": 1,
+          "source_hash": "cf5d909864c38f9a",
+          "lang": "en",
+          "fields": {
+            "argument": "Characterized the draft law on local self-government as equivalent to cutting down the roots of a tree.",
+            "topic": "Local self-government",
+            "quote_en": "this law on local self-government is the same as cutting down the roots of a tree",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "закон о местном самоуправлении",
+                "explanation": "Draft law 'On the General Principles of Organizing Local Self-Government within the Unified System of Public Authority,' under consideration during the current State Duma session."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_02",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real",
+          "legal"
+        ],
+        "speaker": "Николай Коломейцев",
+        "party": "КПРФ",
+        "t_start": 21.1,
+        "t_end": 47.5,
+        "text": "В 2003 году, принимая 131-й закон, его тоже продавливали ночью и фактически уничтожили четверть сельсоветов. Сейчас, если законопроект оставить так, как он есть, фактически упраздняются низовые звенья местного самоуправления.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_02_1",
+          "turn_id": "ru_02",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указал, что закон №131-ФЗ принимался в 2003 году ночью и привел к ликвидации около четверти сельсоветов.",
+          "quote": "В 2003 году, принимая 131-й закон, его тоже продавливали ночью и фактически уничтожили четверть сельсоветов",
+          "stance": "attack",
+          "numbers": [
+            "2003 год",
+            "четверть сельсоветов"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 21.1,
+          "context": [
+            {
+              "term": "131-й закон",
+              "kind": "law",
+              "explanation": "Федеральный закон №131-ФЗ «Об общих принципах организации местного самоуправления в Российской Федерации», принятый в 2003 году, который регламентирует основы местного самоуправления.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "b9c166dbbe8aa911"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_02_2",
+          "turn_id": "ru_02",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Заявил, что текущая редакция законопроекта приведет к упразднению низовых звеньев местного самоуправления.",
+          "quote": "Сейчас, если законопроект оставить так, как он есть, фактически упраздняются низовые звенья местного самоуправления",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 33.9,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "82cf9b78e49116c3"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_02_1",
+          "revision": 1,
+          "source_hash": "b9c166dbbe8aa911",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that Federal Law No. 131-FZ was adopted in 2003 at night and led to the liquidation of about one quarter of rural soviets.",
+            "topic": "Local self-government",
+            "quote_en": "In 2003, when they were pushing through the 131st law, they did it at night and effectively destroyed a quarter of the rural soviets.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "131-й закон",
+                "explanation": "Federal Law No. 131-FZ 'On the General Principles of the Organization of Local Self-Government in the Russian Federation,' adopted in 2003, which regulates the foundations of local self-government."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_02_2",
+          "revision": 1,
+          "source_hash": "82cf9b78e49116c3",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the current wording of the draft law will lead to the abolition of grassroots units of local self-government.",
+            "topic": "Local self-government"
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_03",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real",
+          "ru_numbers"
+        ],
+        "speaker": "Николай Коломейцев",
+        "party": "КПРФ",
+        "t_start": 49.0,
+        "t_end": 71.1,
+        "text": "Для справки скажу: во Франции, которая по территории равна одной четверти Красноярского края, действует 36 750 органов местного самоуправления внизу. В Германии их более 30 000, и в Швейцарии также развито низовое самоуправление.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_03_1",
+          "turn_id": "ru_03",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Привёл данные о количестве органов местного самоуправления во Франции, Германии и Швейцарии.",
+          "quote": "во Франции, которая по территории равна одной четверти Красноярского края, действует 36 750 органов местного самоуправления внизу. В Германии их более 30 000, и в Швейцарии также развито низовое самоуправление",
+          "stance": "statement",
+          "numbers": [
+            "36 750 органов",
+            "более 30 000"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 50.8,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "356dddc5759cd331"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_03_1",
+          "revision": 1,
+          "source_hash": "356dddc5759cd331",
+          "lang": "en",
+          "fields": {
+            "argument": "Presented data on the number of local self-government bodies in France, Germany, and Switzerland.",
+            "topic": "Local self-government"
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_04",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real",
+          "negation"
+        ],
+        "speaker": "Николай Коломейцев",
+        "party": "КПРФ",
+        "t_start": 71.1,
+        "t_end": 92.2,
+        "text": "У нас же фактически предлагается лишить людей возможности обращаться по злободневным вопросам на месте и заставить их ехать за тридевять земель за любой справкой. Мы считаем, что это недопустимо и относится к законам, дестабилизирующим нашу страну в тяжёлое время обострения международной ситуации.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_04_1",
+          "turn_id": "ru_04",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Заявил, что законопроект фактически лишает граждан возможности решать злободневные вопросы на месте и заставляет ездить за справками в отдалённые места.",
+          "quote": "У нас же фактически предлагается лишить людей возможности обращаться по злободневным вопросам на месте и заставить их ехать за тридевять земель за любой справкой",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": null,
+          "t_audio": 71.1,
+          "context": [
+            {
+              "term": "законы, дестабилизирующие нашу страну",
+              "kind": "concept",
+              "explanation": "Законопроект «Об общих принципах организации местного самоуправления в единой системе публичной власти», обсуждаемый на заседании. Выступающий заявляет, что он подрывает стабильность.",
+              "confidence": "medium"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "5ce5ac582752136d"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_04_2",
+          "turn_id": "ru_04",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Внешняя политика",
+          "topic_id": "foreign-policy",
+          "argument": "Считает недопустимым принимать такие законы в условиях обострения международной ситуации.",
+          "quote": "Мы считаем, что это недопустимо и относится к законам, дестабилизирующим нашу страну в тяжёлое время обострения международной ситуации",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": null,
+          "t_audio": 82.6,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "4438f02ceaed7518"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_04_1",
+          "revision": 1,
+          "source_hash": "5ce5ac582752136d",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the draft law effectively deprives citizens of the ability to address pressing issues locally and forces them to travel to remote locations for certificates.",
+            "topic": "Local self-government",
+            "quote_en": "In effect, they are proposing to strip people of the opportunity to address pressing issues locally and force them to travel to the ends of the earth for any certificate.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "законы, дестабилизирующие нашу страну",
+                "explanation": "Draft law 'On General Principles of Organising Local Self-Government in the Unified System of Public Authority,' under discussion at the session. The speaker claims it undermines stability."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_04_2",
+          "revision": 1,
+          "source_hash": "4438f02ceaed7518",
+          "lang": "en",
+          "fields": {
+            "argument": "Considers it unacceptable to adopt such laws amid the escalation of the international situation.",
+            "topic": "Foreign policy",
+            "quote_en": "We consider this unacceptable and regard it as laws that destabilize our country during a difficult period of escalation in the international situation.",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_05",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real"
+        ],
+        "speaker": "Михаил Матвеев",
+        "party": "КПРФ",
+        "t_start": 93.1,
+        "t_end": 114.8,
+        "text": "До работы в Государственной Думе я возглавлял Комитет по местному самоуправлению Самарской губернской думы и был депутатом Самарской городской думы. То, что мы сейчас видим, — это процесс превращения местного самоуправления в местное государственное управление.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_05_1",
+          "turn_id": "ru_05",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указал, что ранее возглавлял Комитет по местному самоуправлению Самарской губернской думы и был депутатом Самарской городской думы.",
+          "quote": "До работы в Государственной Думе я возглавлял Комитет по местному самоуправлению Самарской губернской думы и был депутатом Самарской городской думы.",
+          "stance": "statement",
+          "numbers": [],
+          "checkable": true,
+          "responds_to_turn": "ru_04",
+          "t_audio": 93.1,
+          "context": [
+            {
+              "term": "Комитет по местному самоуправлению Самарской губернской думы",
+              "kind": "institution",
+              "explanation": "Структурное подразделение законодательного органа Самарской области, отвечающее за вопросы местного самоуправления.",
+              "confidence": "high"
+            },
+            {
+              "term": "Самарская городская дума",
+              "kind": "institution",
+              "explanation": "Представительный орган местного самоуправления города Самары.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "8e1b82e6a8863a52"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_05_2",
+          "turn_id": "ru_05",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Отметил, что текущий процесс превращает местное самоуправление в местное государственное управление.",
+          "quote": "То, что мы сейчас видим, — это процесс превращения местного самоуправления в местное государственное управление.",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": "ru_04",
+          "t_audio": 105.5,
+          "context": [
+            {
+              "term": "местное государственное управление",
+              "kind": "concept",
+              "explanation": "Форма управления, при которой местные органы подчиняются государственным структурам, а не являются самостоятельными.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "de3884534a18587d"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_05_1",
+          "revision": 1,
+          "source_hash": "8e1b82e6a8863a52",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that previously he had chaired the Committee on Local Self-Government of the Samara Regional Duma and had been a deputy of the Samara City Duma.",
+            "topic": "Local self-government",
+            "quote_en": "Before working in the State Duma, I chaired the Committee on Local Self-Government of the Samara Regional Duma and was a deputy of the Samara City Duma.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "Комитет по местному самоуправлению Самарской губернской думы",
+                "explanation": "Structural subdivision of the legislative body of the Samara region responsible for issues of local self-government."
+              },
+              {
+                "term": "Самарская городская дума",
+                "explanation": "Representative body of local self-government of the city of Samara."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_05_2",
+          "revision": 1,
+          "source_hash": "de3884534a18587d",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that the current process is transforming local self-government into local state administration.",
+            "topic": "Local self-government",
+            "quote_en": "What we are seeing now is a process of transforming local self-government into local state administration.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "местное государственное управление",
+                "explanation": "A form of governance in which local bodies are subordinate to state structures rather than being independent."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_06",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real"
+        ],
+        "speaker": "Михаил Матвеев",
+        "party": "КПРФ",
+        "t_start": 115.6,
+        "t_end": 126.6,
+        "text": "Конечно, можно и таким образом управлять территориями, но здесь возникают достаточно серьёзные риски, и один из них — прежде всего увеличение отчуждения между властью и народом.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_06_1",
+          "turn_id": "ru_06",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указал на риск увеличения отчуждения между властью и народом при таком способе управления территориями.",
+          "quote": "здесь возникают достаточно серьёзные риски, и один из них — прежде всего увеличение отчуждения между властью и народом",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": "ru_04",
+          "t_audio": 119.2,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "8b3f07e3e4d96dca"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_06_1",
+          "revision": 1,
+          "source_hash": "8b3f07e3e4d96dca",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated the risk of increasing alienation between the authorities and the people under such a method of territorial governance.",
+            "topic": "Local self-government",
+            "quote_en": "there are quite serious risks here, and one of them is, first of all, an increase in alienation between the authorities and the people",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_07",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real",
+          "legal",
+          "negation"
+        ],
+        "speaker": "Михаил Матвеев",
+        "party": "КПРФ",
+        "t_start": 127.2,
+        "t_end": 154.1,
+        "text": "Если мы посмотрим на концепцию законопроекта, который сегодня вносится в первом чтении, мы увидим очевиднейшие противоречия со статьёй 12 Конституции, где говорится, что местное самоуправление не входит в систему государственной власти и в пределах своих полномочий самостоятельно. Чтобы обойти эту конституционную норму, введено новое понятие единой системы публичной власти.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_07_1",
+          "turn_id": "ru_07",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указал, что законопроект противоречит статье 12 Конституции, где местное самоуправление не входит в систему государственной власти и самостоятельно в пределах своих полномочий.",
+          "quote": "мы увидим очевиднейшие противоречия со статьёй 12 Конституции, где говорится, что местное самоуправление не входит в систему государственной власти и в пределах своих полномочий самостоятельно",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": true,
+          "responds_to_turn": "ru_04",
+          "t_audio": 133.5,
+          "context": [
+            {
+              "term": "12 Конституции,",
+              "kind": "law",
+              "explanation": "Статья Конституции РФ, закрепляющая независимость местного самоуправления от системы государственной власти и его самостоятельность в пределах своих полномочий.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "a2b0c16409dba9c0"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_07_2",
+          "turn_id": "ru_07",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Отметил, что для обхода конституционной нормы в законопроекте введено новое понятие «единой системы публичной власти».",
+          "quote": "Чтобы обойти эту конституционную норму, введено новое понятие единой системы публичной власти",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": "ru_04",
+          "t_audio": 147.4,
+          "context": [
+            {
+              "term": "единая система публичной власти",
+              "kind": "concept",
+              "explanation": "Новое понятие, вводимое законопроектом для интеграции местного самоуправления в государственную систему власти, что противоречит действующей Конституции.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "40051a5de7878027"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_07_1",
+          "revision": 1,
+          "source_hash": "a2b0c16409dba9c0",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the draft law contradicts Article 12 of the Constitution, which specifies that local self-government is not part of the system of State power and operates independently within the scope of its authority.",
+            "topic": "Local self-government",
+            "quote_en": "we will see the most obvious contradictions with Article 12 of the Constitution, which states that local self-government is not part of the system of State power and operates independently within the scope of its authority",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "12 Конституции,",
+                "explanation": "Article 12 of the Constitution of the Russian Federation, which enshrines the independence of local self-government from the system of State power and its autonomy within the scope of its authority."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_07_2",
+          "revision": 1,
+          "source_hash": "40051a5de7878027",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that to bypass the constitutional norm, the draft law introduces the new concept of the “unified system of public authority.”",
+            "topic": "Local self-government",
+            "quote_en": "To bypass this constitutional norm, the new concept of a unified system of public authority has been introduced",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "единая система публичной власти",
+                "explanation": "New concept introduced by the draft law to integrate local self-government into the state system of authority, which contradicts the current Constitution."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_08",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real",
+          "legal"
+        ],
+        "speaker": "Николай Коломейцев",
+        "party": "КПРФ",
+        "t_start": 155.0,
+        "t_end": 175.0,
+        "text": "В повестке сегодняшнего заседания 87 запланированных вопросов, из которых 47 законопроектов, 6 вопросов по статье 118 Регламента и 6 проектов постановлений, но ключевой спор разворачивается именно вокруг реформы местного самоуправления.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_08_1",
+          "turn_id": "ru_08",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Законодательный процесс",
+          "topic_id": "legislative-process",
+          "argument": "Отметил, что в повестке заседания запланировано 87 вопросов, из которых 47 — законопроекты, 6 — по статье 118 Регламента и 6 — проекты постановлений.",
+          "quote": "В повестке сегодняшнего заседания 87 запланированных вопросов, из которых 47 законопроектов, 6 вопросов по статье 118 Регламента и 6 проектов постановлений",
+          "stance": "statement",
+          "numbers": [
+            "87 вопросов",
+            "47 законопроектов",
+            "6 вопросов по статье 118 Регламента",
+            "6 проектов постановлений"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 155.0,
+          "context": [
+            {
+              "term": "118 Регламента",
+              "kind": "jargon",
+              "explanation": "Норма Регламента Государственной Думы, регулирующая порядок внесения и рассмотрения законопроектов и иных вопросов. Важна для понимания процедурных аспектов работы парламента.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "82d973f958f63a41"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_08_2",
+          "turn_id": "ru_08",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Подчеркнул, что ключевой спор разворачивается вокруг реформы местного самоуправления.",
+          "quote": "но ключевой спор разворачивается именно вокруг реформы местного самоуправления",
+          "stance": "statement",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": null,
+          "t_audio": 168.3,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "d342a1152d045ee2"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_08_1",
+          "revision": 1,
+          "source_hash": "82d973f958f63a41",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that the agenda for the meeting includes 87 items, of which 47 are draft laws, 6 relate to Article 118 of the Rules of Procedure, and 6 are draft resolutions.",
+            "topic": "Legislative process",
+            "quote_en": "The agenda for today’s meeting includes 87 planned items, of which 47 are draft laws, 6 relate to Article 118 of the Rules of Procedure, and 6 are draft resolutions.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "118 Регламента",
+                "explanation": "A provision of the State Duma Rules of Procedure governing the procedure for introducing and considering draft laws and other matters. Important for understanding procedural aspects of parliamentary work."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_08_2",
+          "revision": 1,
+          "source_hash": "d342a1152d045ee2",
+          "lang": "en",
+          "fields": {
+            "argument": "Emphasized that the key dispute revolves around the reform of local self-government.",
+            "topic": "Local self-government",
+            "quote_en": "but the key dispute is precisely about the reform of local self-government",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_09",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real",
+          "negation"
+        ],
+        "speaker": "Михаил Матвеев",
+        "party": "КПРФ",
+        "t_start": 176.0,
+        "t_end": 198.0,
+        "text": "Жёсткая вертикаль, когда решения принимаются далеко от сельских жителей, работает эффективно только в одном случае — в условиях военного времени. Во всех остальных случаях она не способна оперативно решать бытовые вопросы, с которыми люди сталкиваются каждый день.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_09_1",
+          "turn_id": "ru_09",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указал, что жёсткая вертикаль власти эффективна только в условиях военного времени.",
+          "quote": "Жёсткая вертикаль, когда решения принимаются далеко от сельских жителей, работает эффективно только в одном случае — в условиях военного времени.",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": "ru_08",
+          "t_audio": 176.0,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "bf9dd3adaf1288cc"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_09_2",
+          "turn_id": "ru_09",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Отметил, что жёсткая вертикаль власти не способна оперативно решать бытовые вопросы сельских жителей.",
+          "quote": "Во всех остальных случаях она не способна оперативно решать бытовые вопросы, с которыми люди сталкиваются каждый день.",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": "ru_08",
+          "t_audio": 188.2,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "1a31525dc7e2d318"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_09_1",
+          "revision": 1,
+          "source_hash": "bf9dd3adaf1288cc",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that a rigid power vertical is effective only under wartime conditions.",
+            "topic": "Local self-government",
+            "quote_en": "A rigid power vertical, where decisions are made far from rural residents, works effectively only in one case — under wartime conditions.",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_09_2",
+          "revision": 1,
+          "source_hash": "1a31525dc7e2d318",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that a rigid vertical of authority is not capable of promptly resolving the everyday issues faced by rural residents.",
+            "topic": "Local self-government"
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_10",
+        "source": "real_clip",
+        "substantive": true,
+        "tags": [
+          "real",
+          "legal"
+        ],
+        "speaker": "Георгий Камнев",
+        "party": "КПРФ",
+        "t_start": 200.0,
+        "t_end": 225.0,
+        "text": "Переход на одноуровневую систему муниципалитетов означает ликвидацию тысяч сельских и городских поселений по всей стране и передачу их имущества и бюджетных полномочий на уровень муниципальных округов.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_10_1",
+          "turn_id": "ru_10",
+          "session": "phase0-ru",
+          "speaker": "Георгий Камнев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указал, что переход на одноуровневую систему муниципалитетов приведёт к ликвидации тысяч сельских и городских поселений и передаче их имущества и бюджетных полномочий на уровень муниципальных округов.",
+          "quote": "Переход на одноуровневую систему муниципалитетов означает ликвидацию тысяч сельских и городских поселений по всей стране и передачу их имущества и бюджетных полномочий на уровень муниципальных округов.",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": true,
+          "responds_to_turn": "ru_09",
+          "t_audio": 200.0,
+          "context": [
+            {
+              "term": "одноуровневая система муниципалитетов",
+              "kind": "concept",
+              "explanation": "Предлагаемая модель организации местного самоуправления, при которой упраздняются нижние уровни (поселения) и все полномочия передаются на уровень муниципальных округов.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "fbb62841b92d475e"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_10_1",
+          "revision": 1,
+          "source_hash": "fbb62841b92d475e",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that transitioning to a single-tier municipal system would result in the elimination of thousands of rural and urban settlements and the transfer of their assets and budgetary powers to the level of municipal districts.",
+            "topic": "Local self-government",
+            "context": [
+              {
+                "term": "одноуровневая система муниципалитетов",
+                "explanation": "Proposed model of local self-government organization in which lower tiers (settlements) are abolished and all powers are transferred to the level of municipal districts."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_11",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "ru_numbers",
+          "decimal_comma"
+        ],
+        "speaker": "Андрей Макаров",
+        "party": "Единая Россия",
+        "t_start": 230.0,
+        "t_end": 255.0,
+        "text": "По официальным данным Росстата, инфляция по итогам 2024 года составила 9,52%, тогда как рост ВВП превысил 4,1%. Федеральный бюджет на 2025 год предусматривает доходы в размере 40 296 000 000 000 рублей — свыше 40,29 трлн рублей.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_11_1",
+          "turn_id": "ru_11",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Привёл данные Росстата о том, что инфляция по итогам 2024 года составила 9,52%, а рост ВВП превысил 4,1%.",
+          "quote": "инфляция по итогам 2024 года составила 9,52%, тогда как рост ВВП превысил 4,1%",
+          "stance": "statement",
+          "numbers": [
+            "9,52%",
+            "4,1%"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 233.5,
+          "context": [
+            {
+              "term": "Росстат",
+              "kind": "institution",
+              "explanation": "Федеральная служба государственной статистики, отвечающая за сбор и анализ статистических данных в России.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "5db3f0771bab1e16"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_11_2",
+          "turn_id": "ru_11",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Указал, что федеральный бюджет на 2025 год предусматривает доходы в размере 40 296 000 000 000 рублей.",
+          "quote": "Федеральный бюджет на 2025 год предусматривает доходы в размере 40 296 000 000 000 рублей",
+          "stance": "statement",
+          "numbers": [
+            "40 296 000 000 000 рублей",
+            "40,29 трлн рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 242.3,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "c89f36168ee80e4c"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_11_1",
+          "revision": 1,
+          "source_hash": "5db3f0771bab1e16",
+          "lang": "en",
+          "fields": {
+            "argument": "Cited Rosstat data showing that inflation for 2024 amounted to 9.52%, while GDP growth exceeded 4.1%.",
+            "topic": "Economy",
+            "quote_en": "inflation for 2024 amounted to 9.52%, whereas GDP growth exceeded 4.1%",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "Росстат",
+                "explanation": "The Federal State Statistics Service, responsible for collecting and analyzing statistical data in Russia."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_11_2",
+          "revision": 1,
+          "source_hash": "c89f36168ee80e4c",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that the federal budget for 2025 provides for revenues amounting to 40 296 000 000 000 roubles.",
+            "topic": "Economy",
+            "quote_en": "The federal budget for 2025 provides for revenues amounting to 40 296 000 000 000 roubles.",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_12",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "corrected_figure",
+          "ru_numbers",
+          "decimal_comma"
+        ],
+        "speaker": "Оксана Дмитриева",
+        "party": "Партия роста",
+        "t_start": 256.0,
+        "t_end": 280.0,
+        "text": "На модернизацию коммунальной инфраструктуры в регионах сначала заложили 120 миллиардов, прошу прощения, 145,5 миллиарда рублей, но реальная потребность превышает 1 200 000 000 000 рублей.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_12_1",
+          "turn_id": "ru_12",
+          "session": "phase0-ru",
+          "speaker": "Оксана Дмитриева",
+          "member_id": null,
+          "party": "Партия роста",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указала, что на модернизацию коммунальной инфраструктуры в регионах изначально выделили 145,5 млрд рублей.",
+          "quote": "На модернизацию коммунальной инфраструктуры в регионах сначала заложили 120 миллиардов, прошу прощения, 145,5 миллиарда рублей",
+          "stance": "statement",
+          "numbers": [
+            "120 млрд рублей",
+            "145,5 млрд рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 256.0,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "d4909e62554db435"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_12_2",
+          "turn_id": "ru_12",
+          "session": "phase0-ru",
+          "speaker": "Оксана Дмитриева",
+          "member_id": null,
+          "party": "Партия роста",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Отметила, что реальная потребность в средствах на модернизацию коммунальной инфраструктуры превышает 1 200 000 000 000 рублей.",
+          "quote": "но реальная потребность превышает 1 200 000 000 000 рублей",
+          "stance": "statement",
+          "numbers": [
+            "1 200 000 000 000 рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 272.4,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "e58f59b1ff241074"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_12_1",
+          "revision": 1,
+          "source_hash": "d4909e62554db435",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that 145.5 billion rubles were initially allocated for the modernization of communal infrastructure in the regions.",
+            "topic": "Local self-government",
+            "quote_en": "For the modernization of communal infrastructure in the regions, they initially allocated 120 billion, excuse me, 145.5 billion rubles.",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_12_2",
+          "revision": 1,
+          "source_hash": "e58f59b1ff241074",
+          "lang": "en",
+          "fields": {
+            "argument": "noted that the actual need for funds to modernize communal infrastructure exceeds 1 200 000 000 000 rubles.",
+            "topic": "Local self-government"
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_13",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "corrected_figure",
+          "decimal_comma"
+        ],
+        "speaker": "Ярослав Нилов",
+        "party": "ЛДПР",
+        "t_start": 281.0,
+        "t_end": 304.0,
+        "text": "Ключевая ставка Банка России в октябре поднялась до 20 процентов — точнее, до 21,0% годовых, что сделало коммерческие кредиты для малого бизнеса практически недоступными.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_13_1",
+          "turn_id": "ru_13",
+          "session": "phase0-ru",
+          "speaker": "Ярослав Нилов",
+          "member_id": null,
+          "party": "ЛДПР",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Указал, что ключевая ставка Банка России в октябре выросла до 21,0% годовых.",
+          "quote": "Ключевая ставка Банка России в октябре поднялась до 20 процентов — точнее, до 21,0% годовых",
+          "stance": "statement",
+          "numbers": [
+            "20%",
+            "21,0% годовых"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 281.0,
+          "context": [
+            {
+              "term": "Ключевая ставка Банка России",
+              "kind": "concept",
+              "explanation": "Процентная ставка, по которой Банк России предоставляет кредиты коммерческим банкам на недельный срок. Влияет на стоимость кредитов для бизнеса и населения.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "39b79e4b175e0832"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_13_1",
+          "revision": 1,
+          "source_hash": "39b79e4b175e0832",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the Bank of Russia’s key rate rose to 21.0% per annum in October.",
+            "topic": "Economy",
+            "quote_en": "The Bank of Russia’s key rate rose in October to 20 percent — more precisely, to 21.0% per annum.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "Ключевая ставка Банка России",
+                "explanation": "The interest rate at which the Bank of Russia provides one-week loans to commercial banks. It affects the cost of credit for businesses and households."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_14",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "corrected_figure",
+          "ru_numbers"
+        ],
+        "speaker": "Сергей Миронов",
+        "party": "Справедливая Россия",
+        "t_start": 305.0,
+        "t_end": 329.0,
+        "text": "Минимальный размер оплаты труда с 1 января 2025 года установлен на уровне 21 500, нет, поправлюсь, 22 440 рублей, но наша фракция настаивает на повышении МРОТ минимум до 35 000 рублей.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_14_1",
+          "turn_id": "ru_14",
+          "session": "phase0-ru",
+          "speaker": "Сергей Миронов",
+          "member_id": null,
+          "party": "Справедливая Россия",
+          "topic": "Социальная политика",
+          "topic_id": "welfare",
+          "argument": "Указал, что минимальный размер оплаты труда с 1 января 2025 года установлен на уровне 22 440 рублей.",
+          "quote": "Минимальный размер оплаты труда с 1 января 2025 года установлен на уровне 21 500, нет, поправлюсь, 22 440 рублей",
+          "stance": "statement",
+          "numbers": [
+            "22 440 руб.",
+            "1 января 2025 года"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 305.0,
+          "context": [
+            {
+              "term": "МРОТ",
+              "kind": "concept",
+              "explanation": "Минимальный размер оплаты труда — установленный государством минимальный уровень заработной платы, ниже которого не может быть оплачен труд работника.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "5ced75cf99b2fa7b"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_14_2",
+          "turn_id": "ru_14",
+          "session": "phase0-ru",
+          "speaker": "Сергей Миронов",
+          "member_id": null,
+          "party": "Справедливая Россия",
+          "topic": "Социальная политика",
+          "topic_id": "welfare",
+          "argument": "Потребовал повышения минимального размера оплаты труда минимум до 35 000 рублей.",
+          "quote": "наша фракция настаивает на повышении МРОТ минимум до 35 000 рублей",
+          "stance": "proposal",
+          "numbers": [
+            "35 000 руб."
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 320.3,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "17a1df2c717bdbae"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_14_1",
+          "revision": 1,
+          "source_hash": "5ced75cf99b2fa7b",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the minimum wage as of 1 January 2025 has been set at 22 440 roubles.",
+            "topic": "Social policy",
+            "quote_en": "The minimum wage as of 1 January 2025 has been set at 21 500, no, I will correct myself, 22 440 roubles.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "МРОТ",
+                "explanation": "Minimum wage — the minimum level of wages set by the state, below which an employee's labour cannot be remunerated."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_14_2",
+          "revision": 1,
+          "source_hash": "17a1df2c717bdbae",
+          "lang": "en",
+          "fields": {
+            "argument": "Demanded that the minimum wage (MROT) be raised to at least 35 000 rubles.",
+            "topic": "Social policy"
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_15",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "legal",
+          "ru_numbers"
+        ],
+        "speaker": "Андрей Макаров",
+        "party": "Единая Россия",
+        "t_start": 330.0,
+        "t_end": 356.0,
+        "text": "Поправки в главу 23 Налогового кодекса РФ вводят пятиступенчатую прогрессивную шкалу НДФЛ: ставка 13% сохраняется для доходов до 2 400 000 рублей в год, а максимальная ставка 22% применяется только к доходам свыше 50 000 000 рублей.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_15_1",
+          "turn_id": "ru_15",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Указал, что поправки в главу 23 Налогового кодекса РФ вводят пятиступенчатую прогрессивную шкалу НДФЛ.",
+          "quote": "Поправки в главу 23 Налогового кодекса РФ вводят пятиступенчатую прогрессивную шкалу НДФЛ",
+          "stance": "statement",
+          "numbers": [],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 330.0,
+          "context": [
+            {
+              "term": "23 Налогового кодекса РФ",
+              "kind": "law",
+              "explanation": "Глава Налогового кодекса РФ, регулирующая налог на доходы физических лиц (НДФЛ).",
+              "confidence": "high"
+            },
+            {
+              "term": "пятиступенчатая прогрессивная шкала НДФЛ",
+              "kind": "concept",
+              "explanation": "Система налогообложения, при которой ставка НДФЛ увеличивается по мере роста дохода налогоплательщика, с пятью диапазонами доходов.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "a801d9123bd600e3"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_15_2",
+          "turn_id": "ru_15",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Отметил, что ставка НДФЛ 13% сохраняется для доходов до 2 400 000 рублей в год.",
+          "quote": "ставка 13% сохраняется для доходов до 2 400 000 рублей в год",
+          "stance": "statement",
+          "numbers": [
+            "2 400 000 рублей/год",
+            "13%"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 340.2,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "5c1eec583ac0b9b7"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_15_3",
+          "turn_id": "ru_15",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Уточнил, что максимальная ставка НДФЛ 22% применяется только к доходам свыше 50 000 000 рублей.",
+          "quote": "максимальная ставка 22% применяется только к доходам свыше 50 000 000 рублей",
+          "stance": "statement",
+          "numbers": [
+            "50 000 000 рублей",
+            "22%"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 347.4,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "67a8bafa1812a7d7"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_15_1",
+          "revision": 1,
+          "source_hash": "a801d9123bd600e3",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that amendments to Chapter 23 of the Tax Code of the Russian Federation introduce a five-tier progressive scale for personal income tax (NDFL).",
+            "topic": "Economy",
+            "quote_en": "Amendments to Chapter 23 of the Tax Code of the Russian Federation introduce a five-tier progressive scale for personal income tax (NDFL).",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "23 Налогового кодекса РФ",
+                "explanation": "Chapter of the Tax Code of the Russian Federation regulating personal income tax (NDFL)."
+              },
+              {
+                "term": "пятиступенчатая прогрессивная шкала НДФЛ",
+                "explanation": "A taxation system where the NDFL rate increases as the taxpayer's income rises, with five income brackets."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_15_2",
+          "revision": 1,
+          "source_hash": "5c1eec583ac0b9b7",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that the personal income tax (NDFL) rate of 13% is maintained for incomes up to 2,400,000 roubles per year.",
+            "topic": "Economy",
+            "quote_en": "the rate of 13% is maintained for incomes up to 2,400,000 roubles per year",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_15_3",
+          "revision": 1,
+          "source_hash": "67a8bafa1812a7d7",
+          "lang": "en",
+          "fields": {
+            "argument": "Clarified that the maximum personal income tax (NDFL) rate of 22 % applies only to incomes exceeding 50,000,000 roubles.",
+            "topic": "Economy"
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_16",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "negation",
+          "legal"
+        ],
+        "speaker": "Алексей Нечаев",
+        "party": "Новые люди",
+        "t_start": 357.0,
+        "t_end": 382.0,
+        "text": "Мы не выступаем против прогрессивного налогообложения как принципа, но мы не можем поддержать одновременное повышение налога на прибыль с 20% до 25% по статье 284 НК РФ без налогового вычета на инвестиции.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_16_1",
+          "turn_id": "ru_16",
+          "session": "phase0-ru",
+          "speaker": "Алексей Нечаев",
+          "member_id": null,
+          "party": "Новые люди",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Заявил, что партия не выступает против прогрессивного налогообложения как принципа.",
+          "quote": "Мы не выступаем против прогрессивного налогообложения как принципа",
+          "stance": "statement",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": "ru_15",
+          "t_audio": 357.0,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "6ae2260aae257d8d"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_16_2",
+          "turn_id": "ru_16",
+          "session": "phase0-ru",
+          "speaker": "Алексей Нечаев",
+          "member_id": null,
+          "party": "Новые люди",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Отметил невозможность поддержки одновременного повышения налога на прибыль с 20% до 25% по статье 284 НК РФ без налогового вычета на инвестиции.",
+          "quote": "но мы не можем поддержать одновременное повышение налога на прибыль с 20% до 25% по статье 284 НК РФ без налогового вычета на инвестиции",
+          "stance": "attack",
+          "numbers": [
+            "20%",
+            "25%",
+            "статья 284 НК РФ"
+          ],
+          "checkable": true,
+          "responds_to_turn": "ru_15",
+          "t_audio": 365.3,
+          "context": [
+            {
+              "term": "284 НК РФ",
+              "kind": "law",
+              "explanation": "Статья Налогового кодекса РФ, устанавливающая ставки налога на прибыль организаций. В данном контексте речь идёт о повышении базовой ставки с 20% до 25%.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "eceab5fd5d1be169"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_16_1",
+          "revision": 1,
+          "source_hash": "6ae2260aae257d8d",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the party does not oppose progressive taxation as a principle.",
+            "topic": "Economy",
+            "quote_en": "We do not oppose progressive taxation as a principle",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_16_2",
+          "revision": 1,
+          "source_hash": "eceab5fd5d1be169",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted the impossibility of supporting a simultaneous increase in the corporate income tax rate from 20% to 25% under Article 284 of the Tax Code of the Russian Federation without an investment tax deduction.",
+            "topic": "Economy",
+            "quote_en": "but we cannot support a simultaneous increase in the corporate income tax rate from 20% to 25% under Article 284 of the Tax Code of the Russian Federation without an investment tax deduction",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "284 НК РФ",
+                "explanation": "Article of the Tax Code of the Russian Federation establishing the rates of corporate income tax. In this context, the discussion concerns an increase in the base rate from 20% to 25%."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_17",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "negation",
+          "ru_numbers"
+        ],
+        "speaker": "Николай Коломейцев",
+        "party": "КПРФ",
+        "t_start": 383.0,
+        "t_end": 408.0,
+        "text": "Ни один дотационный регион не получил полной компенсации выпадающих доходов после отмены льгот, хотя правительство обещало выделить дополнительно 1 000 000 000 рублей на каждый субъект.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_17_1",
+          "turn_id": "ru_17",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указал, что ни один дотационный регион не получил полной компенсации выпадающих доходов после отмены льгот.",
+          "quote": "Ни один дотационный регион не получил полной компенсации выпадающих доходов после отмены льгот",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 383.0,
+          "context": [
+            {
+              "term": "дотационный регион",
+              "kind": "concept",
+              "explanation": "Субъект Федерации, получающий финансовую помощь из федерального бюджета для покрытия дефицита собственных доходов. В данном контексте важно для оценки выполнения обещаний правительства.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "8614809bbe41257a"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_17_2",
+          "turn_id": "ru_17",
+          "session": "phase0-ru",
+          "speaker": "Николай Коломейцев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Сказал, что правительство обещало выделить дополнительно 1 000 000 000 рублей на каждый субъект.",
+          "quote": "правительство обещало выделить дополнительно 1 000 000 000 рублей на каждый субъект",
+          "stance": "attack",
+          "numbers": [
+            "1 000 000 000 рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 396.6,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "c7f26b74fefe010c"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_17_1",
+          "revision": 1,
+          "source_hash": "8614809bbe41257a",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that no subsidized region received full compensation for lost revenue following the cancellation of benefits.",
+            "topic": "Local self-government",
+            "context": [
+              {
+                "term": "дотационный регион",
+                "explanation": "A federal subject receiving financial assistance from the federal budget to cover a deficit in its own revenues. In this context, it is important for assessing the fulfillment of government promises."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_17_2",
+          "revision": 1,
+          "source_hash": "c7f26b74fefe010c",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the government had promised to allocate an additional 1,000,000,000 roubles to each federal subject.",
+            "topic": "Economy",
+            "quote_en": "the government had promised to allocate an additional 1,000,000,000 roubles to each federal subject",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_18",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "negation",
+          "decimal_comma"
+        ],
+        "speaker": "Оксана Дмитриева",
+        "party": "Партия роста",
+        "t_start": 409.0,
+        "t_end": 433.0,
+        "text": "Нельзя утверждать, что рост номинальных зарплат на 17,8% автоматически означает рост благосостояния, если цены на базовые продукты питания не снизились, а выросли более чем на 11,4%.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_18_1",
+          "turn_id": "ru_18",
+          "session": "phase0-ru",
+          "speaker": "Оксана Дмитриева",
+          "member_id": null,
+          "party": "Партия роста",
+          "topic": "Стоимость жизни",
+          "topic_id": "cost-of-living",
+          "argument": "Указала, что рост номинальных зарплат на 17,8% не гарантирует рост благосостояния при росте цен на базовые продукты питания более чем на 11,4%.",
+          "quote": "рост номинальных зарплат на 17,8% автоматически означает рост благосостояния, если цены на базовые продукты питания не снизились, а выросли более чем на 11,4%",
+          "stance": "statement",
+          "numbers": [
+            "17,8%",
+            "11,4%"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 412.0,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "5ed9d3dd23a0d57c"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_18_1",
+          "revision": 1,
+          "source_hash": "5ed9d3dd23a0d57c",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that a 17.8% increase in nominal wages does not guarantee an improvement in well-being amid a rise in prices for basic food products of more than 11.4%.",
+            "topic": "Cost of living",
+            "quote_en": "a 17.8% increase in nominal wages automatically means an increase in well-being only if prices for basic food products have not fallen but have risen by more than 11.4%",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_19",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "ru_numbers",
+          "decimal_comma"
+        ],
+        "speaker": "Андрей Макаров",
+        "party": "Единая Россия",
+        "t_start": 434.0,
+        "t_end": 458.0,
+        "text": "Дефицит федерального бюджета в 2025 году запланирован на уровне 0,5% ВВП, или около 1 173 000 000 000 рублей, при этом расходы на социальную политику превысят 6 490 000 000 000 рублей.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_19_1",
+          "turn_id": "ru_19",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Заявил, что дефицит федерального бюджета в 2025 году запланирован на уровне 0,5% ВВП, или около 1 173 000 000 000 рублей.",
+          "quote": "Дефицит федерального бюджета в 2025 году запланирован на уровне 0,5% ВВП, или около 1 173 000 000 000 рублей",
+          "stance": "statement",
+          "numbers": [
+            "0,5% ВВП",
+            "1 173 000 000 000 рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 434.0,
+          "context": [
+            {
+              "term": "федерального бюджета",
+              "kind": "policy",
+              "explanation": "Государственный бюджет Российской Федерации, утверждаемый на федеральном уровне. Включает доходы и расходы на реализацию государственных функций.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "0160d6631a508e3c"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_19_2",
+          "turn_id": "ru_19",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Социальная политика",
+          "topic_id": "welfare",
+          "argument": "Указал, что расходы на социальную политику превысят 6 490 000 000 000 рублей.",
+          "quote": "расходы на социальную политику превысят 6 490 000 000 000 рублей",
+          "stance": "statement",
+          "numbers": [
+            "6 490 000 000 000 рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 449.5,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "b3d8834bb873bab6"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_19_1",
+          "revision": 1,
+          "source_hash": "0160d6631a508e3c",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the federal budget deficit in 2025 is planned at the level of 0.5% of GDP, or about 1 173 000 000 000 roubles.",
+            "topic": "Economy",
+            "quote_en": "The federal budget deficit in 2025 is planned at the level of 0.5% of GDP, or about 1 173 000 000 000 roubles.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "федерального бюджета",
+                "explanation": "The national budget of the Russian Federation, approved at the federal level. Includes revenues and expenditures for the implementation of state functions."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_19_2",
+          "revision": 1,
+          "source_hash": "b3d8834bb873bab6",
+          "lang": "en",
+          "fields": {
+            "argument": "stated that expenditures on social policy will exceed 6 490 000 000 000 roubles.",
+            "topic": "Social policy",
+            "quote_en": "expenditures on social policy will exceed 6 490 000 000 000 roubles",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_20",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "legal",
+          "negation"
+        ],
+        "speaker": "Ярослав Нилов",
+        "party": "ЛДПР",
+        "t_start": 459.0,
+        "t_end": 483.0,
+        "text": "Возобновление индексации пенсий работающим пенсионерам по Федеральному закону № 173-ФЗ не отменяет накопленной за восемь лет недоиндексации, и этот пробел необходимо закрыть отдельным законом.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_20_1",
+          "turn_id": "ru_20",
+          "session": "phase0-ru",
+          "speaker": "Ярослав Нилов",
+          "member_id": null,
+          "party": "ЛДПР",
+          "topic": "Социальная политика",
+          "topic_id": "welfare",
+          "argument": "Указал, что возобновление индексации пенсий работающим пенсионерам по Федеральному закону № 173-ФЗ не устраняет накопленную за восемь лет недоиндексацию.",
+          "quote": "Возобновление индексации пенсий работающим пенсионерам по Федеральному закону № 173-ФЗ не отменяет накопленной за восемь лет недоиндексации",
+          "stance": "attack",
+          "numbers": [
+            "8 лет"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 459.0,
+          "context": [
+            {
+              "term": "№ 173-ФЗ",
+              "kind": "law",
+              "explanation": "Федеральный закон от 17 декабря 2001 года № 173-ФЗ «О трудовых пенсиях в Российской Федерации», регулирующий порядок назначения и выплаты трудовых пенсий, включая вопросы индексации.",
+              "confidence": "high"
+            },
+            {
+              "term": "недоиндексация",
+              "kind": "concept",
+              "explanation": "Ситуация, при которой размер пенсий не увеличивается в соответствии с инфляцией или другими установленными критериями, что приводит к снижению их покупательной способности.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "cb40165ea1a0057a"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_20_2",
+          "turn_id": "ru_20",
+          "session": "phase0-ru",
+          "speaker": "Ярослав Нилов",
+          "member_id": null,
+          "party": "ЛДПР",
+          "topic": "Социальная политика",
+          "topic_id": "welfare",
+          "argument": "Потребовал закрыть пробел с недоиндексацией пенсий работающим пенсионерам отдельным законом.",
+          "quote": "и этот пробел необходимо закрыть отдельным законом",
+          "stance": "proposal",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": null,
+          "t_audio": 476.6,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "d40bb2ef05384ffe"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_20_1",
+          "revision": 1,
+          "source_hash": "cb40165ea1a0057a",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that the resumption of pension indexation for working pensioners under Federal Law No. 173-FZ does not eliminate the accumulated shortfall in indexation over eight years.",
+            "topic": "Social policy",
+            "quote_en": "The resumption of pension indexation for working pensioners under Federal Law No. 173-FZ does not cancel out the accumulated shortfall in indexation over eight years.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "№ 173-ФЗ",
+                "explanation": "Federal Law No. 173-FZ of 17 December 2001 'On Labour Pensions in the Russian Federation,' regulating the appointment and payment of labour pensions, including indexation procedures."
+              },
+              {
+                "term": "недоиндексация",
+                "explanation": "A situation in which pension amounts do not increase in line with inflation or other established criteria, resulting in a decline in their purchasing power."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_20_2",
+          "revision": 1,
+          "source_hash": "d40bb2ef05384ffe",
+          "lang": "en",
+          "fields": {
+            "argument": "Demanded that the shortfall arising from the under-indexation of pensions for working pensioners be closed by a separate law.",
+            "topic": "Social policy",
+            "quote_en": "and this shortfall must be closed by a separate law",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_21",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "ru_numbers",
+          "decimal_comma"
+        ],
+        "speaker": "Сергей Миронов",
+        "party": "Справедливая Россия",
+        "t_start": 484.0,
+        "t_end": 508.0,
+        "text": "После сворачивания массовой льготной ипотеки под 8% рыночные ставки по жилищным кредитам достигли 24,5% и даже 28,2%, из-за чего ежемесячный платёж за стандартную квартиру вырос в 2,3 раза.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_21_1",
+          "turn_id": "ru_21",
+          "session": "phase0-ru",
+          "speaker": "Сергей Миронов",
+          "member_id": null,
+          "party": "Справедливая Россия",
+          "topic": "Жильё",
+          "topic_id": "housing",
+          "argument": "Указал, что после сворачивания массовой льготной ипотеки под 8% рыночные ставки по жилищным кредитам достигли 24,5% и даже 28,2%.",
+          "quote": "После сворачивания массовой льготной ипотеки под 8% рыночные ставки по жилищным кредитам достигли 24,5% и даже 28,2%",
+          "stance": "statement",
+          "numbers": [
+            "8%",
+            "24,5%",
+            "28,2%"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 484.0,
+          "context": [
+            {
+              "term": "массовая льготная ипотека",
+              "kind": "programme",
+              "explanation": "Государственная программа предоставления ипотечных кредитов по сниженной ставке, действовавшая в России в последние годы. В данном контексте речь идёт о её завершении.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "77e3ad680aaa994f"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_21_2",
+          "turn_id": "ru_21",
+          "session": "phase0-ru",
+          "speaker": "Сергей Миронов",
+          "member_id": null,
+          "party": "Справедливая Россия",
+          "topic": "Жильё",
+          "topic_id": "housing",
+          "argument": "Отметил, что из-за роста ставок ежемесячный платёж за стандартную квартиру вырос в 2,3 раза.",
+          "quote": "из-за чего ежемесячный платёж за стандартную квартиру вырос в 2,3 раза",
+          "stance": "statement",
+          "numbers": [
+            "2,3 раза"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 499.0,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "235124742d43c840"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_21_1",
+          "revision": 1,
+          "source_hash": "77e3ad680aaa994f",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that after the rollback of the mass subsidised mortgage programme at 8 %, market interest rates on housing loans reached 24.5 % and even 28.2 %.",
+            "topic": "Housing",
+            "quote_en": "After the rollback of the mass subsidised mortgage programme at 8 %, market interest rates on housing loans reached 24.5 % and even 28.2 %",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "массовая льготная ипотека",
+                "explanation": "A state programme providing mortgages at reduced interest rates that operated in Russia in recent years. In this context, the reference is to its termination."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_21_2",
+          "revision": 1,
+          "source_hash": "235124742d43c840",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that due to the increase in rates, the monthly payment for a standard apartment has risen by a factor of 2.3.",
+            "topic": "Housing",
+            "quote_en": "as a result of which the monthly payment for a standard apartment has risen by a factor of 2.3",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_22",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "corrected_figure",
+          "ru_numbers"
+        ],
+        "speaker": "Алексей Нечаев",
+        "party": "Новые люди",
+        "t_start": 509.0,
+        "t_end": 534.0,
+        "text": "По оценке Минтруда, дефицит кадров в экономике к 2030 году составит 1 800 000 человек — извините, по обновлённому прогнозу уже 2 400 000 человек, прежде всего в обрабатывающей промышленности и IT.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_22_1",
+          "turn_id": "ru_22",
+          "session": "phase0-ru",
+          "speaker": "Алексей Нечаев",
+          "member_id": null,
+          "party": "Новые люди",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Привёл оценку Минтруда о дефиците кадров в экономике к 2030 году в размере 2 400 000 человек, в первую очередь в обрабатывающей промышленности и IT.",
+          "quote": "дефицит кадров в экономике к 2030 году составит 1 800 000 человек — извините, по обновлённому прогнозу уже 2 400 000 человек, прежде всего в обрабатывающей промышленности и IT",
+          "stance": "statement",
+          "numbers": [
+            "2 400 000 человек",
+            "2030 год"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 511.6,
+          "context": [
+            {
+              "term": "Минтруд",
+              "kind": "institution",
+              "explanation": "Министерство труда и социальной защиты Российской Федерации — федеральный орган исполнительной власти, отвечающий за разработку государственной политики в сфере труда, занятости и социальной защиты.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "3eea223da00f81d8"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_22_1",
+          "revision": 1,
+          "source_hash": "3eea223da00f81d8",
+          "lang": "en",
+          "fields": {
+            "argument": "Cited the Ministry of Labour’s assessment that the labour shortage in the economy by 2030 will amount to 2 400 000 people, primarily in manufacturing and IT.",
+            "topic": "Economy",
+            "quote_en": "the labour shortage in the economy by 2030 will amount to 1 800 000 people — sorry, according to the updated forecast it is already 2 400 000 people, primarily in manufacturing and IT.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "Минтруд",
+                "explanation": "Ministry of Labour and Social Protection of the Russian Federation — a federal executive authority responsible for developing state policy in the sphere of labour, employment, and social protection."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_23",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "legal",
+          "ru_numbers"
+        ],
+        "speaker": "Георгий Камнев",
+        "party": "КПРФ",
+        "t_start": 535.0,
+        "t_end": 560.0,
+        "text": "Статья 85 Бюджетного кодекса РФ запрещает перекладывать полномочия на регионы без финансового обеспечения, однако на практике субвенции покрывают менее 62,5% фактических расходов муниципалитетов.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_23_1",
+          "turn_id": "ru_23",
+          "session": "phase0-ru",
+          "speaker": "Георгий Камнев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Указал, что статья 85 Бюджетного кодекса РФ запрещает передачу полномочий регионам без финансового обеспечения.",
+          "quote": "Статья 85 Бюджетного кодекса РФ запрещает перекладывать полномочия на регионы без финансового обеспечения",
+          "stance": "statement",
+          "numbers": [],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 535.0,
+          "context": [
+            {
+              "term": "Бюджетный кодекс РФ",
+              "kind": "law",
+              "explanation": "Федеральный закон, регулирующий бюджетные отношения в Российской Федерации, включая порядок формирования и исполнения бюджетов всех уровней.",
+              "confidence": "high"
+            },
+            {
+              "term": "Статья 85",
+              "kind": "law",
+              "explanation": "Норма Бюджетного кодекса РФ, устанавливающая запрет на передачу государственных полномочий органам местного самоуправления без предоставления соответствующих финансовых ресурсов.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "ba0a859a9d52bf69"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_23_2",
+          "turn_id": "ru_23",
+          "session": "phase0-ru",
+          "speaker": "Георгий Камнев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Местное самоуправление",
+          "topic_id": "local-government",
+          "argument": "Отметил, что на практике субвенции покрывают менее 62,5% фактических расходов муниципалитетов.",
+          "quote": "на практике субвенции покрывают менее 62,5% фактических расходов муниципалитетов",
+          "stance": "attack",
+          "numbers": [
+            "62,5%"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 549.6,
+          "context": [
+            {
+              "term": "субвенции",
+              "kind": "concept",
+              "explanation": "Финансовые средства, передаваемые из федерального или регионального бюджета местным бюджетам для выполнения конкретных государственных полномочий.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "b297d39c086a7841"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_23_1",
+          "revision": 1,
+          "source_hash": "ba0a859a9d52bf69",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that Article 85 of the Budget Code of the Russian Federation prohibits the transfer of powers to the regions without financial provision.",
+            "topic": "Local self-government",
+            "context": [
+              {
+                "term": "Бюджетный кодекс РФ",
+                "explanation": "Federal law regulating budgetary relations in the Russian Federation, including the procedure for the formation and execution of budgets at all levels."
+              },
+              {
+                "term": "Статья 85",
+                "explanation": "Provision of the Budget Code of the Russian Federation establishing a prohibition on the transfer of state powers to local self-government bodies without the provision of corresponding financial resources."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_23_2",
+          "revision": 1,
+          "source_hash": "b297d39c086a7841",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that in practice subsidies cover less than 62.5% of municipalities’ actual expenditures.",
+            "topic": "Local self-government",
+            "quote_en": "in practice subsidies cover less than 62.5% of municipalities’ actual expenditures",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "субвенции",
+                "explanation": "Financial resources transferred from the federal or regional budget to local budgets to finance specific state powers."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_24",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "ru_numbers",
+          "decimal_comma"
+        ],
+        "speaker": "Андрей Макаров",
+        "party": "Единая Россия",
+        "t_start": 561.0,
+        "t_end": 584.0,
+        "text": "По программе социальной газификации уже подключено более 1 050 000 домовладений, а в ближайшие три года планируется проложить ещё 42,8 тысячи километров распределительных газопроводов.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_24_1",
+          "turn_id": "ru_24",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Энергетика",
+          "topic_id": "energy",
+          "argument": "Сообщил, что по программе социальной газификации уже подключено более 1 050 000 домовладений.",
+          "quote": "По программе социальной газификации уже подключено более 1 050 000 домовладений",
+          "stance": "statement",
+          "numbers": [
+            "1 050 000 домовладений"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 561.0,
+          "context": [
+            {
+              "term": "социальная газификация",
+              "kind": "programme",
+              "explanation": "Государственная программа по обеспечению газификацией частных домовладений и социальных объектов в России.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "66b27e4cd9fc0b4f"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_24_2",
+          "turn_id": "ru_24",
+          "session": "phase0-ru",
+          "speaker": "Андрей Макаров",
+          "member_id": null,
+          "party": "Единая Россия",
+          "topic": "Энергетика",
+          "topic_id": "energy",
+          "argument": "Заявил, что в ближайшие три года планируется проложить ещё 42,8 тысячи километров распределительных газопроводов.",
+          "quote": "в ближайшие три года планируется проложить ещё 42,8 тысячи километров распределительных газопроводов",
+          "stance": "proposal",
+          "numbers": [
+            "42,8 тыс. км",
+            "3 года"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 571.4,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "db5a50afdd8cc1d4"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_24_1",
+          "revision": 1,
+          "source_hash": "66b27e4cd9fc0b4f",
+          "lang": "en",
+          "fields": {
+            "argument": "Reported that under the social-gasification programme more than 1 050 000 private households have already been connected.",
+            "topic": "Energy",
+            "quote_en": "Under the social-gasification programme more than 1 050 000 private households have already been connected.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "социальная газификация",
+                "explanation": "The State programme to ensure gasification of private households and social facilities in the Russian Federation."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_24_2",
+          "revision": 1,
+          "source_hash": "db5a50afdd8cc1d4",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that over the next three years it is planned to lay an additional 42.8 thousand kilometres of distribution gas pipelines.",
+            "topic": "Energy",
+            "quote_en": "over the next three years it is planned to lay an additional 42.8 thousand kilometres of distribution gas pipelines",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_25",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "negation",
+          "legal"
+        ],
+        "speaker": "Михаил Матвеев",
+        "party": "КПРФ",
+        "t_start": 585.0,
+        "t_end": 609.0,
+        "text": "Изменения в Кодекс об административных правонарушениях не должны приводить к автоматическим штрафам без судебного разбирательства, иначе нарушается презумпция невиновности по статье 1.5 КоАП РФ.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_25_1",
+          "turn_id": "ru_25",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Право и безопасность",
+          "topic_id": "crime-justice",
+          "argument": "Указал, что изменения в Кодекс об административных правонарушениях не должны приводить к автоматическим штрафам без судебного разбирательства.",
+          "quote": "Изменения в Кодекс об административных правонарушениях не должны приводить к автоматическим штрафам без судебного разбирательства",
+          "stance": "proposal",
+          "numbers": [],
+          "checkable": false,
+          "responds_to_turn": null,
+          "t_audio": 585.0,
+          "context": [
+            {
+              "term": "Кодекс об административных правонарушениях",
+              "kind": "law",
+              "explanation": "Федеральный закон, регулирующий порядок привлечения к административной ответственности в России. Включает нормы о правонарушениях, наказаниях и процедурах рассмотрения дел.",
+              "confidence": "high"
+            },
+            {
+              "term": "презумпция невиновности по статье 1.5 КоАП РФ",
+              "kind": "concept",
+              "explanation": "Принцип, закреплённый в статье 1.5 КоАП РФ, согласно которому лицо считается невиновным в совершении административного правонарушения, пока его вина не будет доказана в предусмотренном законом порядке.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "0414f7a7e87222a3"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_25_2",
+          "turn_id": "ru_25",
+          "session": "phase0-ru",
+          "speaker": "Михаил Матвеев",
+          "member_id": null,
+          "party": "КПРФ",
+          "topic": "Право и безопасность",
+          "topic_id": "crime-justice",
+          "argument": "Отметил, что автоматические штрафы без судебного разбирательства нарушают презумпцию невиновности.",
+          "quote": "иначе нарушается презумпция невиновности по статье 1.5 КоАП РФ",
+          "stance": "attack",
+          "numbers": [],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 601.2,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "3bea54f2568f43ef"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_25_1",
+          "revision": 1,
+          "source_hash": "0414f7a7e87222a3",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that amendments to the Code of Administrative Offences must not result in automatic fines without judicial proceedings.",
+            "topic": "Law and Security",
+            "quote_en": "Amendments to the Code of Administrative Offences must not result in automatic fines without judicial proceedings.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "Кодекс об административных правонарушениях",
+                "explanation": "Federal law regulating the procedure for bringing administrative liability in Russia. Includes norms on offences, penalties, and case-review procedures."
+              },
+              {
+                "term": "презумпция невиновности по статье 1.5 КоАП РФ",
+                "explanation": "Principle enshrined in Article 1.5 of the Code of Administrative Offences of the Russian Federation, according to which a person is presumed innocent of committing an administrative offence until their guilt is proven in the manner prescribed by law."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_25_2",
+          "revision": 1,
+          "source_hash": "3bea54f2568f43ef",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that automatic fines without court proceedings violate the presumption of innocence.",
+            "topic": "Law and security"
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_26",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "ru_numbers",
+          "decimal_comma"
+        ],
+        "speaker": "Ярослав Нилов",
+        "party": "ЛДПР",
+        "t_start": 610.0,
+        "t_end": 635.0,
+        "text": "В сельских районах не хватает около 26 500 врачей и более 50 000 средних медицинских работников, несмотря на то что на программу «Земский доктор» направили 7,8 миллиарда рублей.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_26_1",
+          "turn_id": "ru_26",
+          "session": "phase0-ru",
+          "speaker": "Ярослав Нилов",
+          "member_id": null,
+          "party": "ЛДПР",
+          "topic": "Здравоохранение",
+          "topic_id": "health",
+          "argument": "Указал, что в сельских районах не хватает около 26 500 врачей и более 50 000 средних медицинских работников.",
+          "quote": "В сельских районах не хватает около 26 500 врачей и более 50 000 средних медицинских работников",
+          "stance": "statement",
+          "numbers": [
+            "26 500 врачей",
+            "50 000 средних медицинских работников"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 610.0,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "f310ed37b8b9817d"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_26_2",
+          "turn_id": "ru_26",
+          "session": "phase0-ru",
+          "speaker": "Ярослав Нилов",
+          "member_id": null,
+          "party": "ЛДПР",
+          "topic": "Здравоохранение",
+          "topic_id": "health",
+          "argument": "Отметил, что на программу «Земский доктор» направили 7,8 миллиарда рублей.",
+          "quote": "на программу «Земский доктор» направили 7,8 миллиарда рублей",
+          "stance": "statement",
+          "numbers": [
+            "7,8 млрд рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 626.4,
+          "context": [
+            {
+              "term": "Земский доктор",
+              "kind": "programme",
+              "explanation": "Государственная программа по поддержке медицинских работников, переезжающих для работы в сельские и отдалённые районы. Включает выплаты и льготы для привлечения кадров.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "d15eabe1d6384c68"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_26_1",
+          "revision": 1,
+          "source_hash": "f310ed37b8b9817d",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that rural districts are short of approximately 26 500 physicians and more than 50 000 mid-level medical personnel.",
+            "topic": "Healthcare",
+            "quote_en": "Rural districts are short of approximately 26 500 physicians and more than 50 000 mid-level medical personnel.",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_26_2",
+          "revision": 1,
+          "source_hash": "d15eabe1d6384c68",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that 7.8 billion rubles were allocated to the Zemskiy Doktor programme.",
+            "topic": "Healthcare",
+            "quote_en": "7.8 billion rubles were allocated to the Zemskiy Doktor programme",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "Земский доктор",
+                "explanation": "A state programme supporting medical professionals relocating to work in rural and remote areas. Includes payments and benefits to attract staff."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_27",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "corrected_figure",
+          "decimal_comma"
+        ],
+        "speaker": "Оксана Дмитриева",
+        "party": "Партия роста",
+        "t_start": 636.0,
+        "t_end": 660.0,
+        "text": "Средний размер страховой пенсии по старости в этом году составляет 22 900, прошу прощения, 24 059 рублей, что едва покрывает рост тарифов ЖКХ на 9,8%.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_27_1",
+          "turn_id": "ru_27",
+          "session": "phase0-ru",
+          "speaker": "Оксана Дмитриева",
+          "member_id": null,
+          "party": "Партия роста",
+          "topic": "Социальная политика",
+          "topic_id": "welfare",
+          "argument": "Указала, что средний размер страховой пенсии по старости в этом году составляет 24 059 рублей.",
+          "quote": "Средний размер страховой пенсии по старости в этом году составляет 22 900, прошу прощения, 24 059 рублей",
+          "stance": "statement",
+          "numbers": [
+            "24 059 рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 636.0,
+          "context": [],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "ce409ed8dec03430"
+        },
+        {
+          "type": "claim",
+          "id": "c_ru_27_2",
+          "turn_id": "ru_27",
+          "session": "phase0-ru",
+          "speaker": "Оксана Дмитриева",
+          "member_id": null,
+          "party": "Партия роста",
+          "topic": "Стоимость жизни",
+          "topic_id": "cost-of-living",
+          "argument": "Отметила, что этот размер едва покрывает рост тарифов ЖКХ на 9,8%.",
+          "quote": "что едва покрывает рост тарифов ЖКХ на 9,8%",
+          "stance": "statement",
+          "numbers": [
+            "9,8%"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 653.0,
+          "context": [
+            {
+              "term": "ЖКХ",
+              "kind": "acronym",
+              "explanation": "Жилищно-коммунальное хозяйство — комплекс услуг по обеспечению населения жильём, водой, теплом, электричеством и другими коммунальными ресурсами. Важно для оценки уровня жизни и доступности услуг.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "de331b2bda63fd47"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_27_1",
+          "revision": 1,
+          "source_hash": "ce409ed8dec03430",
+          "lang": "en",
+          "fields": {
+            "argument": "Indicated that the average size of an old-age insurance pension this year amounts to 24 059 rubles.",
+            "topic": "Social policy",
+            "quote_en": "The average size of an old-age insurance pension this year amounts to 22 900, I apologize, 24 059 rubles.",
+            "quote_en_is_translation": true
+          },
+          "model": "mistral-small-2603"
+        },
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_27_2",
+          "revision": 1,
+          "source_hash": "de331b2bda63fd47",
+          "lang": "en",
+          "fields": {
+            "argument": "Noted that this amount barely covers the 9.8% increase in housing and utilities tariffs.",
+            "topic": "Cost of living",
+            "quote_en": "that barely covers the 9.8% increase in housing and utilities tariffs",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "ЖКХ",
+                "explanation": "Housing and utilities sector — a complex of services providing housing, water, heating, electricity, and other communal resources. Important for assessing living standards and service affordability."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_28",
+        "source": "crafted",
+        "substantive": true,
+        "tags": [
+          "negation",
+          "ru_numbers"
+        ],
+        "speaker": "Сергей Миронов",
+        "party": "Справедливая Россия",
+        "t_start": 661.0,
+        "t_end": 685.0,
+        "text": "Законопроект не решает проблему закредитованности граждан, поскольку совокупный долг населения перед банками уже превысил 37 000 000 000 000 рублей и продолжает расти.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [
+        {
+          "type": "claim",
+          "id": "c_ru_28_1",
+          "turn_id": "ru_28",
+          "session": "phase0-ru",
+          "speaker": "Сергей Миронов",
+          "member_id": null,
+          "party": "Справедливая Россия",
+          "topic": "Экономика",
+          "topic_id": "economy",
+          "argument": "Указал, что законопроект не решает проблему закредитованности граждан, так как совокупный долг населения перед банками превысил 37 трлн рублей и продолжает расти.",
+          "quote": "Законопроект не решает проблему закредитованности граждан, поскольку совокупный долг населения перед банками уже превысил 37 000 000 000 000 рублей и продолжает расти.",
+          "stance": "attack",
+          "numbers": [
+            "37 трлн рублей"
+          ],
+          "checkable": true,
+          "responds_to_turn": null,
+          "t_audio": 661.0,
+          "context": [
+            {
+              "term": "Законопроект",
+              "kind": "bill",
+              "explanation": "Законопроект «Об общих принципах организации местного самоуправления в единой системе публичной власти», обсуждаемый на заседании Государственной Думы.",
+              "confidence": "high"
+            }
+          ],
+          "source_lang": "ru",
+          "revision": 1,
+          "source_hash": "98f1ee88bdfe2cdc"
+        }
+      ],
+      "translations": [
+        {
+          "type": "translation",
+          "session": "phase0-ru",
+          "target_type": "claim",
+          "id": "c_ru_28_1",
+          "revision": 1,
+          "source_hash": "98f1ee88bdfe2cdc",
+          "lang": "en",
+          "fields": {
+            "argument": "Stated that the draft law does not address the issue of over-indebtedness among citizens, as the total debt of the population to banks has exceeded 37 trillion rubles and continues to grow.",
+            "topic": "Economy",
+            "quote_en": "The draft law does not address the issue of over-indebtedness among citizens, since the total debt of the population to banks has already exceeded 37,000,000,000,000 rubles and continues to grow.",
+            "quote_en_is_translation": true,
+            "context": [
+              {
+                "term": "Законопроект",
+                "explanation": "The draft law 'On the General Principles of Organizing Local Self-Government within the Unified System of Public Authority,' under discussion at a State Duma session."
+              }
+            ]
+          },
+          "model": "mistral-small-2603"
+        }
+      ]
+    },
+    {
+      "turn": {
+        "id": "ru_29",
+        "source": "crafted",
+        "substantive": false,
+        "tags": [
+          "ritual"
+        ],
+        "speaker": "Николай Коломейцев",
+        "party": "КПРФ",
+        "t_start": 686.0,
+        "t_end": 692.0,
+        "text": "Спасибо, уважаемый Вячеслав Викторович, добрый день, уважаемые коллеги.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [],
+      "translations": []
+    },
+    {
+      "turn": {
+        "id": "ru_30",
+        "source": "crafted",
+        "substantive": false,
+        "tags": [
+          "ritual"
+        ],
+        "speaker": "Андрей Макаров",
+        "party": "Единая Россия",
+        "t_start": 693.0,
+        "t_end": 699.0,
+        "text": "Уважаемый председательствующий, благодарю за предоставленное слово и поздравляю коллег с началом осенней сессии.",
+        "session": "phase0-ru"
+      },
+      "admitted": true,
+      "claims": [],
+      "translations": []
+    }
+  ],
+  "spend": {
+    "estimated_model_usd": 0.2685522,
+    "model_usage": {
+      "mistral-large-4": {
+        "calls": 7,
+        "prompt_tokens": 18186,
+        "completion_tokens": 36645
+      },
+      "mistral-medium-2604": {
+        "calls": 30,
+        "prompt_tokens": 67229,
+        "completion_tokens": 9263
+      },
+      "mistral-small-2603": {
+        "calls": 50,
+        "prompt_tokens": 34926,
+        "completion_tokens": 5521
+      }
+    },
+    "web_search_executions": 0,
+    "responses_without_usage": 0
+  }
+}

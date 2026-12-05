@@ -80,6 +80,7 @@ class SessionConfig:
     preset: str | None = None      # named debate preset (e.g. "uk-tax")
     participants: tuple = ()       # ({"name", "display_name", "surname", "side", ...}, ...)
     script: tuple = ()             # rehearsed speaking order (names), if any
+    translation_glossary: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self):
         langs = self.output_languages or ("en", self.source_language)
@@ -268,7 +269,66 @@ SPAIN_DEBATE = SessionConfig(
     start_at=0,
 )
 
-BUILT_IN = {s.id: s for s in (CAMERON, BREXIT, PMQS, SPAIN_DEBATE)}
+DUMA_OPPOSITION = "КПРФ"
+DUMA_SOURCE = "2022-01-25-duma-source.webm"
+DUMA = SessionConfig(
+    id="2022-01-25-duma", title="Брифинг КПРФ о местном самоуправлении",
+    house="Государственная Дума", date="2022-01-25", clip_start_utc="2022-01-25T00:00:00Z",
+    video="2022-01-25-duma.mp4", parliamentlive_event=None, chair="",
+    government_parties=("Единая Россия",), source_language="ru", country="ru",
+    timezone="Europe/Moscow", uk_commons=False,
+    question="Как законопроект изменит местное самоуправление?",
+    stance_labels=("За законопроект", "Против законопроекта"),
+    participant_parties={"Николай Коломейцев": DUMA_OPPOSITION, "Михаил Матвеев": DUMA_OPPOSITION},
+    participants=(
+        {"name": "Николай Коломейцев", "display_name": "Николай Коломейцев", "surname": "Коломейцев",
+         "party": DUMA_OPPOSITION, "side": "against"},
+        {"name": "Михаил Матвеев", "display_name": "Михаил Матвеев", "surname": "Матвеев",
+         "party": DUMA_OPPOSITION, "side": "against"},
+    ),
+    speaker_cues=((0.0, 93.1, "Николай Коломейцев"), (93.1, 155.0, "Михаил Матвеев")),
+    voice_refs={"Николай Коломейцев": (DUMA_SOURCE, 8, 10), "Михаил Матвеев": (DUMA_SOURCE, 200, 10)},
+    context_bias=("Государственная Дума", "Коломейцев", "Матвеев", "КПРФ", "131-й закон",
+                  "Красноярского края", "местное самоуправление", "Самарской Губернской Думы",
+                  "единая система публичной власти", "сельских советов", "поселенческий уровень"),
+    translation_glossary={"Николай Коломейцев": "Nikolay Kolomeytsev", "Коломейцев": "Kolomeytsev",
+                          "Михаил Матвеев": "Mikhail Matveev", "Матвеев": "Matveev",
+                          "Государственная Дума": "State Duma", "КПРФ": "CPRF"},
+    briefing="25 января 2022 года депутаты КПРФ Николай Коломейцев и Михаил Матвеев выступают "
+             "перед журналистами до пленарного заседания Государственной Думы. В повестке заседания "
+             "законопроект об общих принципах организации местного самоуправления в единой системе "
+             "публичной власти. Фрагмент передаёт позицию депутатов одной фракции.",
+)
+
+NPC_SOURCE = "2026-03-06-npc-source.mkv"
+NPC_REPORTER = "今日俄罗斯电视台记者"
+NPC_NDRC = "郑栅洁"
+NPC = SessionConfig(
+    id="2026-03-06-npc", title="十四届全国人大四次会议经济主题记者会",
+    house="全国人民代表大会", date="2026-03-06", clip_start_utc="2026-03-06T07:01:13Z",
+    video="2026-03-06-npc.mp4", parliamentlive_event=None, chair="",
+    government_parties=("中国共产党",), source_language="zh", country="cn",
+    timezone="Asia/Shanghai", uk_commons=False,
+    question="中国将如何实现2026年经济增长预期目标？",
+    stance_labels=("发布方", "提问方"),
+    participant_parties={NPC_NDRC: "中国共产党"},
+    participants=(
+        {"name": NPC_REPORTER, "display_name": NPC_REPORTER, "surname": None, "side": "against"},
+        {"name": NPC_NDRC, "display_name": NPC_NDRC, "surname": "郑", "party": "中国共产党", "side": "for"},
+    ),
+    speaker_cues=((0.0, 16.0, NPC_REPORTER), (16.0, 245.0, NPC_NDRC)),
+    voice_refs={NPC_REPORTER: (NPC_SOURCE, 66, 7), NPC_NDRC: (NPC_SOURCE, 108, 7)},
+    context_bias=("郑栅洁", "国家发改委", "全国人大", "提质增效", "逆周期", "跨周期", "集成效应", "叠加效应",
+                  "组合拳", "预期目标", "十五五", "六万亿", "全球瞩目", "惠及人民群众"),
+    translation_glossary={NPC_REPORTER: "RT reporter", NPC_NDRC: "Zheng Shanjie",
+                          "国家发改委": "National Development and Reform Commission (NDRC)",
+                          "全国人大": "National People's Congress", "十五五": "15th Five-Year Plan"},
+    briefing="2026年3月6日，十四届全国人大四次会议召开经济主题记者会。"
+             "俄罗斯RT电视台记者询问中国将如何实现政府工作报告中的经济增长预期目标。"
+             "国家发展和改革委员会主任郑栅洁作答。",
+)
+
+BUILT_IN = {s.id: s for s in (CAMERON, BREXIT, PMQS, SPAIN_DEBATE, DUMA, NPC)}
 DEFAULT = CAMERON.id
 
 

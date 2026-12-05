@@ -146,5 +146,5 @@ def build_glossary(
         parties=tuple(parties_seen),
         institutions=tuple(institutions),
         terms=tuple(terms),
-        explicit_map=dict(explicit_map or {}),
+        explicit_map={**cfg.translation_glossary, **(explicit_map or {})},
     )
