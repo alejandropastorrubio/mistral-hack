@@ -80,6 +80,8 @@ button { cursor: pointer; }
 .player { display: flex; align-items: center; gap: 6px; flex: none; }
 .pbtn { border: 1px solid var(--line); background: var(--sunk); border-radius: 6px; height: 32px; min-width: 38px; padding: 0 8px; font-size: 13.5px; font-weight: 600; display: grid; place-items: center; }
 .pbtn:hover { border-color: var(--line-2); background: #fff; }
+.pbtn:disabled { opacity: .45; cursor: not-allowed; }
+.pbtn:disabled:hover { border-color: var(--line); background: var(--sunk); }
 .pbtn.next { white-space: nowrap; padding: 0 9px; }
 .pbtn svg { width: 14px; height: 14px; fill: var(--ink); }
 .pbtn .i-pause { display: none; }

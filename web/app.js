@@ -185,17 +185,23 @@
     const [f, a] = CFG?.stance_labels || [];
     return [f && f !== "For" ? f : t("benches.for"), a && a !== "Against" ? a : t("benches.against")];
   }
+  // The language of each label: the sitting's own wording is in its source language, the fallbacks in the interface's.
+  function stanceLangs() {
+    const [f, a] = CFG?.stance_labels || [];
+    return [f && f !== "For" ? I18N.sourceLang : null, a && a !== "Against" ? I18N.sourceLang : null];
+  }
   function stance(pos) {
-    const [f, a] = stanceLabels();
+    const [f, a] = stanceLabels(), [fLang, aLang] = stanceLangs();
     switch (pos) {
-      case "for": return { group: "for", label: f, lean: false };
-      case "against": return { group: "against", label: a, lean: false };
+      case "for": return { group: "for", label: f, lang: fLang, lean: false };
+      case "against": return { group: "against", label: a, lang: aLang, lean: false };
       case "lean_for": return { group: "for", label: t("stance.leaning_label", { label: f }), lean: true };
       case "lean_against": return { group: "against", label: t("stance.leaning_label", { label: a }), lean: true };
       case "undecided": return { group: "unclear", label: t("stance.undecided"), lean: false };
       default: return null;
     }
   }
+  const stanceTag = (st) => `<span class="stance ${st.group}${st.lean ? " lean" : ""}"${st.lang ? ` lang="${esc(st.lang)}"` : ""}>${esc(st.label)}</span>`;
   const turnIndex = (id) => Number(String(id).split("_").pop()) || 0;
 
   // ------------------------------------------------------------------ timeline
@@ -260,7 +266,7 @@
       else html += `<p class="context-line">${ui("card.replying", { who })}</p>`;
     }
     const st = stance(ins.position);
-    if (st && CFG?.question) html += `<p class="context-line"><span class="stance ${st.group}${st.lean ? " lean" : ""}">${esc(st.label)}</span> ${content(ins, "position_reason")}</p>`;
+    if (st && CFG?.question) html += `<p class="context-line">${stanceTag(st)} ${content(ins, "position_reason")}</p>`;
 
     if (st && CFG?.question && quoteParts(ins, "position_quote").companion.text) {
       html += `<div class="context-line">${quotation(ins, "position_quote")}</div>`;
@@ -319,7 +325,7 @@
 
   floor.addEventListener("click", (ev) => {
     const seek = ev.target.closest("[data-seek]");
-    if (seek) { seekTo(Number(seek.dataset.seek)); return; }
+    if (seek) { playFrom(Number(seek.dataset.seek)); return; }
     const card = ev.target.closest(".card[data-turn]");
     if (!card) return;
     const id = card.dataset.turn;
@@ -465,7 +471,7 @@
       const vv = ["supported", "contradicted", "misleading", "context"].filter((k) => v[k]).map((k) => `<span class="mini v-${k}">${fmtNumber(v[k])} ${esc(verdictLabel(k, true))}</span>`).join(" ");
       rows.push([t("speaker.dt_today"), `${ui("count.speeches", { n: s2.speeches })}, ${ui("count.points", { n: s2.points })}${s2.dodged ? `, ${ui("count.dodged", { n: s2.dodged })}` : ""}${vv ? `<br>${vv}` : ""}`]);
     }
-    if (st && CFG?.question) rows.push([t("speaker.dt_position"), `<span class="stance ${st.group}${st.lean ? " lean" : ""}">${esc(st.label)}</span> ${content(pos, "position_reason")}`]);
+    if (st && CFG?.question) rows.push([t("speaker.dt_position"), `${stanceTag(st)} ${content(pos, "position_reason")}`]);
     if (s2.last) rows.push([t("speaker.dt_latest"), content(s2.last.insight, "headline")]);
     const hasVotes = (p?.recent_votes || []).length > 0;
     if (s2.topics.length && rows.length < 4) rows.push([t("speaker.dt_on"), s2.topics.map((c) => content(c, "topic")).join(", ")]);
@@ -551,8 +557,9 @@
       const tip = pos ? tx(pos, "position_reason").text + (pos.position_quote ? ` ${quoteText(pos.position_quote, langOf(pos))}` : "") : I18N.t("stance.tip_empty");
       return `<span class="face${st?.lean ? " lean" : ""}" title="${esc(tip)}">${avatar(p, "sm")}${native(surname(p))}${st?.lean ? ` <em>${ui("stance.leaning_tag")}</em>` : ""}</span>`;
     };
-    const block = (cls, label, list) => `<div class="group ${cls}"><span class="g-label">${esc(label)}</span><div class="faces">${list.length ? list.map(face).join("") : `<span class="none">${ui("stance.nobody")}</span>`}</div></div>`;
-    $("groups").innerHTML = block("for", fl, groups.for) + block("against", al, groups.against) +
+    const [fLang, aLang] = stanceLangs();
+    const block = (cls, label, list, lang) => `<div class="group ${cls}"><span class="g-label"${lang ? ` lang="${esc(lang)}"` : ""}>${esc(label)}</span><div class="faces">${list.length ? list.map(face).join("") : `<span class="none">${ui("stance.nobody")}</span>`}</div></div>`;
+    $("groups").innerHTML = block("for", fl, groups.for, fLang) + block("against", al, groups.against, aLang) +
       (groups.unclear.length ? block("unclear", t("stance.unclear"), groups.unclear) : "") +
       `<p class="q-note">${ui("stance.note")}</p>`;
     const results = [...S.divisions.values()].filter((d) => d.status === "result");
@@ -711,7 +718,7 @@
     $("transcript").innerHTML = rows.join("") || `<p class="empty center">${ui("transcript.empty")}</p>`;
     if (!tour && $("follow").checked && (atBottom || capturing)) view.scrollTop = view.scrollHeight;
   }
-  $("transcript").addEventListener("click", (ev) => { const s = ev.target.closest("[data-seek]"); if (s) seekTo(Number(s.dataset.seek)); });
+  $("transcript").addEventListener("click", (ev) => { const s = ev.target.closest("[data-seek]"); if (s) playFrom(Number(s.dataset.seek)); });
 
   // ------------------------------------------------------------------ briefing
   let briefingRequest = 0;
@@ -1294,6 +1301,10 @@
     video.currentTime = Math.max(0, d ? Math.min(t, d - 0.5) : t);
     drawPlayhead();
   }
+  function playFrom(t) {
+    seekTo(t);
+    if (video.paused && !CFG?.mic) togglePlay();
+  }
   $("p-back").onclick = () => seekTo(video.currentTime - 15);
   $("p-fwd").onclick = () => seekTo(video.currentTime + 15);
   function nextSpeaker() {
@@ -1315,6 +1326,7 @@
 
   async function togglePlay() {
     if (CFG?.mic) { $("mic-btn").click(); return; }
+    if (!CFG?.available) return;
     if (!wantLive) {
       wantLive = true;
       $("bigplay").hidden = true;
@@ -1322,19 +1334,20 @@
         try { await ensureAudio(); } catch { note(null, "player.note_chrome"); }
       }
     }
-    if (video.paused) { try { await video.play(); } catch { /* the stream start plays it */ } }
+    if (video.paused) { halted = false; try { await video.play(); } catch { /* the stream start plays it */ } }
     else video.pause();
   }
 
   // ------------------------------------------------------------------ live vs replay
-  let ctx = null, ws = null, capturing = false, connecting = false, wantLive = false, nextCovered = null, failedAt = 0;
+  // halted: the stream failed and the page waits for the user to press play before connecting again
+  let ctx = null, ws = null, capturing = false, connecting = false, wantLive = false, nextCovered = null, failedAt = 0, halted = false;
   function inCoverage(t) { return (S.coverage || []).some(([a, b]) => a <= t + 0.5 && t < b - 1.5); }
   function tick() {
     if (observer || !wantLive || video.paused || video.seeking) { updateMode(); return; }
     const t = video.currentTime;
     if (capturing) {
       if (nextCovered != null && t >= nextCovered - 0.3) stop();       // reached a part already analysed
-    } else if (!connecting && !inCoverage(t) && ctx && Date.now() - failedAt > 5000) {
+    } else if (!connecting && !halted && !inCoverage(t) && ctx && Date.now() - failedAt > 5000) {
       connect();
     }
     updateMode();
@@ -1406,11 +1419,16 @@
         note("");
         try { await video.play(); } catch { stop(); }
         updateMode();
-      } else if (msg.type === "error") note(msg.message);
+      } else if (msg.type === "error" && ws === sock) {
+        halted = true; failedAt = Date.now();
+        note(null, streamErrorKey(msg));
+        video.pause();
+      }
     };
     sock.onclose = () => { if (ws === sock) { ws = null; capturing = false; connecting = false; updateMode(); } };
     sock.onerror = () => { if (ws === sock) { connecting = false; failedAt = Date.now(); note(null, "player.note_unreachable"); updateMode(); } };
   }
+  function streamErrorKey(msg, mic = false) { return msg.code === "auth" ? "player.note_rejected" : mic ? "mic.note_stopped" : "player.note_stopped"; }
   function stop() {
     handOff();
     if (!ws) return;
@@ -1429,6 +1447,10 @@
   setInterval(tick, 700);
 
   document.addEventListener("keydown", (ev) => {
+    if (!$("drawer").hidden) {
+      if (ev.key === "Escape") { ev.preventDefault(); closeDrawer(); }
+      return;
+    }
     if (quoteRun) {
       if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.target.closest?.("input, textarea, select")) return;
       if (ev.key === "Escape") closeQuote();
@@ -1447,8 +1469,6 @@
       return;
     }
     if (ev.target.closest("input, textarea, select")) return;
-    if (ev.key === "Escape" && !$("drawer").hidden) { closeDrawer(); return; }
-    if (!$("drawer").hidden) return;
     if (ev.key === " " && !ev.target.closest("button, [role=slider]")) { ev.preventDefault(); togglePlay(); }
     if (ev.target === scrub || ev.target.closest("button")) return;
     if (ev.key === "ArrowLeft") { ev.preventDefault(); seekTo(video.currentTime - 10); }
@@ -1846,18 +1866,24 @@
   $("quote-restart").onclick = () => startQuote(false,true);
 
   // ------------------------------------------------------------------ sittings drawer
-  function openDrawer() { clearTimeout(recordStartTimer); if (quoteRun) closeQuote(); if (tour) finishTour(); $("drawer").hidden = false; renderSittings(); $("drawer-close").focus(); }
-  function closeDrawer() { $("drawer").hidden = true; $("sitting-btn").focus(); }
+  // The drawer is modal: everything behind it is inert, so Tab and screen readers stay inside it.
+  const behindDrawer = () => [...document.body.children].filter((el) => el.id !== "drawer" && el.id !== "toasts");
+  function openDrawer() {
+    clearTimeout(recordStartTimer); if (quoteRun) closeQuote(); if (tour) finishTour();
+    $("drawer").hidden = false; behindDrawer().forEach((el) => { el.inert = true; });
+    renderSittings(); $("drawer-close").focus();
+  }
+  function closeDrawer() { $("drawer").hidden = true; behindDrawer().forEach((el) => { el.inert = false; }); $("sitting-btn").focus(); }
   $("sitting-btn").onclick = openDrawer;
   $("drawer-close").onclick = closeDrawer;
   $("drawer").addEventListener("click", (ev) => { if (ev.target === $("drawer")) closeDrawer(); });
   function renderSittings() {
-    $("sittings").innerHTML = SESSIONS.map((s) => `<li><button type="button" data-session="${esc(s.id)}" ${s.id === SESSION ? 'aria-current="true"' : ""} ${s.available ? "" : "disabled"}>
-      <b>${esc(s.title)}</b><span>${esc(s.house)}, ${fmtDate(s.date, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}${s.available ? "" : ui("drawer.no_video")}${s.imported ? ui("drawer.imported") : ""}</span></button></li>`).join("");
+    $("sittings").innerHTML = SESSIONS.map((s) => `<li><button type="button" data-session="${esc(s.id)}" ${s.id === SESSION ? 'aria-current="true"' : ""}>
+      <b lang="${esc(s.source_language)}">${esc(s.title)}</b><span><span lang="${esc(s.source_language)}">${esc(s.house)}</span>, ${fmtDate(s.date, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}${s.available ? "" : ui("drawer.no_video")}${s.imported ? ui("drawer.imported") : ""}</span></button></li>`).join("");
   }
   $("sittings").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-session]");
-    if (b && !b.disabled) location.search = `?session=${encodeURIComponent(b.dataset.session)}`;
+    if (b) location.search = `?session=${encodeURIComponent(b.dataset.session)}`;
   });
   async function findEvents(url, label) {
     $("find-status").textContent = `Looking up ${label}…`;
@@ -1913,7 +1939,17 @@
       const job = await res.json();
       if (!res.ok) throw new Error(job.error || res.statusText);
       const poll = async () => {
-        const j = await (await fetch(`/live/catalog/job?id=${encodeURIComponent(job.id)}`)).json();
+        let j;
+        try {
+          const r = await fetch(`/live/catalog/job?id=${encodeURIComponent(job.id)}`);
+          j = await r.json().catch(() => ({}));
+          if (r.status === 404) { box.innerHTML = '<p class="hint">The server no longer has this import, perhaps after a restart. Start it again.</p>'; btn.disabled = false; return; }
+          if (!r.ok) throw new Error(j.error || r.statusText);
+        } catch (err) {
+          box.innerHTML = `<p class="hint">Lost contact with the import (${esc(err.message)}). It may still be running.</p><button type="button" class="retry">Check again</button>`;
+          box.querySelector(".retry").onclick = () => { box.innerHTML = '<p class="hint">Checking…</p>'; poll(); };
+          return;
+        }
         box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
         if (j.state === "ready") { box.innerHTML = '<p class="hint">Ready. Opening it…</p>'; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
         if (j.state === "failed") { btn.disabled = false; return; }
@@ -2091,7 +2127,7 @@
         $("mic").classList.add("on"); setLabel("mic-state", "mic.state_live");
         setLabel("mic-btn", "mic.pause"); $("mic-btn").disabled = false; $("mic-brief").hidden = false;
         updateMode();
-      } else if (msg.type === "error") $("mic-note").textContent = msg.message;
+      } else if (msg.type === "error") setLabel("mic-note", streamErrorKey(msg, true));
     };
     sock.onclose = () => { if (ws === sock) { ws = null; if (capturing) micStop(); connecting = false; updateMode(); } };
   }
@@ -2277,6 +2313,7 @@
 
   function renderLocale() {
     renderSession();
+    document.querySelectorAll("[data-seek]").forEach((b) => { b.title = t("timeline.play_from_here"); });
     if (CFG?.mic || video.readyState >= 1) drawPlayhead();
     renderNow();
     renderStrip();
@@ -2351,8 +2388,12 @@
       updateMode();
       return;
     }
-    if (!CFG.available) note(null, "player.note_no_video");
-    video.src = CFG.video;
+    if (CFG.available) video.src = CFG.video;
+    else {
+      note(null, "player.note_no_video");
+      $("bigplay").hidden = true;
+      for (const id of ["p-play", "p-back", "p-fwd", "p-next"]) $(id).disabled = true;
+    }
     // ?t=end opens where the analysis stopped: pressing play carries on live from there
     let start = params.get("t") === "end" ? null : params.has("t") ? Number(params.get("t")) : CFG.start_at;
     const seekStart = () => { if (start != null && video.readyState >= 1) { video.currentTime = start; drawPlayhead(); updateMode(); } };

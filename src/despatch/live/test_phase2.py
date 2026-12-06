@@ -178,6 +178,27 @@ class SessionConfigTests(unittest.TestCase):
 
 
 class ServerAndStatusTests(unittest.IsolatedAsyncioTestCase):
+    def test_stream_error_tells_a_rejected_key_from_a_dropped_stream(self):
+        from websockets.datastructures import Headers
+        from websockets.exceptions import InvalidStatus
+        from websockets.http11 import Response
+
+        def wrapped(inner):
+            try:
+                try:
+                    raise inner
+                except Exception as error:
+                    raise RuntimeError(f"Failed to connect: {error}") from error
+            except RuntimeError as outer:
+                return outer
+
+        self.assertEqual(server.stream_error(wrapped(InvalidStatus(Response(401, "Unauthorized", Headers()))))["code"], "auth")
+        self.assertEqual(server.stream_error(RuntimeError("server rejected WebSocket connection: HTTP 403"))["code"], "auth")
+        dropped = server.stream_error(ConnectionResetError("peer went away"))
+        self.assertEqual(dropped["code"], "stopped")
+        self.assertEqual(dropped["type"], "error")
+        self.assertIn("ConnectionResetError", dropped["message"])
+
     def test_flagged_verdict_is_literal_enum(self):
         for valid in ("contradicted", "misleading", "context"):
             item = Flagged(speaker="Speaker", claim="Claim", verdict=valid, why="Reason")
