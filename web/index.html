@@ -16,7 +16,10 @@
 <header class="top">
   <span class="mark"><img id="brand-logo" src="brand/marx-logo.svg" alt="marx" width="96" height="24"></span>
   <span class="brand-switch" id="brand-switch" role="group" aria-label="Product name" data-i18n-aria="brand.group_aria" title="Show the dashboard as Marx or Arco" data-i18n-title="brand.group_title"><button type="button" data-brand="marx" aria-pressed="true">Marx</button><button type="button" data-brand="arco" aria-pressed="false">Arco</button></span>
-  <span class="lang-switch" id="lang-switch" role="group" hidden></span>
+  <div class="settings" id="settings">
+    <button type="button" class="settings-btn" id="settings-btn" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings" data-i18n-aria="settings.button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="settings-chip" aria-hidden="true"></span></button>
+    <div class="settings-panel" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden></div>
+  </div>
   <button class="sitting" id="sitting-btn" type="button" aria-haspopup="dialog" title="Change sitting" data-i18n-title="top.change_sitting">
     <b id="s-title" data-i18n="top.loading">Loading</b><span id="s-sub"></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
   </button>
@@ -27,8 +30,8 @@
     <li data-stage="analysis" title="Time to find the arguments in a speech" data-i18n-title="pipe.analysis_title">Arguments<b></b></li>
     <li data-stage="checks" title="Fact-checks against official sources" data-i18n-title="pipe.checks_title">Checks<b></b></li>
   </ol>
-  <button type="button" id="quote-start" lang="en" class="tour-start" aria-controls="quote-guide" aria-expanded="false" disabled><span aria-hidden="true">“</span> Follow a quote</button>
-  <button type="button" id="tour-start" lang="en" class="tour-start" aria-expanded="false" aria-controls="tour-guide" disabled>Tour</button>
+  <button type="button" id="quote-start" class="tour-start" aria-controls="quote-guide" aria-expanded="false" disabled><span aria-hidden="true">“</span> <span data-i18n="qtour.start">Follow a quote</span></button>
+  <button type="button" id="tour-start" class="tour-start" aria-expanded="false" aria-controls="tour-guide" data-i18n="tour.start" disabled>Tour</button>
   <span class="mode" id="mode" data-mode="idle"><i></i><span id="mode-word">Ready</span></span>
   <time class="clock" id="clock" title="Time in the chamber (UK)">--:--:--</time>
 </header>
@@ -37,9 +40,9 @@
   <aside class="side" aria-label="The chamber" data-i18n-aria="side.aria">
     <div class="screen">
       <video id="video" playsinline preload="auto"></video>
-      <video id="quote-video" playsinline preload="metadata" aria-label="Tour speech excerpt"></video>
-      <p id="quote-caption" hidden>“An <mark>implementation period</mark>—certainty for businesses.”</p>
-      <button id="quote-play" type="button" hidden>Play excerpt</button>
+      <video id="quote-video" playsinline preload="metadata" aria-label="Tour speech excerpt" data-i18n-aria="qtour.video_aria"></video>
+      <p id="quote-caption" lang="en" hidden>“An <mark>implementation period</mark>—certainty for businesses.”</p>
+      <button id="quote-play" type="button" data-i18n="qtour.play_excerpt" hidden>Play excerpt</button>
       <button class="bigplay" id="bigplay" type="button">Start live analysis</button>
       <p class="screen-note" id="screen-note" hidden></p>
     </div>
@@ -145,7 +148,7 @@
   </main>
 </div>
 
-<section class="tour-guide" id="tour-guide" lang="en" aria-label="Guided tour" hidden>
+<section class="tour-guide" id="tour-guide" aria-label="Guided tour" data-i18n-aria="tour.aria" hidden>
   <div class="tour-description" aria-live="polite" aria-atomic="true">
     <span id="tour-progress"></span>
     <h2 id="tour-title"></h2>
@@ -153,22 +156,22 @@
   </div>
   <div class="tour-controls">
     <button type="button" id="tour-auto">Pause tour</button>
-    <button type="button" id="tour-back">Back</button>
+    <button type="button" id="tour-back" data-i18n="tour.back">Back</button>
     <button type="button" id="tour-next">Next</button>
-    <button type="button" id="tour-exit" aria-label="Exit tour">Exit</button>
+    <button type="button" id="tour-exit" aria-label="Exit tour" data-i18n="tour.exit" data-i18n-aria="tour.exit_aria">Exit</button>
   </div>
-  <progress id="tour-meter" aria-label="Tour progress"></progress>
+  <progress id="tour-meter" aria-label="Tour progress" data-i18n-aria="tour.meter_aria"></progress>
 </section>
 
-<section id="quote-guide" lang="en" aria-label="Follow a quote" hidden>
-  <div class="quote-head"><span id="quote-label"></span><button id="quote-exit" type="button" aria-label="Close quote tour">×</button></div>
-  <ol id="quote-steps" aria-label="Quote tour steps"></ol>
+<section id="quote-guide" aria-label="Follow a quote" data-i18n-aria="qtour.aria" hidden>
+  <div class="quote-head"><span id="quote-label"></span><button id="quote-exit" type="button" aria-label="Close quote tour" data-i18n-aria="qtour.close_aria">×</button></div>
+  <ol id="quote-steps" aria-label="Quote tour steps" data-i18n-aria="qtour.steps_aria"></ol>
   <div aria-live="polite"><h2 id="quote-title"></h2><p id="quote-copy"></p></div>
   <div class="quote-controls">
-    <button id="quote-brief" type="button" hidden>Open briefing</button>
-    <button id="quote-restart" type="button" hidden>Restart with May’s recorded quote</button>
+    <button id="quote-brief" type="button" data-i18n="qtour.open_brief" hidden>Open briefing</button>
+    <button id="quote-restart" type="button" data-i18n="qtour.restart" hidden>Restart with May’s recorded quote</button>
     <button id="quote-pause" type="button">Pause</button>
-    <button id="quote-back" type="button">Back</button>
+    <button id="quote-back" type="button" data-i18n="qtour.back">Back</button>
     <button id="quote-next" type="button">Next</button>
   </div>
 </section>

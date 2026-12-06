@@ -217,7 +217,7 @@ Each phase is one PR (or a few small ones) against `main`. Each PR is green, sel
 
 ### Later (not in this plan's PRs unless time allows)
 - Topic-map localisation: translated labels, translatable placeholders such as "General discussion"/"Said: …" (`graph/summarizers.py:31-32, 96`), embedding threshold recalibration (`graph/embeddings.py:25-26`).
-- i18n of the tours, the quote tour and the import drawer.
+- i18n of the import drawer. (The tours and the quote tour are translated; interface and content language are now separate settings, see `web/i18n.js`.)
 - More output languages.
 
 ## Implementation rules
