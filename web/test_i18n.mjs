@@ -229,10 +229,15 @@ test("English keeps the existing dashboard copy, including punctuation and plura
   ];
   for (const [key, vars, expected] of examples) assert.equal(t(key, vars), expected, key);
 
-  // Pin the legacy copy separately from the new failure message and the tour and settings copy (pinned below).
-  const { "tx.failed": failure, ...rest } = STRINGS.en;
-  const legacy = Object.fromEntries(Object.entries(rest).filter(([key]) => !TOUR_KEY.test(key)));
-  assert.equal(failure, "translation unavailable");
+  // Pin the legacy copy separately from the messages added after it and the tour and settings copy (pinned below).
+  const added = {
+    "tx.failed": "translation unavailable",
+    "player.note_rejected": "The transcription service rejected the API key. Check MISTRAL_API_KEY and restart the server.",
+    "player.note_stopped": "The live connection stopped. Press play to reconnect.",
+    "mic.note_stopped": "The live connection stopped. Press Resume to reconnect.",
+  };
+  for (const [key, text] of Object.entries(added)) assert.equal(STRINGS.en[key], text, key);
+  const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key)));
   const digest = createHash("sha256").update(JSON.stringify(legacy)).digest("hex");
   assert.equal(digest, "ae4703ea8df0000232d73c103783b7d607e9aa749ae46775feda7eca799d2898");
   for (const lang of ["es", "ru", "zh"]) assert.deepEqual(Object.keys(STRINGS[lang]).sort(), Object.keys(STRINGS.en).sort());

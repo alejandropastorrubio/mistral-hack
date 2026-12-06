@@ -26,6 +26,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import shutil
 import string
 import subprocess
@@ -1405,6 +1406,21 @@ async def catalog_job(id: str):
 
 
 # -- audio in ------------------------------------------------------------------------------
+def stream_error(error: BaseException) -> dict:
+    """What the page hears when the live stream fails. `code` is what it translates and acts on:
+    "auth" (the transcription service refused the key, so retrying won't help) or "stopped"."""
+    chain, seen = [], error
+    while seen is not None and len(chain) < 5:
+        chain.append(seen)
+        seen = seen.__cause__ or seen.__context__
+    rejected = any(getattr(getattr(e, "response", None), "status_code", None) in (401, 403)
+                   or re.search(r"\bHTTP 40[13]\b|unauthori[sz]ed|forbidden|invalid api key", str(e), re.I) for e in chain)
+    code = "auth" if rejected else "stopped"
+    message = ("The transcription service rejected the API key. Check MISTRAL_API_KEY and restart the server."
+               if rejected else f"The live connection stopped ({type(error).__name__}). Press play to reconnect.")
+    return {"type": "error", "code": code, "message": message}
+
+
 @api.websocket("/live/audio")
 async def audio(ws: WebSocket):
     origin = ws.headers.get("origin", "")
@@ -1432,7 +1448,7 @@ async def audio(ws: WebSocket):
     except Exception as error:
         log.exception("live stream ended")
         with contextlib.suppress(Exception):
-            await ws.send_json({"type": "error", "message": f"The live connection stopped ({type(error).__name__}). Press play to reconnect."})
+            await ws.send_json(stream_error(error))
     finally:
         with contextlib.suppress(Exception):
             await ws.close()
