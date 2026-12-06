@@ -1,9 +1,12 @@
-/* Dashboard i18n, language switch, translation accessors, and script-safe text helpers.
+/* Dashboard i18n, settings menu, translation accessors, and script-safe text helpers.
  *
- * Modelled on web/brand.js. Precedence for the UI / output language:
- *   1. ?lang= in the URL
- *   2. localStorage.getItem("lang") (wrapped in try/catch; constrained to session output_languages once loaded)
- *   3. Session preference (source_language) or English ("en")
+ * Modelled on web/brand.js. Two languages:
+ *   - content (I18N.lang): cards, checks and the briefing. Limited to the session's output_languages.
+ *     Precedence: ?lang= in the URL, localStorage "lang", the session's source_language, then the first offered.
+ *   - interface (I18N.uiLang): chrome and tours, any of UI_LANGS for every session. Precedence: ?lang=,
+ *     localStorage "ui_lang", then the content language. Choosing an interface language also moves the
+ *     content to it when the session offers it.
+ * Storage reads and writes are wrapped in try/catch, so blocked storage only loses persistence.
  *
  * Exposes window.I18N (globalThis.I18N in Node so web/test_i18n.mjs tests this exact file).
  */
@@ -11,7 +14,9 @@
   "use strict";
 
   const SUPPORTED = ["en", "es", "ru", "zh"];
+  const UI_LANGS = ["en", "ru", "zh"];
   const KEY = "lang";
+  const UI_KEY = "ui_lang";
 
   const LOCALES = {
     en: "en-GB",
@@ -362,6 +367,87 @@
       "tx.failed": "translation unavailable",
       "quote.translation": "Translation",
       "quote.wrap": "“{text}”",
+      "settings.button": "Settings",
+      "settings.button_state": "Settings. Language: {ui}",
+      "settings.button_state_mixed": "Settings. Language: {ui}. Debate content: {content}",
+      "settings.title": "Settings",
+      "settings.language": "Language",
+      "settings.content": "Debate content",
+      "settings.content_only": "This sitting’s cards, checks and briefing are only available in {lang}.",
+      "tour.start": "Tour",
+      "tour.aria": "Guided tour",
+      "tour.progress": "Guided tour  /  {n} of {total}",
+      "tour.pause": "Pause tour",
+      "tour.play": "Play tour",
+      "tour.back": "Back",
+      "tour.next": "Next",
+      "tour.finish": "Finish",
+      "tour.exit": "Exit",
+      "tour.exit_aria": "Exit tour",
+      "tour.meter_aria": "Tour progress",
+      "tour.example_tag": "Recorded example · 15 January 2019",
+      "tour.watch_commons_title": "Watch the Commons floor",
+      "tour.watch_debate_title": "Watch the debate",
+      "tour.watch_text": "Play the recording here. As you listen, the dashboard transcribes the debate and builds a record of each intervention.",
+      "tour.speaker_title": "Meet the speaker",
+      "tour.speaker_text": "Follow the handover as the speaker changes. Their profile brings together their role, party and contributions to this sitting.",
+      "tour.transcript_title": "Hear it in their own words",
+      "tour.transcript_text": "Read each turn in order. Select its timestamp to hear the original words in the recording.",
+      "tour.argument_title": "Trace an argument",
+      "tour.argument_text": "When a turn ends, its card breaks the speech into points. Open a point to inspect its wording and supporting detail.",
+      "tour.topics_title": "Follow a topic across speakers",
+      "tour.topics_text": "See how different speakers address the same issue. Choose Show in timeline to follow that topic through the debate.",
+      "tour.stand_title": "See where speakers stand",
+      "tour.stand_text": "The motion anchors the comparison. Speakers are grouped by the position expressed in their remarks, including those whose stance is still unclear.",
+      "tour.compare_title": "Compare the speakers",
+      "tour.compare_text": "The scorecard collects each speaker’s interventions, how directly they answered and their fact-check results.",
+      "tour.checks_title": "Check the evidence",
+      "tour.checks_text": "Compare the claim with the verdict, then open the cited source. A claim can remain unverified when the evidence is insufficient.",
+      "tour.briefing_title": "Take away the briefing",
+      "tour.briefing_text": "Choose Write the briefing to turn the analysed speeches into a report. Once ready, you can copy the key moments and follow-up questions.",
+      "qtour.start": "Follow a quote",
+      "qtour.start_title": "Follow a quote from speech to source",
+      "qtour.unavailable_title": "Available once a checkable quote is extracted",
+      "qtour.aria": "Follow a quote",
+      "qtour.close_aria": "Close quote tour",
+      "qtour.steps_aria": "Quote tour steps",
+      "qtour.video_aria": "Tour speech excerpt",
+      "qtour.play_excerpt": "Play excerpt",
+      "qtour.open_brief": "Open briefing",
+      "qtour.restart": "Restart with May’s recorded quote",
+      "qtour.pause": "Pause",
+      "qtour.play": "Play tour",
+      "qtour.back": "Back",
+      "qtour.next": "Next",
+      "qtour.finish": "Finish",
+      "qtour.saved_tag": "Recorded example · 15 Jan 2019",
+      "qtour.live_tag": "From this session",
+      "qtour.step_voice": "Voice",
+      "qtour.step_words": "Words",
+      "qtour.step_argument": "Argument",
+      "qtour.step_verdict": "Verdict",
+      "qtour.step_source": "Source",
+      "qtour.copy_voice": "Listen to the original exchange.",
+      "qtour.copy_words": "Read the words in the speaker’s own voice.",
+      "qtour.copy_argument": "See the factual point extracted from the speech.",
+      "qtour.copy_verdict": "See what the available evidence establishes.",
+      "qtour.copy_source": "Compare the words with the passage used to check them.",
+      "qtour.title_voice": "Hear {speaker}",
+      "qtour.title_words": "Find the exact words",
+      "qtour.title_argument": "Isolate the claim",
+      "qtour.title_verdict": "Read the verdict",
+      "qtour.title_source": "Read the evidence",
+      "qtour.saved_source_copy": "Article 126 establishes the period. The expectation of business certainty is May’s political judgment.",
+      "qtour.still_checking": "The check is still running. Continue to see its current evidence or return later.",
+      "qtour.audio_unavailable": "Audio unavailable. Choose Next to read the quote.",
+      "qtour.saved_verdict": "Supported",
+      "qtour.saved_argument": "The draft Withdrawal Agreement provides for an implementation period.",
+      "qtour.saved_summary": "Article 126 provides for a transition period. Business certainty is May’s assessment of its effect.",
+      "qtour.searching": "Searching for a source for this claim.",
+      "qtour.saved_source_title": "Withdrawal Agreement · Article 126",
+      "qtour.saved_source_link": "Read Article 126 · page 197",
+      "qtour.source_link": "Read the original document",
+      "qtour.no_source": "A source passage is not available for this claim yet.",
     },
 
     es: {
@@ -667,6 +753,87 @@
       "tx.failed": "traducción no disponible",
       "quote.translation": "Traducción",
       "quote.wrap": "“{text}”",
+      "settings.button": "Ajustes",
+      "settings.button_state": "Ajustes. Idioma: {ui}",
+      "settings.button_state_mixed": "Ajustes. Idioma: {ui}. Contenido del debate: {content}",
+      "settings.title": "Ajustes",
+      "settings.language": "Idioma",
+      "settings.content": "Contenido del debate",
+      "settings.content_only": "Las tarjetas, las verificaciones y el resumen de esta sesión solo están disponibles en {lang}.",
+      "tour.start": "Recorrido",
+      "tour.aria": "Recorrido guiado",
+      "tour.progress": "Recorrido guiado  /  {n} de {total}",
+      "tour.pause": "Pausar el recorrido",
+      "tour.play": "Reanudar el recorrido",
+      "tour.back": "Atrás",
+      "tour.next": "Siguiente",
+      "tour.finish": "Terminar",
+      "tour.exit": "Salir",
+      "tour.exit_aria": "Salir del recorrido",
+      "tour.meter_aria": "Progreso del recorrido",
+      "tour.example_tag": "Ejemplo grabado · 15 de enero de 2019",
+      "tour.watch_commons_title": "Observa la Cámara de los Comunes",
+      "tour.watch_debate_title": "Observa el debate",
+      "tour.watch_text": "Reproduce aquí la grabación. Mientras escuchas, el panel transcribe el debate y registra cada intervención.",
+      "tour.speaker_title": "Conoce a quien interviene",
+      "tour.speaker_text": "Sigue el relevo cuando cambia quien habla. Su perfil reúne su cargo, su partido y sus intervenciones en esta sesión.",
+      "tour.transcript_title": "Escúchalo con sus propias palabras",
+      "tour.transcript_text": "Lee cada turno en orden. Selecciona su marca de tiempo para oír las palabras originales en la grabación.",
+      "tour.argument_title": "Sigue un argumento",
+      "tour.argument_text": "Cuando termina un turno, su tarjeta divide el discurso en puntos. Abre un punto para ver su redacción y los detalles que lo respaldan.",
+      "tour.topics_title": "Sigue un tema entre oradores",
+      "tour.topics_text": "Mira cómo distintos oradores abordan el mismo asunto. Elige «Ver en la cronología» para seguir ese tema a lo largo del debate.",
+      "tour.stand_title": "Mira la postura de cada orador",
+      "tour.stand_text": "La moción sirve de referencia para comparar. Los oradores se agrupan según la postura que expresan, incluidos aquellos cuya postura aún no está clara.",
+      "tour.compare_title": "Compara a los oradores",
+      "tour.compare_text": "La tabla reúne las intervenciones de cada orador, lo directamente que respondió y los resultados de sus verificaciones.",
+      "tour.checks_title": "Revisa las pruebas",
+      "tour.checks_text": "Compara la afirmación con el veredicto y abre la fuente citada. Una afirmación puede quedar sin verificar si las pruebas no bastan.",
+      "tour.briefing_title": "Llévate el resumen",
+      "tour.briefing_text": "Elige «Redactar el resumen» para convertir los discursos analizados en un informe. Cuando esté listo, podrás copiar los momentos clave y las preguntas de seguimiento.",
+      "qtour.start": "Sigue una cita",
+      "qtour.start_title": "Sigue una cita desde el discurso hasta la fuente",
+      "qtour.unavailable_title": "Disponible cuando se extraiga una cita verificable",
+      "qtour.aria": "Sigue una cita",
+      "qtour.close_aria": "Cerrar el recorrido de la cita",
+      "qtour.steps_aria": "Pasos del recorrido de la cita",
+      "qtour.video_aria": "Fragmento del discurso del recorrido",
+      "qtour.play_excerpt": "Reproducir el fragmento",
+      "qtour.open_brief": "Abrir el resumen",
+      "qtour.restart": "Reiniciar con la cita grabada de May",
+      "qtour.pause": "Pausa",
+      "qtour.play": "Reanudar el recorrido",
+      "qtour.back": "Atrás",
+      "qtour.next": "Siguiente",
+      "qtour.finish": "Terminar",
+      "qtour.saved_tag": "Ejemplo grabado · 15 ene 2019",
+      "qtour.live_tag": "De esta sesión",
+      "qtour.step_voice": "Voz",
+      "qtour.step_words": "Palabras",
+      "qtour.step_argument": "Argumento",
+      "qtour.step_verdict": "Veredicto",
+      "qtour.step_source": "Fuente",
+      "qtour.copy_voice": "Escucha el intercambio original.",
+      "qtour.copy_words": "Lee las palabras tal como las dijo el orador.",
+      "qtour.copy_argument": "Mira el punto factual extraído del discurso.",
+      "qtour.copy_verdict": "Mira lo que establecen las pruebas disponibles.",
+      "qtour.copy_source": "Compara las palabras con el pasaje usado para verificarlas.",
+      "qtour.title_voice": "Escucha a {speaker}",
+      "qtour.title_words": "Encuentra las palabras exactas",
+      "qtour.title_argument": "Aísla la afirmación",
+      "qtour.title_verdict": "Lee el veredicto",
+      "qtour.title_source": "Lee las pruebas",
+      "qtour.saved_source_copy": "El artículo 126 establece el periodo. La expectativa de certidumbre para las empresas es el juicio político de May.",
+      "qtour.still_checking": "La verificación sigue en curso. Continúa para ver las pruebas actuales o vuelve más tarde.",
+      "qtour.audio_unavailable": "Audio no disponible. Elige «Siguiente» para leer la cita.",
+      "qtour.saved_verdict": "Respaldada",
+      "qtour.saved_argument": "El borrador del Acuerdo de Retirada prevé un periodo de implementación.",
+      "qtour.saved_summary": "El artículo 126 prevé un periodo de transición. La certidumbre para las empresas es la valoración de May sobre su efecto.",
+      "qtour.searching": "Buscando una fuente para esta afirmación.",
+      "qtour.saved_source_title": "Acuerdo de Retirada · Artículo 126",
+      "qtour.saved_source_link": "Leer el artículo 126 · página 197",
+      "qtour.source_link": "Leer el documento original",
+      "qtour.no_source": "Todavía no hay un pasaje de la fuente para esta afirmación.",
     },
 
     ru: {
@@ -1021,6 +1188,87 @@
       "tx.failed": "перевод недоступен",
       "quote.translation": "Перевод",
       "quote.wrap": "«{text}»",
+      "settings.button": "Настройки",
+      "settings.button_state": "Настройки. Язык: {ui}",
+      "settings.button_state_mixed": "Настройки. Язык: {ui}. Материалы дебатов: {content}",
+      "settings.title": "Настройки",
+      "settings.language": "Язык",
+      "settings.content": "Материалы дебатов",
+      "settings.content_only": "Карточки, проверки и сводка этого заседания доступны только на одном языке: {lang}.",
+      "tour.start": "Обзор",
+      "tour.aria": "Обзор интерфейса",
+      "tour.progress": "Обзор интерфейса  /  {n} из {total}",
+      "tour.pause": "Приостановить обзор",
+      "tour.play": "Продолжить обзор",
+      "tour.back": "Назад",
+      "tour.next": "Далее",
+      "tour.finish": "Готово",
+      "tour.exit": "Выйти",
+      "tour.exit_aria": "Выйти из обзора",
+      "tour.meter_aria": "Ход обзора",
+      "tour.example_tag": "Записанный пример · 15 января 2019 г.",
+      "tour.watch_commons_title": "Заседание Палаты общин",
+      "tour.watch_debate_title": "Смотрите дебаты",
+      "tour.watch_text": "Запустите запись здесь. Пока вы слушаете, панель расшифровывает дебаты и фиксирует каждое выступление.",
+      "tour.speaker_title": "Кто выступает",
+      "tour.speaker_text": "Следите за сменой выступающих. В профиле собраны должность, партия и выступления на этом заседании.",
+      "tour.transcript_title": "Их собственными словами",
+      "tour.transcript_text": "Читайте реплики по порядку. Нажмите на отметку времени, чтобы услышать исходные слова в записи.",
+      "tour.argument_title": "Проследите аргумент",
+      "tour.argument_text": "Когда реплика заканчивается, её карточка разбивает выступление на тезисы. Откройте тезис, чтобы увидеть формулировку и подробности.",
+      "tour.topics_title": "Одна тема — разные выступающие",
+      "tour.topics_text": "Посмотрите, как разные выступающие говорят об одном и том же вопросе. Нажмите «Показать в ленте», чтобы проследить тему на протяжении дебатов.",
+      "tour.stand_title": "Позиции выступающих",
+      "tour.stand_text": "Сравнение строится вокруг темы обсуждения. Выступающие сгруппированы по позиции, выраженной в их словах, включая тех, чья позиция пока неясна.",
+      "tour.compare_title": "Сравните выступающих",
+      "tour.compare_text": "В сводной таблице собраны выступления каждого участника, то, насколько прямо он отвечал, и результаты проверки фактов.",
+      "tour.checks_title": "Проверьте доказательства",
+      "tour.checks_text": "Сравните утверждение с вердиктом, затем откройте указанный источник. Утверждение может остаться непроверенным, если данных недостаточно.",
+      "tour.briefing_title": "Получите сводку",
+      "tour.briefing_text": "Нажмите «Составить сводку», чтобы превратить проанализированные выступления в отчёт. Когда он будет готов, можно скопировать ключевые моменты и вопросы на будущее.",
+      "qtour.start": "Путь цитаты",
+      "qtour.start_title": "Проследите путь цитаты от выступления до источника",
+      "qtour.unavailable_title": "Станет доступно, когда будет найдена проверяемая цитата",
+      "qtour.aria": "Проследить цитату",
+      "qtour.close_aria": "Закрыть обзор цитаты",
+      "qtour.steps_aria": "Шаги обзора цитаты",
+      "qtour.video_aria": "Фрагмент выступления для обзора",
+      "qtour.play_excerpt": "Воспроизвести фрагмент",
+      "qtour.open_brief": "Открыть сводку",
+      "qtour.restart": "Начать заново с записанной цитатой Мэй",
+      "qtour.pause": "Пауза",
+      "qtour.play": "Продолжить обзор",
+      "qtour.back": "Назад",
+      "qtour.next": "Далее",
+      "qtour.finish": "Готово",
+      "qtour.saved_tag": "Записанный пример · 15 янв. 2019 г.",
+      "qtour.live_tag": "Из этого заседания",
+      "qtour.step_voice": "Голос",
+      "qtour.step_words": "Слова",
+      "qtour.step_argument": "Аргумент",
+      "qtour.step_verdict": "Вердикт",
+      "qtour.step_source": "Источник",
+      "qtour.copy_voice": "Послушайте исходный фрагмент.",
+      "qtour.copy_words": "Прочитайте слова выступающего в оригинале.",
+      "qtour.copy_argument": "Посмотрите, какое утверждение о фактах извлечено из выступления.",
+      "qtour.copy_verdict": "Посмотрите, что подтверждают имеющиеся данные.",
+      "qtour.copy_source": "Сравните слова с фрагментом, по которому их проверяли.",
+      "qtour.title_voice": "Послушайте: {speaker}",
+      "qtour.title_words": "Найдите точные слова",
+      "qtour.title_argument": "Выделите утверждение",
+      "qtour.title_verdict": "Прочитайте вердикт",
+      "qtour.title_source": "Изучите доказательства",
+      "qtour.saved_source_copy": "Статья 126 устанавливает этот период. Ожидание определённости для бизнеса — политическая оценка Мэй.",
+      "qtour.still_checking": "Проверка ещё идёт. Перейдите дальше, чтобы увидеть уже найденные данные, или вернитесь позже.",
+      "qtour.audio_unavailable": "Звук недоступен. Нажмите «Далее», чтобы прочитать цитату.",
+      "qtour.saved_verdict": "Подтверждено",
+      "qtour.saved_argument": "Проект соглашения о выходе предусматривает переходный период.",
+      "qtour.saved_summary": "Статья 126 предусматривает переходный период. Определённость для бизнеса — оценка Мэй его последствий.",
+      "qtour.searching": "Ищем источник для этого утверждения.",
+      "qtour.saved_source_title": "Соглашение о выходе · Статья 126",
+      "qtour.saved_source_link": "Читать статью 126 · с. 197",
+      "qtour.source_link": "Открыть исходный документ",
+      "qtour.no_source": "Фрагмент источника для этого утверждения пока недоступен.",
     },
 
     zh: {
@@ -1320,6 +1568,87 @@
       "tx.failed": "翻译暂不可用",
       "quote.translation": "译文",
       "quote.wrap": "「{text}」",
+      "settings.button": "设置",
+      "settings.button_state": "设置。语言：{ui}",
+      "settings.button_state_mixed": "设置。语言：{ui}。辩论内容：{content}",
+      "settings.title": "设置",
+      "settings.language": "语言",
+      "settings.content": "辩论内容",
+      "settings.content_only": "本次会议的卡片、核查和简报仅提供{lang}版本。",
+      "tour.start": "导览",
+      "tour.aria": "功能导览",
+      "tour.progress": "功能导览  /  第 {n} 步，共 {total} 步",
+      "tour.pause": "暂停导览",
+      "tour.play": "继续导览",
+      "tour.back": "上一步",
+      "tour.next": "下一步",
+      "tour.finish": "完成",
+      "tour.exit": "退出",
+      "tour.exit_aria": "退出导览",
+      "tour.meter_aria": "导览进度",
+      "tour.example_tag": "录制示例 · 2019年1月15日",
+      "tour.watch_commons_title": "观看下议院辩论",
+      "tour.watch_debate_title": "观看辩论",
+      "tour.watch_text": "在这里播放录像。你收听的同时，面板会转写辩论，并记录每一次发言。",
+      "tour.speaker_title": "认识发言人",
+      "tour.speaker_text": "发言人更替时，这里会随之切换。个人资料汇集了其职务、党派以及在本次会议中的发言。",
+      "tour.transcript_title": "听听原话",
+      "tour.transcript_text": "按顺序阅读每段发言。点击时间戳，即可在录像中收听原话。",
+      "tour.argument_title": "追踪论点",
+      "tour.argument_text": "每段发言结束后，卡片会把讲话拆分为若干论点。展开论点即可查看其措辞和佐证细节。",
+      "tour.topics_title": "跨发言人追踪议题",
+      "tour.topics_text": "看看不同发言人如何谈论同一议题。点击「在时间线中查看」，即可在整场辩论中追踪该议题。",
+      "tour.stand_title": "了解发言人的立场",
+      "tour.stand_text": "比较以辩题为基准。发言人按其发言中表达的立场分组，立场尚不明确者也包括在内。",
+      "tour.compare_title": "比较发言人",
+      "tour.compare_text": "计分卡汇总每位发言人的发言、回答的直接程度及其事实核查结果。",
+      "tour.checks_title": "核对证据",
+      "tour.checks_text": "将说法与核查结论对照，然后打开引用的来源。证据不足时，说法可能仍无法核实。",
+      "tour.briefing_title": "带走简报",
+      "tour.briefing_text": "点击「生成简报」，将已分析的发言整理成报告。生成后，可以复制关键时刻和后续问题。",
+      "qtour.start": "追踪引语",
+      "qtour.start_title": "从发言到来源，追踪一句引语",
+      "qtour.unavailable_title": "提取出可核查的引语后即可使用",
+      "qtour.aria": "追踪引语",
+      "qtour.close_aria": "关闭引语导览",
+      "qtour.steps_aria": "引语导览步骤",
+      "qtour.video_aria": "导览发言片段",
+      "qtour.play_excerpt": "播放片段",
+      "qtour.open_brief": "打开简报",
+      "qtour.restart": "用梅的录制引语重新开始",
+      "qtour.pause": "暂停",
+      "qtour.play": "继续导览",
+      "qtour.back": "上一步",
+      "qtour.next": "下一步",
+      "qtour.finish": "完成",
+      "qtour.saved_tag": "录制示例 · 2019年1月15日",
+      "qtour.live_tag": "来自本次会议",
+      "qtour.step_voice": "声音",
+      "qtour.step_words": "原话",
+      "qtour.step_argument": "论点",
+      "qtour.step_verdict": "结论",
+      "qtour.step_source": "来源",
+      "qtour.copy_voice": "收听原始发言。",
+      "qtour.copy_words": "阅读发言人的原话。",
+      "qtour.copy_argument": "查看从发言中提取的事实性论点。",
+      "qtour.copy_verdict": "查看现有证据能够证明什么。",
+      "qtour.copy_source": "将原话与用于核查的来源段落进行对照。",
+      "qtour.title_voice": "收听{speaker}的发言",
+      "qtour.title_words": "找到原话",
+      "qtour.title_argument": "提炼说法",
+      "qtour.title_verdict": "查看核查结论",
+      "qtour.title_source": "查看证据",
+      "qtour.saved_source_copy": "第126条确立了这一过渡期。认为企业将获得确定性，则是梅的政治判断。",
+      "qtour.still_checking": "核查仍在进行。可以继续查看目前的证据，或稍后再来。",
+      "qtour.audio_unavailable": "音频不可用。点击「下一步」阅读引语。",
+      "qtour.saved_verdict": "有据支持",
+      "qtour.saved_argument": "脱欧协议草案规定了一个过渡期。",
+      "qtour.saved_summary": "第126条规定了过渡期。企业确定性是梅对其效果的判断。",
+      "qtour.searching": "正在为该说法查找来源。",
+      "qtour.saved_source_title": "脱欧协议 · 第126条",
+      "qtour.saved_source_link": "阅读第126条 · 第197页",
+      "qtour.source_link": "阅读原始文件",
+      "qtour.no_source": "该说法暂无可用的来源段落。",
     },
   };
 
@@ -1363,10 +1692,16 @@
   if (typeof location !== "undefined" && location?.search) {
     urlLang = supportedLang(new URLSearchParams(location.search).get("lang"));
   }
-  let storedLang = null;
-  if (typeof location !== "undefined") {
-    try { storedLang = supportedLang(globalThis.localStorage?.getItem(KEY)); } catch { /* storage blocked */ }
+  function readStored(key) {
+    if (typeof location === "undefined") return null;
+    try { return supportedLang(globalThis.localStorage?.getItem(key)); } catch { return null; /* storage blocked */ }
   }
+  function writeStored(key, value) {
+    if (typeof location === "undefined") return;
+    try { globalThis.localStorage?.setItem(key, value); } catch { /* storage blocked */ }
+  }
+  let storedLang = readStored(KEY);
+  let uiChoice = urlLang || readStored(UI_KEY);
 
   let current = urlLang || storedLang || "en";
   let sessionSourceLang = "en";
@@ -1374,8 +1709,16 @@
   let sessionTimezone = "Europe/London";
   const listeners = new Set();
 
+  function uiLangs() {
+    return [...new Set([...UI_LANGS, ...sessionOutputLangs])];
+  }
+
+  function uiLang() {
+    return uiChoice && uiLangs().includes(uiChoice) ? uiChoice : current;
+  }
+
   function t(key, vars = null, langOverride = null) {
-    const lang = supportedLang(langOverride) || current;
+    const lang = supportedLang(langOverride) || uiLang();
     const table = STRINGS[lang] || STRINGS.en;
     const entry = Object.hasOwn(table, key) ? table[key] : undefined;
     if (entry == null) return key;
@@ -1395,11 +1738,11 @@
 
   function fmtTime(dateOrMs, tz = sessionTimezone, langOverride = null) {
     const d = dateOrMs instanceof Date ? dateOrMs : new Date(dateOrMs);
-    return timeFormatter(tz || sessionTimezone || "UTC", langOverride || current).format(d);
+    return timeFormatter(tz || sessionTimezone || "UTC", langOverride || uiLang()).format(d);
   }
 
   function fmtDate(dateOrIso, opts = {}, langOverride = null) {
-    const lang = supportedLang(langOverride) || current;
+    const lang = supportedLang(langOverride) || uiLang();
     const locale = LOCALES[lang] || "en-GB";
     const d = dateOrIso instanceof Date ? dateOrIso : new Date(dateOrIso);
     const options = { timeZone: sessionTimezone, ...opts };
@@ -1412,7 +1755,7 @@
   }
 
   function fmtNumber(value, opts = {}, langOverride = null) {
-    const lang = supportedLang(langOverride) || current;
+    const lang = supportedLang(langOverride) || uiLang();
     const locale = LOCALES[lang] || "en-GB";
     try {
       return new Intl.NumberFormat(locale, opts).format(Number(value));
@@ -1519,29 +1862,47 @@
   }
 
   // ------------------------------------------------------------------ DOM wiring
-  function renderLangSwitch() {
+  function langName(code, inLang = uiLang()) {
+    try {
+      const name = new Intl.DisplayNames([LOCALES[inLang] || "en-GB"], { type: "language" }).of(code);
+      if (name && name !== code) return name;
+    } catch { /* no Intl.DisplayNames */ }
+    return LANG_LABELS[code]?.name || code;
+  }
+
+  function languageOptions(name, codes, checked) {
+    return codes.map((code) => `<label class="settings-option"><input type="radio" name="${name}" value="${code}"${code === checked ? " checked" : ""}> <span lang="${code}">${LANG_LABELS[code].name}</span></label>`).join("");
+  }
+
+  function renderSettings() {
     if (typeof document === "undefined") return;
-    const el = document.getElementById("lang-switch");
-    if (!el) return;
-    const unique = sessionOutputLangs;
-    if (unique.length <= 1) {
-      el.hidden = true;
-      el.innerHTML = "";
-      return;
+    const button = document.getElementById("settings-btn");
+    const panel = document.getElementById("settings-panel");
+    if (!button || !panel) return;
+    const ui = uiLang();
+    const mixed = ui !== current;
+    const label = t(mixed ? "settings.button_state_mixed" : "settings.button_state", { ui: langName(ui), content: langName(current) });
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    const chip = button.querySelector(".settings-chip");
+    if (chip) {
+      chip.innerHTML = `<span lang="${ui}">${LANG_LABELS[ui].short}</span>`
+        + (mixed ? `<span class="settings-content" lang="${current}">${LANG_LABELS[current].short}</span>` : "");
     }
-    el.setAttribute("aria-label", t("lang.group_aria"));
-    el.title = t("lang.group_title");
-    el.innerHTML = unique.map((code) => {
-      const info = LANG_LABELS[code];
-      return `<button type="button" data-lang="${code}" lang="${code}" aria-pressed="${code === current}" aria-label="${info.name}" title="${info.name}">${info.short}</button>`;
-    }).join("");
-    el.hidden = false;
+    const active = document.activeElement;
+    const refocus = panel.contains(active) && active.name ? `input[name="${active.name}"][value="${active.value}"]` : null;
+    const choices = sessionOutputLangs;
+    panel.innerHTML = `<h2 id="settings-title">${t("settings.title")}</h2>`
+      + `<fieldset><legend>${t("settings.language")}</legend>${languageOptions("ui-lang", uiLangs(), ui)}</fieldset>`
+      + (choices.length > 1 ? `<fieldset><legend>${t("settings.content")}</legend>${languageOptions("content-lang", choices, current)}</fieldset>` : "")
+      + (choices.length === 1 && mixed ? `<p class="hint">${t("settings.content_only", { lang: langName(current) })}</p>` : "");
+    if (refocus) panel.querySelector(refocus)?.focus();
   }
 
   function applyDom(root = typeof document !== "undefined" ? document : null) {
     if (!root) return;
     if (root === document && document.documentElement) {
-      document.documentElement.lang = current;
+      document.documentElement.lang = uiLang();
     }
     root.querySelectorAll("[data-i18n]").forEach((el) => {
       el.textContent = t(el.dataset.i18n);
@@ -1555,16 +1916,26 @@
     root.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
       el.placeholder = t(el.dataset.i18nPlaceholder);
     });
-    renderLangSwitch();
+    renderSettings();
   }
 
+  function notify(previousUi, previousContent) {
+    const changed = { ui: uiLang() !== previousUi, content: current !== previousContent };
+    if (!changed.ui && !changed.content) return;
+    applyDom();
+    for (const fn of listeners) fn(current, changed);
+  }
+
+  // Interface language. The content follows when the session offers it.
   function set(lang) {
     const next = supportedLang(lang);
-    if (next === current || !sessionOutputLangs.includes(next)) return;
-    const focused = globalThis.document?.activeElement?.closest("#lang-switch");
-    current = storedLang = next;
-    if (typeof location !== "undefined") {
-      try { globalThis.localStorage?.setItem(KEY, next); } catch { /* storage blocked */ }
+    if (!next || !uiLangs().includes(next)) return;
+    const previousUi = uiLang(), previousContent = current;
+    uiChoice = next;
+    writeStored(UI_KEY, next);
+    if (sessionOutputLangs.includes(next)) {
+      current = storedLang = next;
+      writeStored(KEY, next);
     }
     if (urlLang) {
       const url = new URL(location.href);
@@ -1572,9 +1943,26 @@
       history.replaceState(null, "", url);
       urlLang = next;
     }
-    applyDom();
-    if (focused) document.querySelector(`#lang-switch [data-lang="${next}"]`)?.focus();
-    for (const fn of listeners) fn(current);
+    notify(previousUi, previousContent);
+  }
+
+  // Content language only. The interface stays where it is.
+  function setContent(lang) {
+    const next = supportedLang(lang);
+    if (!next || !sessionOutputLangs.includes(next)) return;
+    const previousUi = uiLang(), previousContent = current;
+    uiChoice = previousUi;
+    writeStored(UI_KEY, previousUi);
+    current = storedLang = next;
+    writeStored(KEY, next);
+    if (urlLang) {
+      // ?lang= would override both choices on reload; storage now holds them.
+      const url = new URL(location.href);
+      url.searchParams.delete("lang");
+      history.replaceState(null, "", url);
+      urlLang = null;
+    }
+    notify(previousUi, previousContent);
   }
 
   function setSession(cfg) {
@@ -1597,16 +1985,21 @@
 
   const api = {
     SUPPORTED,
+    UI_LANGS,
     LANG_LABELS,
     STRINGS,
     normalizeLang,
     supportedLang,
     get lang() { return current; },
+    get uiLang() { return uiLang(); },
+    get uiLangs() { return uiLangs(); },
     get sourceLang() { return sessionSourceLang; },
     get outputLangs() { return sessionOutputLangs; },
     get timezone() { return sessionTimezone; },
     set,
+    setContent,
     setSession,
+    langName,
     onChange,
     applyDom,
     t,
@@ -1625,14 +2018,47 @@
 
   globalThis.I18N = api;
 
+  function wireSettings() {
+    const root = document.getElementById("settings");
+    const button = document.getElementById("settings-btn");
+    const panel = document.getElementById("settings-panel");
+    if (!root || !button || !panel) return;
+    const close = (returnFocus) => {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      if (returnFocus) button.focus();
+    };
+    button.addEventListener("click", () => {
+      if (!panel.hidden) { close(false); return; }
+      panel.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      panel.querySelector("input:checked")?.focus();
+    });
+    panel.addEventListener("change", (e) => {
+      const input = e.target.closest("input[type=radio]");
+      if (input?.name === "ui-lang") set(input.value);
+      else if (input?.name === "content-lang") setContent(input.value);
+    });
+    root.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || panel.hidden) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+    });
+    root.addEventListener("focusout", (e) => {
+      if (e.relatedTarget && !root.contains(e.relatedTarget)) close(false);
+    });
+    document.addEventListener("pointerdown", (e) => {
+      if (!root.contains(e.target)) close(false);
+    });
+  }
+
   if (typeof document !== "undefined") {
-    if (document.documentElement) document.documentElement.lang = current;
+    if (document.documentElement) document.documentElement.lang = uiLang();
     document.addEventListener("DOMContentLoaded", () => {
       applyDom();
-      document.getElementById("lang-switch")?.addEventListener("click", (e) => {
-        const btn = e.target.closest("[data-lang]");
-        if (btn) set(btn.dataset.lang);
-      });
+      wireSettings();
     });
   }
 })();

@@ -25,7 +25,7 @@
   const langOf = (item) => I18N.supportedLang(item?.source_lang) || I18N.sourceLang;
   const native = (text, lang = I18N.sourceLang) => `<span class="content-text" lang="${lang}">${esc(text)}</span>`;
   const translationMark = ({ pending, failed }) => pending || failed
-    ? ` <small class="translation-status" lang="${I18N.lang}">${ui(failed ? "tx.failed" : "tx.pending")}</small>`
+    ? ` <small class="translation-status" lang="${I18N.uiLang}">${ui(failed ? "tx.failed" : "tx.pending")}</small>`
     : "";
   function content(obj, field) {
     const value = tx(obj, field);
@@ -37,7 +37,7 @@
     if (!original.text) return "";
     const wrapped = (value) => quoteText(limit === Infinity ? value.text : trim(value.text, limit), value.lang);
     return native(wrapped(original), original.lang)
-      + (companion.text ? `<span class="translation-note" lang="${I18N.lang}">${ui("quote.translation")}: ${native(wrapped(companion), companion.lang)}</span>`
+      + (companion.text ? `<span class="translation-note" lang="${I18N.uiLang}">${ui("quote.translation")}: ${native(wrapped(companion), companion.lang)}</span>`
         : original.lang !== I18N.lang ? translationMark({ pending: obj.translation_pending, failed: obj.translation_failed }) : "");
   }
   const FLAGGED_VERDICT = { contradicted: "contradicted", misleading: "misleading", context: "context" };
@@ -370,7 +370,7 @@
     const p = profileFor(c.key, { speaker: c.name, side: c.side });
     const secs = Math.max(0, Math.round(c.t - c.started));
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-    const sig = `${c.key}|${c.side}|${p?.photo || ""}|${p?.name || ""}|${roleLine(p, { side: c.side })}|${I18N.lang}`;
+    const sig = `${c.key}|${c.side}|${p?.photo || ""}|${p?.name || ""}|${roleLine(p, { side: c.side })}|${I18N.lang}|${I18N.uiLang}`;
     if (liveRow.dataset.sig !== sig) {
       const card = `<article class="card ${lane(c.side)} speaking" style="--ring:${partyColour(p)}">
         ${whoHtml(p, c.key, { side: c.side })}
@@ -1484,25 +1484,20 @@
   const sample = document.createElement("article");
   sample.className = "tour-sample";
 
+  // Each step names its copy in I18N STRINGS ("tour.<key>_title" / "tour.<key>_text").
   function tourSteps() {
-    return [
-      { title: "Watch the Commons floor", target: ".screen", view: "timeline",
-        text: "Play the recording here. As you listen, the dashboard transcribes the debate and builds a record of each intervention." },
-      { title: "Meet the speaker", target: "#holder", view: "timeline",
-        text: "Follow the handover as the speaker changes. Their profile brings together their role, party and contributions to this sitting." },
-      { title: "Hear it in their own words", target: "#view-transcript", view: "transcript",
-        text: "Read each turn in order. Select its timestamp to hear the original words in the recording." },
-      { title: "Trace an argument", target: "#view-timeline", view: "timeline",
-        text: "When a turn ends, its card breaks the speech into points. Open a point to inspect its wording and supporting detail." },
-      { title: "Follow a topic across speakers", target: "#view-topics", view: "topics",
-        text: "See how different speakers address the same issue. Choose Show in timeline to follow that topic through the debate." },
-      { title: CFG.question ? "See where speakers stand" : "Compare the speakers", target: "#question", view: "timeline",
-        text: CFG.question ? "The motion anchors the comparison. Speakers are grouped by the position expressed in their remarks, including those whose stance is still unclear." : "The scorecard collects each speaker’s interventions, how directly they answered and their fact-check results." },
-      { title: "Check the evidence", target: "#view-checks", view: "checks",
-        text: "Compare the claim with the verdict, then open the cited source. A claim can remain unverified when the evidence is insufficient." },
-      { title: "Take away the briefing", target: "#view-briefing", view: "briefing",
-        text: "Choose Write the briefing to turn the analysed speeches into a report. Once ready, you can copy the key moments and follow-up questions." }
+    const steps = [
+      { title: CFG.uk_commons ? "watch_commons" : "watch_debate", text: "watch", target: ".screen", view: "timeline" },
+      { title: "speaker", text: "speaker", target: "#holder", view: "timeline" },
+      { title: "transcript", text: "transcript", target: "#view-transcript", view: "transcript" },
+      { title: "argument", text: "argument", target: "#view-timeline", view: "timeline" },
+      { title: "topics", text: "topics", target: "#view-topics", view: "topics" },
+      { title: CFG.question ? "stand" : "compare", text: CFG.question ? "stand" : "compare", target: "#question", view: "timeline" },
+      { title: "checks", text: "checks", target: "#view-checks", view: "checks" },
+      { title: "briefing", text: "briefing", target: "#view-briefing", view: "briefing" },
     ];
+    if ($("question").hidden) steps.splice(5, 1);
+    return steps;
   }
 
   function startTour() {
@@ -1515,8 +1510,6 @@
       return !pending(k) && k.sources?.some(s => s.url && s.quote);
     }) || checked[0];
     const steps = tourSteps();
-    if (!CFG.uk_commons) steps[0].title = "Watch the debate";
-    if ($("question").hidden) steps.splice(5, 1);
     tour = { steps, step: 0, claim, auto: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       previousView: document.querySelector(".tabs [aria-selected=true]").dataset.view,
       pageY: window.scrollY, offsets: [...document.querySelectorAll(".view,.side")].map(el => [el, el.scrollTop]) };
@@ -1531,14 +1524,16 @@
     if (!["transcript", "timeline", "topics", "checks"].includes(view)) return;
     if (tour.claim || SESSION !== "2019-01-15-meaningful-vote") return;
     const e = commonsExample;
+    // The recorded example is English content: only its labels follow the interface language.
+    const en = (text) => `<span lang="en">${esc(text)}</span>`;
     const details = {
-      transcript: [e.speaker, "“" + e.quote + "”"],
-      timeline: [e.speaker, e.argument],
-      topics: [e.topic, e.argument],
-      checks: [t(`verdict.${e.status}`, null, "en"), "“" + e.source.quote + "”"]
+      transcript: [en(e.speaker), en("“" + e.quote + "”")],
+      timeline: [en(e.speaker), en(e.argument)],
+      topics: [en(e.topic), en(e.argument)],
+      checks: [ui(`verdict.${e.status}`), en("“" + e.source.quote + "”")]
     };
     const [title, body] = details[view];
-    sample.innerHTML = `<small>Recorded example · 15 January 2019</small><h3>${esc(title)}</h3><p>${esc(body)}</p>`;
+    sample.innerHTML = `<small>${ui("tour.example_tag")}</small><h3>${title}</h3><p>${body}</p>`;
     if (view === "checks") sample.innerHTML += `<a href="${esc(e.source.url)}" target="_blank" rel="noopener">${esc(e.source.label)} ↗</a>`;
     target.prepend(sample);
   }
@@ -1552,14 +1547,11 @@
     const target = document.querySelector(step.target);
     tour.highlight = target;
     target.classList.add("tour-highlight");
-    $("tour-title").textContent = step.title;
-    $("tour-copy").textContent = step.text;
+    renderTourText();
     const total = tour.steps.length;
-    $("tour-progress").textContent = "Guided tour  /  " + String(index + 1).padStart(2, "0") + " of " + total;
     $("tour-meter").max = total;
     $("tour-meter").value = index + 1;
     $("tour-back").disabled = index === 0;
-    $("tour-next").textContent = index === total - 1 ? "Finish" : "Next";
     if (target.matches(".view")) showExample(step.view, target);
     if (target.matches(".view")) target.scrollTop = 0;
     const c = tour.claim;
@@ -1579,11 +1571,23 @@
     scheduleTour();
   }
 
+  // Everything the tour shows in words, so a language change can redraw the open step in place.
+  function renderTourText() {
+    const step = tour.steps[tour.step];
+    const total = tour.steps.length;
+    $("tour-title").textContent = t(`tour.${step.title}_title`);
+    $("tour-copy").textContent = t(`tour.${step.text}_text`);
+    $("tour-progress").textContent = t("tour.progress", { n: String(tour.step + 1).padStart(2, "0"), total });
+    $("tour-next").textContent = t(tour.step === total - 1 ? "tour.finish" : "tour.next");
+    $("tour-auto").textContent = t(tour.auto ? "tour.pause" : "tour.play");
+    if (sample.isConnected) showExample(step.view, sample.parentElement);
+  }
+
   function scheduleTour() {
     clearTimeout(tour.timer);
     const last = tour.step === tour.steps.length - 1;
     $("tour-auto").hidden = last;
-    $("tour-auto").textContent = tour.auto ? "Pause tour" : "Play tour";
+    $("tour-auto").textContent = t(tour.auto ? "tour.pause" : "tour.play");
     if (tour.auto && !last) tour.timer = setTimeout(() => showTourStep(tour.step + 1), 9000);
   }
 
@@ -1623,13 +1627,15 @@
 
   // Word offsets in viewer-brexit/asr.json place "An implementation period" at 747.2s.
   const maySitting = "2019-01-15-meaningful-vote";
+  // [copy key, view, ms on screen]: labels come from "qtour.step_<key>", "qtour.title_<key>" and "qtour.copy_<key>".
   const quoteSteps = [
-    ["Voice", "timeline", "Listen to the original exchange.", 7000],
-    ["Words", "transcript", "Read the words in the speaker’s own voice.", 6000],
-    ["Argument", "timeline", "See the factual point extracted from the speech.", 7000],
-    ["Verdict", "checks", "See what the available evidence establishes.", 6000],
-    ["Source", "checks", "Compare the words with the passage used to check them.", 0],
+    ["voice", "timeline", 7000],
+    ["words", "transcript", 6000],
+    ["argument", "timeline", 7000],
+    ["verdict", "checks", 6000],
+    ["source", "checks", 0],
   ];
+  const quoteStepLabel = (index) => t(`qtour.step_${quoteSteps[index][0]}`);
   const quotePanel = $("quote-guide"), excerpt = $("quote-video");
   new ResizeObserver(() => document.body.style.setProperty("--quote-guide-height", quotePanel.offsetHeight + "px")).observe(quotePanel);
   const feature = document.createElement("article");
@@ -1652,7 +1658,7 @@
     const live = liveQuote(true);
     button.classList.toggle("quote-ready", !!live);
     button.disabled = !CFG || !(live || SESSION === maySitting || liveQuote());
-    button.title = button.disabled ? "Available once a checkable quote is extracted" : "Follow a quote from speech to source";
+    button.title = t(button.disabled ? "qtour.unavailable_title" : "qtour.start_title");
   }
 
   function startQuote(record = false, recorded = false) {
@@ -1669,7 +1675,7 @@
       resume: !video.paused || connecting, auto: !matchMedia("(prefers-reduced-motion: reduce)").matches,
       speaker: saved ? commonsExample.speaker : c.speaker,
       words: saved ? "an implementation period—certainty for businesses" : c.quote,
-      argument: saved ? "The draft Withdrawal Agreement provides for an implementation period." : S.points.get(c.id)?.point || c.argument,
+      wordsLang: saved ? "en" : langOf(c),
       start: saved ? 743 : t.t_start, end: saved ? 749.64 : t.t_end };
     video.pause();
     if (capturing || connecting) stop();
@@ -1678,7 +1684,7 @@
     $("quote-start").setAttribute("aria-expanded", "true");
     quotePanel.hidden = false;
     excerpt.src = CFG.video + "#t=" + run.start + "," + run.end;
-    $("quote-steps").innerHTML = quoteSteps.map(([label], i) => `<li><button type="button" data-index="${i}">${label}</button></li>`).join("");
+    $("quote-steps").innerHTML = quoteSteps.map((_, i) => `<li><button type="button" data-index="${i}"></button></li>`).join("");
     showQuoteStep(0);
     if (!record) $("quote-next").focus({preventScroll:true});
   }
@@ -1697,18 +1703,23 @@
     return quoteRun.saved ? safe.replace(/implementation period/i, "<mark>$&</mark>") : safe;
   }
 
+  // Labels and the recorded example's narration follow the interface; quoted words and model output keep their own lang.
   function quoteCard() {
     const r = quoteRun, check = quoteEvidence(), source = quoteSource(check);
-    const tag = r.saved ? "Recorded example · 15 Jan 2019" : "From this session";
-    const heading = `<small>${esc(tag)}</small>`;
-    const verdict = badge(pending(check) ? "checking" : check.status, r.saved ? "Supported" : t(`verdict.${pending(check) ? "checking" : check.status}`, null, "en"));
-    const words = `<blockquote>${quoteMarkup(r.words)}</blockquote>`;
+    const tagged = ({ text, lang }) => `<span lang="${lang}">${esc(text)}</span>`;
+    const heading = `<small>${ui(r.saved ? "qtour.saved_tag" : "qtour.live_tag")}</small>`;
+    const verdict = badge(pending(check) ? "checking" : check.status, r.saved ? t("qtour.saved_verdict") : verdictLabel(pending(check) ? "checking" : check.status));
+    const words = `<blockquote lang="${r.wordsLang}">${quoteMarkup(r.words)}</blockquote>`;
+    const point = !r.saved && S.points.get(r.c.id);
+    const argument = r.saved ? ui("qtour.saved_argument") : tagged(point?.point ? tx(point, "point") : tx(r.c, "argument"));
+    const summary = r.saved ? ui("qtour.saved_summary") : check?.summary ? tagged(tx(check, "summary")) : ui("qtour.searching");
     if (r.step === 1) return heading + `<h3>${esc(r.speaker)}</h3>` + words;
-    if (r.step === 2) return heading + `<h3>${esc(r.argument)}</h3><p>${esc(r.speaker)}</p>`;
-    if (r.step === 3) return heading + verdict + `<h3>${esc(r.argument)}</h3><p>${esc(r.saved ? "Article 126 provides for a transition period. Business certainty is May’s assessment of its effect." : check?.summary || "Searching for a source for this claim.")}</p>`;
+    if (r.step === 2) return heading + `<h3>${argument}</h3><p>${esc(r.speaker)}</p>`;
+    if (r.step === 3) return heading + verdict + `<h3>${argument}</h3><p>${summary}</p>`;
+    const sourceLang = r.saved || !source ? "en" : tx(check, ["sources", check.sources.indexOf(source), "quote"]).lang;
     return heading + `<h3>${esc(r.speaker)}</h3>` + words +
-      (source && !pending(check) ? verdict + `<h3>${r.saved ? "Withdrawal Agreement · Article 126" : esc(source.publisher || source.label)}</h3><blockquote>${quoteMarkup(source.quote)}</blockquote><a href="${esc(source.url)}${r.saved ? "#page=197" : ""}" target="_blank" rel="noopener">${r.saved ? "Read Article 126 · page 197" : "Read the original document"} ↗</a>` :
-      "<p>A source passage is not available for this claim yet.</p>");
+      (source && !pending(check) ? verdict + `<h3>${r.saved ? ui("qtour.saved_source_title") : esc(source.publisher || source.label)}</h3><blockquote lang="${sourceLang}">${quoteMarkup(source.quote)}</blockquote><a href="${esc(source.url)}${r.saved ? "#page=197" : ""}" target="_blank" rel="noopener">${ui(r.saved ? "qtour.saved_source_link" : "qtour.source_link")} ↗</a>` :
+      `<p>${ui("qtour.no_source")}</p>`);
   }
 
   function liveQuoteAnchor(view) {
@@ -1736,7 +1747,7 @@
       r.anchor = target;
       target.classList.add("quote-highlight");
     }
-    target.dataset.quoteStage = (r.step + 1) + " · " + quoteSteps[r.step][0];
+    target.dataset.quoteStage = (r.step + 1) + " · " + quoteStepLabel(r.step);
     if (scroll) {
       target.scrollIntoView({block:"nearest"});
       if (matchMedia("(max-width: 1100px)").matches) window.scrollTo({top:window.scrollY + target.getBoundingClientRect().top - 12, behavior:"instant"});
@@ -1747,24 +1758,33 @@
     const r = quoteRun;
     clearTimeout(r.timer);
     r.step = index;
-    const [name, view, copy] = quoteSteps[index];
+    const view = quoteSteps[index][1];
     excerpt.pause();
     $("quote-caption").hidden = true;
     showView(view);
-    $("quote-label").textContent = r.saved ? "Recorded example · 15 Jan 2019" : "From this session";
-    $("quote-title").textContent = ["Hear " + r.speaker, "Find the exact words", "Isolate the claim", "Read the verdict", "Read the evidence"][index];
-    $("quote-copy").textContent = index === 4 && r.saved ? "Article 126 establishes the period. The expectation of business certainty is May’s political judgment." : copy;
+    r.note = null;
+    renderQuoteText();
     [...$("quote-steps").querySelectorAll("button")].forEach((b,i) => {
       if (i === index) b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
     });
     $("quote-back").disabled = index === 0;
-    $("quote-next").textContent = index === 4 ? "Finish" : "Next";
     $("quote-brief").hidden = index !== 4;
     $("quote-restart").hidden = true;
     $("quote-play").hidden = index !== 0 || !CFG.available;
     focusQuote(true);
     if (index === 0 && CFG.available && r.auto) playQuote();
     else scheduleQuote();
+  }
+
+  // Everything the quote tour shows in words, so a language change can redraw the open step in place.
+  function renderQuoteText() {
+    const r = quoteRun, index = r.step, key = quoteSteps[index][0];
+    $("quote-label").textContent = t(r.saved ? "qtour.saved_tag" : "qtour.live_tag");
+    $("quote-title").textContent = t(`qtour.title_${key}`, { speaker: r.speaker });
+    $("quote-copy").textContent = t(r.note || (index === 4 && r.saved ? "qtour.saved_source_copy" : `qtour.copy_${key}`));
+    [...$("quote-steps").querySelectorAll("button")].forEach((b, i) => { b.textContent = quoteStepLabel(i); });
+    $("quote-next").textContent = t(index === 4 ? "qtour.finish" : "qtour.next");
+    $("quote-pause").textContent = t(r.auto ? "qtour.pause" : "qtour.play");
   }
 
   function playQuote() {
@@ -1785,19 +1805,20 @@
   function scheduleQuote() {
     const r = quoteRun;
     clearTimeout(r.timer);
-    $("quote-pause").textContent = r.auto ? "Pause" : "Play tour";
+    $("quote-pause").textContent = t(r.auto ? "qtour.pause" : "qtour.play");
     $("quote-pause").hidden = r.step === 4;
     if (!r.auto || r.step === 4) return;
     if (r.step === 3 && pending(quoteEvidence())) {
       r.timer = setTimeout(() => {
         if (!pending(quoteEvidence())) { showQuoteStep(4); return; }
         r.auto = false; scheduleQuote();
-        $("quote-copy").textContent = "The check is still running. Continue to see its current evidence or return later.";
+        r.note = "qtour.still_checking";
+        $("quote-copy").textContent = t(r.note);
         $("quote-restart").hidden = SESSION !== maySitting || r.saved;
       }, 10000);
       return;
     }
-    if (r.step !== 0 || !CFG.available) r.timer = setTimeout(() => showQuoteStep(r.step + 1), quoteSteps[r.step][3]);
+    if (r.step !== 0 || !CFG.available) r.timer = setTimeout(() => showQuoteStep(r.step + 1), quoteSteps[r.step][2]);
     // Voice advances on the media clock so buffering cannot cut off the words.
   }
 
@@ -1856,7 +1877,7 @@
   excerpt.addEventListener("ended",quoteClipEnded);
   $("quote-start").onclick = () => { if (quoteRun) closeQuote(); else startQuote(); };
   $("quote-play").onclick = playQuote;
-  excerpt.addEventListener("error", () => { if (quoteRun?.step === 0) { $("quote-copy").textContent = "Audio unavailable. Choose Next to read the quote."; $("quote-play").hidden = true; } });
+  excerpt.addEventListener("error", () => { if (quoteRun?.step === 0) { quoteRun.note = "qtour.audio_unavailable"; $("quote-copy").textContent = t(quoteRun.note); $("quote-play").hidden = true; } });
   $("quote-next").onclick = () => moveQuote(quoteRun.step + 1);
   $("quote-back").onclick = () => moveQuote(quoteRun.step - 1);
   $("quote-exit").onclick = () => closeQuote();
@@ -2331,11 +2352,15 @@
     updateMode();
   }
 
-  I18N.onChange(async (lang) => {
+  I18N.onChange(async (lang, changed = { ui: true, content: true }) => {
     renderMicSetup();
     if (!CFG) return;
     renderLocale();
     if (!$("drawer").hidden) renderSittings();
+    if (tour) renderTourText();
+    if (quoteRun) { renderQuoteText(); focusQuote(false); }
+    quoteAvailability();
+    if (!changed.content) return;
     try {
       if (await hydrate() && S.briefing) writeBriefing({ background: true });
     } catch (err) {

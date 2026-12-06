@@ -5,6 +5,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 await import("./i18n.js");
+const TOUR_KEY = /^(tour|qtour|settings)\./;
 const { t, tx, quoteParts, setSession, attachTranslation, fmtTime, fmtDate, joinCaptions, trim, tokenCount, STRINGS } = globalThis.I18N;
 
 test("Russian selects all three integer plural forms, including 21", () => {
@@ -117,13 +118,16 @@ test("Latin-script evidence in Russian and Chinese debates keeps English punctua
   }
 });
 
-test("dashboard language changes only request an existing briefing", async () => {
+// A minimal DOM: enough for app.js to boot, hydrate and run both tours.
+function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
   const elements = new Map();
   const noOp = () => {};
   const element = () => ({
-    hidden: true, children: [], dataset: {}, options: [{}, {}],
+    hidden: true, children: [], dataset: {}, options: [{}, {}], textContent: "", style: { setProperty: noOp },
     classList: { add: noOp, remove: noOp, toggle: noOp },
-    addEventListener: noOp, removeAttribute: noOp, setAttribute: noOp,
+    addEventListener: noOp, removeAttribute: noOp, setAttribute: noOp, focus: noOp, remove: noOp, prepend: noOp,
+    pause: noOp, load: noOp, play: async () => {}, scrollIntoView: noOp, getBoundingClientRect: () => ({ top: 0 }),
+    contains: () => false, matches: () => false, closest: () => null,
     append(child) { this.children.push(child); },
     querySelector: () => element(), querySelectorAll: () => [],
   });
@@ -132,26 +136,21 @@ test("dashboard language changes only request an existing briefing", async () =>
     return elements.get(id);
   };
   const benches = { children: [element(), element()] };
-  const cfg = {
-    id: "s", title: "Бюджет", source_language: "ru", output_languages: ["en", "ru"],
-    available: true, date: "2026-12-01", clip_start_utc: "2026-12-01T12:00:00Z",
-  };
-  const state = {
-    seq: 1, speakers: [], claims: [], checks: [], topics: [], turns: [], insights: [], floor: [], divisions: [],
-    briefing: null,
-  };
   const requests = [];
-  let subscriptions = 0;
+  const counts = { subscriptions: 0 };
   const context = vm.createContext({
-    URLSearchParams, location: { search: "?session=s" },
+    URLSearchParams, location: { search }, CSS: { escape: (value) => value },
+    ...(storage ? { localStorage: storage } : {}),
     document: {
       getElementById, addEventListener: noOp, createElement: element, querySelectorAll: () => [],
       querySelector: (selector) => selector === ".benches" ? benches : element(),
+      body: element(),
     },
-    addEventListener: noOp, setInterval: noOp,
+    addEventListener: noOp, setInterval: noOp, setTimeout: () => 0, clearTimeout: noOp, requestAnimationFrame: noOp,
+    matchMedia: () => ({ matches: false }), scrollTo: noOp, scrollY: 0,
     ResizeObserver: class { observe() {} },
     MutationObserver: class { observe() {} },
-    EventSource: class { constructor() { subscriptions++; } close() {} },
+    EventSource: class { constructor() { counts.subscriptions++; } close() {} },
     fetch: async (path, options) => {
       const { pathname, searchParams } = new URL(path, "http://test");
       if (pathname === "/live/briefing") requests.push({ method: options.method, params: searchParams });
@@ -163,19 +162,33 @@ test("dashboard language changes only request an existing briefing", async () =>
   for (const file of ["i18n.js", "app.js"]) {
     vm.runInContext(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context, { filename: file });
   }
-  const flush = () => new Promise(setImmediate);
+  return { context, getElementById, requests, counts };
+}
+const flush = async (turns = 1) => { for (let i = 0; i < turns; i++) await new Promise(setImmediate); };
+const emptyState = () => ({
+  seq: 1, speakers: [], claims: [], checks: [], topics: [], turns: [], insights: [], floor: [], divisions: [],
+  briefing: null,
+});
+
+test("dashboard language changes only request an existing briefing", async () => {
+  const cfg = {
+    id: "s", title: "Бюджет", source_language: "ru", output_languages: ["en", "ru"],
+    available: true, date: "2026-12-01", clip_start_utc: "2026-12-01T12:00:00Z",
+  };
+  const state = emptyState();
+  const { context, getElementById, requests, counts } = loadDashboard({ cfg, state });
   await flush();
-  assert.equal(subscriptions, 1, getElementById("screen-note").textContent);
+  assert.equal(counts.subscriptions, 1, getElementById("screen-note").textContent);
 
   context.I18N.set("en");
   await flush();
-  assert.equal(subscriptions, 2);
+  assert.equal(counts.subscriptions, 2);
   assert.deepEqual(requests, []);
 
   state.briefing = { headline: "Бюджет", until: 20, turns: 2 };
   context.I18N.set("ru");
   await flush();
-  assert.equal(subscriptions, 3);
+  assert.equal(counts.subscriptions, 3);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].method, "POST");
   assert.equal(requests[0].params.get("existing_only"), "true");
@@ -216,7 +229,7 @@ test("English keeps the existing dashboard copy, including punctuation and plura
   ];
   for (const [key, vars, expected] of examples) assert.equal(t(key, vars), expected, key);
 
-  // Pin the legacy copy separately from the messages added after it.
+  // Pin the legacy copy separately from the messages added after it and the tour and settings copy (pinned below).
   const added = {
     "tx.failed": "translation unavailable",
     "player.note_rejected": "The transcription service rejected the API key. Check MISTRAL_API_KEY and restart the server.",
@@ -224,8 +237,242 @@ test("English keeps the existing dashboard copy, including punctuation and plura
     "mic.note_stopped": "The live connection stopped. Press Resume to reconnect.",
   };
   for (const [key, text] of Object.entries(added)) assert.equal(STRINGS.en[key], text, key);
-  const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added)));
+  const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key)));
   const digest = createHash("sha256").update(JSON.stringify(legacy)).digest("hex");
   assert.equal(digest, "ae4703ea8df0000232d73c103783b7d607e9aa749ae46775feda7eca799d2898");
   for (const lang of ["es", "ru", "zh"]) assert.deepEqual(Object.keys(STRINGS[lang]).sort(), Object.keys(STRINGS.en).sort());
+});
+
+test("every tour, quote-tour and settings key exists in en, ru and zh, and the dashboard only uses those keys", () => {
+  const keys = Object.keys(STRINGS.en).filter((key) => TOUR_KEY.test(key));
+  assert.ok(keys.length > 70);
+  for (const lang of ["ru", "zh"]) {
+    for (const key of keys) {
+      assert.equal(typeof STRINGS[lang][key], "string", `${lang} ${key}`);
+      assert.ok(STRINGS[lang][key].trim(), `${lang} ${key}`);
+      assert.deepEqual(STRINGS[lang][key].match(/\{\w+\}/g), STRINGS.en[key].match(/\{\w+\}/g), `${lang} ${key} placeholders`);
+    }
+  }
+  const source = ["app.js", "index.html"].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
+  // Quoted keys only; prefixes completed at run time ("qtour.step_" + key) are enumerated below.
+  const used = new Set([...source.matchAll(/["'`]((?:tour|qtour|settings)\.[a-z_]*[a-z])["'`]/g)].map((m) => m[1]));
+  for (const step of ["watch_commons", "watch_debate", "speaker", "transcript", "argument", "topics", "stand", "compare", "checks", "briefing"]) {
+    used.add(`tour.${step}_title`);
+  }
+  for (const step of ["watch", "speaker", "transcript", "argument", "topics", "stand", "compare", "checks", "briefing"]) {
+    used.add(`tour.${step}_text`);
+  }
+  for (const step of ["voice", "words", "argument", "verdict", "source"]) {
+    for (const part of ["step", "title", "copy"]) used.add(`qtour.${part}_${step}`);
+  }
+  for (const key of used) {
+    if (keys.includes(key)) continue;
+    assert.fail(`app.js or index.html uses missing key ${key}`);
+  }
+  // Chinese copy: Simplified characters and Chinese punctuation.
+  for (const key of keys) {
+    const zh = STRINGS.zh[key];
+    assert.doesNotMatch(zh, /[這個與們會議發開論點時間錄證據來結讀聽確實際觀條遞]/u, `${key} uses a Traditional character`);
+    assert.doesNotMatch(zh.replace(/\{\w+\}/g, ""), /[,.;:!?"]|\p{Script=Han}\s+[,.]/u, `${key} uses Western punctuation`);
+  }
+});
+
+test("English tour and quote-tour copy is unchanged", () => {
+  setSession({ source_language: "en" });
+  const expected = {
+    "tour.start": "Tour",
+    "tour.aria": "Guided tour",
+    "tour.pause": "Pause tour",
+    "tour.play": "Play tour",
+    "tour.back": "Back",
+    "tour.next": "Next",
+    "tour.finish": "Finish",
+    "tour.exit": "Exit",
+    "tour.exit_aria": "Exit tour",
+    "tour.meter_aria": "Tour progress",
+    "tour.example_tag": "Recorded example · 15 January 2019",
+    "tour.watch_commons_title": "Watch the Commons floor",
+    "tour.watch_debate_title": "Watch the debate",
+    "tour.watch_text": "Play the recording here. As you listen, the dashboard transcribes the debate and builds a record of each intervention.",
+    "tour.speaker_title": "Meet the speaker",
+    "tour.speaker_text": "Follow the handover as the speaker changes. Their profile brings together their role, party and contributions to this sitting.",
+    "tour.transcript_title": "Hear it in their own words",
+    "tour.transcript_text": "Read each turn in order. Select its timestamp to hear the original words in the recording.",
+    "tour.argument_title": "Trace an argument",
+    "tour.argument_text": "When a turn ends, its card breaks the speech into points. Open a point to inspect its wording and supporting detail.",
+    "tour.topics_title": "Follow a topic across speakers",
+    "tour.topics_text": "See how different speakers address the same issue. Choose Show in timeline to follow that topic through the debate.",
+    "tour.stand_title": "See where speakers stand",
+    "tour.stand_text": "The motion anchors the comparison. Speakers are grouped by the position expressed in their remarks, including those whose stance is still unclear.",
+    "tour.compare_title": "Compare the speakers",
+    "tour.compare_text": "The scorecard collects each speaker’s interventions, how directly they answered and their fact-check results.",
+    "tour.checks_title": "Check the evidence",
+    "tour.checks_text": "Compare the claim with the verdict, then open the cited source. A claim can remain unverified when the evidence is insufficient.",
+    "tour.briefing_title": "Take away the briefing",
+    "tour.briefing_text": "Choose Write the briefing to turn the analysed speeches into a report. Once ready, you can copy the key moments and follow-up questions.",
+    "qtour.start": "Follow a quote",
+    "qtour.start_title": "Follow a quote from speech to source",
+    "qtour.unavailable_title": "Available once a checkable quote is extracted",
+    "qtour.aria": "Follow a quote",
+    "qtour.close_aria": "Close quote tour",
+    "qtour.steps_aria": "Quote tour steps",
+    "qtour.video_aria": "Tour speech excerpt",
+    "qtour.play_excerpt": "Play excerpt",
+    "qtour.open_brief": "Open briefing",
+    "qtour.restart": "Restart with May’s recorded quote",
+    "qtour.pause": "Pause",
+    "qtour.play": "Play tour",
+    "qtour.back": "Back",
+    "qtour.next": "Next",
+    "qtour.finish": "Finish",
+    "qtour.saved_tag": "Recorded example · 15 Jan 2019",
+    "qtour.live_tag": "From this session",
+    "qtour.step_voice": "Voice",
+    "qtour.step_words": "Words",
+    "qtour.step_argument": "Argument",
+    "qtour.step_verdict": "Verdict",
+    "qtour.step_source": "Source",
+    "qtour.copy_voice": "Listen to the original exchange.",
+    "qtour.copy_words": "Read the words in the speaker’s own voice.",
+    "qtour.copy_argument": "See the factual point extracted from the speech.",
+    "qtour.copy_verdict": "See what the available evidence establishes.",
+    "qtour.copy_source": "Compare the words with the passage used to check them.",
+    "qtour.title_words": "Find the exact words",
+    "qtour.title_argument": "Isolate the claim",
+    "qtour.title_verdict": "Read the verdict",
+    "qtour.title_source": "Read the evidence",
+    "qtour.saved_source_copy": "Article 126 establishes the period. The expectation of business certainty is May’s political judgment.",
+    "qtour.still_checking": "The check is still running. Continue to see its current evidence or return later.",
+    "qtour.audio_unavailable": "Audio unavailable. Choose Next to read the quote.",
+    "qtour.saved_verdict": "Supported",
+    "qtour.saved_argument": "The draft Withdrawal Agreement provides for an implementation period.",
+    "qtour.saved_summary": "Article 126 provides for a transition period. Business certainty is May’s assessment of its effect.",
+    "qtour.searching": "Searching for a source for this claim.",
+    "qtour.saved_source_title": "Withdrawal Agreement · Article 126",
+    "qtour.saved_source_link": "Read Article 126 · page 197",
+    "qtour.source_link": "Read the original document",
+    "qtour.no_source": "A source passage is not available for this claim yet.",
+  };
+  for (const [key, value] of Object.entries(expected)) assert.equal(t(key), value, key);
+  // Previously built by concatenation: "Guided tour  /  " + "03" + " of " + 8, and "Hear " + speaker.
+  assert.equal(t("tour.progress", { n: "03", total: 8 }), "Guided tour  /  03 of 8");
+  assert.equal(t("qtour.title_voice", { speaker: "Theresa May" }), "Hear Theresa May");
+});
+
+test("changing the language re-renders the open tour step and keeps a UK session's content in English", async () => {
+  const cfg = {
+    id: "s", title: "Prime Minister's Questions", source_language: "en", output_languages: ["en"], uk_commons: true,
+    available: true, date: "2026-12-01", clip_start_utc: "2026-12-01T12:00:00Z", start_at: 0,
+  };
+  const { context, getElementById, counts } = loadDashboard({ search: "?session=s&tour", cfg, state: emptyState() });
+  await flush(5);
+  const title = getElementById("tour-title"), copy = getElementById("tour-copy");
+  assert.equal(getElementById("screen-note").textContent, "", "boot failed");
+  assert.equal(title.textContent, "Watch the Commons floor");
+  assert.equal(getElementById("tour-progress").textContent, "Guided tour  /  01 of 8");
+  assert.equal(getElementById("tour-next").textContent, "Next");
+  const subscriptions = counts.subscriptions;
+
+  context.I18N.set("zh");
+  await flush();
+  assert.equal(context.I18N.uiLang, "zh");
+  assert.equal(context.I18N.lang, "en", "a UK session only offers English content");
+  assert.equal(counts.subscriptions, subscriptions, "an interface-only change does not reload the content");
+  assert.equal(title.textContent, STRINGS.zh["tour.watch_commons_title"]);
+  assert.equal(copy.textContent, STRINGS.zh["tour.watch_text"]);
+  assert.equal(getElementById("tour-progress").textContent, "功能导览  /  第 01 步，共 8 步");
+  assert.equal(getElementById("tour-next").textContent, "下一步");
+  assert.equal(getElementById("tour-auto").textContent, "暂停导览");
+
+  context.I18N.set("ru");
+  await flush();
+  assert.equal(title.textContent, STRINGS.ru["tour.watch_commons_title"]);
+  context.I18N.set("en");
+  await flush();
+  assert.equal(title.textContent, "Watch the Commons floor");
+  assert.equal(copy.textContent, STRINGS.en["tour.watch_text"]);
+});
+
+test("changing the language re-renders the open quote tour step", async () => {
+  const cfg = {
+    id: "2019-01-15-meaningful-vote", title: "Meaningful vote", source_language: "en", output_languages: ["en"], uk_commons: true,
+    available: false, video: "/v.mp4", date: "2019-01-15", clip_start_utc: "2019-01-15T12:00:00Z", start_at: 0,
+  };
+  const { context, getElementById } = loadDashboard({ search: "?session=2019-01-15-meaningful-vote&tour=quote", cfg, state: emptyState() });
+  await flush(5);
+  assert.equal(getElementById("quote-title").textContent, "Hear Theresa May");
+  assert.equal(getElementById("quote-label").textContent, "Recorded example · 15 Jan 2019");
+  context.I18N.set("ru");
+  await flush();
+  assert.equal(getElementById("quote-title").textContent, "Послушайте: Theresa May");
+  assert.equal(getElementById("quote-copy").textContent, STRINGS.ru["qtour.copy_voice"]);
+  assert.equal(getElementById("quote-next").textContent, STRINGS.ru["qtour.next"]);
+});
+
+test("the interface language is any of en, ru, zh while content stays within the session's languages", () => {
+  const code = readFileSync(new URL("./i18n.js", import.meta.url), "utf8");
+  const load = (storage, search = "") => {
+    const context = vm.createContext({ URLSearchParams, location: { search }, localStorage: storage });
+    vm.runInContext(code, context);
+    return context.I18N;
+  };
+  const memory = () => {
+    const data = new Map();
+    return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
+  };
+  const uk = { source_language: "en", output_languages: ["en"] };
+  const ru = { source_language: "ru", output_languages: ["en", "ru"] };
+
+  // A Russian session: the interface choice moves the content too when the session offers it.
+  const store = memory();
+  let i18n = load(store);
+  i18n.setSession(ru);
+  assert.deepEqual([i18n.uiLang, i18n.lang], ["ru", "ru"]);
+  i18n.set("en");
+  assert.deepEqual([i18n.uiLang, i18n.lang], ["en", "en"]);
+  i18n.set("zh");
+  assert.deepEqual([i18n.uiLang, i18n.lang], ["zh", "en"], "content cannot follow into Chinese");
+  assert.equal(i18n.t("settings.language"), "语言");
+  i18n.setContent("ru");
+  assert.deepEqual([i18n.uiLang, i18n.lang], ["zh", "ru"], "content choice keeps the interface");
+  i18n.setContent("zh");
+  assert.equal(i18n.lang, "ru", "content is limited to the session's output languages");
+
+  // The choice is stored and read back, and a UK session keeps English content.
+  i18n = load(store);
+  i18n.setSession(ru);
+  assert.deepEqual([i18n.uiLang, i18n.lang], ["zh", "ru"]);
+  i18n.setSession(uk);
+  assert.deepEqual([i18n.uiLang, i18n.lang], ["zh", "en"]);
+  assert.deepEqual([...i18n.uiLangs], ["en", "ru", "zh"]);
+  i18n.set("es");
+  assert.equal(i18n.uiLang, "zh", "Spanish is only offered where the session has Spanish content");
+
+  // Never chosen: the interface follows the content, as before.
+  i18n = load(memory());
+  i18n.setSession(ru);
+  assert.deepEqual([i18n.uiLang, i18n.lang], ["ru", "ru"]);
+});
+
+test("the language setting survives blocked localStorage", () => {
+  const code = readFileSync(new URL("./i18n.js", import.meta.url), "utf8");
+  const blocked = {
+    getItem() { throw new Error("SecurityError"); },
+    setItem() { throw new Error("QuotaExceededError"); },
+  };
+  for (const storage of [blocked, undefined]) {
+    const context = vm.createContext({ URLSearchParams, location: { search: "" }, localStorage: storage });
+    vm.runInContext(code, context);
+    const i18n = context.I18N;
+    const seen = [];
+    i18n.onChange((lang, changed) => seen.push([lang, changed.ui, changed.content]));
+    i18n.setSession({ source_language: "en", output_languages: ["en"] });
+    assert.equal(i18n.uiLang, "en");
+    i18n.set("zh");
+    assert.deepEqual([i18n.uiLang, i18n.lang], ["zh", "en"]);
+    assert.equal(i18n.t("tour.start"), "导览");
+    i18n.set("ru");
+    assert.equal(i18n.t("tour.start"), "Обзор");
+    assert.deepEqual(seen.map((entry) => [...entry]), [["en", true, false], ["en", true, false]]);
+  }
 });
