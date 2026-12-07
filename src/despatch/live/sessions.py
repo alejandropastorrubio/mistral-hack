@@ -24,6 +24,7 @@ COUNTRY_TIMEZONES = {
     "es": "Europe/Madrid",
     "ru": "Europe/Moscow",
     "cn": "Asia/Shanghai",
+    "intl": "UTC",
 }
 
 LANGUAGE_COUNTRIES = {

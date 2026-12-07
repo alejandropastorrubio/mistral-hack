@@ -3,17 +3,20 @@
 import asyncio
 import hashlib
 import json
+import os
 import socket
 import ssl
 import unittest
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 
-from despatch.factcheck import spain
+from despatch.factcheck import exa, spain
 from despatch.factcheck.library import _score as library_score
-from despatch.factcheck.packs import CN, ES, RU, UK, pack_for
+from despatch.factcheck.messages import check_message, fixed_check_translation
+from despatch.factcheck.packs import ALL_PUBLISHERS, CN, ES, INTL, RU, UK, claim_category, pack_for
 from despatch.factcheck.retrieval import relevant_excerpt
 from despatch.factcheck.worker import (
     EDITOR_RULES,
@@ -30,12 +33,15 @@ from despatch.factcheck.worker import (
     guard_verdict,
     initial_check,
     process,
+    publisher_for,
     run_fast_editor,
     search_results,
+    session_supported,
+    source_type_for,
     trusted_url,
     verdict_format_for,
 )
-from despatch.live.sessions import SPAIN_DEBATE, SessionConfig
+from despatch.live.sessions import COUNTRY_TIMEZONES, SPAIN_DEBATE, SessionConfig
 
 # Exact pre-refactor snapshots from commit 3b6a4fb (worker.py + spain.py)
 SNAPSHOT_UK_DOMAINS = (
@@ -465,6 +471,12 @@ class PackRegistryAndSnapshotsTests(unittest.TestCase):
 
 
 class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        # These tests exercise the Mistral web_search path even when EXA_API_KEY is configured.
+        patcher = patch("despatch.factcheck.exa.enabled", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     async def test_pack_fallbacks_and_progress_use_native_copy(self):
         for pack, expected in (
             (ES, ("Comprobando fuentes.", "No se encontró ninguna fuente primaria española o de la UE con fecha para esta afirmación.",
@@ -800,6 +812,12 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
 
 
 class Phase5bMatchingAndNativeEditorTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        # These tests exercise the Mistral web_search path even when EXA_API_KEY is configured.
+        patcher = patch("despatch.factcheck.exa.enabled", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_zh_quote_matches_spaced_cjk_pdf_text(self):
         url = "https://www.imf.org/en/Publications/CR/2025/china-report.pdf"
         spaced_pdf = "国 际 货 币 基 金 组 织 报 告 指 出 ， 2024 年 中 国 国 内 生 产 总 值 达 到 134.9 万 亿 元 ， 同 比 增 长 5.0% 。"
@@ -1122,6 +1140,442 @@ class Phase5bMatchingAndNativeEditorTests(unittest.IsolatedAsyncioTestCase):
                 await check_pack_claim(client, mistral_search, claim, None, AsyncMock(), pack=RU, session=ru_session)
         self.assertEqual(editor_mock.await_args.args[2], RU.editor_rules)
         self.assertEqual(editor_mock.await_args.kwargs["language"], "ru")
+
+
+# --- Foreign-affairs sources, INTL pack, topic-adaptive prompts and Exa retrieval ---------------------------
+
+ECONOMIC_ONLY_MARKERS = ("imf.org", "rosstat", "cbr.ru", "stats.gov.cn", "pbc.gov.cn", "МВФ", "Росстат", "Банка России", "国家统计局", "人民银行", "国际货币基金组织")
+
+DIPLOMATIC_CLAIMS = (
+    {"argument": "Швейцария проведёт референдум о закреплении нейтралитета в конституции", "topic": "нейтралитет Швейцарии"},
+    {"argument": "Switzerland will hold a referendum on enshrining neutrality", "topic": "Swiss neutrality referendum"},
+    {"argument": "НАТО наращивает войска у границ России", "quote": "НАТО стягивает войска", "topic": "НАТО"},
+    {"argument": "ЮНЕСКО так и не осудила убийства российских журналистов", "topic": "ЮНЕСКО"},
+    {"argument": "日本记者在华被拘留，日方要求立即释放", "topic": "日本记者被拘留"},
+    {"argument": "A Japanese journalist was detained in Beijing", "topic": "detained journalist"},
+    {"argument": "Эстония закрыла пограничный переход в Нарве", "topic": "граница Эстонии"},
+    {"argument": "Выборы башкана Гагаузии прошли с нарушениями", "topic": "выборы в Гагаузии"},
+    {"argument": "The EU approved a reparations loan for Ukraine backed by frozen Russian assets", "topic": "EU reparations loan"},
+)
+
+
+def _exa_result(url, text, published=None, title="Result", highlights=None):
+    return {"url": url, "title": title, "text": text, "publishedDate": published, "highlights": highlights or []}
+
+
+class _ExaStub:
+    """MockTransport handler: answers Exa POSTs via `respond(body)` and page GETs via `pages`."""
+
+    def __init__(self, respond, pages=None):
+        self.respond = respond
+        self.pages = pages or {}
+        self.bodies = []
+        self.gets = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.exa.ai":
+            body = json.loads(request.content)
+            self.bodies.append(body)
+            return self.respond(body)
+        self.gets.append(str(request.url))
+        page = self.pages.get(str(request.url))
+        if page is None:
+            return httpx.Response(403, headers={"content-type": "text/html"}, text="Forbidden")
+        return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=page)
+
+
+SWISS_TEXT = ("The Swiss Federal Council confirmed that the neutrality initiative will be put to a popular vote. " * 4).strip()
+MID_TEXT = ("Официальный представитель МИД России заявила, что Швейцария утратила нейтральный статус. " * 4).strip()
+
+
+class ForeignAffairsPackTests(unittest.TestCase):
+    def test_expanded_trusted_domains_publishers_and_source_types(self):
+        shared = {
+            "https://www.admin.ch/gov/en/start/documentation/media-releases.html": ("Swiss Federal Administration", "official"),
+            "https://www.nato.int/cps/en/natohq/news.htm": ("NATO", "international"),
+            "https://www.unesco.org/en/articles/example": ("UNESCO", "international"),
+            "https://www.osce.org/odihr/elections/moldova": ("OSCE", "international"),
+            "https://www.swissinfo.ch/eng/politics/neutrality/123": ("SWI swissinfo.ch", "independent"),
+            "https://www.dw.com/en/estonia-border/a-1": ("Deutsche Welle", "independent"),
+            "https://www.france24.com/en/europe/20261201-x": ("France 24", "independent"),
+            "https://www.euronews.com/2026/12/01/x": ("Euronews", "independent"),
+            "https://www.theguardian.com/world/2026/dec/01/x": ("The Guardian", "independent"),
+            "https://www3.nhk.or.jp/nhkworld/en/news/1/": ("NHK", "independent"),
+            "https://www.mofa.go.jp/press/release/x.html": ("Ministry of Foreign Affairs of Japan", "official"),
+            "https://vm.ee/en/news/x": ("Ministry of Foreign Affairs of Estonia", "official"),
+            "https://www.urm.lt/en/news/x": ("Ministry of Foreign Affairs of Lithuania", "official"),
+            "https://cec.md/ro/x": ("Central Electoral Commission of Moldova", "official"),
+            "https://www.gov.uk/government/news/x": ("GOV.UK", "official"),
+        }
+        for pack in (RU, CN, INTL):
+            for url, (publisher, source_type) in shared.items():
+                with self.subTest(pack=pack.code, url=url):
+                    self.assertTrue(trusted_url(url, pack.trusted_domains))
+                    self.assertEqual(pack.publisher_for(url), publisher)
+                    self.assertEqual(publisher_for(url, pack=pack), publisher)
+                    self.assertEqual(pack.source_type_for(url), source_type)
+                    self.assertEqual(source_type_for(url, pack=pack), source_type)
+
+        mid = "https://mid.ru/ru/foreign_policy/news/1"
+        self.assertEqual((RU.publisher_for(mid), RU.source_type_for(mid)), ("Ministry of Foreign Affairs of Russia", "state"))
+        for url in ("https://www.fmprc.gov.cn/fyrbt_673021/202612/t1.shtml", "https://www.mfa.gov.cn/web/fyrbt_673021/t1.shtml"):
+            self.assertEqual((CN.publisher_for(url), CN.source_type_for(url)), ("Ministry of Foreign Affairs of China", "state"))
+        # INTL trusts no state media, and the RU/CN state lists stay off each other's packs.
+        for url in (mid, "https://tass.ru/x", "https://www.fmprc.gov.cn/x", "https://www.xinhuanet.com/x"):
+            self.assertFalse(trusted_url(url, INTL.trusted_domains), url)
+        self.assertFalse(trusted_url("https://www.fmprc.gov.cn/x", RU.trusted_domains))
+        self.assertFalse(trusted_url("https://mid.ru/x", CN.trusted_domains))
+        # Lookalike hosts never match.
+        for url in ("https://admin.ch.evil.test/", "https://notnato.int/", "http://www.nato.int/", "https://www.nato.int:8443/"):
+            self.assertFalse(trusted_url(url, INTL.trusted_domains), url)
+
+        # Global tables keep canonical UK/ES labels.
+        self.assertEqual(ALL_PUBLISHERS["gov.uk"], "GOV.UK")
+        for pack in (UK, ES):
+            for domain, label in pack.publishers.items():
+                self.assertEqual(ALL_PUBLISHERS[domain], label, domain)
+
+    def test_foreign_official_sources_are_not_capped_but_lone_mfa_is(self):
+        cases = (
+            (RU, "https://www.admin.ch/gov/en/start.html", "supported"),
+            (RU, "https://www.swissinfo.ch/eng/politics/1", "supported"),
+            (RU, "https://www.nato.int/cps/en/natohq/news.htm", "supported"),
+            (RU, "https://mid.ru/ru/foreign_policy/news/1", "context"),
+            (CN, "https://www.admin.ch/gov/en/start.html", "supported"),
+            (CN, "https://www.mofa.go.jp/press/release/x.html", "supported"),
+            (CN, "https://www.fmprc.gov.cn/fyrbt_673021/t1.shtml", "context"),
+            (INTL, "https://www.state.gov/briefings/x", "supported"),
+        )
+        for pack, url, expected in cases:
+            with self.subTest(pack=pack.code, url=url):
+                verdict = Verdict(status="supported", summary="Source states it.",
+                                  sources=[Source(label="Source", url=url, quote="The source states the claim in full.")])
+                self.assertEqual(apply_source_policy(verdict, pack).status, expected)
+        # MFA corroborated by an independent broadcaster is not capped.
+        both = Verdict(status="contradicted", summary="Both.", sources=[
+            Source(label="MID", url="https://mid.ru/ru/1", quote="Заявление МИД России о нейтралитете."),
+            Source(label="SWI", url="https://www.swissinfo.ch/eng/1", quote="Swiss voters have not yet voted on it."),
+        ])
+        self.assertEqual(apply_source_policy(both, RU).status, "contradicted")
+
+    def test_intl_pack_registration_routing_and_messages(self):
+        self.assertIs(pack_for("intl"), INTL)
+        self.assertIs(pack_for(" INTL "), INTL)
+        for unknown in ("fr", "us", "zz", "", None):
+            self.assertIs(pack_for(unknown), UK)
+        self.assertEqual((INTL.code, INTL.language), ("intl", "en"))
+        self.assertTrue(INTL.prefer_international)
+        self.assertFalse(INTL.cap_uncorroborated_state)
+        self.assertTrue(INTL.snippet_fallback)
+        self.assertFalse(INTL.require_dated_search_results)
+        self.assertEqual(INTL.no_evidence_summary, check_message("no_evidence_intl", "en"))
+        for lang in ("es", "ru", "zh"):
+            translated = fixed_check_translation(INTL.no_evidence_summary, "en", lang)
+            self.assertEqual(translated, check_message("no_evidence_intl", lang))
+            self.assertNotEqual(translated, INTL.no_evidence_summary)
+        self.assertIn("supported, contradicted, misleading, context, unverified", INTL.editor_rules)
+        self.assertIn("attribution", INTL.editor_rules)
+        self.assertEqual(COUNTRY_TIMEZONES["intl"], "UTC")
+
+        def cfg(sid, country, lang, tz):
+            return SessionConfig(
+                id=sid, title="Briefing", house="Briefing", date="2026-12-01",
+                clip_start_utc="2026-12-01T09:00:00Z", video="", parliamentlive_event=None,
+                chair="Host", government_parties=(), briefing="", source_language=lang, country=country,
+                timezone=tz, uk_commons=False, imported=True,
+            )
+
+        intl_cfg = cfg("2026-12-01-intl", "intl", "en", "UTC")
+        fr_cfg = cfg("2026-12-01-fr", "fr", "fr", "Europe/Paris")
+        with patch("despatch.factcheck.worker.all_sessions", return_value={intl_cfg.id: intl_cfg, fr_cfg.id: fr_cfg}):
+            self.assertTrue(session_supported(intl_cfg.id))
+            self.assertFalse(session_supported(fr_cfg.id))
+        self.assertIs(pack_for(country_for({"session": intl_cfg.id}, session=intl_cfg)), INTL)
+
+    def test_claim_category_is_multilingual_and_disambiguates(self):
+        for claim in DIPLOMATIC_CLAIMS:
+            self.assertEqual(claim_category(claim), "diplomatic", claim)
+        economic = (
+            {"argument": "Инфляция в 2024 году составила 9,52%", "quote": "инфляция составила 9,52 процента", "numbers": ["9.52%"], "topic": "inflation"},
+            {"argument": "2024年中国GDP达到134.9万亿元", "quote": "国内生产总值达到134.9万亿元", "numbers": ["134.9万亿元"], "topic": "gdp"},
+            {"argument": "Japan's GDP grew 1.2% last year", "topic": "Japan economy"},
+            {"argument": "Ключевая ставка Банка России составляет 21%", "topic": "ставка"},
+            {"argument": "El paro bajó al 10% y el PIB creció un 3%", "topic": "economía"},
+        )
+        for claim in economic:
+            self.assertEqual(claim_category(claim), "economic", claim)
+        self.assertEqual(claim_category({"argument": "Вакцинация снизила смертность от ковида", "topic": "здравоохранение"}), "health")
+        self.assertEqual(claim_category({"argument": "WHO declared the pandemic over", "topic": "pandemic"}), "health")
+        self.assertEqual(claim_category({"argument": "世卫组织称疫苗接种率上升", "topic": "疫苗"}), "health")
+        self.assertEqual(claim_category({"argument": "Госдума приняла закон о местном самоуправлении", "topic": "местное самоуправление"}), "legal")
+        self.assertEqual(claim_category({"argument": "全国人大常委会通过宪法修正案", "topic": "立法"}), "legal")
+        # No keyword: general. Common words that look like acronyms ("who", "un") never count.
+        for claim in ({"argument": "Он сказал, что погода хорошая"}, {"argument": "who said what to whom", "topic": "un tema"}, {}):
+            self.assertEqual(claim_category(claim), "general", claim)
+
+    def test_topic_adaptive_search_prompts(self):
+        for claim in DIPLOMATIC_CLAIMS:
+            for pack in (RU, CN, INTL):
+                prompts = pack.search_prompts(claim, cutoff="2026-12-01")
+                self.assertEqual(len(prompts), 1 if pack is INTL else 2)
+                for prompt in prompts:
+                    with self.subTest(pack=pack.code, claim=claim["argument"], prompt=prompt[:40]):
+                        for marker in ECONOMIC_ONLY_MARKERS:
+                            self.assertNotIn(marker, prompt)
+                        for domain in ("un.org", "europa.eu", "nato.int", "osce.org", "unesco.org", "admin.ch", "mofa.go.jp",
+                                       "vm.ee", "urm.lt", "cec.md", "reuters.com", "swissinfo.ch", "dw.com", "nhk.or.jp"):
+                            self.assertIn(domain, prompt)
+                        self.assertIn("2026-12-01", prompt)
+            ru_native, ru_english = RU.search_prompts(claim, cutoff="2026-12-01")
+            self.assertIn("на русском языке", ru_native)
+            self.assertIn("Search in English", ru_english)
+            self.assertIn("mid.ru", ru_native + ru_english)
+            cn_native, cn_english = CN.search_prompts(claim, cutoff="2026-12-01")
+            self.assertIn("请用中文检索", cn_native)
+            self.assertIn("fmprc.gov.cn", cn_native + cn_english)
+            self.assertNotIn("mid.ru", INTL.search_prompt(claim))
+
+        ru_inflation = {"argument": "Инфляция в 2024 году составила 9,52%", "numbers": ["9.52%"], "topic": "inflation"}
+        ru_native, ru_english = RU.search_prompts(ru_inflation)
+        self.assertIn("rosstat.gov.ru", ru_native)
+        self.assertIn("cbr.ru", ru_native)
+        for domain in ("imf.org", "api.worldbank.org", "oecd.org", "ebrd.com"):
+            self.assertIn(domain, ru_english)
+        cn_gdp = {"argument": "2024年中国GDP达到134.9万亿元", "numbers": ["134.9万亿元"], "topic": "gdp"}
+        cn_native, cn_english = CN.search_prompts(cn_gdp)
+        self.assertIn("stats.gov.cn", cn_native)
+        for domain in ("imf.org", "api.worldbank.org", "oecd.org", "adb.org"):
+            self.assertIn(domain, cn_english)
+        self.assertIn("imf.org", INTL.search_prompt({"argument": "Swiss inflation fell to 0.1%", "topic": "inflation"}))
+
+        health = {"argument": "Вакцинация снизила смертность", "topic": "здравоохранение"}
+        self.assertTrue(all("who.int" in prompt for prompt in RU.search_prompts(health)))
+        legal_ru = {"argument": "Госдума приняла закон о местном самоуправлении", "topic": "закон"}
+        self.assertTrue(all("pravo.gov.ru" in prompt and "duma.gov.ru" in prompt for prompt in RU.search_prompts(legal_ru)))
+        legal_cn = {"argument": "全国人大常委会通过法律修正案", "topic": "立法"}
+        self.assertTrue(all("npc.gov.cn" in prompt for prompt in CN.search_prompts(legal_cn)))
+        general = {"argument": "Он сказал, что погода хорошая"}
+        for prompt in RU.search_prompts(general) + CN.search_prompts(general) + [INTL.search_prompt(general)]:
+            self.assertIn("reuters.com", prompt)
+            self.assertNotIn("imf.org", prompt)
+            self.assertNotIn("rosstat", prompt)
+
+        # RU and CN editor rules now cover foreign-affairs sources while keeping their required wording.
+        for pack in (RU, CN):
+            self.assertIn("NATO", pack.editor_rules)
+            self.assertIn("IMF", pack.editor_rules)
+
+
+class ExaPackSearchTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        for patcher in (
+            patch.dict(os.environ, {"EXA_API_KEY": "test-key"}),
+            patch.dict("despatch.factcheck.worker.source_cache", {}, clear=True),
+            patch.dict("despatch.factcheck.worker.source_inflight", {}, clear=True),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    async def _run(self, stub, coro_factory):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(stub)) as client:
+            return await coro_factory(client)
+
+    async def test_pack_search_filters_and_prioritises_non_state_results(self):
+        claim = {
+            "id": "c_ru_swiss", "session": "2026-12-01-mid",
+            "argument": "Швейцария утратила нейтралитет, присоединившись к санкциям ЕС",
+            "quote": "Швейцария больше не нейтральна", "numbers": [], "topic": "нейтралитет Швейцарии",
+            "argument_en": "Switzerland lost its neutrality by joining EU sanctions",
+        }
+
+        def respond(body):
+            if "mid.ru" not in body["includeDomains"]:  # the non-state query
+                return httpx.Response(200, json={"results": [
+                    _exa_result("https://www.admin.ch/gov/en/start/documentation.html", SWISS_TEXT, "2026-11-20T00:00:00.000Z"),
+                    _exa_result("https://user@www.swissinfo.ch/eng/x", SWISS_TEXT, "2026-11-20"),
+                    _exa_result("http://www.dw.com/en/x", SWISS_TEXT, "2026-11-20"),
+                    _exa_result("https://www.swissinfo.ch:8443/eng/x", SWISS_TEXT, "2026-11-20"),
+                    _exa_result("https://evil.example/swiss", SWISS_TEXT, "2026-11-20"),
+                    _exa_result("https://www.nato.int/cps/en/natohq/topics_52044.htm", "NATO partnership with Switzerland since 1996."),
+                    _exa_result("https://www.dw.com/en/after-cutoff/a-2", SWISS_TEXT, "2026-12-05"),
+                    _exa_result("https://www.reuters.com/world/tiny", "Too short."),
+                ]})
+            return httpx.Response(200, json={"results": [
+                _exa_result("https://mid.ru/ru/foreign_policy/news/2001", MID_TEXT),
+                _exa_result("https://www.admin.ch/gov/en/start/documentation.html", SWISS_TEXT, "2026-11-20"),
+            ]})
+
+        stub = _ExaStub(respond)
+        found = await self._run(stub, lambda client: exa.pack_search(client, claim, RU, "2026-12-01"))
+
+        self.assertEqual(len(stub.bodies), 2)
+        focused, broad = sorted(stub.bodies, key=lambda body: "mid.ru" in body["includeDomains"])
+        self.assertFalse(any(RU.source_types.get(domain) == "state" for domain in focused["includeDomains"]))
+        for domain in ("admin.ch", "nato.int", "swissinfo.ch", "imf.org", "reuters.com"):
+            self.assertIn(domain, focused["includeDomains"])
+        self.assertEqual(set(broad["includeDomains"]), set(RU.trusted_domains))
+        self.assertEqual((focused["numResults"], broad["numResults"]), (6, 5))
+        for body in stub.bodies:
+            self.assertEqual(body["endPublishedDate"], "2026-12-01T23:59:59.000Z")
+            self.assertLessEqual(len(body["query"]), 300)
+            self.assertFalse(body["query"].startswith("{"))
+            self.assertNotIn("Найди", body["query"])
+        self.assertIn("Switzerland lost its neutrality", focused["query"])
+        self.assertIn("Швейцария утратила нейтралитет", broad["query"])
+
+        # Round-robin: non-state rank 0, broad rank 0, non-state rank 1; duplicates and bad URLs dropped.
+        self.assertEqual([item["url"] for item in found], [
+            "https://www.admin.ch/gov/en/start/documentation.html",
+            "https://mid.ru/ru/foreign_policy/news/2001",
+            "https://www.nato.int/cps/en/natohq/topics_52044.htm",
+        ])
+        admin, mid, nato = found
+        self.assertEqual(admin["date"], "2026-11-20")
+        self.assertIn("text", admin)
+        self.assertIsNone(mid["date"])  # RU accepts undated official pages
+        self.assertNotIn("text", nato)
+        self.assertEqual(nato["snippet"], "NATO partnership with Switzerland since 1996.")
+
+    async def test_search_cjk_lengths_dates_and_exclusions(self):
+        zh_page = "联合国大会就乌克兰问题举行紧急特别会议并通过决议要求立即停火各方代表在会上发言强调尊重国家主权和领土完整呼吁通过对话谈判和平解决争端并保障人道主义通道安全畅通保护平民和民用基础设施" * 1
+        self.assertGreaterEqual(len(zh_page), 80)
+        self.assertLess(len(zh_page), 200)
+
+        def respond(body):
+            return httpx.Response(200, json={"results": [
+                _exa_result("https://news.un.org/zh/story/2026/11/1", zh_page, "2026-11-02"),
+                _exa_result("https://news.un.org/zh/story/2026/11/2", "联合国大会通过决议要求停火", "2026-11-02"),
+                _exa_result("https://news.un.org/zh/story/2026/11/3", "要求停火", "2026-11-02"),
+                _exa_result("https://hansard.parliament.uk/commons/2019", SWISS_TEXT, "2019-01-10"),
+            ]})
+
+        stub = _ExaStub(respond)
+        found = await self._run(stub, lambda client: exa.search(
+            client, "停火 决议", "2026-12-01", 6, domains=CN.trusted_domains + ("parliament.uk",),
+            excluded_url_substrings=("hansard.parliament.uk",), snippet_fallback=True, require_date=False))
+        self.assertEqual([item["url"][-1] for item in found], ["1", "2"])
+        self.assertIn("text", found[0])
+        self.assertNotIn("snippet", found[0])
+        self.assertEqual(found[1]["snippet"], "联合国大会通过决议要求停火")
+        self.assertNotIn("text", found[1])
+
+        # Without snippet_fallback the short CJK excerpt is dropped entirely.
+        found = await self._run(_ExaStub(respond), lambda client: exa.search(client, "q", None, domains=CN.trusted_domains, require_date=False))
+        self.assertEqual([item["url"][-1] for item in found], ["1"])
+
+    async def test_strict_dates_on_es_and_undated_official_pages_on_intl(self):
+        long_es = ("El Boletín Oficial del Estado publica la ley de vivienda con nuevas medidas para el alquiler. " * 4).strip()
+
+        def respond(body):
+            return httpx.Response(200, json={"results": [
+                _exa_result("https://www.boe.es/diario_boe/undated", long_es),
+                _exa_result("https://www.boe.es/2026/11/09/ley", long_es),
+                _exa_result("https://www.boe.es/2026/11/25/after", long_es),
+                _exa_result("https://www.ine.es/prensa/ipv", long_es, "2026-12-03"),
+                _exa_result("https://www.admin.ch/gov/en/undated.html", SWISS_TEXT),
+            ]})
+
+        stub = _ExaStub(respond)
+        es_found = await self._run(stub, lambda client: exa.pack_search(client, {"argument": "La ley de vivienda", "topic": "vivienda"}, ES, "2026-11-19"))
+        self.assertEqual(len(stub.bodies), 1)
+        self.assertEqual(stub.bodies[0]["includeDomains"], list(ES.trusted_domains))
+        self.assertEqual([(item["url"], item["date"]) for item in es_found], [("https://www.boe.es/2026/11/09/ley", "2026-11-09")])
+
+        intl_found = await self._run(_ExaStub(respond), lambda client: exa.pack_search(client, {"argument": "Swiss neutrality vote"}, INTL, "2026-12-01"))
+        self.assertEqual([item["url"] for item in intl_found], ["https://www.admin.ch/gov/en/undated.html"])
+
+    async def test_search_failures_return_empty_and_legacy_callers_still_work(self):
+        def boom(body):
+            raise httpx.ConnectTimeout("timed out")
+
+        for respond in (lambda body: httpx.Response(500, text="err"), lambda body: httpx.Response(200, text="not json"),
+                        lambda body: httpx.Response(200, json={"results": "nope"}), boom):
+            self.assertEqual(await self._run(_ExaStub(respond), lambda client: exa.pack_search(client, {"argument": "NATO"}, RU, None)), [])
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(await self._run(_ExaStub(lambda body: httpx.Response(200, json={"results": []})),
+                                             lambda client: exa.search(client, "q", None)), [])
+
+        # Legacy UK call: default domains, undated results dropped for a dated sitting, short text dropped.
+        uk_text = ("The Office for Budget Responsibility forecast borrowing of 25 billion pounds in 2019. " * 4).strip()
+        stub = _ExaStub(lambda body: httpx.Response(200, json={"results": [
+            _exa_result("https://obr.uk/efo/2018", uk_text, "2018-10-29"),
+            _exa_result("https://obr.uk/undated", uk_text),
+            _exa_result("https://www.gov.uk/short", "Short.", "2018-10-29"),
+        ]}))
+        found = await self._run(stub, lambda client: exa.search(client, "borrowing forecast", date(2019, 1, 15)))
+        self.assertEqual(stub.bodies[0]["includeDomains"], exa.DOMAINS)
+        self.assertEqual(stub.bodies[0]["endPublishedDate"], "2019-01-15T23:59:59.000Z")
+        self.assertEqual([item["url"] for item in found], ["https://obr.uk/efo/2018"])
+
+    async def test_check_pack_claim_uses_exa_text_and_skips_web_search_and_fetch(self):
+        claim = {"id": "c_mid_1", "session": "2026-12-01-mid", "argument": "Швейцария утратила нейтралитет",
+                 "quote": "Швейцария больше не нейтральна", "topic": "нейтралитет Швейцарии"}
+
+        def respond(body):
+            if "mid.ru" not in body["includeDomains"]:
+                return httpx.Response(200, json={"results": [_exa_result("https://www.admin.ch/gov/en/neutrality.html", SWISS_TEXT, "2026-11-20")]})
+            return httpx.Response(200, json={"results": [_exa_result("https://mid.ru/ru/foreign_policy/news/2001", MID_TEXT)]})
+
+        mistral = MagicMock()
+        mistral.beta.conversations.start_async = AsyncMock()
+        reported = []
+
+        async def report(sources):
+            reported.extend(sources)
+
+        swiss_quote = "The Swiss Federal Council confirmed that the neutrality initiative will be put to a popular vote."
+        mid_quote = "Официальный представитель МИД России заявила, что Швейцария утратила нейтральный статус."
+        for cited, expected in (([("https://www.admin.ch/gov/en/neutrality.html", swiss_quote)], "contradicted"),
+                                ([("https://mid.ru/ru/foreign_policy/news/2001", mid_quote)], "context")):
+            reported.clear()
+            proposed = Verdict(status="contradicted", summary="Проверено.", conclusion="Проверено.",
+                               sources=[Source(label="x", url=url, quote=quote) for url, quote in cited])
+            with patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock) as fetch, \
+                 patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=proposed):
+                verdict = await self._run(_ExaStub(respond), lambda client: check_pack_claim(client, mistral, claim, None, report, pack=RU))
+            fetch.assert_not_awaited()
+            mistral.beta.conversations.start_async.assert_not_awaited()
+            self.assertEqual(verdict.status, expected)
+            self.assertEqual([source["url"] for source in reported], ["https://www.admin.ch/gov/en/neutrality.html", "https://mid.ru/ru/foreign_policy/news/2001"])
+            self.assertEqual([source["source_type"] for source in reported], ["official", "state"])
+            self.assertEqual(reported[0]["publisher"], "Swiss Federal Administration")
+
+    async def test_check_pack_claim_fetches_exa_snippets_and_caps_snippet_only(self):
+        claim = {"id": "c_intl_1", "session": "2026-12-01-intl", "argument": "NATO has partnered with Switzerland since 1996", "topic": "NATO"}
+        nato_url = "https://www.nato.int/cps/en/natohq/topics_52044.htm"
+        stub = _ExaStub(lambda body: httpx.Response(200, json={"results": [_exa_result(nato_url, "NATO partnership with Switzerland since 1996.")]}))
+        proposed = Verdict(status="supported", summary="NATO states it.",
+                           sources=[Source(label="NATO", url=nato_url, quote="NATO partnership with Switzerland since 1996.")])
+        with patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=proposed):
+            verdict = await self._run(stub, lambda client: check_pack_claim(client, MagicMock(), claim, None, AsyncMock(), pack=INTL))
+        self.assertIn(nato_url, stub.gets)  # page download attempted, then the Exa excerpt used as snippet
+        self.assertEqual(verdict.status, "context")
+        self.assertTrue(verdict.sources[0].snippet_only)
+
+    async def test_check_pack_claim_falls_back_to_web_search_when_exa_is_empty_or_fails(self):
+        claim = {"id": "c_cn_fb", "session": "2025-03-05-npc", "argument": "2024年中国GDP同比增长5.0%", "topic": "gdp"}
+        intl_url = "https://www.imf.org/en/Countries/CHN"
+
+        def boom(body):
+            raise httpx.ReadTimeout("slow")
+
+        for respond in (lambda body: httpx.Response(200, json={"results": []}), lambda body: httpx.Response(503), boom):
+            mistral = MagicMock()
+            mistral.beta.conversations.start_async = AsyncMock(side_effect=[
+                _ToolSearchResponse({"1": {"url": intl_url, "title": "IMF", "snippet": "IMF says China grew 5.0 percent in 2024."}}),
+                _ToolSearchResponse({}),
+            ])
+            stub = _ExaStub(respond)
+            with patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock,
+                       return_value=Verdict(status="unverified", summary="不足。")):
+                verdict = await self._run(stub, lambda client: check_pack_claim(client, mistral, claim, None, AsyncMock(), pack=CN))
+            self.assertEqual(len(stub.bodies), 2)
+            self.assertEqual(mistral.beta.conversations.start_async.await_count, 2)
+            prompts = [call.kwargs["inputs"] for call in mistral.beta.conversations.start_async.await_args_list]
+            self.assertIn("请用中文检索", prompts[0])
+            self.assertIn("api.worldbank.org", prompts[1])
+            self.assertIn(intl_url, stub.gets)
+            self.assertEqual(verdict.status, "unverified")
 
 
 if __name__ == "__main__":

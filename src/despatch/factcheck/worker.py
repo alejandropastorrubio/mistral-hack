@@ -26,7 +26,7 @@ except ImportError:  # pragma: no cover - optional fallback
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
 from . import exa, library
 from .messages import check_message, fixed_check_translation
-from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, lookup_domain, pack_for
+from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, is_trusted_url, lookup_domain, pack_for
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
 from despatch.text import cjk_char_count, is_cjk, to_simplified, truncate
 from despatch.translate.schema import RevisionTracker, normalize_lang
@@ -197,12 +197,7 @@ class TextExtractor(HTMLParser):
 
 
 def trusted_url(url: str, domains=TRUSTED_DOMAINS) -> bool:
-    try:
-        parsed = urlparse(url)
-        host = (parsed.hostname or "").lower().rstrip(".")
-        return parsed.scheme == "https" and not parsed.username and not parsed.password and parsed.port in (None, 443) and any(host == domain or host.endswith("." + domain) for domain in domains)
-    except ValueError:
-        return False
+    return is_trusted_url(url, domains)
 
 
 def _entry_snippet(entry: dict) -> str:
@@ -704,7 +699,7 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
     return guard_verdict(review, evidence)
 
 
-SUPPORTED_COUNTRIES = {"uk", "es", "ru", "cn"}
+SUPPORTED_COUNTRIES = {"uk", "es", "ru", "cn", "intl"}
 
 
 def country_for_session(session_id: str | None) -> str:
@@ -758,9 +753,9 @@ quick_slots = asyncio.Semaphore(int(os.getenv("DESPATCH_QUICK_CONCURRENCY", "8")
 
 
 async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack: Pack, session=None):
+    started = time.perf_counter()
     cutoff = pack.cutoff_for(claim, session)
     candidates = list(pack.documents(claim, cutoff))
-    prompts = pack.search_prompts(claim, cutoff)
 
     async def one_search(query: str) -> list[dict]:
         try:
@@ -772,9 +767,20 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
             logger.warning("%s source search unavailable: %s", pack.code.upper(), type(error).__name__)
             return []
 
-    groups = await asyncio.gather(*(one_search(query) for query in prompts))
+    # Exa returns page text in a few seconds; the slower Mistral web_search runs only when Exa finds nothing.
+    retriever = "mistral"
+    groups = []
+    if exa.enabled():
+        found = await exa.pack_search(client, claim, pack, cutoff)
+        if found:
+            retriever, groups = "exa", [found]
+        else:
+            logger.info("%s: Exa found no %s sources; falling back to web_search", claim.get("id"), pack.code.upper())
+    if retriever == "mistral":
+        groups = await asyncio.gather(*(one_search(query) for query in pack.search_prompts(claim, cutoff)))
     for group in groups:
         candidates.extend(group)
+    discovery_done = time.perf_counter()
 
     unique = {}
     for item in candidates:
@@ -782,10 +788,9 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         if url not in unique:
             unique[url] = dict(item)
         else:
-            if item.get("snippet") and not unique[url].get("snippet"):
-                unique[url]["snippet"] = item["snippet"]
-            if item.get("date") and not unique[url].get("date"):
-                unique[url]["date"] = item["date"]
+            for key in ("snippet", "date", "text"):
+                if item.get(key) and not unique[url].get(key):
+                    unique[url][key] = item[key]
 
     ordered = list(unique.values())
     if pack.prefer_international:
@@ -794,7 +799,10 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
     else:
         docs = ordered[:7]
 
-    fetched = await asyncio.gather(*(fetch_cached(client, {**item, "country": pack.code}) for item in docs))
+    fetched = await asyncio.gather(*(
+        asyncio.sleep(0, result=item) if item.get("text") else fetch_cached(client, {**item, "country": pack.code})
+        for item in docs
+    ))
     evidence = []
     for item, doc in zip(docs, fetched):
         if not doc:
@@ -811,6 +819,9 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         if doc.get("unreachable"):
             entry["snippet_only"] = True
         evidence.append(entry)
+    logger.info("%s timings pack=%s retriever=%s discovery=%.2fs fetch=%.2fs candidates=%d evidence=%d",
+                claim.get("id"), pack.code, retriever, discovery_done - started, time.perf_counter() - discovery_done,
+                len(docs), len(evidence))
     editor_language = normalize_lang(getattr(session, "source_language", None) or claim.get("source_lang") or pack.language)
     if not evidence:
         summary = fixed_check_translation(pack.no_evidence_summary, pack.language, editor_language) or pack.no_evidence_summary
