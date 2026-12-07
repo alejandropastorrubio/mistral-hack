@@ -220,6 +220,15 @@ button { cursor: pointer; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; position: relative; z-index: 1; }
 .card.gov { grid-column: 1; } .card.opp { grid-column: 3; }
+/* split: an unidentified voice belongs to neither bench, so it sits centred across the aisle */
+.row.neutral-row { grid-template-columns: 1fr; justify-items: center; gap: 6px; }
+.row.neutral-row .when { grid-column: 1; margin-top: 0; }
+.card.neutral { grid-column: 1 / -1; width: min(100%, 620px); justify-self: center; }
+/* single: one column, no aisle, no benches, no reply links */
+.floor.single::before, .floor.single .links { display: none; }
+.floor.single .row { grid-template-columns: 64px minmax(0, 1fr); max-width: 780px; width: 100%; margin: 0 auto; }
+.floor.single .row .when { grid-column: 1; }
+.floor.single .card.gov, .floor.single .card.opp, .floor.single .card.neutral { grid-column: 2; width: auto; justify-self: stretch; }
 .card.enter { animation: land .4s ease; }
 @keyframes land { from { opacity: 0; transform: translateY(-6px); } }
 .card.speaking { border-color: transparent; box-shadow: 0 0 0 2px var(--ring, var(--ink)); }
@@ -390,6 +399,8 @@ button { cursor: pointer; }
   .row { grid-template-columns: 1fr; }
   .row > span:empty, .row .when, .floor::before, .links, .benches { display: none; }
   .card.gov, .card.opp { grid-column: 1; }
+  .floor.single .row, .row.neutral-row { grid-template-columns: 1fr; }
+  .floor.single .card.gov, .floor.single .card.opp, .floor.single .card.neutral, .card.neutral { grid-column: 1; width: 100%; }
   .fc { grid-template-columns: 1fr; }
   .topics { padding: 12px; }
   .rightnow { flex-direction: column; gap: 2px; padding: 10px 14px; }

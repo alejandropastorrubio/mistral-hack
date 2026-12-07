@@ -471,12 +471,17 @@ class Runtime:
         log.info("%s: %d speaker profiles ready", self.cfg.id, len(people))
 
     def side_of(self, who: Identity) -> str:
+        if who.kind == "unknown":
+            return "unknown"
+        # a participant's configured side wins in every sitting, not only our own mic debates
+        side = (self.cfg.participant(who.name) or {}).get("side")
+        if side in ("for", "against", "neutral"):
+            return {"for": "government", "against": "opposition", "neutral": "chair"}[side]
         if self.cfg.mic:
-            side = (self.cfg.participant(who.name) or {}).get("side")
-            return {"for": "government", "against": "opposition", "neutral": "chair"}.get(side, "unknown")
+            return "unknown"
         if who.kind == "chair":
             return "chair"
-        if who.kind == "unknown" or not who.party:
+        if not who.party:
             return "unknown"
         return "government" if who.party in self.cfg.government_parties else "opposition"
 

@@ -602,5 +602,88 @@ class UnknownSpeakerIsolationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(builder.voice_policy, expected)
 
 
+class LayoutConfigTests(unittest.TestCase):
+    def test_validation(self):
+        for fmt in sessions.FORMATS:
+            self.assertEqual(SessionConfig(**_base_kwargs(format=fmt)).format, fmt)
+        for layout in (None, "split", "single"):
+            self.assertEqual(SessionConfig(**_base_kwargs(layout=layout)).layout, layout)
+        self.assertEqual(SessionConfig(**_base_kwargs(lane_labels=("A", "B"))).lane_labels, ("A", "B"))
+        self.assertIsNone(SessionConfig(**_base_kwargs()).lane_labels)
+        for bad in ({"format": "rally"}, {"format": ""}, {"layout": "triple"}, {"layout": "Single"},
+                    {"lane_labels": "ab"}, {"lane_labels": ("A",)}, {"lane_labels": ("A", "B", "C")},
+                    {"lane_labels": ("A", "")}, {"lane_labels": ("A", "  ")}, {"lane_labels": ("A", 2)},
+                    {"lane_labels": ["A", "B"]}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                SessionConfig(**_base_kwargs(**bad))
+
+    def test_public(self):
+        pub = SessionConfig(**_base_kwargs(format="debate", layout="split", lane_labels=("L", "R"))).public()
+        self.assertEqual((pub["format"], pub["layout"], pub["lane_labels"]), ("debate", "split", ["L", "R"]))
+        pub = SessionConfig(**_base_kwargs()).public()
+        self.assertEqual((pub["format"], pub["layout"], pub["lane_labels"]), (None, None, None))
+        self.assertEqual((sessions.DUMA.format, sessions.DUMA.layout), ("briefing", "single"))
+        self.assertEqual(sessions.NPC.public()["lane_labels"], ["发布方", "提问方"])
+        self.assertEqual((sessions.NPC.format, sessions.NPC.layout), ("press_conference", "split"))
+        for cfg in (CAMERON, BREXIT, PMQS, SPAIN_DEBATE):
+            self.assertEqual((cfg.format, cfg.layout, cfg.lane_labels), (None, None, None), cfg.id)
+
+    def test_load_imported_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with patch.object(sessions, "IMPORTED", folder):
+                SessionConfig(**_base_kwargs(id="2026-12-01-saved", format="panel", layout="single",
+                                             lane_labels=("L", "R"))).save()
+                cases = (("2026-12-01-null", {"lane_labels": None}), ("2026-12-01-list", {"lane_labels": ["A", "B"]}),
+                         ("2026-12-01-str", {"lane_labels": "ab"}), ("2026-12-01-one", {"lane_labels": ["A"]}),
+                         ("2026-12-01-badfmt", {"format": "rally"}), ("2026-12-01-badlayout", {"layout": "wide"}))
+                for sid, extra in cases:
+                    payload = {**_base_kwargs(id=sid), **extra}
+                    payload["government_parties"] = list(payload["government_parties"])
+                    (folder / f"{sid}.json").write_text(json.dumps(payload))
+                loaded = sessions.load_imported()
+                saved = loaded["2026-12-01-saved"]
+                self.assertEqual((saved.format, saved.layout, saved.lane_labels), ("panel", "single", ("L", "R")))
+                self.assertIsNone(loaded["2026-12-01-null"].lane_labels)
+                self.assertEqual(loaded["2026-12-01-list"].lane_labels, ("A", "B"))
+                for sid in ("2026-12-01-str", "2026-12-01-one", "2026-12-01-badfmt", "2026-12-01-badlayout"):
+                    self.assertNotIn(sid, loaded)
+
+    def test_zakharova_deploy_json_is_a_single_press_conference(self):
+        with patch.object(sessions, "IMPORTED", Path(sessions.ROOT) / "deploy/render/sessions"):
+            cfg = sessions.load_imported()["2026-12-02-zakharova-qa"]
+        self.assertEqual((cfg.format, cfg.layout), ("press_conference", "single"))
+
+
+class SideOfTests(unittest.TestCase):
+    def side(self, cfg, name, kind="member", party=None):
+        return server.Runtime(cfg, AsyncMock()).side_of(Identity(name, kind, "voice", party=party))
+
+    def test_configured_sides_win(self):
+        npc = sessions.NPC
+        self.assertEqual(self.side(npc, sessions.NPC_REPORTER), "opposition")
+        self.assertEqual(self.side(npc, sessions.NPC_NDRC, party="中国共产党"), "government")
+        for p in sessions.DUMA.participants:
+            self.assertEqual(self.side(sessions.DUMA, p["name"], party=p["party"]), "opposition")
+        self.assertEqual(self.side(SPAIN_DEBATE, "Pedro Sánchez", party="PSOE"), "government")
+        self.assertEqual(self.side(SPAIN_DEBATE, "Alberto Núñez Feijóo", party="PP"), "opposition")
+        self.assertEqual(self.side(SPAIN_DEBATE, "María Casado"), "chair")
+
+    def test_unknown_and_party_fallbacks(self):
+        self.assertEqual(self.side(CAMERON, "David Cameron", party="Conservative"), "government")
+        self.assertEqual(self.side(CAMERON, "Angus Robertson", party="Scottish National Party"), "opposition")
+        self.assertEqual(self.side(CAMERON, "Mr Speaker", kind="chair"), "chair")
+        self.assertEqual(self.side(CAMERON, "Someone"), "unknown")
+        self.assertEqual(self.side(CAMERON, "Unidentified member", kind="unknown", party="Conservative"), "unknown")
+        self.assertEqual(self.side(sessions.NPC, sessions.NPC_REPORTER, kind="unknown"), "unknown")
+        with patch.object(sessions, "IMPORTED", Path(sessions.ROOT) / "deploy/render/sessions"):
+            zak = sessions.load_imported()["2026-12-02-zakharova-qa"]
+        self.assertEqual(self.side(zak, ZAKHAROVA, party="МИД России"), "government")
+        self.assertEqual(self.side(zak, "Unidentified member", kind="unknown"), "unknown")
+        mic = SessionConfig(**_base_kwargs(mic=True, participants=({"name": "Ann", "side": "for"},)))
+        self.assertEqual(self.side(mic, "Ann"), "government")
+        self.assertEqual(self.side(mic, "Bob", party="Gov"), "unknown")
+
+
 if __name__ == "__main__":
     unittest.main()
