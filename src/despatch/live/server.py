@@ -36,7 +36,7 @@ from array import array
 from contextlib import asynccontextmanager
 from datetime import timedelta, timezone as dt_timezone
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
@@ -859,6 +859,9 @@ async def lifespan(app):
 
 api = FastAPI(title="Arco live", lifespan=lifespan)
 api.mount("/hub", create_app(hub))
+if os.getenv("DESPATCH_ACCESS_KEY"):        # reachable from the internet: ask for the shared password
+    from .access import AccessGate
+    api.add_middleware(AccessGate, key=os.environ["DESPATCH_ACCESS_KEY"])
 
 
 async def runtime(session: str) -> Runtime:
@@ -1424,7 +1427,8 @@ def stream_error(error: BaseException) -> dict:
 @api.websocket("/live/audio")
 async def audio(ws: WebSocket):
     origin = ws.headers.get("origin", "")
-    if origin and not origin.startswith(("http://127.0.0.1", "http://localhost")):
+    same_site = urlsplit(origin).netloc == ws.headers.get("host")    # the page this server served
+    if origin and not same_site and not origin.startswith(("http://127.0.0.1", "http://localhost")):
         await ws.close(code=1008)
         return
     await ws.accept()
@@ -1472,7 +1476,10 @@ def main():
         logging.getLogger(noisy).setLevel(logging.WARNING)
     if not os.getenv("MISTRAL_API_KEY"):
         raise SystemExit("MISTRAL_API_KEY is missing (.env)")
-    uvicorn.run(api, host="127.0.0.1", port=args.port, log_level="warning", timeout_graceful_shutdown=2)
+    host = os.getenv("DESPATCH_HOST", "127.0.0.1")
+    if host not in ("127.0.0.1", "localhost") and not os.getenv("DESPATCH_ACCESS_KEY"):
+        raise SystemExit("DESPATCH_HOST exposes the server: set DESPATCH_ACCESS_KEY too")
+    uvicorn.run(api, host=host, port=args.port, log_level="warning", timeout_graceful_shutdown=2)
 
 
 if __name__ == "__main__":

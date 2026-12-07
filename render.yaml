@@ -1,0 +1,20 @@
+# Arco on Render (free plan). The disk is wiped on every restart, so analysis starts again after
+# the service sleeps (15 min without visits). Media and sittings come from deploy/render/.
+services:
+  - type: web
+    name: arco
+    runtime: python
+    plan: free
+    buildCommand: ./deploy/render/build.sh
+    startCommand: .venv/bin/python -m despatch.live
+    envVars:
+      - key: DESPATCH_HOST
+        value: 0.0.0.0
+      - key: DESPATCH_PORT
+        value: "10000"
+      - key: PORT
+        value: "10000"
+      - key: MISTRAL_API_KEY
+        sync: false            # asked for when the Blueprint is created
+      - key: DESPATCH_ACCESS_KEY
+        generateValue: true    # the shared password; read it in the dashboard (Environment)
