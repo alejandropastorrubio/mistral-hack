@@ -735,7 +735,9 @@ class Runtime:
         builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
                            self.on_open, self.on_close, participant_parties=self.cfg.participant_parties,
                            moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues,
-                           voice_policy=self.cfg.effective_voice_policy)
+                           voice_policy=self.cfg.effective_voice_policy,
+                           participant_roles={p["name"]: p["role"] for p in self.cfg.participants if p.get("role")},
+                           unknown_label="Unidentified member" if self.cfg.uk_commons else "Unidentified speaker")
         builder.script = list(self.cfg.script)
         return builder
 

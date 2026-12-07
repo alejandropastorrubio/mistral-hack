@@ -685,5 +685,63 @@ class SideOfTests(unittest.TestCase):
         self.assertEqual(self.side(mic, "Bob", party="Gov"), "unknown")
 
 
+class RoleAndUnknownLabelTests(unittest.IsolatedAsyncioTestCase):
+    """Roles travel as language-neutral codes from config; the unknown label follows the sitting type."""
+
+    @staticmethod
+    def zakharova():
+        with patch.object(sessions, "IMPORTED", Path(sessions.ROOT) / "deploy/render/sessions"):
+            return sessions.load_imported()["2026-12-02-zakharova-qa"]
+
+    async def builder(self, cfg, voices=()):
+        rt = server.Runtime(cfg, AsyncMock())
+        rt.voices = {v: f"{v}.wav" for v in voices}
+        return await rt.resume_builder(0.0)
+
+    async def test_unknown_label_follows_uk_commons(self):
+        from despatch.graph.models import Claim, speaker_of
+        for cfg, label in ((SessionConfig(**_base_kwargs(id="2026-12-01-commons", uk_commons=True)), "Unidentified member"),
+                           (SessionConfig(**_base_kwargs(id="2026-12-01-other", uk_commons=False)), "Unidentified speaker")):
+            b = await self.builder(cfg)
+            who = b.unidentified(Segment(1.0, "speaker_3", "x"))
+            self.assertEqual((who.name, who.kind, who.key), (label, "unknown", "cluster:speaker_3"))
+            self.assertEqual(b.resolve(Segment(1.0, None, "x"), 1.0).name, label)
+            claim = Claim(id="c_1", session=cfg.id, turn_id="t_0001", speaker=who.name, topic="T", topic_id="t",
+                          argument="A", t_audio=1.0)
+            speaker = speaker_of(claim)
+            self.assertEqual((speaker.key, speaker.label, speaker.party), ("unknown-turn-t_0001", "Unknown speaker", None))
+
+    def test_default_unknown_label_is_unchanged(self):
+        self.assertEqual(_builder(set(), []).unidentified(Segment(0.0, None, "x")).name, "Unidentified member")
+
+    async def test_spain_debate_roles_are_codes(self):
+        names = ("Pedro Sánchez", "Alberto Núñez Feijóo", "María Casado")
+        b = await self.builder(SPAIN_DEBATE, names)
+        expected = {"Pedro Sánchez": ("member", "candidate", "PSOE"),
+                    "Alberto Núñez Feijóo": ("member", "candidate", "PP"),
+                    "María Casado": ("chair", "moderator", None)}
+        for name, (kind, role, party) in expected.items():
+            who = b.voice_identity(Identity(name, "member", "voice").key)
+            self.assertEqual((who.kind, who.role, who.party), (kind, role, party), name)
+        for t, name in ((150.0, "María Casado"), (200.0, "Alberto Núñez Feijóo"), (300.0, "Pedro Sánchez")):
+            who = b.resolve(Segment(t, None, "x"), t)
+            self.assertEqual((who.name, who.source), (name, "broadcast_cue"))
+            self.assertEqual((who.kind, who.role, who.party), expected[name], name)
+        self.assertEqual(b.resolve(Segment(500.0, None, "x"), 500.0).name, "Unidentified speaker")
+
+    async def test_other_sittings_never_get_candidate(self):
+        for cfg in (sessions.DUMA, sessions.NPC, self.zakharova()):
+            names = [p["name"] for p in cfg.participants]
+            b = await self.builder(cfg, names)
+            self.assertEqual(b.unknown_label, "Unidentified speaker", cfg.id)
+            for name in names:
+                who = b.voice_identity(Identity(name, "member", "voice").key)
+                self.assertIsNone(who.role, f"{cfg.id} {name}")
+            for start, _end, name in cfg.speaker_cues:
+                who = b.resolve(Segment(start + 0.5, None, "x"), start + 0.5)
+                self.assertEqual(who.name, name)
+                self.assertIsNone(who.role, f"{cfg.id} {name}")
+
+
 if __name__ == "__main__":
     unittest.main()

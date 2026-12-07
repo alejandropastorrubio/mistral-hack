@@ -124,7 +124,16 @@
       if (side === "neutral") return t("mic.moderator");
       return t("mic.arguing", { label: stanceLabels()[side === "for" ? 0 : 1] });
     }
-    if (CFG?.uk_commons === false && (p?.role || turn?.role)) return p?.role || turn.role;
+    if (CFG?.uk_commons === false) {
+      const raw = p?.role || turn?.role;
+      if (raw) {
+        const code = String(raw).toLowerCase();
+        if (code === "candidate") return t("role.candidate");
+        if (code === "moderator") return t("role.moderator");
+        return raw;
+      }
+      return p?.kind === "chair" || turn?.side === "chair" ? t("role.moderator") : "";
+    }
     if (p?.kind === "chair" || turn?.side === "chair") return t(p?.holder ? "speaker.chair_named" : "speaker.chair", { holder: p?.holder });
     const feedRole = (p?.role || turn?.role || "").replace(/^The /, "");
     if (feedRole) return feedRole;
@@ -144,11 +153,13 @@
     const p = S.speakers.get(key) || (fallback ? { name: fallback.speaker || fallback.name, party: fallback.party, role: fallback.role,
       constituency: fallback.constituency, kind: fallback.side === "chair" ? "chair" : "member" } : null);
     const participant = participantFor(key, p?.name);
-    return participant ? { ...p, display_name: participant.display_name, surname: participant.surname, participantSide: participant.side } : p;
+    return participant ? { ...p, display_name: participant.display_name, surname: participant.surname, participantSide: participant.side,
+      role: p?.role ?? participant.role } : p;
   }
   // unidentified speakers: "unknown", or an anonymous voice cluster ("cluster:speaker_2") in open sittings
   const isUnknownKey = (k) => !k || k === "unknown" || String(k).startsWith("cluster:");
-  const displayName = (p, key) => isUnknownKey(key) ? t("speaker.unidentified") : p?.display_name || p?.name || t("speaker.unknown");
+  const displayName = (p, key) => isUnknownKey(key)
+    ? t(CFG?.uk_commons === false ? "speaker.unidentified_speaker" : "speaker.unidentified") : p?.display_name || p?.name || t("speaker.unknown");
   const surname = (p) => p?.surname || (p?.display_name || p?.name || "").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms|Lord)\s+/, "").split(/\s+/).pop();
   function initials(p) {
     const name = p?.display_name || p?.name || "?";
