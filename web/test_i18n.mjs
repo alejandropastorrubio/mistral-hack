@@ -119,7 +119,7 @@ test("Latin-script evidence in Russian and Chinese debates keeps English punctua
 });
 
 // A minimal DOM: enough for app.js to boot, hydrate and run both tours.
-function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
+function loadDashboard({ search = "?session=s", cfg, state, storage = null, respond = null }) {
   const elements = new Map();
   const noOp = () => {};
   const classList = () => {
@@ -141,7 +141,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
     addEventListener: noOp, removeAttribute: noOp, setAttribute: noOp, focus: noOp, remove: noOp, prepend: noOp,
     insertAdjacentHTML(position, html) { this.children.push(html); }, insertBefore: noOp,
     pause: noOp, load: noOp, play: async () => {}, scrollIntoView: noOp, getBoundingClientRect: () => ({ top: 0 }),
-    contains: () => false, matches: () => false, closest: () => null,
+    contains: () => false, matches: () => false, closest: () => null, click: noOp,
     append(child) { this.children.push(child); },
     querySelector: () => element(), querySelectorAll: () => [],
   });
@@ -155,6 +155,8 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
   const requests = [];
   const counts = { subscriptions: 0 };
   const sources = [];
+  const calls = [];
+  const downloads = { created: [], revoked: [] };
   const context = vm.createContext({
     URLSearchParams, location: { search }, CSS: { escape: (value) => value },
     ...(storage ? { localStorage: storage } : {}),
@@ -168,10 +170,21 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
     matchMedia: () => ({ matches: false }), scrollTo: noOp, scrollY: 0,
     ResizeObserver: class { observe() {} },
     MutationObserver: class { observe() {} },
-    EventSource: class { constructor() { counts.subscriptions++; sources.push(this); } close() {} },
-    fetch: async (path, options) => {
+    EventSource: class { constructor(url) { this.url = url; counts.subscriptions++; sources.push(this); } close() {} },
+    URL: class extends URL {
+      static createObjectURL(blob) { downloads.created.push(blob); return "blob:test"; }
+      static revokeObjectURL(href) { downloads.revoked.push(href); }
+    },
+    fetch: async (path, options = {}) => {
       const { pathname, searchParams } = new URL(path, "http://test");
+      calls.push({ pathname, params: searchParams, method: options.method || "GET", body: options.body });
       if (pathname === "/live/briefing") requests.push({ method: options.method, params: searchParams });
+      const custom = respond?.(pathname, searchParams, options);
+      if (custom) {
+        const reply = await custom;
+        return { ok: (reply.status ?? 200) < 400, status: reply.status ?? 200, json: async () => structuredClone(reply.body),
+          blob: async () => reply.blob, headers: { get: (name) => reply.headers?.[name.toLowerCase()] ?? null } };
+      }
       const body = pathname === "/live/sessions" ? { sessions: [cfg] } : structuredClone(state);
       return { ok: true, status: 200, json: async () => pathname === "/live/briefing" ? body.briefing : body };
     },
@@ -180,7 +193,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
   for (const file of ["i18n.js", "app.js"]) {
     vm.runInContext(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context, { filename: file });
   }
-  return { context, getElementById, requests, counts, created, benches, sources };
+  return { context, getElementById, requests, counts, created, benches, sources, calls, downloads };
 }
 const flush = async (turns = 1) => { for (let i = 0; i < turns; i++) await new Promise(setImmediate); };
 const emptyState = () => ({
@@ -256,6 +269,20 @@ test("English keeps the existing dashboard copy, including punctuation and plura
     "speaker.unidentified_speaker": "Unidentified speaker",
     "role.candidate": "Candidate",
     "role.moderator": "Moderator",
+    "transcript.side_by_side": "Side-by-side translation",
+    "transcript.target_lang_aria": "Translation language",
+    "transcript.export_mode_aria": "What to download",
+    "transcript.export_format_aria": "File format",
+    "transcript.mode_original": "Original",
+    "transcript.mode_translated": "Translated",
+    "transcript.mode_bilingual": "Bilingual",
+    "transcript.download": "Download",
+    "transcript.downloading": "Preparing the download…",
+    "transcript.download_failed": "The download failed. Try again.",
+    "transcript.translating": "Translating the transcript…",
+    "transcript.unavailable": "Translation is not available right now.",
+    "transcript.some_failed": "Some turns could not be translated.",
+    "transcript.wait_turn": "The translation appears when this turn ends.",
   };
   for (const [key, text] of Object.entries(added)) assert.equal(STRINGS.en[key], text, key);
   const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key)));
@@ -818,4 +845,138 @@ test("a photo-only cluster profile and the bare unknown key keep the unidentifie
   assert.match(whoName(card("t_0002")), new RegExp(RU_UNKNOWN));
   assert.doesNotMatch(card("t_0001") + card("t_0002") + transcript, /Ghost Writer|Unidentified/);
   assert.equal((transcript.match(new RegExp(RU_UNKNOWN, "g")) || []).length, 2, transcript);
+});
+
+// ------------------------------------------------------------------ transcript translation and download
+test("every new transcript key exists in en, es, ru and zh, with Simplified Chinese punctuation", () => {
+  const keys = Object.keys(STRINGS.en).filter((key) => /^transcript\.(side_by_side|target_lang_aria|export_|mode_|download|translating|unavailable|some_failed|wait_turn)/.test(key));
+  assert.equal(keys.length, 14);
+  for (const lang of ["es", "ru", "zh"]) {
+    for (const key of keys) {
+      assert.equal(typeof STRINGS[lang][key], "string", `${lang} ${key}`);
+      assert.ok(STRINGS[lang][key].trim(), `${lang} ${key}`);
+    }
+  }
+  for (const key of keys) {
+    const zh = STRINGS.zh[key];
+    assert.doesNotMatch(zh, /[這個與們會議發開論點時間錄證據來結讀聽確實際觀條遞譯語載檔顯]/u, `${key} uses a Traditional character`);
+    assert.doesNotMatch(zh, /[,.;:!?"]/u, `${key} uses Western punctuation`);
+    assert.match(zh, /\p{Script=Han}/u, key);
+  }
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  for (const key of ["transcript.side_by_side", "transcript.target_lang_aria", "transcript.download", "transcript.mode_bilingual"]) {
+    assert.match(html, new RegExp(`"${key.replace(".", "\\.")}"`), key);
+  }
+});
+
+const TR_CFG = sitting({
+  id: "2026-12-02-zakharova-qa", source_language: "ru", output_languages: ["en", "ru"], uk_commons: false,
+  format: "press_conference", layout: "single", government_parties: ["МИД России"], voice_policy: "open",
+});
+const trTurn = (id, t, text, extra = {}) => ({
+  type: "turn", id, session: TR_CFG.id, speaker: "Мария Захарова", speaker_key: "мариязахарова", side: "government",
+  party: "МИД России", t_start: t, t_end: t + 5, text, continues: false, revision: 1, source_hash: `h_${id}`,
+  source_lang: "ru", ...extra,
+});
+const trTx = (turn, lang, text, extra = {}) => ({
+  type: "translation", session: TR_CFG.id, target_type: "turn", id: turn.id, revision: turn.revision,
+  source_hash: turn.source_hash, lang, model: "mistral-small-2603", fields: { text }, ...extra,
+});
+
+test("side-by-side translation subscribes with turn_lang, translates closed turns and updates live", async () => {
+  const state = emptyState();
+  const t1 = trTurn("t_0001", 0, "Инфляция составила 9,52%.");
+  const t2 = trTurn("t_0002", 10, "Бюджет утверждён.");
+  state.turns = [t1, t2];
+  const translate = [];
+  const respond = (pathname, params, options) => {
+    if (pathname !== "/live/transcript/translate") return null;
+    translate.push({ lang: params.get("lang"), body: JSON.parse(options.body) });
+    return { body: { session: TR_CFG.id, source_lang: "ru", lang: "en", translated: 1, cached: 1, failed: [],
+      translations: { t_0001: trTx(t1, "en", "Inflation was 9.52%."), t_0002: trTx(t2, "en", "The budget is approved.") } } };
+  };
+  const { context, getElementById, sources, calls, counts } = loadDashboard({ search: `?session=${TR_CFG.id}`, cfg: TR_CFG, state, respond });
+  await flush(5);
+  assert.equal(getElementById("screen-note").textContent, "", "boot failed");
+  const subscribed = counts.subscriptions;
+  assert.doesNotMatch(sources.at(-1).url, /turn_lang/);
+  assert.equal(calls.filter((c) => c.pathname.startsWith("/live/transcript/")).length, 0, "nothing translated on load");
+  assert.equal(getElementById("tr-lang").value, "en");
+  assert.match(getElementById("tr-lang").innerHTML, /value="es"/);
+  assert.doesNotMatch(getElementById("tr-lang").innerHTML, /value="ru"/);
+  assert.equal(getElementById("tr-export-btn").disabled, false);
+
+  // a language change with the toggle off adds no subscription parameters or translate calls
+  assert.equal(context.I18N.lang, "ru");
+  context.I18N.set("en");
+  await flush(3);
+  assert.doesNotMatch(sources.at(-1).url, /turn_lang/);
+  assert.equal(calls.filter((c) => c.pathname.startsWith("/live/transcript/")).length, 0);
+
+  getElementById("strip").onclick();
+  getElementById("tr-side-by-side").checked = true;
+  getElementById("tr-side-by-side").onchange();
+  assert.ok(counts.subscriptions > subscribed);
+  assert.match(sources.at(-1).url, /&turn_lang=en(&|$)/);
+  await flush(3);
+  assert.deepEqual(translate, [{ lang: "en", body: { turn_ids: ["t_0001", "t_0002"] } }]);
+  let html = getElementById("transcript").innerHTML;
+  assert.ok(getElementById("transcript").classList.contains("side-by-side"));
+  assert.match(html, /<div class="tr-cols"><p class="tr-text content-text" lang="ru">Инфляция составила 9,52%\.<\/p><p class="tr-text tr-translation content-text" lang="en">Inflation was 9\.52%\.<\/p><\/div>/);
+  assert.match(html, /tr-col-head/);
+
+  // a new turn arrives pending, then its live translation fills the right column without another request
+  const t3 = trTurn("t_0003", 20, "Следующий вопрос.");
+  push(sources, { ...t3, translation_pending: true });
+  context.setTimeout = (fn) => { fn(); return 0; };
+  getElementById("strip").onclick();
+  html = getElementById("transcript").innerHTML;
+  assert.match(html, /Следующий вопрос\.<\/p><p class="tr-text tr-muted" lang="[a-z]+">[^<]+<\/p>/);
+  push(sources, trTx({ ...t3, revision: 0 }, "en", "Stale text."));     // a stale revision is ignored
+  push(sources, trTx(t3, "en", "Next question."));
+  html = getElementById("transcript").innerHTML;
+  assert.match(html, /lang="en">Next question\.<\/p>/);
+  assert.doesNotMatch(html, /Stale text/);
+  assert.equal(translate.length, 1);
+
+  // the open caption row keeps its words on the left and only a note on the right, never a word-by-word call
+  push(sources, { type: "caption", t: 30, text: "Итак, коллеги", speaker: "Мария Захарова", speaker_key: "мариязахарова", side: "government", turn_id: null });
+  getElementById("strip").onclick();
+  html = getElementById("transcript").innerHTML;
+  assert.match(html, new RegExp(`<div class="tr live">.*Итак, коллеги.*${STRINGS[context.I18N.uiLang]["transcript.wait_turn"]}`));
+  assert.equal(translate.length, 1);
+
+  // off: the stream drops turn_lang and the transcript is a single column again
+  getElementById("tr-side-by-side").checked = false;
+  getElementById("tr-side-by-side").onchange();
+  assert.doesNotMatch(sources.at(-1).url, /turn_lang/);
+  html = getElementById("transcript").innerHTML;
+  assert.doesNotMatch(html, /tr-cols|tr-col-head/);
+  assert.ok(!getElementById("transcript").classList.contains("side-by-side"));
+});
+
+test("an original download fetches the export only and saves it under the server's filename", async () => {
+  const state = emptyState();
+  state.turns = [trTurn("t_0001", 0, "Инфляция составила 9,52%.")];
+  const blob = { size: 42 };
+  const respond = (pathname) => pathname === "/live/transcript/export"
+    ? { blob, headers: { "content-disposition": `attachment; filename="${TR_CFG.id}-transcript-ru.srt"` } } : null;
+  const { getElementById, calls, created, downloads } = loadDashboard({ search: `?session=${TR_CFG.id}&lang=en`, cfg: TR_CFG, state, respond });
+  await flush(5);
+  getElementById("tr-export-mode").value = "original";
+  getElementById("tr-export-format").value = "srt";
+  getElementById("tr-export-btn").onclick();
+  assert.equal(getElementById("tr-export-btn").disabled, true, "disabled while downloading");
+  await flush(4);
+  const exports = calls.filter((c) => c.pathname === "/live/transcript/export");
+  assert.equal(exports.length, 1);
+  assert.equal(exports[0].params.get("mode"), "original");
+  assert.equal(exports[0].params.get("format"), "srt");
+  assert.equal(exports[0].params.get("session"), TR_CFG.id);
+  assert.equal(calls.filter((c) => c.pathname === "/live/transcript/translate").length, 0);
+  assert.deepEqual(downloads.created, [blob]);
+  const link = created.find((el) => el.download);
+  assert.equal(link.download, `${TR_CFG.id}-transcript-ru.srt`);
+  assert.equal(link.href, "blob:test");
+  assert.equal(getElementById("tr-export-btn").disabled, false);
 });

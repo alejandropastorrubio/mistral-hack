@@ -142,7 +142,25 @@
     </section>
 
     <section class="view" id="view-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden>
-      <label class="follow"><input type="checkbox" id="follow" checked> <span data-i18n="transcript.follow">Follow live</span></label>
+      <div class="transcript-bar">
+        <label class="tr-toggle"><input type="checkbox" id="tr-side-by-side"> <span data-i18n="transcript.side_by_side">Side-by-side translation</span></label>
+        <select id="tr-lang" aria-label="Translation language" data-i18n-aria="transcript.target_lang_aria"></select>
+        <span class="tr-export">
+          <select id="tr-export-mode" aria-label="What to download" data-i18n-aria="transcript.export_mode_aria">
+            <option value="original" data-i18n="transcript.mode_original">Original</option>
+            <option value="translated" data-i18n="transcript.mode_translated">Translated</option>
+            <option value="bilingual" data-i18n="transcript.mode_bilingual">Bilingual</option>
+          </select>
+          <select id="tr-export-format" aria-label="File format" data-i18n-aria="transcript.export_format_aria">
+            <option value="txt">.txt</option>
+            <option value="md">.md</option>
+            <option value="srt">.srt</option>
+          </select>
+          <button type="button" id="tr-export-btn" data-i18n="transcript.download">Download</button>
+        </span>
+        <span class="tr-status hint" id="tr-status" aria-live="polite"></span>
+        <label class="follow"><input type="checkbox" id="follow" checked> <span data-i18n="transcript.follow">Follow live</span></label>
+      </div>
       <div class="transcript" id="transcript"></div>
     </section>
   </main>
