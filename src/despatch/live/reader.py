@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 from despatch.analysis.prompt import language_name, normalize_lang
 from despatch.text import is_cjk, sentences as split_sentences, truncate
 
+from .turns import is_unknown_speaker_key
+
 MODEL = os.getenv("DESPATCH_READER_MODEL", "mistral-medium-latest")
 NATIVE_MODEL = "mistral-medium-2604"
 
@@ -283,7 +285,7 @@ class Reader:
         reading.now = tidy(reading.now)
         if reading.now:
             self.summary = reading.now
-        if reading.position != "unclear":
+        if reading.position != "unclear" and not is_unknown_speaker_key(turn.get("speaker_key")):
             self.positions[turn["speaker"]] = reading.position
         return reading
 

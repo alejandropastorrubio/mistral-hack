@@ -77,7 +77,7 @@ from . import catalog  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
 from .members import Members  # noqa: E402
 from .reader import Reader  # noqa: E402
-from .turns import Identity, Turn, TurnBuilder  # noqa: E402
+from .turns import Identity, Turn, TurnBuilder, is_unknown_speaker_key  # noqa: E402
 
 log = logging.getLogger("despatch.live")
 RATE = 16000
@@ -413,7 +413,10 @@ class Runtime:
         if insights:
             self.reader.summary = sorted(insights, key=lambda i: i["turn_id"])[-1]["now"]
         for i in st["insights"].values():
-            name = st["turns"].get(i.get("turn_id"), {}).get("speaker")
+            turn = st["turns"].get(i.get("turn_id"), {})
+            if is_unknown_speaker_key(turn.get("speaker_key")):
+                continue        # an unidentified voice has no position of its own
+            name = turn.get("speaker")
             if name and i.get("position") not in (None, "unclear", "not_stated"):
                 self.reader.positions[name] = i["position"]
         for c in st["claims"].values():
@@ -691,6 +694,8 @@ class Runtime:
             started = time.perf_counter()
             previous = [t for t in self.turns if t["id"] != turn["id"]][-4:]
             own = [t for t in self.turns if t["speaker_key"] == turn["speaker_key"] and t["id"] != turn["id"]]
+            if is_unknown_speaker_key(turn.get("speaker_key")):
+                own = []        # unidentified voices are not one person: never borrow their history
             try:
                 reading = await self.reader.read(turn, previous, own)
             except Exception as error:
@@ -724,7 +729,8 @@ class Runtime:
             await builder.flush(where, "stream stopped")   # jumped elsewhere: close what was open
         builder = TurnBuilder(self.cfg.id, self.feed, set(self.voices), self.next_id, self.side_of,
                            self.on_open, self.on_close, participant_parties=self.cfg.participant_parties,
-                           moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues)
+                           moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues,
+                           voice_policy=self.cfg.effective_voice_policy)
         builder.script = list(self.cfg.script)
         return builder
 

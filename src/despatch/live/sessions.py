@@ -81,8 +81,14 @@ class SessionConfig:
     participants: tuple = ()       # ({"name", "display_name", "surname", "side", ...}, ...)
     script: tuple = ()             # rehearsed speaking order (names), if any
     translation_glossary: dict[str, str] = field(default_factory=dict)
+    # Who an anonymous voice may be. "closed": everyone who speaks is enrolled, so a new voice is paired
+    # with an enrolled participant. "open": strangers speak too (journalists, MPs), so it stays unknown.
+    # None: closed for our own mic debates, open otherwise (see effective_voice_policy).
+    voice_policy: str | None = None
 
     def __post_init__(self):
+        if self.voice_policy not in (None, "open", "closed"):
+            raise ValueError(f"voice_policy must be 'open', 'closed' or None, not {self.voice_policy!r}")
         langs = self.output_languages or ("en", self.source_language)
         object.__setattr__(self, "output_languages", tuple(dict.fromkeys(langs)))
         object.__setattr__(self, "participants", tuple(_normalize_participant(p) for p in self.participants))
@@ -90,6 +96,10 @@ class SessionConfig:
     @property
     def audio_language(self) -> str:
         return self.source_language
+
+    @property
+    def effective_voice_policy(self) -> str:
+        return self.voice_policy if self.voice_policy is not None else ("closed" if self.mic else "open")
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
@@ -104,7 +114,8 @@ class SessionConfig:
                 "source_language": self.source_language, "audio_language": self.audio_language,
                 "output_languages": list(self.output_languages),
                 "country": self.country, "timezone": self.timezone,
-                "feed": "parliamentlive" if self.parliamentlive_event else "voice-only"}
+                "feed": "parliamentlive" if self.parliamentlive_event else "voice-only",
+                "voice_policy": self.effective_voice_policy}
 
     def participant(self, name: str) -> dict | None:
         from despatch.text import name_key
@@ -267,6 +278,7 @@ SPAIN_DEBATE = SessionConfig(
     topics=(("housing", "Housing"), ("economy", "Economy and taxation"), ("public-services", "Public services"),
             ("corruption", "Corruption and democratic reform"), ("migration", "Migration and foreign policy")),
     start_at=0,
+    voice_policy="closed",
 )
 
 DUMA_OPPOSITION = "КПРФ"

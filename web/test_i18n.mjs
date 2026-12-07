@@ -126,6 +126,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
     hidden: true, children: [], dataset: {}, options: [{}, {}], textContent: "", style: { setProperty: noOp },
     classList: { add: noOp, remove: noOp, toggle: noOp },
     addEventListener: noOp, removeAttribute: noOp, setAttribute: noOp, focus: noOp, remove: noOp, prepend: noOp,
+    insertAdjacentHTML: noOp, insertBefore: noOp,
     pause: noOp, load: noOp, play: async () => {}, scrollIntoView: noOp, getBoundingClientRect: () => ({ top: 0 }),
     contains: () => false, matches: () => false, closest: () => null,
     append(child) { this.children.push(child); },
@@ -136,13 +137,15 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
     return elements.get(id);
   };
   const benches = { children: [element(), element()] };
+  const created = [];
   const requests = [];
   const counts = { subscriptions: 0 };
   const context = vm.createContext({
     URLSearchParams, location: { search }, CSS: { escape: (value) => value },
     ...(storage ? { localStorage: storage } : {}),
     document: {
-      getElementById, addEventListener: noOp, createElement: element, querySelectorAll: () => [],
+      getElementById, addEventListener: noOp, querySelectorAll: () => [],
+      createElement: () => { const el = element(); created.push(el); return el; },
       querySelector: (selector) => selector === ".benches" ? benches : element(),
       body: element(),
     },
@@ -162,7 +165,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
   for (const file of ["i18n.js", "app.js"]) {
     vm.runInContext(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context, { filename: file });
   }
-  return { context, getElementById, requests, counts };
+  return { context, getElementById, requests, counts, created };
 }
 const flush = async (turns = 1) => { for (let i = 0; i < turns; i++) await new Promise(setImmediate); };
 const emptyState = () => ({
@@ -475,4 +478,53 @@ test("the language setting survives blocked localStorage", () => {
     assert.equal(i18n.t("tour.start"), "Обзор");
     assert.deepEqual(seen.map((entry) => [...entry]), [["en", true, false], ["en", true, false]]);
   }
+});
+
+test("unidentified voice clusters stay out of the scorecard and briefing tallies and read as Unidentified member", async () => {
+  const cfg = {
+    id: "z", title: "Брифинг", source_language: "ru", output_languages: ["en", "ru"], uk_commons: false,
+    available: true, date: "2026-12-02", clip_start_utc: "2026-12-02T00:00:00Z", start_at: 0, question: null,
+    government_parties: ["МИД России"], stance_labels: ["МИД России", "Журналисты"], voice_policy: "open",
+  };
+  const turn = (id, speaker, speaker_key, side, t) => ({
+    type: "turn", id, session: "z", speaker, speaker_key, side, party: side === "government" ? "МИД России" : null,
+    name_source: side === "government" ? "voice_reference" : "unknown", t_start: t, t_end: t + 5, text: "раз два три", continues: false,
+  });
+  const claim = (id, turn_id, speaker_key, side) => ({
+    type: "claim", id, turn_id, speaker_key, side, speaker: "x", topic: "T", topic_id: "t", argument: "A", quote: "q",
+    checkable: true, t_audio: 1,
+  });
+  const state = emptyState();
+  state.turns = [
+    turn("t_0001", "Мария Захарова", "мариязахарова", "government", 0),
+    turn("t_0002", "Unidentified member", "cluster:speaker_1", "unknown", 10),
+    turn("t_0003", "Unidentified member", "cluster:speaker_2", "unknown", 20),
+  ];
+  state.claims = [
+    claim("c_1", "t_0001", "мариязахарова", "government"),
+    claim("c_2", "t_0002", "cluster:speaker_1", "unknown"),
+    claim("c_3", "t_0003", "cluster:speaker_2", "opposition"),
+  ];
+  state.checks = state.claims.map((c) => ({ type: "check", id: `k_${c.id}`, claim_id: c.id, status: "contradicted", final: true }));
+  state.briefing = { headline: "Брифинг", until: 30, turns: 3 };
+  const { getElementById, created } = loadDashboard({ search: "?session=z&lang=en", cfg, state });
+  await flush(5);
+  assert.equal(getElementById("screen-note").textContent, "", "boot failed");
+
+  const scorecard = getElementById("groups").innerHTML;
+  assert.equal((scorecard.match(/<li>/g) || []).length, 1, scorecard);
+  assert.match(scorecard, /Мария Захарова/);
+  assert.doesNotMatch(scorecard, /Unidentified member/);
+
+  const briefing = getElementById("briefing").innerHTML;
+  const tallies = briefing.match(/<div class="b-tally">.*?<\/div>/g) || [];
+  assert.equal(tallies.length, 1, briefing);
+  assert.match(tallies[0], /МИД России/);
+  assert.match(tallies[0], />1 /);
+
+  const cards = created.filter((el) => el.dataset.turn && /card/.test(el.className || ""));
+  const html = (id) => cards.find((el) => el.dataset.turn === id).innerHTML;
+  assert.match(html("t_0002"), /Unidentified member/);
+  assert.match(html("t_0003"), /Unidentified member/);
+  assert.doesNotMatch(html("t_0002"), /cluster:/);
 });

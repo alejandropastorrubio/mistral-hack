@@ -14,6 +14,7 @@
   "country": "ru",
   "timezone": "Europe/Moscow",
   "uk_commons": false,
+  "voice_policy": "open",
   "question": null,
   "stance_labels": [
     "МИД России",

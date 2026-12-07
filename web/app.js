@@ -138,7 +138,9 @@
     const participant = participantFor(key, p?.name);
     return participant ? { ...p, display_name: participant.display_name, surname: participant.surname, participantSide: participant.side } : p;
   }
-  const displayName = (p, key) => key === "unknown" ? t("speaker.unidentified") : p?.display_name || p?.name || t("speaker.unknown");
+  // unidentified speakers: "unknown", or an anonymous voice cluster ("cluster:speaker_2") in open sittings
+  const isUnknownKey = (k) => !k || k === "unknown" || String(k).startsWith("cluster:");
+  const displayName = (p, key) => isUnknownKey(key) ? t("speaker.unidentified") : p?.display_name || p?.name || t("speaker.unknown");
   const surname = (p) => p?.surname || (p?.display_name || p?.name || "").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms|Lord)\s+/, "").split(/\s+/).pop();
   function initials(p) {
     const name = p?.display_name || p?.name || "?";
@@ -505,6 +507,7 @@
     const ordered = [...S.turns.values()].filter((e) => e.insight && e.turn).sort((a, b) => turnIndex(a.turn.id) - turnIndex(b.turn.id));
     for (const e of ordered) {
       const ins = e.insight;
+      if (isUnknownKey(e.turn.speaker_key)) continue;
       if (ins.position && !["unclear", "not_stated"].includes(ins.position)) {
         out.set(e.turn.speaker_key, ins);
       }
@@ -516,7 +519,7 @@
     const by = new Map();
     for (const e of S.turns.values()) {
       const t = e.turn;
-      if (!t || t.side === "chair" || t.speaker_key === "unknown") continue;
+      if (!t || t.side === "chair" || isUnknownKey(t.speaker_key)) continue;
       const r = by.get(t.speaker_key) || { key: t.speaker_key, turn: t, speeches: 0, words: 0, ans: {}, v: {} };
       r.speeches++; r.words += tokenCount(t.text);
       if (["direct", "partial", "not_addressed"].includes(e.insight?.answer)) r.ans[e.insight.answer] = (r.ans[e.insight.answer] || 0) + 1;
@@ -544,7 +547,7 @@
     const speakers = new Map();
     for (const e of S.turns.values()) {
       const t = e.turn;
-      if (t && t.side !== "chair" && t.speaker_key !== "unknown") speakers.set(t.speaker_key, t);
+      if (t && t.side !== "chair" && !isUnknownKey(t.speaker_key)) speakers.set(t.speaker_key, t);
     }
     const groups = { for: [], against: [], unclear: [] };
     for (const [k, t] of speakers) {
@@ -797,6 +800,8 @@
     for (const c of S.claims.values()) {
       const v = verdictOf(c);
       if (!v || v === "checking" || v === "unverified") continue;
+      // only identified speakers on a bench count: chair and unidentified voices stay out of the tally
+      if ((c.side !== "government" && c.side !== "opposition") || isUnknownKey(c.speaker_key)) continue;
       const side = c.side === "government" ? "gov" : "opp";
       tally[side] = tally[side] || {}; tally[side][v] = (tally[side][v] || 0) + 1;
     }
@@ -913,7 +918,7 @@
     if (c.words.length > 40) c.words.splice(0, c.words.length - 40);
     renderStrip();
     renderLiveRow();
-    if (CFG?.mic && ev.speaker_key !== "unknown" && S.holder?.key !== ev.speaker_key) {
+    if (CFG?.mic && !isUnknownKey(ev.speaker_key) && S.holder?.key !== ev.speaker_key) {
       S.holder = { key: ev.speaker_key, name: ev.speaker, kind: "member", t: ev.t };
       renderHolder();
     }
@@ -1212,7 +1217,7 @@
       if (i.now) { S.nowTurn = turnIndex(id); S.nowInsight = id; }
     });
     st.floor.forEach(onFloor);
-    if (CFG.mic && S.caption.key && S.caption.key !== "unknown") {
+    if (CFG.mic && !isUnknownKey(S.caption.key)) {
       S.holder = { key: S.caption.key, name: S.caption.name, kind: "member", t: S.caption.t };
     }
     st.divisions.forEach(onDivision);
@@ -2261,7 +2266,7 @@
     }, { once: true });
   }
   function camSpeaking(k, name) {
-    if (!CAM.on || !k || k === "unknown") return;
+    if (!CAM.on || isUnknownKey(k)) return;
     clearTimeout(CAM.idle);
     CAM.idle = setTimeout(() => { CAM.current = null; camWide(); camLabel(null); }, 6000);   // silence: wide shot
     if (CAM.current === k) return;

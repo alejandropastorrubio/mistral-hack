@@ -14,8 +14,9 @@ from starlette.testclient import TestClient
 
 from despatch.live import server, sessions
 from despatch.live.members import Members
-from despatch.live.reader import Flagged
+from despatch.live.reader import Flagged, Reader, TurnReading
 from despatch.live.sessions import BREXIT, CAMERON, PMQS, SPAIN_DEBATE, SessionConfig
+from despatch.live.turns import Identity, Segment, TurnBuilder, is_unknown_speaker_key
 
 
 def _base_kwargs(**overrides) -> dict:
@@ -364,6 +365,241 @@ class ServerAndStatusTests(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(transport=transport) as client:
             recent = await Members(client, "2019-01-15").recent_votes(1, ("Brexit",))
         self.assertEqual([r["vote"] for r in recent], ["aye", "no"])
+
+
+ZAKHAROVA = "Мария Захарова"
+WORDS = " раз два три четыре пять шесть."
+
+
+def _builder(voices, closed, **kwargs):
+    counter = [0]
+
+    def next_id():
+        counter[0] += 1
+        return f"t_{counter[0]:04d}"
+
+    async def on_open(turn):
+        pass
+
+    async def on_close(event, turn):
+        closed.append(event)
+
+    return TurnBuilder("s", kwargs.pop("feed", None), set(voices), next_id,
+                       lambda who: "unknown" if who.kind == "unknown" else "government",
+                       on_open, on_close, **kwargs)
+
+
+async def _play(builder, segments):
+    for voice, text, t in segments:
+        builder.add(voice, text, t)
+        await builder.advance(t)
+    await builder.flush(segments[-1][2], "end")
+
+
+class OpenSetIdentityTests(unittest.IsolatedAsyncioTestCase):
+    """Sittings where strangers speak (journalists, backbenchers) must never borrow an enrolled voice."""
+
+    def test_unknown_speaker_key(self):
+        for key in (None, "", "unknown", "cluster:speaker_1"):
+            self.assertTrue(is_unknown_speaker_key(key), key)
+        for key in ("мариязахарова", "davidcameron", "speaker"):
+            self.assertFalse(is_unknown_speaker_key(key), key)
+        self.assertEqual(Identity("Unidentified member", "unknown", "none").key, "unknown")
+        self.assertEqual(Identity("Unidentified member", "unknown", "none", cluster_id="speaker_2").key, "cluster:speaker_2")
+        self.assertEqual(Identity(ZAKHAROVA, "member", "voice", cluster_id="speaker_2").key, "мариязахарова")
+
+    def test_voice_policy_is_validated(self):
+        with self.assertRaises(ValueError):
+            _builder({ZAKHAROVA}, [], voice_policy="maybe")
+        self.assertEqual(_builder({ZAKHAROVA}, []).voice_policy, "open")
+
+    async def test_zakharova_journalists_stay_unknown_and_separate(self):
+        closed: list[dict] = []
+        b = _builder({ZAKHAROVA}, closed, voice_policy="open")
+        await _play(b, [(ZAKHAROVA, WORDS, 0.0), (ZAKHAROVA, WORDS, 2.0),
+                        ("speaker_1", WORDS, 10.0), ("speaker_1", WORDS, 12.0),
+                        ("speaker_2", WORDS, 20.0), ("speaker_2", WORDS, 22.0),
+                        (ZAKHAROVA, WORDS, 30.0), (ZAKHAROVA, WORDS, 32.0),
+                        ("speaker_1", WORDS, 40.0)])
+        self.assertEqual([e["speaker_key"] for e in closed],
+                         ["мариязахарова", "cluster:speaker_1", "cluster:speaker_2", "мариязахарова", "cluster:speaker_1"])
+        self.assertEqual(closed[0]["speaker"], ZAKHAROVA)
+        self.assertEqual(closed[0]["name_source"], "voice_reference")
+        for e in closed[1:3] + closed[4:]:
+            self.assertEqual(e["speaker"], "Unidentified member")
+            self.assertEqual(e["name_source"], "unknown")
+            self.assertEqual(e["side"], "unknown")
+            self.assertFalse(e["continues"])
+        self.assertEqual(b.voice_map, {})
+
+    async def test_unknown_cluster_never_continues(self):
+        closed: list[dict] = []
+        b = _builder({ZAKHAROVA}, closed, voice_policy="open")
+        # same cluster across an explicit close and reopen (last_key == key)
+        for t in (0.0, 2.0):
+            b.add("speaker_1", WORDS, t)
+        await b.advance(10.0)
+        await b.close("break", 10.0)
+        for t in (12.0, 14.0):
+            b.add("speaker_1", WORDS, t)
+        await b.advance(20.0)
+        # a long monologue cut into passages (_open(..., continues=True))
+        for i in range(20):
+            b.add("speaker_1", WORDS, 20.0 + i * 5)
+        await b.flush(120.0, "end")
+        self.assertGreaterEqual(len(closed), 3)
+        self.assertTrue(all(e["speaker_key"] == "cluster:speaker_1" for e in closed))
+        self.assertTrue(any(e["closed_by"] == "passage" for e in closed))
+        self.assertFalse(any(e["continues"] for e in closed))
+
+        unknown = Identity("Unidentified member", "unknown", "none", cluster_id="speaker_1")
+        b.last_key = unknown.key
+        await b._open(unknown, 200.0, continues=True)
+        self.assertFalse(b.active.continues)
+        # identified speakers still continue as before
+        member = Identity(ZAKHAROVA, "member", "voice")
+        b.last_key = member.key
+        await b._open(member, 210.0)
+        self.assertTrue(b.active.continues)
+
+    async def test_closed_two_voice_sitting_still_pairs(self):
+        closed: list[dict] = []
+        b = _builder({"Alice Smith", "Bob Jones"}, closed, voice_policy="closed")
+        await _play(b, [("Alice Smith", WORDS, 0.0), ("Alice Smith", WORDS, 2.0),
+                        ("speaker_1", WORDS, 10.0), ("speaker_1", WORDS, 12.0)])
+        self.assertEqual([e["speaker"] for e in closed], ["Alice Smith", "Bob Jones"])
+        self.assertEqual(closed[0]["name_source"], "voice_reference")
+        self.assertEqual(closed[1]["name_source"], "voice_paired")
+        self.assertEqual(b.voice_map, {"speaker_1": "bobjones"})
+        self.assertEqual(b.guess("speaker_1", 20.0).source, "voice_paired")
+
+    async def test_closed_single_voice_sitting_refuses_to_pair(self):
+        for label, voices, moderator in (("one voice", {"Alice Smith"}, None),
+                                         ("one voice and a moderator", {"Alice Smith", "Chair Person"}, "Chair Person")):
+            with self.subTest(label):
+                closed: list[dict] = []
+                b = _builder(voices, closed, voice_policy="closed", moderator=moderator)
+                await _play(b, [("Alice Smith", WORDS, 0.0), ("speaker_1", WORDS, 10.0), ("speaker_1", WORDS, 12.0)])
+                self.assertEqual([e["speaker_key"] for e in closed], ["alicesmith", "cluster:speaker_1"])
+                self.assertEqual(closed[1]["name_source"], "unknown")
+                self.assertEqual(b.voice_map, {})
+        # "Mr Speaker" is the chair, not a participant to pair with
+        b = _builder({"Mr Speaker", "Alice Smith"}, [], voice_policy="closed")
+        who = b.debate_identity(Segment(5.0, "anon_1", WORDS))
+        self.assertEqual((who.kind, who.cluster_id, who.key), ("unknown", "anon_1", "cluster:anon_1"))
+        self.assertEqual(b.voice_map, {})
+
+    async def test_script_debate_follows_its_script(self):
+        closed: list[dict] = []
+        b = _builder({"Alice Smith", "Bob Jones"}, closed, voice_policy="open")
+        b.script = ["Alice Smith", "Bob Jones"]
+        await _play(b, [("speaker_1", WORDS, 0.0), ("speaker_1", WORDS, 2.0),
+                        ("speaker_2", WORDS, 10.0), ("speaker_2", WORDS, 12.0)])
+        self.assertEqual([e["speaker"] for e in closed], ["Alice Smith", "Bob Jones"])
+        self.assertEqual({e["name_source"] for e in closed}, {"script"})
+
+    async def test_commons_without_feed_does_not_pair_mps_with_cameron(self):
+        self.assertEqual(CAMERON.effective_voice_policy, "open")
+        closed: list[dict] = []
+        b = _builder(set(CAMERON.voice_refs), closed, voice_policy=CAMERON.effective_voice_policy)
+        await _play(b, [("David Cameron", WORDS, 0.0), ("David Cameron", WORDS, 2.0),
+                        ("voice_7", WORDS, 10.0), ("voice_7", WORDS, 12.0),
+                        ("speaker_1", WORDS, 20.0), ("speaker_1", WORDS, 22.0)])
+        self.assertEqual(closed[0]["speaker"], "David Cameron")
+        self.assertEqual(closed[1]["speaker_key"], "cluster:voice_7")
+        self.assertEqual(closed[1]["name_source"], "unknown")
+        for e in closed[1:]:
+            self.assertNotEqual(e["speaker"], "David Cameron")
+            self.assertNotEqual(e["name_source"], "voice_paired")
+        self.assertEqual(b.voice_map, {})
+
+
+class VoicePolicyConfigTests(unittest.TestCase):
+    def test_validation_default_and_public(self):
+        with self.assertRaises(ValueError):
+            SessionConfig(**_base_kwargs(voice_policy="sometimes"))
+        self.assertEqual(SessionConfig(**_base_kwargs()).effective_voice_policy, "open")
+        self.assertEqual(SessionConfig(**_base_kwargs(mic=True)).effective_voice_policy, "closed")
+        self.assertEqual(SessionConfig(**_base_kwargs(mic=True, voice_policy="open")).effective_voice_policy, "open")
+        self.assertEqual(SessionConfig(**_base_kwargs(voice_policy="closed")).effective_voice_policy, "closed")
+        self.assertEqual(SPAIN_DEBATE.voice_policy, "closed")
+        self.assertEqual(SPAIN_DEBATE.public()["voice_policy"], "closed")
+        self.assertEqual(CAMERON.public()["voice_policy"], "open")
+
+    def test_zakharova_deploy_json_is_open(self):
+        path = Path(sessions.ROOT) / "deploy/render/sessions/2026-12-02-zakharova-qa.json"
+        self.assertEqual(json.loads(path.read_text())["voice_policy"], "open")
+
+    def test_load_imported_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with patch.object(sessions, "IMPORTED", folder):
+                SessionConfig(**_base_kwargs(id="2026-12-01-closed", voice_policy="closed")).save()
+                SessionConfig(**_base_kwargs(id="2026-12-01-open-mic", mic=True, voice_policy="open")).save()
+                for sid, extra in (("2026-12-01-mic", {"mic": True}), ("2026-12-01-plain", {}),
+                                   ("2026-12-01-bad", {"voice_policy": "sometimes"})):
+                    payload = {**_base_kwargs(id=sid), **extra}
+                    payload["government_parties"] = list(payload["government_parties"])
+                    (folder / f"{sid}.json").write_text(json.dumps(payload))
+                loaded = sessions.load_imported()
+                self.assertNotIn("2026-12-01-bad", loaded)
+                self.assertEqual(loaded["2026-12-01-closed"].voice_policy, "closed")
+                self.assertEqual(loaded["2026-12-01-open-mic"].effective_voice_policy, "open")
+                self.assertIsNone(loaded["2026-12-01-mic"].voice_policy)
+                self.assertEqual(loaded["2026-12-01-mic"].effective_voice_policy, "closed")
+                self.assertEqual(loaded["2026-12-01-plain"].effective_voice_policy, "open")
+
+
+def _reading(position="for"):
+    return TurnReading(headline="h", kind="speech", answer="not_applicable", position=position,
+                       position_reason="r", now="now")
+
+
+class UnknownSpeakerIsolationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_reader_records_no_position_for_unknown_speakers(self):
+        reader = Reader("b", "q")
+        for key in ("unknown", "cluster:speaker_1", "мариязахарова"):
+            turn = {"id": "t", "speaker": key, "speaker_key": key, "party": None, "text": "x"}
+            with patch.object(reader, "_ask", AsyncMock(return_value=_reading())):
+                await reader.read(turn, [])
+        self.assertEqual(reader.positions, {"мариязахарова": "for"})
+
+    async def test_runtime_read_gives_unknown_speakers_no_history(self):
+        rt = server.Runtime(SessionConfig(**_base_kwargs(id="2026-12-01-iso")), AsyncMock())
+        rt.publish = MagicMock()
+        rt.turns = [{"id": f"t_{i}", "speaker": "Unidentified member", "speaker_key": k, "side": "unknown", "text": "x"}
+                    for i, k in enumerate(("cluster:speaker_1", "cluster:speaker_1", "unknown", "unknown", "alice"))]
+        rt.turns.append({"id": "t_9", "speaker": "Alice", "speaker_key": "alice", "side": "government", "text": "x"})
+        rt.reader.read = AsyncMock(return_value=_reading())
+        for turn in rt.turns[1], rt.turns[3]:
+            await rt.read(turn)
+            self.assertEqual(rt.reader.read.call_args.args[2], [])
+        await rt.read(rt.turns[-1])
+        self.assertEqual([t["id"] for t in rt.reader.read.call_args.args[2]], ["t_4"])
+
+    def test_runtime_resume_skips_unknown_positions(self):
+        cfg = SessionConfig(**_base_kwargs(id="2026-12-01-resume"))
+        rt = server.Runtime(cfg, AsyncMock())
+        rt.publish = MagicMock()
+        events = []
+        for i, (name, key) in enumerate((("Unidentified member", "cluster:speaker_1"),
+                                         ("Unidentified member", "unknown"), ("Alice", "alice"))):
+            tid = f"t_{i + 1:04d}"
+            events.append({"type": "turn", "id": tid, "session": cfg.id, "speaker": name, "speaker_key": key,
+                           "side": "unknown", "t_start": float(i * 10), "t_end": float(i * 10 + 5), "text": "x",
+                           "pass": 1})
+            events.append({"type": "insight", "id": tid, "turn_id": tid, "session": cfg.id, "speaker_key": key,
+                           "position": "against", "now": "n"})
+        with patch.object(server, "hub", MagicMock(events=events)):
+            rt.resume()
+        self.assertEqual(rt.reader.positions, {"Alice": "against"})
+
+    async def test_runtime_builder_uses_effective_voice_policy(self):
+        for cfg, expected in ((SessionConfig(**_base_kwargs(id="2026-12-01-open")), "open"),
+                              (SessionConfig(**_base_kwargs(id="2026-12-01-mic", mic=True)), "closed")):
+            rt = server.Runtime(cfg, AsyncMock())
+            builder = await rt.resume_builder(0.0)
+            self.assertEqual(builder.voice_policy, expected)
 
 
 if __name__ == "__main__":
