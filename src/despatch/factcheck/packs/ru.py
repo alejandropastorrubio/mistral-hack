@@ -148,13 +148,6 @@ _ENGLISH_GUIDANCE = {
 }
 
 
-def _claim_payload(claim: dict) -> str:
-    return json.dumps(
-        {k: claim.get(k) for k in ("argument", "quote", "numbers", "topic")},
-        ensure_ascii=False,
-    )
-
-
 def search_prompt(claim: dict, cutoff: str | None = None) -> str:
     sources, subject, priority = _NATIVE_GUIDANCE[claim_category(claim)]
     date_clause = f" опубликованные до {cutoff}" if cutoff else ""

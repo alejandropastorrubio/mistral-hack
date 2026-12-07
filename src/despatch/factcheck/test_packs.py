@@ -1436,6 +1436,38 @@ class ExaPackSearchTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("text", nato)
         self.assertEqual(nato["snippet"], "NATO partnership with Switzerland since 1996.")
 
+    async def test_pack_search_deduplicates_identical_intl_queries_only(self):
+        def respond(body):
+            return httpx.Response(200, json={"results": [
+                _exa_result("https://www.admin.ch/gov/en/start/documentation.html", SWISS_TEXT, "2026-11-20"),
+            ]})
+
+        # INTL has no state domains; with no figures the focused and broad queries match, so one POST.
+        self.assertFalse(any(INTL.source_types.get(domain) == "state" for domain in INTL.trusted_domains))
+        stub = _ExaStub(respond)
+        found = await self._run(stub, lambda client: exa.pack_search(client, {"argument": "Swiss neutrality vote", "numbers": []}, INTL, "2026-12-01"))
+        self.assertEqual(len(stub.bodies), 1)
+        self.assertEqual(set(stub.bodies[0]["includeDomains"]), set(INTL.trusted_domains))
+        self.assertEqual(stub.bodies[0]["numResults"], 8)
+        self.assertEqual([item["url"] for item in found], ["https://www.admin.ch/gov/en/start/documentation.html"])
+
+        # INTL with figures: the focused query carries them and the broad one drops them, so both run.
+        stub = _ExaStub(respond)
+        await self._run(stub, lambda client: exa.pack_search(client, {"argument": "Swiss neutrality vote", "numbers": ["57%"]}, INTL, "2026-12-01"))
+        self.assertEqual(len(stub.bodies), 2)
+        self.assertEqual(sorted(body["numResults"] for body in stub.bodies), [5, 6])
+
+        # RU and CN keep both parallel POSTs: non-state focused plus the full pack.
+        for pack, claim in ((RU, {"argument": "Швейцария утратила нейтралитет"}), (CN, {"argument": "瑞士失去中立地位"})):
+            with self.subTest(pack=pack.code):
+                stub = _ExaStub(respond)
+                await self._run(stub, lambda client: exa.pack_search(client, claim, pack, "2026-12-01"))
+                self.assertEqual(len(stub.bodies), 2)
+                focused, broad = sorted(stub.bodies, key=lambda body: len(body["includeDomains"]))
+                self.assertFalse(any(pack.source_types.get(domain) == "state" for domain in focused["includeDomains"]))
+                self.assertEqual(set(broad["includeDomains"]), set(pack.trusted_domains))
+                self.assertEqual((focused["numResults"], broad["numResults"]), (6, 5))
+
     async def test_search_cjk_lengths_dates_and_exclusions(self):
         zh_page = "联合国大会就乌克兰问题举行紧急特别会议并通过决议要求立即停火各方代表在会上发言强调尊重国家主权和领土完整呼吁通过对话谈判和平解决争端并保障人道主义通道安全畅通保护平民和民用基础设施" * 1
         self.assertGreaterEqual(len(zh_page), 80)

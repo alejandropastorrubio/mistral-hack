@@ -156,10 +156,14 @@ async def pack_search(client: httpx.AsyncClient, claim: dict, pack: Pack, cutoff
         english = pack.language == "en"
         focused_query = claim_query(claim, english=True)
         broad_query = claim_query(claim, english=english, broad=english)
-        groups = await asyncio.gather(
-            search(client, focused_query, cutoff, 6, domains=preferred_domains, **options),
-            search(client, broad_query, cutoff, 5, domains=pack.trusted_domains, **options),
-        )
+        if set(preferred_domains) == set(pack.trusted_domains) and focused_query == broad_query:
+            # e.g. INTL: no state domains and no figures to drop, so both queries would be the same POST.
+            groups = [await search(client, focused_query, cutoff, 8, domains=preferred_domains, **options)]
+        else:
+            groups = await asyncio.gather(
+                search(client, focused_query, cutoff, 6, domains=preferred_domains, **options),
+                search(client, broad_query, cutoff, 5, domains=pack.trusted_domains, **options),
+            )
     except Exception as error:  # Exa is an accelerator; any failure means the Mistral path runs instead.
         logger.info("%s Exa search failed: %s", pack.code.upper(), type(error).__name__)
         return []
