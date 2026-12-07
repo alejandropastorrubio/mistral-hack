@@ -119,7 +119,7 @@ test("Latin-script evidence in Russian and Chinese debates keeps English punctua
 });
 
 // A minimal DOM: enough for app.js to boot, hydrate and run both tours.
-function loadDashboard({ search = "?session=s", cfg, state, storage = null, respond = null }) {
+function loadDashboard({ search = "?session=s", cfg, state, storage = null, respond = null, globals = {} }) {
   const elements = new Map();
   const noOp = () => {};
   const classList = () => {
@@ -163,6 +163,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null, resp
   const context = vm.createContext({
     URLSearchParams, location: { search }, CSS: { escape: (value) => value },
     ...(storage ? { localStorage: storage } : {}),
+    ...globals,
     document: {
       getElementById, addEventListener: noOp, querySelectorAll: () => [],
       createElement: () => { const el = element(); created.push(el); return el; },
@@ -286,6 +287,45 @@ test("English keeps the existing dashboard copy, including punctuation and plura
     "transcript.unavailable": "Translation is not available right now.",
     "transcript.some_failed": "Some turns could not be translated.",
     "transcript.wait_turn": "The translation appears when this turn ends.",
+    // PR 5: browser tab audio, file upload and media URL import
+    "setup.country_intl": "International (intl)",
+    "media.title_optional": "Title (optional)",
+    "media.fact_sources": "Fact-check sources",
+    "tab.setup_title": "Listen to a browser tab",
+    "tab.setup_hint": "Analyse any tab live: a YouTube video, a stream, a call or a briefing. Your browser shares the tab’s sound as it plays, so nothing is downloaded on the server.",
+    "tab.title_placeholder": "Live press briefing",
+    "tab.create": "Create and open",
+    "tab.creating": "Creating…",
+    "tab.create_failed": "Could not create it.",
+    "tab.state_off": "Tab audio off",
+    "tab.start": "Share a tab",
+    "tab.resume": "Share the tab again",
+    "tab.hint": "Press Share a tab, choose the tab that is playing and turn on Share tab audio. Chrome and Edge on a computer can share a tab’s sound.",
+    "tab.unsupported": "This browser cannot share a tab’s sound. Use Chrome or Edge on a computer.",
+    "tab.no_audio": "No sound came with the shared tab. Share it again and turn on Share tab audio.",
+    "tab.blocked": "Sharing was cancelled or blocked. Press Share a tab to try again.",
+    "tab.ended": "The tab stopped sharing. Press Share the tab again to carry on.",
+    "mode.live_tab": "Live from browser tab",
+    "upload.setup_title": "Upload an audio or video file",
+    "upload.setup_hint": "MP4, WebM, MP3, WAV, M4A, OGG and Opus files play as they are. MKV, MOV, M4V, FLAC and AAC files are converted first.",
+    "upload.file": "File",
+    "upload.btn": "Upload and open",
+    "upload.uploading": "Uploading…",
+    "upload.no_file": "Choose a file first.",
+    "upload.too_large": "The file is too large.",
+    "upload.failed": "Could not upload it.",
+    "url_import.setup_title": "Import from a media URL",
+    "url_import.setup_hint": "Paste the address of a public video or audio page. Some sites block downloads from servers: if that happens, listen to the tab or upload the file instead.",
+    "url_import.url": "Page address",
+    "url_import.btn": "Import",
+    "url_import.starting": "Starting the download…",
+    "url_import.no_url": "Paste an address first.",
+    "url_import.failed": "Could not import it.",
+    "url_import.ready": "Ready. Opening it…",
+    "url_import.lost": "Lost contact with the import. It may still be running.",
+    "url_import.blocked_fallback": "Listen to the browser tab instead (it captures the sound live in Chrome or Edge, with no server download), or download the file yourself and upload it.",
+    "url_import.use_tab": "Use browser tab audio",
+    "url_import.use_upload": "Upload a file",
   };
   for (const [key, text] of Object.entries(added)) assert.equal(STRINGS.en[key], text, key);
   const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key)));
@@ -1135,4 +1175,262 @@ test("video vision turned off on the server stops every later request", async ()
   v.later(5000);
   await v.speak("cluster:speaker_2");
   assert.equal(calls, 1);
+});
+
+// ------------------------------------------------------------------ PR 5: browser tab audio, file upload, media URL import
+const PR5_KEYS = Object.keys(STRINGS.en).filter((key) => /^(tab|upload|url_import|media)\./.test(key)
+  || ["setup.country_intl", "mode.live_tab"].includes(key));
+
+test("every new tab, upload and URL import key exists in en, es, ru and zh, with Simplified Chinese punctuation", () => {
+  assert.equal(PR5_KEYS.length, 38);
+  for (const lang of ["es", "ru", "zh"]) {
+    for (const key of PR5_KEYS) {
+      assert.equal(typeof STRINGS[lang][key], "string", `${lang} ${key}`);
+      assert.ok(STRINGS[lang][key].trim(), `${lang} ${key}`);
+      assert.notEqual(STRINGS[lang][key], STRINGS.en[key], `${lang} ${key} is translated`);
+      assert.deepEqual(STRINGS[lang][key].match(/\{\w+\}/g), STRINGS.en[key].match(/\{\w+\}/g), `${lang} ${key} placeholders`);
+    }
+  }
+  for (const key of PR5_KEYS) {
+    const zh = STRINGS.zh[key];
+    assert.doesNotMatch(zh, /[這個與們會議發開論點時間錄證據來結讀聽確實際觀條遞譯語載檔顯標籤頁傳選擇聲網聯絡務]/u, `${key} uses a Traditional character`);
+    assert.doesNotMatch(zh, /[,.;:!?"]/u, `${key} uses Western punctuation`);
+    assert.match(zh, /\p{Script=Han}/u, key);
+  }
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  for (const key of ["setup.country_intl", "tab.setup_title", "tab.create", "upload.setup_title", "upload.btn",
+    "url_import.setup_title", "url_import.btn", "media.fact_sources"]) {
+    assert.match(html, new RegExp(`"${key.replace(".", "\\.")}"`), key);
+  }
+  for (const id of ["tab-title", "tab-lang", "tab-country", "tab-create", "tab-status", "up-file", "up-title", "up-lang",
+    "up-country", "up-btn", "up-status", "url-input", "url-title", "url-lang", "url-country", "url-import-btn", "url-job"]) {
+    assert.match(html, new RegExp(`id="${id}"`), id);
+  }
+  assert.equal((html.match(/<option value="intl" data-i18n="setup\.country_intl">/g) || []).length, 4, "intl in every country picker");
+  assert.match(html, /id="up-file" accept="video\/\*,audio\/\*,\.mp4,\.webm,\.mkv,\.mov,\.mp3,\.wav,\.m4a,\.ogg,\.opus,\.flac,\.aac"/);
+});
+
+const TAB_CFG = sitting({
+  id: "2026-12-07-tab-120000", title: "Live browser tab", house: "Browser tab", uk_commons: false, mic: false, tab_audio: true,
+  imported: true, video: "/media/", available: true, voice_policy: "open", format: "briefing", layout: "single",
+  feed: "voice-only", timezone: "UTC", country: "intl",
+});
+
+// A fake browser for screen capture: getDisplayMedia, the Web Audio graph and the /live/audio socket.
+function captureBrowser({ audio = true } = {}) {
+  const log = { getUserMedia: 0, display: [], sockets: [], nodes: [], modules: [], sources: [], closed: 0 };
+  const track = (kind) => {
+    const listeners = {};
+    return { kind, stopped: false, stop() { this.stopped = true; }, addEventListener: (name, fn) => { listeners[name] = fn; }, fire: (name) => listeners[name]?.() };
+  };
+  const audioTrack = track("audio"), videoTrack = track("video");
+  const stream = {
+    getAudioTracks: () => (audio ? [audioTrack] : []), getVideoTracks: () => [videoTrack],
+    getTracks: () => (audio ? [audioTrack, videoTrack] : [videoTrack]),
+  };
+  const connectable = () => ({ connect() {}, gain: {}, fftSize: 0, getByteTimeDomainData() {} });
+  class AudioContext {
+    constructor() { this.destination = {}; this.audioWorklet = { addModule: async (url) => { log.modules.push(url); } }; }
+    createMediaStreamSource(source) { log.sources.push(source); return connectable(); }
+    createGain() { return connectable(); }
+    createAnalyser() { return connectable(); }
+    close() { log.closed++; return Promise.resolve(); }
+  }
+  class AudioWorkletNode {
+    constructor(ac, name, options) { this.name = name; this.options = options; this.port = {}; log.nodes.push(this); }
+    connect() {}
+  }
+  class MediaStream { constructor(tracks) { this.tracks = tracks; } }
+  class WebSocket {
+    constructor(url) { this.url = url; this.readyState = 1; this.sent = []; log.sockets.push(this); }
+    send(data) { this.sent.push(data); }
+    close() { this.readyState = 3; }
+  }
+  const navigator = { mediaDevices: {
+    getUserMedia: async () => { log.getUserMedia++; return stream; },
+    getDisplayMedia: async (constraints) => { log.display.push(constraints); return stream; },
+  } };
+  return { log, audioTrack, videoTrack, stream, globals: { navigator, AudioContext, AudioWorkletNode, MediaStream, WebSocket, performance } };
+}
+
+test("a tab audio sitting boots without the webcam or a video, and reports a share without sound", async () => {
+  const browser = captureBrowser({ audio: false });
+  const { getElementById, calls } = loadDashboard({ search: `?session=${TAB_CFG.id}&lang=en`, cfg: TAB_CFG, state: emptyState(), globals: browser.globals });
+  await flush(5);
+  assert.equal(getElementById("mic").hidden, false);
+  assert.equal(getElementById("player").hidden, true);
+  assert.equal(getElementById("mic-people").hidden, true);
+  assert.equal(getElementById("cam-on").hidden, true);
+  assert.equal(getElementById("mic-state").textContent, "Tab audio off");
+  assert.equal(getElementById("mic-btn").textContent, "Share a tab");
+  assert.equal(getElementById("mic-note").textContent, STRINGS.en["tab.hint"]);
+  assert.equal(getElementById("video").src, undefined, "no recording is loaded");
+  assert.equal(browser.log.getUserMedia, 0, "never the webcam or the microphone");
+  assert.ok(calls.some((c) => c.pathname === "/live/prepare"));
+  assert.equal(getElementById("clock").title, STRINGS.en["top.clock_local_tz"].replace("{tz}", "UTC"));
+
+  getElementById("mic-btn").onclick();
+  await flush(3);
+  assert.equal(JSON.stringify(browser.log.display), JSON.stringify([{ video: true, audio: true }]));
+  assert.equal(getElementById("mic-note").textContent, "No sound came with the shared tab. Share it again and turn on Share tab audio.");
+  assert.equal(browser.videoTrack.stopped, true, "the silent share is released");
+  assert.equal(browser.log.sockets.length, 0);
+  assert.equal(browser.log.getUserMedia, 0);
+  assert.equal(getElementById("mic-btn").disabled, false);
+});
+
+test("a shared tab streams 16 kHz PCM to /live/audio, previews the tab and stops when sharing ends", async () => {
+  const browser = captureBrowser();
+  const { getElementById } = loadDashboard({ search: `?session=${TAB_CFG.id}&lang=en`, cfg: TAB_CFG, state: emptyState(), globals: browser.globals });
+  await flush(5);
+  getElementById("mic-btn").onclick();
+  await flush(4);
+  assert.equal(JSON.stringify(browser.log.display), JSON.stringify([{ video: true, audio: true }]));
+  assert.deepEqual(browser.log.modules, ["mic-pcm.js"]);
+  const [node] = browser.log.nodes;
+  assert.equal(node.name, "mic-pcm");
+  assert.equal(JSON.stringify(node.options), JSON.stringify({ channelCount: 1, channelCountMode: "explicit" }));
+  assert.deepEqual(browser.log.sources[0].tracks, [browser.audioTrack], "only the tab's audio goes to the worklet");
+  assert.equal(getElementById("cam-video").srcObject, browser.stream, "the tab is previewed");
+  assert.equal(getElementById("cam-video").muted, true);
+  assert.ok(getElementById("cam").classList.contains("live"));
+  assert.equal(getElementById("mode-word").textContent, "Connecting");
+
+  const [sock] = browser.log.sockets;
+  assert.match(sock.url, /^ws:\/\/[^/]*\/live\/audio$/);
+  sock.onopen();
+  assert.deepEqual(JSON.parse(sock.sent[0]), { session: TAB_CFG.id, offset: 0 });
+  sock.onmessage({ data: JSON.stringify({ type: "ready" }) });
+  assert.equal(getElementById("mode-word").textContent, "Live from browser tab");
+  assert.equal(getElementById("mic-state").textContent, STRINGS.en["mic.state_live"]);
+  assert.equal(getElementById("mic-btn").textContent, STRINGS.en["mic.pause"]);
+  assert.equal(getElementById("mic-brief").hidden, false);
+  const frame = new Int16Array(1600).buffer;      // one 100 ms frame at 16 kHz from mic-pcm.js
+  node.port.onmessage({ data: frame });
+  assert.equal(sock.sent[1], frame);
+  assert.equal(browser.log.getUserMedia, 0);
+
+  browser.audioTrack.fire("ended");               // "Stop sharing" in the browser bar
+  assert.equal(sock.sent.at(-1), "finish");
+  assert.equal(browser.audioTrack.stopped && browser.videoTrack.stopped, true);
+  assert.equal(browser.log.closed, 1);
+  assert.equal(getElementById("cam-video").srcObject, null);
+  assert.ok(!getElementById("cam").classList.contains("live"));
+  assert.equal(getElementById("mic-btn").textContent, "Share the tab again");
+  assert.equal(getElementById("mic-note").textContent, STRINGS.en["tab.ended"]);
+  assert.notEqual(getElementById("mode-word").textContent, "Live from browser tab");
+  node.port.onmessage({ data: frame });
+  assert.equal(sock.sent.at(-1), "finish", "nothing is sent after sharing ends");
+});
+
+test("without getDisplayMedia the tab sitting explains which browsers can share a tab", async () => {
+  const { getElementById } = loadDashboard({ search: `?session=${TAB_CFG.id}&lang=en`, cfg: TAB_CFG, state: emptyState() });
+  await flush(5);
+  getElementById("mic-btn").onclick();
+  await flush(2);
+  assert.equal(getElementById("mic-note").textContent, STRINGS.en["tab.unsupported"]);
+});
+
+test("the sittings list only says imported from parliamentlive.tv for parliamentlive imports", async () => {
+  for (const [feed, shown] of [["voice-only", false], ["parliamentlive", true]]) {
+    const cfg = { ...TAB_CFG, tab_audio: false, feed, imported: true };
+    const { getElementById } = loadDashboard({ search: `?session=${cfg.id}&lang=en`, cfg, state: emptyState() });
+    await flush(5);
+    getElementById("sitting-btn").onclick();
+    assert.equal(getElementById("sittings").innerHTML.includes("Imported from parliamentlive.tv"), shown, feed);
+  }
+});
+
+test("the drawer creates a tab sitting, uploads a file and imports a URL, with fallbacks when a site blocks it", async () => {
+  const replies = {
+    "/live/tab": { body: { session: "2026-12-07-tab-120000" } },
+    "/live/upload": { body: { session: "2026-12-07-upload-clip-120000" } },
+    "/live/catalog/import-url": { body: { id: "job-1", state: "downloading", progress: 0 } },
+    "/live/catalog/job": { body: { id: "job-1", state: "failed", error_code: "blocked", session: null,
+      message: "This site blocked the download from our server.",
+      fallback_hint: "Use Listen to a browser tab instead, or Upload an audio or video file." } },
+  };
+  const respond = (pathname) => replies[pathname] || null;
+  const { context, getElementById, calls } = loadDashboard({ search: "?session=s&lang=en", cfg: sitting({}), state: emptyState(),
+    respond, globals: { FormData, File } });
+  await flush(5);
+  const posted = (pathname) => calls.filter((c) => c.pathname === pathname);
+
+  // a browser tab: the language picks its fact-check sources, which can be international
+  getElementById("tab-title").value = "Briefing on YouTube";
+  getElementById("tab-lang").value = "ru";
+  getElementById("tab-lang").onchange();
+  assert.equal(getElementById("tab-country").value, "ru");
+  getElementById("tab-country").value = "intl";
+  await getElementById("tab-create").onclick();
+  assert.deepEqual(JSON.parse(posted("/live/tab")[0].body), { title: "Briefing on YouTube", source_language: "ru", country: "intl" });
+  assert.equal(posted("/live/tab")[0].method, "POST");
+  assert.equal(context.location.search, "?session=2026-12-07-tab-120000");
+
+  // a local file: nothing is sent without one; then multipart form data
+  await getElementById("up-btn").onclick();
+  assert.equal(getElementById("up-status").textContent, "Choose a file first.");
+  assert.equal(posted("/live/upload").length, 0);
+  getElementById("up-file").files = [new File(["RIFF...."], "clip.wav", { type: "audio/wav" })];
+  getElementById("up-title").value = "Radio clip";
+  getElementById("up-lang").value = "zh";
+  getElementById("up-lang").onchange();
+  assert.equal(getElementById("up-country").value, "cn");
+  await getElementById("up-btn").onclick();
+  const [upload] = posted("/live/upload");
+  assert.equal(upload.method, "POST");
+  assert.ok(upload.body instanceof FormData);
+  assert.equal(upload.body.get("file").name, "clip.wav");
+  assert.deepEqual(["title", "source_language", "country"].map((k) => upload.body.get(k)), ["Radio clip", "zh", "cn"]);
+  assert.equal(context.location.search, "?session=2026-12-07-upload-clip-120000");
+  replies["/live/upload"] = { status: 413, body: { error: "File is too large." } };
+  await getElementById("up-btn").onclick();
+  assert.equal(getElementById("up-status").textContent, "The file is too large.");
+  assert.equal(getElementById("up-btn").disabled, false);
+
+  // a media URL that the site blocks: its message, the fallback and two quick actions
+  await getElementById("url-import-btn").onclick();
+  assert.match(getElementById("url-job").innerHTML, /Paste an address first\./);
+  assert.equal(posted("/live/catalog/import-url").length, 0);
+  getElementById("url-input").value = " https://www.youtube.com/watch?v=abc ";
+  getElementById("url-title").value = "Press conference";
+  getElementById("url-lang").value = "es";
+  getElementById("url-lang").onchange();
+  assert.equal(getElementById("url-country").value, "es");
+  await getElementById("url-import-btn").onclick();
+  await flush(2);
+  assert.deepEqual(JSON.parse(posted("/live/catalog/import-url")[0].body),
+    { url: "https://www.youtube.com/watch?v=abc", title: "Press conference", source_language: "es", country: "es" });
+  assert.equal(posted("/live/catalog/job")[0].params.get("id"), "job-1");
+  const box = getElementById("url-job");
+  assert.match(box.innerHTML, /class="url-fallback blocked" role="alert"/);
+  assert.match(box.innerHTML, /This site blocked the download from our server\./);
+  assert.match(box.innerHTML, /Use Listen to a browser tab instead, or Upload an audio or video file\./);
+  assert.match(box.innerHTML, /data-fallback="tab">Use browser tab audio</);
+  assert.match(box.innerHTML, /data-fallback="upload">Upload a file</);
+  assert.equal(getElementById("url-import-btn").disabled, false);
+  assert.equal(context.location.search, "?session=2026-12-07-upload-clip-120000", "a failed import opens nothing");
+
+  const focused = [];
+  getElementById("tab-title").focus = () => focused.push("tab-title");
+  getElementById("up-file").focus = () => focused.push("up-file");
+  getElementById("tab-title").value = "";
+  const click = (fallback) => box.onclick({ target: { closest: () => ({ dataset: { fallback } }) } });
+  click("tab");
+  assert.equal(getElementById("tab-title").value, "Press conference", "what was typed carries over");
+  assert.deepEqual([getElementById("tab-lang").value, getElementById("tab-country").value], ["es", "es"]);
+  click("upload");
+  assert.deepEqual(focused, ["tab-title", "up-file"]);
+
+  // another interface language: the server's English hint gives way to the localized fallback
+  const zh = loadDashboard({ search: "?session=s&lang=zh", cfg: sitting({}), state: emptyState(), respond });
+  await flush(5);
+  assert.equal(zh.context.I18N.uiLang, "zh");
+  zh.getElementById("url-input").value = "https://www.youtube.com/watch?v=abc";
+  await zh.getElementById("url-import-btn").onclick();
+  await flush(2);
+  const zhBox = zh.getElementById("url-job").innerHTML;
+  assert.ok(zhBox.includes(STRINGS.zh["url_import.blocked_fallback"]), zhBox);
+  assert.ok(zhBox.includes(STRINGS.zh["url_import.use_tab"]) && zhBox.includes(STRINGS.zh["url_import.use_upload"]));
+  assert.ok(!zhBox.includes("Use Listen to a browser tab instead"));
 });

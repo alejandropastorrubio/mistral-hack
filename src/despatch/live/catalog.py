@@ -6,19 +6,38 @@
   people spoke in each item.
 - `Importer`: downloads a window of an event (yt-dlp, a few seconds per minute of video) and registers
   it as a sitting. The analysis itself still runs live when the video is played.
+- `Importer.start_url`: the same for any public media URL yt-dlp understands. `validate_import_url` keeps
+  the server from fetching its own network (SSRF); `classify_import_error` tells a site that blocks
+  server downloads (bot checks, datacenter IPs) from other failures, and points to the two fallbacks that
+  never download on the server: browser tab audio capture and a local file upload.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import html
+import ipaddress
+import os
 import re
+import shutil
+import socket
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
 import httpx
 
+from . import sessions as _sessions
 from .feeds import ParliamentLiveLog
-from .sessions import BERCOW, ROOT, VIDEO_DIR, SessionConfig
+from .sessions import (
+    BERCOW,
+    COUNTRY_TIMEZONES,
+    LANGUAGE_COUNTRIES,
+    ROOT,
+    VIDEO_DIR,
+    SessionConfig,
+    fact_check_sources,
+)
 
 BASE = "https://parliamentlive.tv"
 EVENT = re.compile(r"/Event/Index/([0-9a-f-]{36})")
@@ -120,11 +139,153 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40]
 
 
+def hms(seconds: float) -> str:
+    return f"{int(seconds // 3600):02d}:{int(seconds % 3600 // 60):02d}:{int(seconds % 60):02d}"
+
+
+def max_upload_mb() -> int:
+    """Largest upload or URL download, in MB (DESPATCH_MAX_UPLOAD_MB, read on every call)."""
+    try:
+        return max(1, int(os.getenv("DESPATCH_MAX_UPLOAD_MB", "250")))
+    except ValueError:
+        return 250
+
+
+def unique_session_id(base: str) -> str:
+    """`base`, or `base-2`, `base-3`... when a sitting with that id is already saved or built in."""
+    sid, n = base, 1
+    while (_sessions.IMPORTED / f"{sid}.json").exists() or sid in _sessions.BUILT_IN:
+        n += 1
+        sid = f"{base}-{n}"
+    return sid
+
+
+# -- importing any public media URL ---------------------------------------------------------------
+_BLOCKED_HOSTS = {"localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback", "metadata",
+                  "metadata.google.internal", "instance-data"}
+_BLOCKED_SUFFIXES = (".localhost", ".local", ".internal", ".localdomain", ".home.arpa", ".lan")
+
+
+def _host_ip(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """The address a host names literally, including the forms a resolver accepts (2130706433, 0x7f.1)."""
+    try:
+        return ipaddress.ip_address(host.split("%", 1)[0])
+    except ValueError:
+        pass
+    if re.fullmatch(r"[0-9a-fx.]+", host) and any(c.isdigit() for c in host):
+        with contextlib.suppress(OSError):
+            return ipaddress.ip_address(socket.inet_aton(host))
+    return None
+
+
+def _unsafe_ip(ip) -> bool:
+    mapped = getattr(ip, "ipv4_mapped", None) or getattr(ip, "sixtofour", None)
+    if mapped is not None and _unsafe_ip(mapped):
+        return True
+    return (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast
+            or ip.is_unspecified or not ip.is_global)
+
+
+def validate_import_url(raw_url: str) -> str:
+    """A public http(s) URL that is safe to hand to yt-dlp, or ValueError saying why not."""
+    url = (raw_url or "").strip()
+    if not url:
+        raise ValueError("Paste the address of a video or audio page.")
+    if url.startswith("-"):
+        raise ValueError("That is not a web address.")
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        parts.port                                            # noqa: B018  (raises on a bad port)
+    except ValueError as error:
+        raise ValueError(f"That is not a valid web address ({error}).") from None
+    if parts.scheme.lower() not in ("http", "https"):
+        raise ValueError("Only http:// and https:// addresses can be imported.")
+    if not host:
+        raise ValueError("That address has no host name.")
+    host = host.lower().rstrip(".")
+    if not host or host.startswith("-") or any(c.isspace() for c in host):
+        raise ValueError("That address has no valid host name.")
+    if host in _BLOCKED_HOSTS or host.endswith(_BLOCKED_SUFFIXES):
+        raise ValueError("Addresses on this server's own network cannot be imported.")
+    ip = _host_ip(host)
+    if ip is not None and _unsafe_ip(ip):
+        raise ValueError("Private, local and reserved network addresses cannot be imported.")
+    if ip is None and "." not in host:
+        raise ValueError("Use the full public address of the page (for example https://example.com/video).")
+    return url
+
+
+_BLOCK_SIGNS = (
+    "confirm you're not a bot", "confirm you’re not a bot", "confirm you are not a bot", "not a bot",
+    "sign in to confirm", "sign in to view", "http error 403", "http error 429", "too many requests",
+    "cookies", "login required", "log in", "logged-in", "private video", "members-only", "drm",
+    "available in your country", "geo restrict", "geo-restrict", "blocked", "forbidden",
+    "requested content is not available", "captcha",
+    "age-restricted", "age restricted",
+)
+FALLBACK_HINT = ("Use Listen to a browser tab instead: open the video in Chrome or Edge, start the analysis and "
+                 "share that tab with its audio (it is captured live in your browser, with no server download). "
+                 "Or download the file yourself and use Upload an audio or video file.")
+
+
+def _last_error_line(output: str) -> str:
+    lines = [line.strip() for line in (output or "").splitlines() if line.strip()]
+    errors = [line for line in lines if line.upper().startswith("ERROR")]
+    line = (errors or lines or [""])[-1]
+    line = re.sub(r"^ERROR:\s*", "", line, flags=re.I)
+    return line[:300]
+
+
+def classify_import_error(output: str) -> tuple[str, str, str]:
+    """(code, message, fallback_hint) for what yt-dlp printed: "blocked" when the site refuses server
+    downloads (bot checks, datacenter IPs, sign-in, geo or DRM walls), "failed" otherwise."""
+    low = (output or "").lower()
+    if any(sign in low for sign in _BLOCK_SIGNS):
+        return ("blocked",
+                "This site blocked the download from our server. Many video sites refuse downloads from cloud "
+                "and datacenter servers, or ask for a sign-in, a bot check or a different country.",
+                FALLBACK_HINT)
+    detail = _last_error_line(output)
+    message = f"The download failed: {detail}" if detail else "The download failed."
+    return "failed", message, ("If the page plays in your browser, " + FALLBACK_HINT[0].lower() + FALLBACK_HINT[1:])
+
+
+def _yt_dlp_bin() -> str:
+    local = ROOT / ".venv/bin/yt-dlp"
+    if local.exists():
+        return str(local)
+    found = shutil.which("yt-dlp")
+    if found:
+        return found
+    raise RuntimeError("yt-dlp is not installed")
+
+
+def _ffmpeg_on_path():
+    if shutil.which("ffmpeg"):
+        return
+    with contextlib.suppress(Exception):
+        import static_ffmpeg
+        static_ffmpeg.add_paths()
+
+
+def _media_briefing(what: str, when: datetime, country: str) -> str:
+    return (f"{what}, {when:%d %B %Y}. Nothing is known about the speakers in advance: they are identified from "
+            f"what they say. Facts should be checked against {fact_check_sources(country)} as of that date.")
+
+
 class Importer:
     """One download at a time; progress is polled by the dashboard."""
 
     def __init__(self):
         self.jobs: dict[str, dict] = {}
+        self.tasks: set[asyncio.Task] = set()
+
+    def _spawn(self, coro):
+        task = asyncio.create_task(coro)
+        self.tasks.add(task)              # keep a reference: a bare task can be garbage-collected mid-download
+        task.add_done_callback(self.tasks.discard)
+        return task
 
     def status(self, job_id: str) -> dict | None:
         return self.jobs.get(job_id)
@@ -135,14 +296,13 @@ class Importer:
         sid = f"{day}-{slug(title)}-{begin:%H%M}"
         job = {"id": sid, "state": "downloading", "progress": 0.0, "message": "Starting download", "session": None}
         self.jobs[sid] = job
-        asyncio.create_task(self._run(job, event_id, title, house, begin, from_t, minutes))
+        self._spawn(self._run(job, event_id, title, house, begin, from_t, minutes))
         return job
 
     async def _run(self, job, event_id, title, house, begin, from_t, minutes):
         sid = job["id"]
         video = f"import_{sid}.mp4"
         to_t = from_t + minutes * 60
-        hms = lambda s: f"{int(s // 3600):02d}:{int(s % 3600 // 60):02d}:{int(s % 60):02d}"
         import static_ffmpeg
         static_ffmpeg.add_paths()
         cmd = [str(ROOT / ".venv/bin/yt-dlp"), "--newline", "-f", "bv*[height<=576]+ba/bv*+ba/b",
@@ -174,3 +334,96 @@ class Importer:
             job.update(state="ready", progress=1.0, message="Ready", session=sid)
         except Exception as error:   # surface the reason in the dashboard
             job.update(state="failed", message=f"Could not import: {error}")
+
+    # -- any public media URL ---------------------------------------------------------------------
+    def start_url(self, url: str, *, title: str = "", source_language: str = "en", country: str = "",
+                  layout: str = "single", minutes: float = 30.0) -> dict:
+        """Download up to `minutes` of a public video or audio page and register it as a sitting.
+        ValueError for an unsafe URL or an unsupported language, country or layout."""
+        clean_url = validate_import_url(url)
+        source_language = (source_language or "en").strip().lower()
+        if source_language not in LANGUAGE_COUNTRIES:
+            raise ValueError(f"Unsupported language: {source_language}")
+        country = (country or LANGUAGE_COUNTRIES[source_language]).strip().lower()
+        if country not in COUNTRY_TIMEZONES:
+            raise ValueError(f"Unsupported country: {country}")
+        layout = (layout or "single").strip().lower()
+        if layout not in ("single", "split"):
+            raise ValueError(f"Unsupported layout: {layout}")
+        try:
+            minutes = min(60.0, max(1.0, float(minutes)))
+        except (TypeError, ValueError):
+            raise ValueError(f"Invalid minutes: {minutes!r}") from None
+        title = (title or "").strip()[:80]
+        now = datetime.now(timezone.utc)
+        host = urlsplit(clean_url).hostname or "web"
+        sid = unique_session_id(f"{now:%Y-%m-%d}-url-{slug(title or host) or 'media'}-{now:%H%M%S}")
+        while sid in self.jobs:
+            sid = unique_session_id(f"{sid}-{len(self.jobs) + 1}")
+        job = {"id": sid, "state": "downloading", "progress": 0.0, "message": "Starting download", "session": None,
+               "error_code": None, "fallback_hint": None}
+        self.jobs[sid] = job
+        self._spawn(self._run_url(job, clean_url, title, source_language, country, layout, minutes, now))
+        return job
+
+    async def _run_url(self, job, clean_url, title, source_language, country, layout, minutes, now):
+        sid = job["id"]
+        video = f"url_{sid}.mp4"
+        target = VIDEO_DIR / video
+        tail: list[str] = []
+        found_title = ""
+        try:
+            _ffmpeg_on_path()
+            cmd = [_yt_dlp_bin(), "--no-playlist", "--newline", "--progress", "--no-warnings",
+                   "-f", "bv*[height<=576]+ba/bv*+ba/b", "--merge-output-format", "mp4",
+                   "--max-filesize", f"{max_upload_mb()}M",
+                   "--download-sections", f"*00:00:00-{hms(minutes * 60)}",
+                   "--print", "after_move:DESPATCH_TITLE:%(title)s",
+                   "-o", str(target), "--force-overwrites", "--", clean_url]
+            VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+            proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
+                                                        stderr=asyncio.subprocess.STDOUT)
+            async for raw in proc.stdout:
+                line = raw.decode(errors="ignore").rstrip()
+                if not line:
+                    continue
+                if line.startswith("DESPATCH_TITLE:"):
+                    found_title = line[len("DESPATCH_TITLE:"):].strip()
+                    continue
+                tail = (tail + [line])[-40:]
+                pct = re.search(r"\[download\]\s+(\d+(?:\.\d+)?)%", line)
+                at = re.search(r"time=(\d+):(\d+):(\d+)", line)       # ffmpeg, while cutting the section
+                if pct:
+                    job["progress"] = min(0.99, float(pct[1]) / 100)
+                elif at:
+                    done = int(at[1]) * 3600 + int(at[2]) * 60 + int(at[3])
+                    job["progress"] = min(0.99, done / (minutes * 60))
+                else:
+                    continue
+                job["message"] = f"Downloading: {int(job['progress'] * 100)}%"
+            await proc.wait()
+            if proc.returncode != 0 or not target.exists() or target.stat().st_size == 0:
+                raise RuntimeError("yt-dlp did not produce a file")
+        except Exception as error:   # surface the reason, and the fallbacks, in the dashboard
+            for partial in VIDEO_DIR.glob(f"url_{sid}*"):
+                with contextlib.suppress(OSError):
+                    partial.unlink()
+            output = "\n".join(tail) or str(error)
+            code, message, hint = classify_import_error(output)
+            job.update(state="failed", error_code=code, message=message, fallback_hint=hint)
+            return
+        for leftover in VIDEO_DIR.glob(f"url_{sid}*"):         # fragments yt-dlp did not merge away
+            if leftover.name != video:
+                with contextlib.suppress(OSError):
+                    leftover.unlink()
+        host = urlsplit(clean_url).hostname or "Web media"
+        name = (title or found_title or host).strip()[:80] or "Web media"
+        cfg = SessionConfig(
+            id=sid, title=name, house=host, date=now.date().isoformat(),
+            clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video, parliamentlive_event=None,
+            chair="", government_parties=(), source_language=source_language, country=country,
+            timezone=COUNTRY_TIMEZONES[country], uk_commons=False, mic=False, tab_audio=False, imported=True,
+            voice_policy="open", layout=layout, format="debate" if layout == "split" else "briefing",
+            briefing=_media_briefing(f"Media imported from {host} ({name})", now, country))
+        cfg.save()
+        job.update(state="ready", progress=1.0, message="Ready", session=sid)

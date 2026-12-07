@@ -191,10 +191,10 @@
   }
   function ukTime(t) {
     if (!CFG) return "--:--:--";
-    if (!CFG.uk_commons && !CFG.mic) return new Date(Math.max(0, t) * 1000).toISOString().slice(11, 19);
+    if (!CFG.uk_commons && !CFG.mic && !CFG.tab_audio) return new Date(Math.max(0, t) * 1000).toISOString().slice(11, 19);
     return fmtTime(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000);
   }
-  const hhmm = (t) => CFG && !CFG.uk_commons && !CFG.mic ? ukTime(t).replace(/^00:/, "") : ukTime(t).slice(0, 5);
+  const hhmm = (t) => CFG && !CFG.uk_commons && !CFG.mic && !CFG.tab_audio ? ukTime(t).replace(/^00:/, "") : ukTime(t).slice(0, 5);
   function pointText(c) {
     const point = S.points.get(c.id);
     const short = tx(point, "point");
@@ -1550,7 +1550,7 @@
   video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
 
   async function togglePlay() {
-    if (CFG?.mic) { $("mic-btn").click(); return; }
+    if (CFG?.mic || CFG?.tab_audio) { $("mic-btn").click(); return; }
     if (!CFG?.available) return;
     if (!wantLive) {
       wantLive = true;
@@ -1579,9 +1579,9 @@
   }
   function setMode(mode, word) { $("mode").dataset.mode = mode; $("mode-word").textContent = word; }
   function updateMode() {
-    if (CFG?.mic) {
+    if (CFG?.mic || CFG?.tab_audio) {
       if (connecting) setMode("connecting", t("mode.connecting"));
-      else if (capturing) setMode("live", t("mode.live_mic"));
+      else if (capturing) setMode("live", t(CFG.tab_audio ? "mode.live_tab" : "mode.live_mic"));
       else setMode("idle", S.turns.size ? t("mode.paused") : t("mode.ready"));
       return;
     }
@@ -2125,7 +2125,7 @@
   $("drawer").addEventListener("click", (ev) => { if (ev.target === $("drawer")) closeDrawer(); });
   function renderSittings() {
     $("sittings").innerHTML = SESSIONS.map((s) => `<li><button type="button" data-session="${esc(s.id)}" ${s.id === SESSION ? 'aria-current="true"' : ""}>
-      <b lang="${esc(s.source_language)}">${esc(s.title)}</b><span><span lang="${esc(s.source_language)}">${esc(s.house)}</span>, ${fmtDate(s.date, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}${s.available ? "" : ui("drawer.no_video")}${s.imported ? ui("drawer.imported") : ""}</span></button></li>`).join("");
+      <b lang="${esc(s.source_language)}">${esc(s.title)}</b><span><span lang="${esc(s.source_language)}">${esc(s.house)}</span>, ${fmtDate(s.date, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}${s.available ? "" : ui("drawer.no_video")}${s.imported && s.feed === "parliamentlive" ? ui("drawer.imported") : ""}</span></button></li>`).join("");
   }
   $("sittings").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-session]");
@@ -2279,11 +2279,99 @@
     } catch { setLabel("m-status", "setup.create_failed"); }
   };
 
+  // ------------------------------------------------------------------ a browser tab, a local file or a media URL
+  function failNote(id, key, detail) {
+    setLabel(id, key);
+    if (detail) $(id).textContent += ` ${detail}`;
+  }
+  const jsonOf = (res) => res.json().catch(() => ({}));
+  for (const prefix of ["tab", "up", "url"]) {
+    const lang = $(`${prefix}-lang`), country = $(`${prefix}-country`);
+    if (lang && country) lang.onchange = () => { const mapped = LANG_COUNTRY[lang.value]; if (mapped) country.value = mapped; };
+  }
+  $("tab-create").onclick = async () => {
+    const btn = $("tab-create");
+    btn.disabled = true; setLabel("tab-status", "tab.creating");
+    try {
+      const res = await fetch("/live/tab", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: $("tab-title").value || "", source_language: $("tab-lang").value, country: $("tab-country").value }) });
+      const data = await jsonOf(res);
+      if (!res.ok || !data.session) throw new Error(data.error || "");
+      location.search = `?session=${encodeURIComponent(data.session)}`;
+    } catch (err) { failNote("tab-status", "tab.create_failed", err.message); btn.disabled = false; }
+  };
+  $("up-btn").onclick = async () => {
+    const btn = $("up-btn"), file = $("up-file").files?.[0];
+    if (!file) { setLabel("up-status", "upload.no_file"); return; }
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("title", $("up-title").value || "");
+    form.append("source_language", $("up-lang").value);
+    form.append("country", $("up-country").value);
+    btn.disabled = true; setLabel("up-status", "upload.uploading");
+    try {
+      const res = await fetch("/live/upload", { method: "POST", body: form });   // the browser sets the multipart boundary
+      const data = await jsonOf(res);
+      if (res.status === 413) { setLabel("up-status", "upload.too_large"); btn.disabled = false; return; }
+      if (!res.ok || !data.session) throw new Error(data.error || "");
+      location.search = `?session=${encodeURIComponent(data.session)}`;
+    } catch (err) { failNote("up-status", "upload.failed", err.message); btn.disabled = false; }
+  };
+  // A site that refuses server downloads (bot checks, datacenter IPs): say so, and offer the two ways that never
+  // download on the server, carrying over what was already filled in.
+  function urlFallback(target) {
+    const tab = target === "tab", prefix = tab ? "tab" : "up";
+    if (!$(`${prefix}-title`).value) $(`${prefix}-title`).value = $("url-title").value || "";
+    $(`${prefix}-lang`).value = $("url-lang").value;
+    $(`${prefix}-country`).value = $("url-country").value;
+    $(tab ? "tab-setup" : "upload-setup").scrollIntoView?.({ block: "start", behavior: "smooth" });
+    $(tab ? "tab-title" : "up-file").focus();
+  }
+  function renderUrlFailure(j, box) {
+    const hint = I18N.uiLang === "en" && j.fallback_hint ? j.fallback_hint : t("url_import.blocked_fallback");
+    box.innerHTML = `<div class="url-fallback${j.error_code === "blocked" ? " blocked" : ""}" role="alert">
+      <p class="url-error">${esc(j.message || t("url_import.failed"))}</p><p class="hint">${esc(hint)}</p>
+      <div class="fallback-actions"><button type="button" data-fallback="tab">${ui("url_import.use_tab")}</button><button type="button" data-fallback="upload">${ui("url_import.use_upload")}</button></div></div>`;
+    box.onclick = (ev) => { const b = ev.target.closest?.("[data-fallback]"); if (b) urlFallback(b.dataset.fallback); };
+  }
+  async function pollUrlJob(id, btn, box) {
+    let j;
+    try {
+      const r = await fetch(`/live/catalog/job?id=${encodeURIComponent(id)}`);
+      j = await jsonOf(r);
+      if (!r.ok) throw new Error(j.error || r.statusText);
+    } catch { box.innerHTML = `<p class="hint">${ui("url_import.lost")}</p>`; btn.disabled = false; return; }
+    if (j.state === "ready") { box.innerHTML = `<p class="hint">${ui("url_import.ready")}</p>`; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
+    if (j.state === "failed") { renderUrlFailure(j, box); btn.disabled = false; return; }
+    box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
+    setTimeout(() => pollUrlJob(id, btn, box), 1500);
+  }
+  $("url-import-btn").onclick = async () => {
+    const btn = $("url-import-btn"), box = $("url-job"), url = ($("url-input").value || "").trim();
+    if (!url) { box.innerHTML = `<p class="hint">${ui("url_import.no_url")}</p>`; return; }
+    btn.disabled = true;
+    box.innerHTML = `<div class="progress"><i style="width:2%"></i></div><p class="hint">${ui("url_import.starting")}</p>`;
+    try {
+      const res = await fetch("/live/catalog/import-url", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, title: $("url-title").value || "", source_language: $("url-lang").value, country: $("url-country").value }) });
+      const job = await jsonOf(res);
+      if (!res.ok || !job.id) throw new Error(job.error || "");
+      await pollUrlJob(job.id, btn, box);
+    } catch (err) { box.innerHTML = `<p class="hint">${ui("url_import.failed")}${err.message ? ` ${esc(err.message)}` : ""}</p>`; btn.disabled = false; }
+  };
+
   async function micGraph() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    return pcmGraph(stream, stream);
+  }
+  // `source` (audio only) -> 16 kHz mono PCM frames on node.port, plus an analyser for the waveform.
+  // `stream` is what gets stopped afterwards: the whole capture, video included for a shared tab.
+  async function pcmGraph(stream, source) {
     const ac = new AudioContext();                      // the device's own rate; the worklet makes it 16 kHz
-    await ac.audioWorklet.addModule("mic-pcm.js");
-    const src = ac.createMediaStreamSource(stream);
+    try {
+      await ac.audioWorklet.addModule("mic-pcm.js");
+    } catch (err) { ac.close(); throw err; }
+    const src = ac.createMediaStreamSource(source);
     const node = new AudioWorkletNode(ac, "mic-pcm", { channelCount: 1, channelCountMode: "explicit" });
     const mute = ac.createGain(); mute.gain.value = 0;
     const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
@@ -2387,7 +2475,7 @@
     handOff();
     updateMode();
   }
-  $("mic-btn").onclick = () => (capturing ? micStop() : micStart());
+  $("mic-btn").onclick = () => (CFG?.tab_audio ? (capturing ? tabStop() : tabStart()) : capturing ? micStop() : micStart());
   $("mic-restart").onclick = async () => {
     if (!confirm(t("mic.restart_confirm"))) return;
     if (capturing) micStop();
@@ -2396,7 +2484,7 @@
     location.search = `?session=${encodeURIComponent(SESSION)}${lang ? `&lang=${encodeURIComponent(lang)}` : ""}`;
   };
   $("mic-brief").onclick = () => {
-    if (capturing) micStop(true);
+    if (capturing) (CFG?.tab_audio ? tabStop(true) : micStop(true));
     if ($("brief-status")) setLabel("brief-status", "brief.closing");
     showView("briefing");
     setTimeout(() => writeBriefing(), 9000);    // let the last speech be analysed first
@@ -2424,6 +2512,86 @@
     if (micBase > 0) { setLabel("mic-btn", "mic.resume_debate"); $("mic-brief").hidden = false; }
     $("cam").hidden = false;
     requestAnimationFrame(drawWave);
+  }
+
+  // ------------------------------------------------------------------ a browser tab's sound, live
+  // getDisplayMedia shares a tab (YouTube, a stream, a call) with its audio. The audio goes through the same
+  // worklet as the microphone (16 kHz PCM to /live/audio); the tab's picture is only previewed here. Nothing is
+  // downloaded on the server, and nobody is enrolled: every voice stays open-set.
+  function setupTabAudio() {
+    $("mic").hidden = false;
+    document.querySelector(".screen").hidden = true;
+    $("player").hidden = true;
+    $("mic-people").hidden = true;
+    $("cam-on").hidden = true;
+    $("mic-restart").hidden = true;          // its copy is about enrolled voices; the drawer resets a tab sitting
+    setLabel("mic-state", "tab.state_off");
+    setLabel("mic-btn", "tab.start");
+    setLabel("mic-note", "tab.hint");
+    $("mic-note").hidden = false;
+    micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
+    if (micBase > 0) { setLabel("mic-btn", "tab.resume"); $("mic-brief").hidden = false; }
+    $("cam").hidden = false;
+    requestAnimationFrame(drawWave);
+  }
+  function stopTracks(stream) { stream?.getTracks?.().forEach((track) => track.stop()); }
+  async function tabStart() {
+    const devices = typeof navigator === "undefined" ? null : navigator.mediaDevices;
+    if (!devices?.getDisplayMedia) { setLabel("mic-note", "tab.unsupported"); return; }
+    $("mic-btn").disabled = true; setLabel("mic-note");
+    let stream;
+    try { stream = await devices.getDisplayMedia({ video: true, audio: true }); }
+    catch { setLabel("mic-note", "tab.blocked"); $("mic-btn").disabled = false; return; }
+    const audioTracks = stream.getAudioTracks();
+    if (!audioTracks.length) {                // a window or screen, or "Share tab audio" left off
+      stopTracks(stream);
+      setLabel("mic-note", "tab.no_audio"); $("mic-btn").disabled = false;
+      return;
+    }
+    let graph;
+    try { graph = await pcmGraph(stream, new MediaStream(audioTracks)); }
+    catch { stopTracks(stream); setLabel("mic-note", "tab.unsupported"); $("mic-btn").disabled = false; return; }
+    mic = graph;
+    if (stream.getVideoTracks().length) {     // a muted preview of the shared tab where the webcam would be
+      camVideo.muted = true;
+      camVideo.srcObject = stream;
+      Promise.resolve(camVideo.play?.()).catch(() => {});
+      $("cam").classList.add("live");
+    }
+    audioTracks[0].addEventListener("ended", () => {     // "Stop sharing" in the browser, or the tab closed
+      if (mic !== graph) return;
+      tabStop();
+      setLabel("mic-note", "tab.ended");
+    });
+    connecting = true; updateMode();
+    const sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/audio`);
+    ws = sock; sock.binaryType = "arraybuffer";
+    sock.onopen = () => sock.send(JSON.stringify({ session: SESSION, offset: micBase }));
+    sock.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.type === "ready" && ws === sock) {
+        connecting = false; capturing = true; micSince = performance.now();
+        graph.node.port.onmessage = (e) => { if (capturing && sock.readyState === 1) sock.send(e.data); };
+        $("mic").classList.add("on"); setLabel("mic-state", "mic.state_live");
+        setLabel("mic-btn", "mic.pause"); $("mic-btn").disabled = false; $("mic-brief").hidden = false;
+        updateMode();
+      } else if (msg.type === "error") setLabel("mic-note", streamErrorKey(msg, true));
+    };
+    sock.onclose = () => { if (ws === sock) { ws = null; tabStop(); } };
+  }
+  function tabStop(final = false) {
+    micBase = micElapsed(); capturing = false; connecting = false; micSince = 0;
+    const sock = ws;
+    ws = null;
+    if (sock?.readyState === 1) sock.send(final ? "ended" : "finish");   // "ended" closes the last speech now
+    else if (sock) sock.close();
+    if (mic) { stopTracks(mic.stream); mic.ac.close(); mic = null; }
+    if (camVideo.srcObject) camVideo.srcObject = null;
+    $("cam").classList.remove("live");
+    $("mic").classList.remove("on"); setLabel("mic-state", "mic.state_paused");
+    setLabel("mic-btn", "tab.resume"); $("mic-btn").disabled = false;
+    handOff();
+    updateMode();
   }
 
   // ------------------------------------------------------------------ camera: zoom on whoever is speaking
@@ -2566,7 +2734,7 @@
   }
   const videoPlaying = () => !video.paused && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
   async function videoSpeaking(key, name) {
-    if (!CFG || CFG.mic || !CFG.available || observer || VID.disabled) return;
+    if (!CFG || CFG.mic || CFG.tab_audio || !CFG.available || observer || VID.disabled) return;
     if (!key || key === "unknown" || !videoPlaying()) return;
     if (VID.done.has(key) || VID.busy.has(key) || S.speakers.get(key)?.photo) return;
     if ((VID.tries.get(key) || 0) >= VID_MAX_TRIES || Date.now() - (VID.lastTry.get(key) || 0) < VID_RETRY_COOLDOWN_MS) return;
@@ -2615,10 +2783,10 @@
       ...(CFG.mic ? {} : { weekday: "short" }), day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
     });
     $("s-sub").textContent = CFG.mic ? t("top.live_debate_date", { date }) : date;
-    $("s-business").textContent = S.business ?? (CFG.mic ? CFG.question || "" : "");
+    $("s-business").textContent = S.business ?? (CFG.mic || CFG.tab_audio ? CFG.question || "" : "");
     $("s-business").lang = I18N.sourceLang;
     const tz = CFG.timezone || "UTC";
-    $("clock").title = t(CFG.mic ? "top.clock_local_tz" : !CFG.uk_commons ? "top.clock_elapsed"
+    $("clock").title = t(CFG.mic || CFG.tab_audio ? "top.clock_local_tz" : !CFG.uk_commons ? "top.clock_elapsed"
       : CFG.country === "uk" ? "top.clock_uk" : "top.clock_chamber_tz", { tz });
   }
 
@@ -2696,10 +2864,12 @@
       params.delete("fresh");
       history.replaceState(null, "", `${location.pathname}?${params}`);
     }
-    if (CFG.mic) {
+    if (CFG.mic || CFG.tab_audio) {
+      // live capture: the microphone, or a browser tab's sound. Never a recording to play.
       renderQuestion();
       await hydrate();
-      setupMic();
+      if (CFG.tab_audio) setupTabAudio();
+      else setupMic();
       fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
       updateMode();
       return;

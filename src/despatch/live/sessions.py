@@ -34,6 +34,16 @@ LANGUAGE_COUNTRIES = {
     "zh": "cn",
 }
 
+# How a sitting's briefing names the official sources facts are checked against.
+COUNTRY_SOURCE_LABELS = {"uk": "UK", "es": "Spanish", "ru": "Russian", "cn": "Chinese", "intl": "International"}
+
+
+def fact_check_sources(country: str) -> str:
+    """'UK and international official sources', or just 'international official sources' for intl."""
+    if country == "intl":
+        return "international official sources"
+    return f"{COUNTRY_SOURCE_LABELS.get(country, country.upper())} and international official sources"
+
 
 def _normalize_participant(entry: dict) -> dict:
     out = dict(entry)
@@ -82,6 +92,7 @@ class SessionConfig:
     participant_parties: dict[str, str] = field(default_factory=dict)
     imported: bool = False
     mic: bool = False              # our own debate, from the microphone: voices enrolled at the start
+    tab_audio: bool = False        # live audio captured from a browser tab (getDisplayMedia): nobody enrolled
     preset: str | None = None      # named debate preset (e.g. "uk-tax")
     participants: tuple = ()       # ({"name", "display_name", "surname", "side", ...}, ...)
     script: tuple = ()             # rehearsed speaking order (names), if any
@@ -117,7 +128,9 @@ class SessionConfig:
 
     @property
     def effective_voice_policy(self) -> str:
-        return self.voice_policy if self.voice_policy is not None else ("closed" if self.mic else "open")
+        if self.voice_policy is not None:
+            return self.voice_policy
+        return "closed" if self.mic and not self.tab_audio else "open"
 
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
@@ -126,8 +139,8 @@ class SessionConfig:
                 "participant_parties": dict(self.participant_parties),
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "uk_commons": self.uk_commons, "start_at": self.start_at, "imported": self.imported,
-                "available": self.mic or (VIDEO_DIR / self.video).exists(),
-                "mic": self.mic, "preset": self.preset,
+                "available": self.mic or self.tab_audio or bool(self.video and (VIDEO_DIR / self.video).exists()),
+                "mic": self.mic, "tab_audio": self.tab_audio, "preset": self.preset,
                 "participants": [dict(p) for p in self.participants], "script": list(self.script),
                 "source_language": self.source_language, "audio_language": self.audio_language,
                 "output_languages": list(self.output_languages),
