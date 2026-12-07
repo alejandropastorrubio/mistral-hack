@@ -144,6 +144,9 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null, resp
     contains: () => false, matches: () => false, closest: () => null, click: noOp,
     append(child) { this.children.push(child); },
     querySelector: () => element(), querySelectorAll: () => [],
+    // a canvas: records what is drawn and encodes its size as the JPEG
+    getContext() { const el = this; return { drawImage: (...args) => (el.draws ||= []).push(args) }; },
+    toDataURL(type) { return `data:${type};base64,${Buffer.from(`${this.width}x${this.height}`).toString("base64")}`; },
   });
   const getElementById = (id) => {
     if (!elements.has(id)) elements.set(id, element());
@@ -979,4 +982,157 @@ test("an original download fetches the export only and saves it under the server
   assert.equal(link.download, `${TR_CFG.id}-transcript-ru.srt`);
   assert.equal(link.href, "blob:test");
   assert.equal(getElementById("tr-export-btn").disabled, false);
+});
+
+// ------------------------------------------------------------------ recorded video: a face for every card
+const frameSize = (dataUrl) => Buffer.from(dataUrl.split(",")[1], "base64").toString();
+async function videoSitting({ speakers = [], replies = {} } = {}) {
+  const state = emptyState();
+  state.turns = introTurns();
+  state.speakers = speakers;
+  const locate = [], photos = [];
+  const respond = (pathname, params, options) => {
+    if (pathname === "/live/video/locate") {
+      const body = JSON.parse(options.body);
+      locate.push(body);
+      const queue = replies[body.speaker] || [];
+      return { body: queue.length > 1 ? queue.shift() : queue[0] || { speaking_visible: false, seat: null, chyron: null } };
+    }
+    if (pathname === "/live/camera/photo") {
+      const body = JSON.parse(options.body);
+      photos.push(body);
+      return { body: { photo: `/faces/z/${body.speaker}.jpg`, speaker: body.speaker } };
+    }
+    return null;
+  };
+  const loaded = loadDashboard({ search: `?session=${ZAKHAROVA_CFG.id}&lang=ru`, cfg: ZAKHAROVA_CFG, state, respond });
+  await flush(5);
+  assert.equal(loaded.getElementById("screen-note").textContent, "", "boot failed");
+  const { context } = loaded;
+  let now = 1_000_000;
+  vm.runInContext("Date", context).now = () => now;     // the sandbox's own Date
+  context.setTimeout = (fn, ms) => { if (ms === 450) fn(); return 0; };     // the frames are 450 ms apart
+  const video = loaded.getElementById("video");
+  Object.assign(video, { videoWidth: 1280, videoHeight: 720, readyState: 4, paused: false });
+  const cards = () => loaded.created.filter((el) => el.dataset.turn && /\bcard\b/.test(el.className || ""));
+  const card = (id) => cards().find((el) => el.dataset.turn === id).innerHTML;
+  const speak = async (speaker_key, speaker = "Unidentified speaker") => {
+    push(loaded.sources, { type: "caption", t: 40, text: "вопрос", speaker, speaker_key, side: "unknown", turn_id: null });
+    await flush(8);
+  };
+  return { ...loaded, locate, photos, video, card, speak, later: (ms) => { now += ms; } };
+}
+
+test("a recorded speaker without a photo gets one from three 640x360 frames, once", async () => {
+  const seat = { x: 0.5, y: 0.3, h: 0.2 };
+  const v = await videoSitting({
+    speakers: [
+      { type: "speaker", id: "мариязахарова", name: "Мария Захарова", party: "МИД России" },
+      { type: "speaker", id: "cluster:speaker_2", photo: "/portraits/official.jpg" },
+    ],
+    replies: { "мариязахарова": [{ speaking_visible: true, seat, photo_quality: 0.8, chyron: null }] },
+  });
+  await v.speak("мариязахарова", "Мария Захарова");
+  assert.equal(v.locate.length, 1);
+  const [req] = v.locate;
+  assert.deepEqual([req.session, req.speaker, req.name], [ZAKHAROVA_CFG.id, "мариязахарова", "Мария Захарова"]);
+  assert.equal(req.frames.length, 3);
+  for (const f of req.frames) {
+    assert.match(f, /^data:image\/jpeg;base64,/);
+    assert.equal(frameSize(f), "640x360");
+  }
+  assert.equal(v.photos.length, 1);
+  assert.equal(v.photos[0].speaker, "мариязахарова");
+  assert.equal(frameSize(v.photos[0].jpeg), "320x320");
+  // the face is cropped on the canvas around the seat, like the webcam crop
+  const crop = v.created.find((el) => el.width === 320 && el.height === 320);
+  const [source, sx, sy, sw, sh, dx, dy, dw, dh] = crop.draws[0];
+  assert.deepEqual([source.width, source.height], [640, 360]);
+  assert.ok(Math.abs(sw - 151.2) < 1e-9 && sw === sh, String(sw));
+  assert.ok(Math.abs(sx - 244.4) < 1e-9 && Math.abs(sy - 24.84) < 1e-9, `${sx} ${sy}`);
+  assert.deepEqual([dx, dy, dw, dh], [0, 0, 320, 320]);
+
+  assert.doesNotMatch(v.card("t_0001"), /<img/);
+  push(v.sources, { type: "speaker", id: "мариязахарова", photo: "/faces/z/a.jpg?v=1", photo_source: "video" });
+  assert.match(v.card("t_0001"), /<img src="\/faces\/z\/a\.jpg\?v=1"/);
+  assert.match(v.card("t_0001"), /Мария Захарова/);
+
+  v.later(60_000);
+  await v.speak("мариязахарова", "Мария Захарова");
+  await v.speak("cluster:speaker_2");                  // already has a photo: no vision call
+  await v.speak("unknown");                            // never for the bare unknown key
+  v.video.paused = true;
+  await v.speak("cluster:speaker_1");                  // a paused video sends nothing
+  v.video.paused = false;
+  v.video.videoWidth = 0;
+  await v.speak("cluster:speaker_3");                  // no picture yet
+  assert.equal(v.locate.length, 1, JSON.stringify(v.locate.map((r) => r.speaker)));
+  assert.equal(v.photos.length, 1);
+});
+
+test("an off-screen speaker is looked for again at most twice, and a chyron names the voice", async () => {
+  const off = { speaking_visible: false, seat: null, chyron: null };
+  const v = await videoSitting({
+    replies: {
+      "cluster:speaker_1": [off, off, { speaking_visible: true, seat: { x: 0.4, y: 0.35, h: 0.25 }, photo_quality: 0.7,
+        chyron: { name: "Anna Smith", role: "Correspondent", org: "Reuters", confidence: 0.93 }, chyron_applied: true }],
+      "cluster:speaker_2": [off],
+    },
+  });
+  await v.speak("cluster:speaker_1");
+  assert.equal(v.locate.length, 1);
+  assert.equal(v.locate[0].name, null, "an anonymous voice sends no name");
+  await v.speak("cluster:speaker_1");
+  assert.equal(v.locate.length, 1, "no retry within the cooldown");
+
+  // the speaker stops mid-capture: nothing is sent and no try is spent
+  v.later(5000);
+  v.context.setTimeout = (fn, ms) => {
+    if (ms === 450) { push(v.sources, { type: "caption", t: 41, text: "x", speaker: "?", speaker_key: "unknown", side: "unknown" }); fn(); }
+    return 0;
+  };
+  await v.speak("cluster:speaker_1");
+  assert.equal(v.locate.length, 1);
+  v.context.setTimeout = (fn, ms) => { if (ms === 450) fn(); return 0; };
+
+  await v.speak("cluster:speaker_1");
+  assert.equal(v.locate.length, 2, "second try once the cooldown is over");
+  v.later(5000);
+  await v.speak("cluster:speaker_1");
+  assert.equal(v.locate.length, 3);
+  assert.equal(v.photos.length, 1);
+  assert.equal(v.photos[0].speaker, "cluster:speaker_1");
+  push(v.sources, { type: "speaker", id: "cluster:speaker_1", photo: "/faces/z/cluster_speaker_1.jpg?v=2", photo_source: "video" });
+  push(v.sources, { type: "speaker", id: "cluster:speaker_1", name: "Anna Smith", kind: "member", source: "chyron",
+    role: "Correspondent", party: "Reuters" });
+  for (const id of ["t_0002", "t_0004"]) {
+    assert.match(v.card(id), /<img src="\/faces\/z\/cluster_speaker_1\.jpg\?v=2"/, id);
+    assert.match(whoName(v.card(id)), /Anna Smith/, id);
+    assert.equal(whoRole(v.card(id)), "Reuters, Correspondent", id);
+  }
+  assert.match(whoName(v.card("t_0003")), new RegExp(RU_UNKNOWN));
+  const scorecard = v.getElementById("groups").innerHTML;
+  assert.doesNotMatch(scorecard, /Anna Smith|Reuters/, "a chyron-named voice stays out of the scorecard");
+  v.later(60_000);
+  await v.speak("cluster:speaker_1");
+  assert.equal(v.locate.length, 3, "photographed: never asked again");
+
+  // a voice that is never on screen: three tries, then never again
+  for (let i = 0; i < 5; i++) { v.later(5000); await v.speak("cluster:speaker_2"); }
+  assert.equal(v.locate.filter((r) => r.speaker === "cluster:speaker_2").length, 3);
+  assert.equal(v.photos.length, 1);
+});
+
+test("video vision turned off on the server stops every later request", async () => {
+  const v = await videoSitting();
+  const original = v.context.fetch;
+  let calls = 0;
+  v.context.fetch = async (path, options) => {
+    if (String(path).startsWith("/live/video/locate")) { calls++; return { ok: false, status: 503, json: async () => ({}) }; }
+    return original(path, options);
+  };
+  await v.speak("cluster:speaker_1");
+  v.later(5000);
+  await v.speak("cluster:speaker_2");
+  assert.equal(calls, 1);
 });

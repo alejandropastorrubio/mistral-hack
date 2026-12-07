@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +14,7 @@ import httpx
 from pydantic import ValidationError
 from starlette.testclient import TestClient
 
-from despatch.live import server, sessions
+from despatch.live import camera, server, sessions
 from despatch.live.members import Members
 from despatch.hub.store import Hub
 from despatch.live.feeds import FloorEntry, FloorFeed
@@ -1109,6 +1111,266 @@ class RuntimeSelfIntroTests(unittest.IsolatedAsyncioTestCase):
                                  ("Иван Петров", "РИА Новости", "self_intro"))
                 self.assertEqual(body["turns"][0]["speaker"], "Unidentified speaker")
                 self.assertEqual(body["insights"][0]["introduced_name"], "Иван Петров")
+
+
+# ------------------------------------------------------------------ recorded video: speaker photos and chyrons
+JPEG = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0fake-jpeg").decode()
+FRAMES = [JPEG, JPEG, JPEG]
+
+
+def _vision_reply(**out):
+    payload = {"reasoning": "r", "speaking_visible": True,
+               "speaker": {"x": 500, "y": 300, "face_height": 200, "photo_quality": 0.8}, **out}
+    message = MagicMock(content=json.dumps(payload))
+    return MagicMock(choices=[MagicMock(message=message)])
+
+
+class VideoVisionTests(unittest.IsolatedAsyncioTestCase):
+    def test_video_model_default_and_override(self):
+        with patch.dict("os.environ", {}, clear=False):
+            os.environ.pop("DESPATCH_VIDEO_VISION_MODEL", None)
+            self.assertEqual(camera.video_model(), "mistral-small-latest")
+            self.assertEqual(camera.DEFAULT_VIDEO_MODEL, "mistral-small-latest")
+        with patch.dict("os.environ", {"DESPATCH_VIDEO_VISION_MODEL": "pixtral-large-latest"}):
+            self.assertEqual(camera.video_model(), "pixtral-large-latest")
+        self.assertEqual(camera.MODEL, os.getenv("DESPATCH_VISION_MODEL", "mistral-medium-latest"))
+        self.assertEqual(camera.CHYRON_MIN_CONFIDENCE, 0.8)
+
+    async def locate(self, reply, **kwargs):
+        fake = MagicMock()
+        fake.chat.complete_async = AsyncMock(return_value=reply)
+        with patch.object(camera, "_client", fake):
+            out = await camera.locate_video(FRAMES, **kwargs)
+        return out, fake.chat.complete_async.call_args.kwargs
+
+    async def test_visible_speaker_with_chyron(self):
+        reply = _vision_reply(speaker={"x": 1200, "y": 250, "face_height": 900, "photo_quality": 0.734},
+                              chyron={"name": "  Anna  Smith ", "role": "Reuters correspondent", "org": "Reuters",
+                                      "confidence": 0.917})
+        with patch.dict("os.environ", {"DESPATCH_VIDEO_VISION_MODEL": "test-vision"}):
+            out, call = await self.locate(reply, who="Anna Smith")
+        self.assertTrue(out["speaking_visible"])
+        self.assertEqual(out["seat"], {"x": 1.0, "y": 0.25, "h": 0.65})
+        self.assertEqual(out["photo_quality"], 0.73)
+        self.assertEqual(out["chyron"], {"name": "Anna Smith", "role": "Reuters correspondent", "org": "Reuters",
+                                         "confidence": 0.92})
+        self.assertEqual(out["model"], "test-vision")
+        self.assertEqual((call["model"], call["temperature"], call["max_tokens"]), ("test-vision", 0, 900))
+        content = call["messages"][0]["content"]
+        self.assertEqual(len([c for c in content if c["type"] == "image_url"]), 3)
+        self.assertIn("Anna Smith", content[0]["text"])
+        self.assertIn("speaking_visible", content[0]["text"])
+        out, call = await self.locate(reply, model="explicit-model")
+        self.assertEqual((out["model"], call["model"]), ("explicit-model", "explicit-model"))
+
+    async def test_off_camera_reaction_and_tiny_faces_have_no_seat(self):
+        cases = [
+            ("voiceover", {"speaking_visible": False, "speaker": {"x": 0, "y": 0, "face_height": 0, "photo_quality": 0}}),
+            ("reaction shot", {"speaking_visible": False}),
+            ("tiny wide-shot face", {"speaking_visible": True,
+                                     "speaker": {"x": 500, "y": 500, "face_height": 30, "photo_quality": 0.3}}),
+        ]
+        for label, reply in cases:
+            with self.subTest(label):
+                out, _ = await self.locate(_vision_reply(**reply))
+                self.assertFalse(out["speaking_visible"])
+                self.assertIsNone(out["seat"])
+                self.assertIsNone(out["chyron"])
+        out, _ = await self.locate(_vision_reply(speaking_visible=False, chyron={"name": "Anna Smith", "confidence": 0.9}))
+        self.assertEqual(out["chyron"]["name"], "Anna Smith", "a chyron is read whether or not the face is visible")
+
+    def test_clean_chyron_rejects_junk(self):
+        for name in ("LIVE", "Breaking", "BREAKING NEWS", "DIRECTO", "ПРЯМОЙ ЭФИР", "直播", "REPLAY", "Archive",
+                     "https://example.com", "www.bbc.co.uk", "news.example.org", "@reuters", "A", "王", "12345",
+                     "10:45", "---", "", "   ", None, "x" * 81, 42):
+            with self.subTest(name=name):
+                self.assertIsNone(camera.clean_chyron({"name": name, "role": "Minister", "confidence": 1}))
+        self.assertIsNone(camera.clean_chyron(None))
+        self.assertIsNone(camera.clean_chyron("Anna Smith"))
+        self.assertEqual(camera.clean_chyron(camera.Chyron(name="王明", org="新华社", role="https://x.cn", confidence=0.8)),
+                         {"name": "王明", "role": None, "org": "新华社", "confidence": 0.8})
+        self.assertEqual(camera.clean_chyron({"name": "Иван Петров", "org": "Иван Петров", "confidence": "bad"}),
+                         {"name": "Иван Петров", "role": None, "org": None, "confidence": 0.0})
+
+
+class VideoEndpointTests(unittest.IsolatedAsyncioTestCase):
+    SID = "2026-12-01-video"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.faces = Path(tmp.name)
+        for p in (patch.object(server, "FACES_DIR", self.faces),
+                  patch.object(server, "known", lambda session: session == self.SID),
+                  patch.dict("os.environ", {"MISTRAL_API_KEY": "x", "DESPATCH_VIDEO_VISION": "1"})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.client = TestClient(server.api)
+
+    def sitting(self, **cfg):
+        rt = _runtime(id=self.SID, **cfg)
+        server.runtimes[self.SID] = rt
+        self.addCleanup(server.runtimes.pop, self.SID, None)
+        return rt
+
+    def photo(self, speaker, jpeg=JPEG, session=None):
+        return self.client.post("/live/camera/photo", json={"session": session or self.SID, "speaker": speaker, "jpeg": jpeg})
+
+    def test_recorded_video_photo_for_named_and_cluster_speakers(self):
+        rt = self.sitting()
+        for speaker, key, filename in (("Иван Петров", "иванпетров", "иванпетров"), ("王明", "王明", "王明"),
+                                       ("cluster:speaker_1", "cluster:speaker_1", "cluster_speaker_1")):
+            with self.subTest(speaker):
+                res = self.photo(speaker)
+                self.assertEqual(res.status_code, 200, res.text)
+                body = res.json()
+                self.assertEqual(body["speaker"], key)
+                self.assertNotIn("kept_existing", body)
+                self.assertTrue(body["photo"].startswith(f"/faces/{self.SID}/"))
+                self.assertNotIn(":", body["photo"].split("?")[0])
+                self.assertTrue((self.faces / self.SID / f"{filename}.jpg").exists())
+                self.assertEqual((self.faces / self.SID / f"{filename}.jpg").read_bytes(), b"\xff\xd8\xff\xe0fake-jpeg")
+                event = rt.published[-1]
+                self.assertEqual(event, {"type": "speaker", "id": key, "photo": body["photo"], "photo_source": "video"})
+                self.assertEqual(rt.speaker_profiles[key]["photo_source"], "video")
+                self.assertNotIn(key, rt.profiled, "a photo never stops the full profile lookup")
+        self.assertEqual(sorted(p.name for p in (self.faces / self.SID).iterdir()),
+                         sorted(["иванпетров.jpg", "王明.jpg", "cluster_speaker_1.jpg"]))
+
+    def test_rejects_bad_requests(self):
+        rt = self.sitting()
+        self.assertEqual(self.photo("Anna", session="nope").status_code, 404)
+        for speaker in ("unknown", "Unknown", "", None, "cluster:", "cluster:../", "!!!"):
+            with self.subTest(speaker=speaker):
+                self.assertEqual(self.photo(speaker).status_code, 400)
+        for jpeg in ("data:image/png;base64,AAAA", "data:image/jpeg;base64,not base64!!", "data:image/jpeg;base64,",
+                     "data:image/jpeg;base64," + base64.b64encode(b"x" * (512 * 1024 + 1)).decode(), None, 7):
+            with self.subTest(jpeg=str(jpeg)[:40]):
+                self.assertEqual(self.photo("Anna Smith", jpeg=jpeg).status_code, 400)
+        self.assertEqual(rt.published, [])
+        self.assertFalse((self.faces / self.SID).exists())
+
+    def test_official_portraits_are_kept(self):
+        rt = self.sitting(portraits={"Pedro Sánchez": "/portraits/sanchez.jpg"})
+        official = {"id": "janedoe", "name": "Jane Doe", "member_id": 7, "photo": "https://members/7/thumbnail"}
+        rt.speaker_profiles["janedoe"] = dict(official)
+        rt.speaker_profiles["press"] = {"name": "Press", "photo": "/x.jpg", "photo_source": "official"}
+        for speaker, photo in (("Jane Doe", "https://members/7/thumbnail"), ("Pedro Sánchez", "/portraits/sanchez.jpg"),
+                               ("press", "/x.jpg")):
+            with self.subTest(speaker):
+                res = self.photo(speaker)
+                self.assertEqual(res.status_code, 200, res.text)
+                self.assertEqual(res.json()["photo"], photo)
+                self.assertTrue(res.json()["kept_existing"])
+        self.assertEqual(rt.published, [])
+        self.assertEqual(rt.speaker_profiles["janedoe"], official)
+        self.assertFalse((self.faces / self.SID).exists())
+        # an earlier crop from the video is not official: a better one may replace it
+        rt.speaker_profiles["annasmith"] = {"photo": "/faces/old.jpg", "photo_source": "video"}
+        self.assertNotIn("kept_existing", self.photo("Anna Smith").json())
+
+    def test_mic_debates_still_use_the_webcam_source(self):
+        rt = self.sitting(mic=True)
+        rt.speaker_profiles["alice"] = {"name": "Alice", "member_id": 1, "photo": "/x.jpg"}
+        res = self.photo("Alice")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(rt.published[-1]["photo_source"], "camera")
+        self.assertTrue((self.faces / self.SID / "alice.jpg").exists())
+
+    def locate(self, speaker, found=None, name=None, frames=FRAMES, session=None):
+        found = found or {"speaking_visible": True, "seat": {"x": 0.5, "y": 0.3, "h": 0.2}, "photo_quality": 0.8,
+                          "chyron": None, "reasoning": "r", "model": "m", "seconds": 0.1}
+        mock = AsyncMock(return_value=found)
+        with patch.object(camera, "locate_video", mock):
+            res = self.client.post("/live/video/locate", json={"session": session or self.SID, "speaker": speaker,
+                                                                "name": name, "frames": frames})
+        return res, mock
+
+    @staticmethod
+    def found(name="Anna Smith", confidence=0.92, role="Correspondent", org="Reuters"):
+        return {"speaking_visible": True, "seat": {"x": 0.5, "y": 0.3, "h": 0.2}, "photo_quality": 0.8,
+                "chyron": {"name": name, "role": role, "org": org, "confidence": confidence}, "reasoning": "r",
+                "model": "mistral-small-latest", "seconds": 0.1}
+
+    def test_a_confident_chyron_names_an_anonymous_voice(self):
+        rt = self.sitting()
+        self.assertEqual(self.photo("cluster:speaker_1").status_code, 200)     # photo-only profile: no name yet
+        res, mock = self.locate("cluster:speaker_1", self.found(), name="Unidentified speaker")
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertTrue(body["chyron_applied"])
+        self.assertEqual(body["speaker"], "cluster:speaker_1")
+        self.assertEqual(body["seat"], {"x": 0.5, "y": 0.3, "h": 0.2})
+        self.assertEqual(mock.call_args.args[0], FRAMES)
+        self.assertIsNone(mock.call_args.kwargs["who"], "an anonymous voice has no name to suggest")
+        self.assertEqual(rt.published[-1], {"type": "speaker", "id": "cluster:speaker_1", "name": "Anna Smith",
+                                            "kind": "member", "source": "chyron", "role": "Correspondent",
+                                            "party": "Reuters"})
+        profile = rt.speaker_profiles["cluster:speaker_1"]
+        self.assertEqual((profile["name"], profile["source"], profile["photo_source"]), ("Anna Smith", "chyron", "video"))
+        self.assertIn("cluster:speaker_1", rt.profiled)
+        # never renamed by a later chyron
+        res, _ = self.locate("cluster:speaker_1", self.found(name="Bob Jones"))
+        self.assertFalse(res.json()["chyron_applied"])
+        self.assertEqual(rt.speaker_profiles["cluster:speaker_1"]["name"], "Anna Smith")
+        # and a later self-introduction leaves it alone too
+        self.assertIsNone(rt._maybe_publish_self_intro("cluster:speaker_1", _intro("Bob Jones", None, "Bob Jones"),
+                                                       _cluster_turn("Bob Jones. A question."), []))
+
+    def test_chyron_safety(self):
+        cases = [
+            ("low confidence", "cluster:speaker_1", self.found(confidence=0.79), {}, {}),
+            ("junk name", "cluster:speaker_1", self.found(name="LIVE"), {}, {}),
+            ("enrolled voice", "мариязахарова", self.found(name="Мария Захарова"), {ZAKHAROVA: "x.wav"}, {}),
+            ("official speaker", "janedoe", self.found(name="Someone Else"), {},
+             {"janedoe": {"name": "Jane Doe", "source": "annunciator"}}),
+            ("self_intro cluster", "cluster:speaker_1", self.found(), {},
+             {"cluster:speaker_1": {"name": "Иван Петров", "source": "self_intro"}}),
+            ("unnamed self_intro source", "cluster:speaker_1", self.found(), {},
+             {"cluster:speaker_1": {"source": "self_intro"}}),
+            ("broadcast cue", "cluster:speaker_1", self.found(), {}, {"cluster:speaker_1": {"source": "broadcast_cue"}}),
+            ("known name, enrolled", "cluster:speaker_2", self.found(name=ZAKHAROVA), {ZAKHAROVA: "x.wav"}, {}),
+            ("known name, profiled", "cluster:speaker_2", self.found(name="Jane Doe"), {},
+             {"janedoe": {"name": "Jane Doe", "source": "annunciator"}}),
+        ]
+        for label, speaker, found, voices, profiles in cases:
+            with self.subTest(label):
+                rt = self.sitting()
+                rt.voices = voices
+                rt.speaker_profiles.update({k: dict(v) for k, v in profiles.items()})
+                res, mock = self.locate(speaker, found, name="Мария Захарова")
+                self.assertEqual(res.status_code, 200, res.text)
+                self.assertFalse(res.json()["chyron_applied"])
+                self.assertEqual(rt.published, [])
+                self.assertEqual(rt.speaker_profiles, profiles)
+                if not speaker.startswith("cluster:"):
+                    self.assertEqual(mock.call_args.kwargs["who"], "Мария Захарова")
+
+    def test_locate_rejections_and_switch(self):
+        self.sitting()
+        res, mock = self.locate("cluster:speaker_1", session="nope")
+        self.assertEqual(res.status_code, 404)
+        for speaker, frames in (("unknown", FRAMES), ("", FRAMES), ("cluster:speaker_1", []),
+                                ("cluster:speaker_1", ["not a data url", 3])):
+            with self.subTest(speaker=speaker, frames=len(frames)):
+                res, mock = self.locate(speaker, frames=frames)
+                self.assertEqual(res.status_code, 400)
+                mock.assert_not_called()
+        res, mock = self.locate("cluster:speaker_1", frames=FRAMES + [JPEG, JPEG])
+        self.assertEqual(len(mock.call_args.args[0]), 3)
+        with patch.dict("os.environ", {"DESPATCH_VIDEO_VISION": "0"}):
+            res, mock = self.locate("cluster:speaker_1")
+        self.assertEqual(res.status_code, 503)
+        mock.assert_not_called()
+        with patch.dict("os.environ", {}, clear=False), patch.object(camera, "_client", None):
+            os.environ.pop("MISTRAL_API_KEY", None)
+            res, mock = self.locate("cluster:speaker_1")
+        self.assertEqual(res.status_code, 503)
+        server.runtimes.pop(self.SID)
+        self.sitting(mic=True)
+        res, mock = self.locate("alice")
+        self.assertEqual(res.status_code, 400)
+        mock.assert_not_called()
 
 
 if __name__ == "__main__":
