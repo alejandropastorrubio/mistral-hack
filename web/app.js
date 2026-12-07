@@ -114,9 +114,10 @@
     return "#9aa3ab";
   }
   function shortParty(p) {
-    if (!p?.party || p.party === "Speaker") return "";
-    if (p.party.length > 18 && p.party_abbr) return p.party_abbr;
-    return p.party.replace(" (Co-op)", "");
+    const party = p?.party || p?.org;
+    if (!party || party === "Speaker") return "";
+    if (party.length > 18 && p.party_abbr) return p.party_abbr;
+    return party.replace(" (Co-op)", "");
   }
   function roleOf(p, turn) {
     const side = CFG?.mic ? p?.participantSide : null;
@@ -143,6 +144,8 @@
   }
   function roleLine(p, turn) {
     const role = roleOf(p, turn), party = shortParty(p);
+    const name = p?.display_name || p?.name;
+    if (party && name && party.toLowerCase() === String(name).toLowerCase()) return role;   // an outlet introducing itself
     if (!party || role.includes(party) || (p?.party_abbr && role.includes(p.party_abbr))) return role;
     return role ? `${party}, ${role}` : party;
   }
@@ -150,16 +153,27 @@
     return CFG?.participants?.find((p) => (key && (p.id === key || keyOf(p.name) === key)) || (name && keyOf(p.display_name) === keyOf(name)));
   }
   function profileFor(key, fallback) {
-    const p = S.speakers.get(key) || (fallback ? { name: fallback.speaker || fallback.name, party: fallback.party, role: fallback.role,
-      constituency: fallback.constituency, kind: fallback.side === "chair" ? "chair" : "member" } : null);
+    const stored = S.speakers.get(key);
+    const base = fallback ? { name: fallback.speaker || fallback.name, party: fallback.party, role: fallback.role,
+      constituency: fallback.constituency, kind: fallback.side === "chair" ? "chair" : "member" } : null;
+    // a stored profile wins field by field: a photo-only profile keeps the turn's name and party
+    const p = stored ? (base ? { ...base, ...stored } : stored) : base;
     const participant = participantFor(key, p?.name);
     return participant ? { ...p, display_name: participant.display_name, surname: participant.surname, participantSide: participant.side,
       role: p?.role ?? participant.role } : p;
   }
   // unidentified speakers: "unknown", or an anonymous voice cluster ("cluster:speaker_2") in open sittings
   const isUnknownKey = (k) => !k || k === "unknown" || String(k).startsWith("cluster:");
+  // an anonymous voice that introduced itself (or was called on by name) shows that name; it stays unidentified
+  // for the scorecard, the stance groups and the briefing tallies (isUnknownKey)
+  function introducedName(p, key) {
+    if (!String(key).startsWith("cluster:")) return "";
+    const stored = S.speakers.get(key);
+    return stored?.display_name || stored?.name || (p?.source === "self_intro" ? p.display_name || p.name : "") || "";
+  }
   const displayName = (p, key) => isUnknownKey(key)
-    ? t(CFG?.uk_commons === false ? "speaker.unidentified_speaker" : "speaker.unidentified") : p?.display_name || p?.name || t("speaker.unknown");
+    ? introducedName(p, key) || t(CFG?.uk_commons === false ? "speaker.unidentified_speaker" : "speaker.unidentified")
+    : p?.display_name || p?.name || t("speaker.unknown");
   const surname = (p) => p?.surname || (p?.display_name || p?.name || "").replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms|Lord)\s+/, "").split(/\s+/).pop();
   function initials(p) {
     const name = p?.display_name || p?.name || "?";
@@ -403,7 +417,7 @@
     const p = profileFor(c.key, { speaker: c.name, side: c.side });
     const secs = Math.max(0, Math.round(c.t - c.started));
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-    const sig = `${c.key}|${c.side}|${p?.photo || ""}|${p?.name || ""}|${roleLine(p, { side: c.side })}|${I18N.lang}|${I18N.uiLang}|${effectiveLayout(CFG)}`;
+    const sig = `${c.key}|${c.side}|${p?.photo || ""}|${displayName(p, c.key)}|${roleLine(p, { side: c.side })}|${I18N.lang}|${I18N.uiLang}|${effectiveLayout(CFG)}`;
     if (liveRow.dataset.sig !== sig) {
       const card = `<article class="card ${lane(c.side)} speaking" style="--ring:${partyColour(p)}">
         ${whoHtml(p, c.key, { side: c.side })}
@@ -991,9 +1005,16 @@
   function onSpeaker(ev) {
     S.speakers.set(ev.id, { ...(S.speakers.get(ev.id) || {}), ...ev });
     if (S.holder?.key === ev.id) renderHolder();
-    for (const [id, e] of S.turns) if (e.turn?.speaker_key === ev.id) renderCard(id);
+    for (const [id, e] of S.turns) {
+      const replyTo = e.insight?.responds_to && S.turns.get(e.insight.responds_to)?.turn;
+      if (e.turn?.speaker_key === ev.id || replyTo?.speaker_key === ev.id) renderCard(id);
+    }
     if (S.caption.key === ev.id) renderLiveRow();
     renderQuestion();
+    // the open view updates in place now (refreshViews waits)
+    if (!$("view-transcript").hidden) renderTranscript();
+    if (!$("view-topics").hidden) renderTopics();
+    if (!$("view-checks").hidden) renderChecks();
   }
   function onInsight(ev) {
     const id = ev.turn_id || ev.id;

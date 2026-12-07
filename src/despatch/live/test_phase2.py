@@ -14,7 +14,9 @@ from starlette.testclient import TestClient
 
 from despatch.live import server, sessions
 from despatch.live.members import Members
-from despatch.live.reader import Flagged, Reader, TurnReading
+from despatch.hub.store import Hub
+from despatch.live.feeds import FloorEntry, FloorFeed
+from despatch.live.reader import INTRO_ASK, INTRO_SKIP, Flagged, Reader, TurnReading, verify_self_introduction
 from despatch.live.sessions import BREXIT, CAMERON, PMQS, SPAIN_DEBATE, SessionConfig
 from despatch.live.turns import Identity, Segment, TurnBuilder, is_unknown_speaker_key
 
@@ -508,10 +510,17 @@ class OpenSetIdentityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(closed[0]["speaker"], "David Cameron")
         self.assertEqual(closed[1]["speaker_key"], "cluster:voice_7")
         self.assertEqual(closed[1]["name_source"], "unknown")
+        # Voxtral's anonymous "speaker_1" shares name_key "speaker" with the enrolled "Mr Speaker": still a stranger
+        self.assertIn("Mr Speaker", CAMERON.voice_refs)
+        self.assertEqual(closed[2]["speaker_key"], "cluster:speaker_1")
+        self.assertEqual(closed[2]["name_source"], "unknown")
         for e in closed[1:]:
             self.assertNotEqual(e["speaker"], "David Cameron")
+            self.assertNotEqual(e["speaker"], "Mr Speaker")
+            self.assertNotEqual(e["party"], "Speaker")
             self.assertNotEqual(e["name_source"], "voice_paired")
         self.assertEqual(b.voice_map, {})
+        self.assertEqual(b.chair_run, 0)
 
 
 class VoicePolicyConfigTests(unittest.TestCase):
@@ -741,6 +750,365 @@ class RoleAndUnknownLabelTests(unittest.IsolatedAsyncioTestCase):
                 who = b.resolve(Segment(start + 0.5, None, "x"), start + 0.5)
                 self.assertEqual(who.name, name)
                 self.assertIsNone(who.role, f"{cfg.id} {name}")
+
+
+class AnonymousVoiceLabelTests(unittest.IsolatedAsyncioTestCase):
+    """Voxtral's anonymous labels ("speaker_1") must never be read as the enrolled "Mr Speaker" (name_key "speaker")."""
+
+    LABELS = ("speaker_1", "speaker_0", "SPEAKER_02", "speaker-1", " speaker_3 ")
+
+    def test_voice_key(self):
+        b = _builder({"Mr Speaker", "David Cameron"}, [])
+        for label in self.LABELS:
+            self.assertEqual(b._voice_key(label), "", label)
+        self.assertEqual(b._voice_key(None), "")
+        self.assertEqual(b._voice_key(""), "")
+        self.assertEqual(b._voice_key("Mr Speaker"), "speaker")
+        self.assertEqual(b._voice_key("David Cameron"), "davidcameron")
+        self.assertEqual(b._voice_key("speakers_1"), "speakers")       # not an anonymous label
+        # someone enrolled under that exact label keeps it
+        self.assertEqual(_builder({"speaker_1"}, [])._voice_key("speaker_1"), "speaker")
+
+    async def test_open_sitting_without_feed_keeps_anonymous_labels_unidentified(self):
+        for label in self.LABELS:
+            with self.subTest(label=label):
+                closed: list[dict] = []
+                b = _builder({"Mr Speaker", "David Cameron"}, closed, voice_policy="open")
+                who = b.resolve(Segment(1.0, label, WORDS), 1.0)
+                self.assertEqual((who.kind, who.source, who.key), ("unknown", "none", f"cluster:{label}"))
+                await _play(b, [(label, WORDS, 0.0), (label, WORDS, 2.0), (label, WORDS, 4.0)])
+                self.assertEqual(b.chair_run, 0)
+                self.assertEqual([e["speaker_key"] for e in closed], [f"cluster:{label}"])
+                self.assertEqual(closed[0]["speaker"], "Unidentified member")
+                self.assertEqual(closed[0]["name_source"], "unknown")
+                self.assertIsNone(closed[0]["party"])
+
+    async def test_enrolled_speaker_is_still_the_chair(self):
+        closed: list[dict] = []
+        b = _builder({"Mr Speaker", "David Cameron"}, closed, voice_policy="open")
+        b.add("Mr Speaker", " Order, order.", 0.0)
+        self.assertEqual(b.chair_run, 2)
+        b.add("Mr Speaker", WORDS, 1.0)
+        self.assertEqual(b.chair_run, 8)
+        who = b.resolve(Segment(1.0, "Mr Speaker", WORDS, b.chair_run), 1.0)
+        self.assertEqual((who.name, who.kind, who.key), ("Mr Speaker", "chair", "speaker"))
+        b.add("speaker_1", WORDS, 2.0)
+        self.assertEqual(b.chair_run, 0)
+        await b.flush(5.0, "end")
+        self.assertEqual(closed[0]["speaker_key"], "speaker")
+        self.assertEqual(closed[0]["party"], "Speaker")
+
+    def test_feed_names_an_anonymous_label(self):
+        feed = FloorFeed()
+        feed.entries = [FloorEntry(t=0.0, utc="2016-02-22T15:30:00Z", kind="member", label="Mr Angus Robertson",
+                                   name="Angus Robertson", constituency="Moray", party="Scottish National Party")]
+        b = _builder({"Mr Speaker", "David Cameron"}, [], feed=feed)
+        who = b.resolve(Segment(5.0, "speaker_1", WORDS, 30), 10.0)
+        self.assertEqual((who.name, who.kind, who.source), ("Angus Robertson", "member", "annunciator"))
+
+    def test_closed_sitting_pairs_an_anonymous_label(self):
+        b = _builder({"Mr Speaker", "Alice Smith", "Bob Jones"}, [], voice_policy="closed")
+        who = b.resolve(Segment(5.0, "speaker_1", WORDS), 5.0)
+        self.assertEqual(who.source, "voice_paired")
+        self.assertIn(who.name, ("Alice Smith", "Bob Jones"))
+        self.assertEqual(set(b.voice_map), {"speaker_1"})
+
+
+def _intro(name=None, org=None, quote=None, **extra):
+    return TurnReading(headline="h", kind="question", answer="not_applicable", position="unclear", now="now",
+                       introduced_name=name, introduced_org=org, introduced_quote=quote, **extra)
+
+
+def _cluster_turn(text, key="cluster:speaker_1", tid="t_0002", **extra):
+    return {"id": tid, "speaker": "Unidentified speaker", "speaker_key": key, "side": "unknown", "party": None,
+            "text": text, **extra}
+
+
+CHAIR_RU = {"id": "t_0001", "speaker": ZAKHAROVA, "speaker_key": "мариязахарова", "side": "government",
+            "text": "Мы об этом уже говорили. Так, следующий вопрос. Пожалуйста, слово Ивану Петрову."}
+CHAIR_EN = {"id": "t_0001", "speaker": "Host", "speaker_key": "host", "side": "chair",
+            "text": "That is all I can say on that. Next question, please. Anna Smith, Reuters."}
+
+
+class SelfIntroductionTests(unittest.IsolatedAsyncioTestCase):
+    def check(self, reading, text, previous=None, key="cluster:speaker_1"):
+        return verify_self_introduction(reading, _cluster_turn(text, key=key), previous)
+
+    def test_turn_reading_fields_are_optional(self):
+        reading = _reading()
+        self.assertEqual((reading.introduced_name, reading.introduced_org, reading.introduced_quote), (None, None, None))
+        self.assertIn("introduced_quote", TurnReading.model_json_schema()["properties"])
+        from despatch.live.reader import style_for_language
+        for lang in ("es", "ru", "zh"):
+            self.assertIn("`introduced_quote`", style_for_language(lang), lang)
+
+    def test_accepted_introductions(self):
+        cases = [
+            ("en name and outlet", _intro("Anna Smith", "Reuters", "I'm Anna Smith from Reuters"),
+             "Good afternoon. I'm Anna Smith from Reuters. My question is about the budget.", None, ("Anna Smith", "Reuters")),
+            ("en name only", _intro("  Anna Smith ", None, "My name is Anna Smith"),
+             "Thank you. My name is Anna Smith and I want to ask about the deficit.", None, ("Anna Smith", None)),
+            ("en outlet only", _intro(None, "BBC News", "BBC News"),
+             "BBC News. Minister, what about the deficit?", None, ("BBC News", None)),
+            ("en outlet as name and org", _intro("BBC", "BBC", "I'm from the BBC"),
+             "Hello, I'm from the BBC. A question on trade.", None, ("BBC", None)),
+            ("en generic name, real outlet", _intro("Journalist", "CNN", "CNN"),
+             "CNN. Will the minister resign?", None, ("CNN", None)),
+            ("en chair call", _intro("Anna Smith", "Reuters", "Anna Smith, Reuters"),
+             "Thank you. What is the plan for the summit?", [CHAIR_EN], ("Anna Smith", "Reuters")),
+            ("es self", _intro("Ana García", "EFE", "Soy Ana García, de la agencia EFE"),
+             "Buenas tardes. Soy Ana García, de la agencia EFE. Mi pregunta es sobre la vivienda.", None, ("Ana García", "EFE")),
+            ("es outlet only", _intro(None, "RTVE", "RTVE"), "RTVE. Una pregunta sobre el presupuesto.", None, ("RTVE", None)),
+            ("ru self", _intro("Иван Петров", "РИА Новости", "Иван Петров, РИА Новости"),
+             "Добрый день, Мария Владимировна! Иван Петров, РИА Новости. У меня вопрос о санкциях.", None,
+             ("Иван Петров", "РИА Новости")),
+            ("ru меня зовут", _intro("Андрей", "ТАСС", "меня зовут Андрей, ТАСС"),
+             "Здравствуйте, меня зовут Андрей, ТАСС. Вопрос о газе.", None, ("Андрей", "ТАСС")),
+            ("ru outlet only", _intro(None, "RT", "RT"), "RT. Вопрос о выборах.", None, ("RT", None)),
+            ("ru inflected chair call", _intro("Иван Петров", None, "слово Ивану Петрову"),
+             "Спасибо. У меня вопрос о санкциях.", [CHAIR_RU], ("Иван Петров", None)),
+            ("ru short handover", _intro("Андрей", None, "Андрею"),
+             "Спасибо большое.", [{"id": "t_1", "text": "Андрею."}], ("Андрей", None)),
+            ("zh self", _intro("王明", "新华社", "我是新华社记者王明"),
+             "谢谢主持人。我是新华社记者王明。我的问题是关于经济增长。", None, ("王明", "新华社")),
+            ("zh outlet only traditional", _intro(None, "新華社", "新華社記者"),
+             "新华社记者。请问今年的目标是什么？", None, ("新華社", None)),
+            ("zh chair call", _intro(None, "人民日报", "请人民日报记者提问"), "谢谢。我想问一下就业问题。",
+             [{"id": "t_1", "text": "好，下面请人民日报记者提问。"}], ("人民日报", None)),
+        ]
+        for label, reading, text, previous, expected in cases:
+            with self.subTest(label):
+                self.assertEqual(self.check(reading, text, previous), expected)
+
+    def test_rejected_introductions(self):
+        long_en = ("Thank you, Minister. I have been following this question for many years now and a great many "
+                   "people disagree with you. Yesterday Anna Smith of the Guardian reported that the plan was dead.")
+        vdl_prev = {"id": "t_1", "text": "Мы много раз это говорили, и вот вчера, как заявила Урсула фон дер Ляйен, "
+                                         "санкции продолжатся, а мы ответим."}
+        cases = [
+            ("en third party, fabricated", _intro("Ursula von der Leyen", None, "I am Ursula von der Leyen"),
+             "Thank you. My question is about what Ursula von der Leyen said yesterday.", None),
+            ("en third party, verbatim", _intro("Ursula von der Leyen", None, "Ursula von der Leyen"),
+             "Thank you. My question is about what Ursula von der Leyen said yesterday.", None),
+            ("en third party after I'm", _intro("Ursula von der Leyen", None, "I'm asking about Ursula von der Leyen"),
+             "I'm asking about Ursula von der Leyen and her plan.", None),
+            ("en quoting", _intro("Ursula von der Leyen", None, "Ursula von der Leyen"),
+             "I'm going to quote Ursula von der Leyen here.", None),
+            ("en earlier in monologue", _intro("Anna Smith", "the Guardian", "Anna Smith of the Guardian"), long_en, None),
+            ("en ungrounded name", _intro("Anna Smith", None, "Reuters"), "Reuters. A question.", None),
+            ("en not verbatim", _intro("Anna Smith", "Reuters", "Anna Smith from Reuters"), "Reuters here. A question.", None),
+            ("en no quote", _intro("Anna Smith", "Reuters", None), "Anna Smith, Reuters. A question.", None),
+            ("en chair turn too far back", _intro("Anna Smith", "Reuters", "Anna Smith, Reuters"), "A question.",
+             [{"id": "t_1", "text": "Next question, please. Anna Smith, Reuters. " + "We will move on to other business now. " * 12}]),
+            ("es sobre", _intro("Pedro Sánchez", None, "sobre Pedro Sánchez"), "Mi pregunta es sobre Pedro Sánchez y su plan.", None),
+            ("ru third party, fabricated", _intro("Урсула фон дер Ляйен", None, "Урсула фон дер Ляйен"),
+             "Добрый день. У меня вопрос по поводу заявления Урсулы фон дер Ляйен о санкциях.", None),
+            ("ru third party, verbatim", _intro("Урсула фон дер Ляйен", None, "заявления Урсулы фон дер Ляйен"),
+             "Добрый день. У меня вопрос по поводу заявления Урсулы фон дер Ляйен о санкциях.", None),
+            ("ru про", _intro("Урсула фон дер Ляйен", None, "про Урсулу фон дер Ляйен"),
+             "Вопрос про Урсулу фон дер Ляйен.", None),
+            ("ru third party in the previous turn", _intro("Урсула фон дер Ляйен", None, "Урсула фон дер Ляйен"),
+             "Спасибо. Вопрос.", [vdl_prev]),
+            ("zh third party", _intro("王毅", None, "关于王毅外长"), "我的问题是关于王毅外长的讲话。", None),
+        ]
+        for label, reading, text, previous in cases:
+            with self.subTest(label):
+                self.assertEqual(self.check(reading, text, previous), (None, None))
+
+    def test_generic_placeholders_are_rejected(self):
+        for name in ("Unknown", "unidentified speaker", "Unidentified member", "Speaker", "journalist", "Reporter",
+                     "Correspondent", "Moderator", "chair", "host", "null", "None", "N/A", "Журналист", "корреспондент",
+                     "Неопознанный выступающий", "модератор", "ведущий", "记者", "主持人", "未识别发言人", "Periodista",
+                     "moderador", "cluster:speaker_1", "x" * 81, "123", "   "):
+            with self.subTest(name=name):
+                self.assertEqual(self.check(_intro(name, None, name), f"{name}. A question."), (None, None))
+
+    def test_identified_speakers_are_never_renamed(self):
+        reading = _intro("Anna Smith", "Reuters", "Anna Smith, Reuters")
+        for key in ("annasmith", "мариязахарова", "speaker"):
+            self.assertEqual(self.check(reading, "Anna Smith, Reuters. A question.", key=key), (None, None))
+        for key in ("unknown", "cluster:speaker_1"):
+            self.assertEqual(self.check(reading, "Anna Smith, Reuters. A question.", key=key), ("Anna Smith", "Reuters"))
+
+    async def test_reader_asks_only_for_unknown_speakers_and_verifies(self):
+        reader = Reader("b", "q")
+        good = _intro("Anna Smith", "Reuters", "Anna Smith, Reuters")
+        prompts = []
+
+        async def ask(prompt, schema, max_tokens=900):
+            prompts.append(prompt)
+            return good.model_copy()
+
+        with patch.object(reader, "_ask", side_effect=ask):
+            out = await reader.read(_cluster_turn("Anna Smith, Reuters. A question."), [])
+            self.assertEqual((out.introduced_name, out.introduced_org, out.introduced_quote),
+                             ("Anna Smith", "Reuters", "Anna Smith, Reuters"))
+            self.assertIn(INTRO_ASK, prompts[-1])
+            self.assertIn("currently unidentified", prompts[-1])
+
+            known = {"id": "t_9", "speaker": "Anna Smith", "speaker_key": "annasmith", "text": "Anna Smith, Reuters."}
+            out = await reader.read(known, [])
+            self.assertEqual((out.introduced_name, out.introduced_org, out.introduced_quote), (None, None, None))
+            self.assertIn(INTRO_SKIP, prompts[-1])
+            self.assertNotIn(INTRO_ASK, prompts[-1])
+
+            out = await reader.read(_cluster_turn("Anna Smith, Reuters. A question."), [], extract_intro=False)
+            self.assertEqual((out.introduced_name, out.introduced_org, out.introduced_quote), (None, None, None))
+            self.assertIn(INTRO_SKIP, prompts[-1])
+
+            out = await reader.read(_cluster_turn("My question is about Anna Smith of Reuters."), [])
+            self.assertEqual((out.introduced_name, out.introduced_org, out.introduced_quote), (None, None, None))
+        self.assertEqual(reader.positions, {})
+
+
+def _runtime(**cfg):
+    rt = server.Runtime(SessionConfig(**_base_kwargs(**{"id": "2026-12-01-intro", "uk_commons": False, **cfg})), AsyncMock())
+    rt.published = []
+    rt.publish = rt.published.append
+    return rt
+
+
+class RuntimeSelfIntroTests(unittest.IsolatedAsyncioTestCase):
+    INTRO_TEXT = "Добрый день! Иван Петров, РИА Новости. У меня вопрос о санкциях."
+
+    @staticmethod
+    def speakers(rt):
+        return [e for e in rt.published if e["type"] == "speaker"]
+
+    @staticmethod
+    def insight(rt):
+        return [e for e in rt.published if e["type"] == "insight"][-1]
+
+    async def read(self, rt, turn, reading):
+        rt.turns.append(turn)
+        rt.reader.read = AsyncMock(return_value=reading)
+        await rt.read(turn)
+        return rt.reader.read
+
+    async def test_publishes_a_self_introduction_for_a_voice_cluster(self):
+        rt = _runtime()
+        call = await self.read(rt, _cluster_turn(self.INTRO_TEXT),
+                               _intro("Иван Петров", "РИА Новости", "Иван Петров, РИА Новости"))
+        self.assertEqual(call.call_args.kwargs, {"extract_intro": True})
+        self.assertEqual(self.speakers(rt), [{"type": "speaker", "id": "cluster:speaker_1", "name": "Иван Петров",
+                                              "kind": "member", "source": "self_intro", "party": "РИА Новости"}])
+        self.assertEqual(rt.speaker_profiles["cluster:speaker_1"]["name"], "Иван Петров")
+        self.assertIn("cluster:speaker_1", rt.profiled)
+        ins = self.insight(rt)
+        self.assertEqual((ins["introduced_name"], ins["introduced_org"]), ("Иван Петров", "РИА Новости"))
+        self.assertEqual(ins["speaker_key"], "cluster:speaker_1")
+        self.assertEqual(rt.reader.positions, {})
+
+        # the next turn by that voice keeps its key but is read under its name, and is never renamed
+        follow = _cluster_turn("И ещё один вопрос: Анна Смирнова из ТАСС спрашивала о газе.", tid="t_0003")
+        call = await self.read(rt, follow, _intro("Анна Смирнова", "ТАСС", "Анна Смирнова из ТАСС"))
+        named = call.call_args.args[0]
+        self.assertEqual((named["speaker"], named["party"], named["speaker_key"]),
+                         ("Иван Петров", "РИА Новости", "cluster:speaker_1"))
+        self.assertEqual(call.call_args.args[2], [])
+        self.assertEqual(call.call_args.kwargs, {"extract_intro": False})
+        self.assertEqual(rt.turns[-1]["speaker"], "Unidentified speaker")      # self.turns untouched
+        self.assertEqual(len(self.speakers(rt)), 1)
+        self.assertIsNone(self.insight(rt)["introduced_name"])
+
+    async def test_a_chair_call_names_the_next_voice(self):
+        rt = _runtime()
+        rt.turns.append({**CHAIR_RU, "t_start": 0.0})
+        await self.read(rt, _cluster_turn("Спасибо. У меня вопрос о санкциях."),
+                        _intro("Иван Петров", None, "слово Ивану Петрову"))
+        self.assertEqual(self.speakers(rt)[0]["name"], "Иван Петров")
+        self.assertNotIn("party", self.speakers(rt)[0])
+
+    async def test_never_for_bare_unknown_or_unverified(self):
+        rt = _runtime()
+        await self.read(rt, _cluster_turn(self.INTRO_TEXT, key="unknown"),
+                        _intro("Иван Петров", "РИА Новости", "Иван Петров, РИА Новости"))
+        self.assertEqual(self.speakers(rt), [])
+        self.assertIsNone(self.insight(rt)["introduced_name"])
+        await self.read(rt, _cluster_turn("Вопрос про Урсулу фон дер Ляйен.", tid="t_0003"),
+                        _intro("Урсула фон дер Ляйен", None, "про Урсулу фон дер Ляйен"))
+        self.assertEqual(self.speakers(rt), [])
+        self.assertEqual(rt.speaker_profiles, {})
+
+    async def test_never_overwrites_a_known_profile(self):
+        for existing in ({"id": "cluster:speaker_1", "name": "Пётр Иванов", "source": "self_intro"},
+                         {"id": "cluster:speaker_1", "source": "voice"},
+                         {"id": "cluster:speaker_1", "source": "annunciator"}):
+            with self.subTest(existing=existing):
+                rt = _runtime()
+                rt.speaker_profiles["cluster:speaker_1"] = dict(existing)
+                await self.read(rt, _cluster_turn(self.INTRO_TEXT),
+                                _intro("Иван Петров", "РИА Новости", "Иван Петров, РИА Новости"))
+                self.assertEqual(self.speakers(rt), [])
+                self.assertEqual(rt.speaker_profiles["cluster:speaker_1"], existing)
+
+    async def test_never_takes_the_name_of_someone_known(self):
+        text = f"Добрый день! {ZAKHAROVA}, МИД России. Вопрос."
+        cases = [
+            ("enrolled voice", {}, {ZAKHAROVA: "x.wav"}, {}),
+            ("participant", {"participants": ({"name": ZAKHAROVA, "side": "for"},)}, {}, {}),
+            ("participant display name", {"participants": ({"name": "Захарова М.В.", "display_name": ZAKHAROVA, "side": "for"},)}, {}, {}),
+            ("chair", {"chair": ZAKHAROVA}, {}, {}),
+            ("profiled", {}, {}, {"мариязахарова": {"id": "мариязахарова", "name": ZAKHAROVA, "source": "voice"}}),
+        ]
+        for label, cfg, voices, profiles in cases:
+            with self.subTest(label):
+                rt = _runtime(**cfg)
+                rt.voices = voices
+                rt.speaker_profiles.update(profiles)
+                await self.read(rt, _cluster_turn(text), _intro(ZAKHAROVA, "МИД России", f"{ZAKHAROVA}, МИД России"))
+                self.assertEqual(self.speakers(rt), [])
+                ins = self.insight(rt)
+                self.assertEqual((ins["introduced_name"], ins["introduced_org"], ins["introduced_quote"]), (None, None, None))
+        rt = _runtime()
+        await self.read(rt, _cluster_turn("Mr Speaker. A question."), _intro("Mr Speaker", None, "Mr Speaker"))
+        self.assertEqual(self.speakers(rt), [])
+
+    async def test_previous_turns_are_only_those_before_this_one(self):
+        rt = _runtime()
+        before = {"id": "t_0001", "speaker": "Alice", "speaker_key": "alice", "side": "government", "text": "a"}
+        turn = {"id": "t_0002", "speaker": "Alice", "speaker_key": "alice", "side": "government", "text": "b"}
+        later = {"id": "t_0003", "speaker": "Alice", "speaker_key": "alice", "side": "government", "text": "c"}
+        rt.turns = [before, turn, later]
+        rt.reader.read = AsyncMock(return_value=_reading())
+        await rt.read(turn)
+        self.assertEqual([t["id"] for t in rt.reader.read.call_args.args[1]], ["t_0001"])
+        self.assertEqual([t["id"] for t in rt.reader.read.call_args.args[2]], ["t_0001"])
+        self.assertEqual(rt.reader.read.call_args.kwargs, {"extract_intro": False})
+
+    async def test_persists_through_resume_and_live_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hub = Hub(Path(tmp) / "hub.jsonl")
+            self.addCleanup(hub._log.close)
+            with patch.object(server, "hub", hub):
+                rt = server.Runtime(SessionConfig(**_base_kwargs(id="2026-12-01-intro", uk_commons=False)), AsyncMock())
+                turn = {**_cluster_turn(self.INTRO_TEXT), "session": rt.cfg.id, "type": "turn", "t_start": 10.0,
+                        "t_end": 15.0, "pass": 1}
+                hub.publish([turn])
+                rt.turns = [turn]
+                rt.reader.read = AsyncMock(return_value=_intro("Иван Петров", "РИА Новости", "Иван Петров, РИА Новости"))
+                await rt.read(turn)
+
+                again = server.Runtime(rt.cfg, AsyncMock())
+                again.publish = MagicMock()
+                again.resume()
+                self.assertEqual(again.speaker_profiles["cluster:speaker_1"]["name"], "Иван Петров")
+                self.assertIn("cluster:speaker_1", again.profiled)
+                follow = {**turn, "id": "t_0003", "t_start": 20.0}
+                again.turns.append(follow)
+                again.reader.read = AsyncMock(return_value=_reading())
+                await again.read(follow)
+                self.assertEqual(again.reader.read.call_args.args[0]["speaker"], "Иван Петров")
+                self.assertEqual(again.reader.read.call_args.kwargs, {"extract_intro": False})
+                self.assertEqual(again.reader.positions, {})
+
+                with patch.object(server, "known", lambda session: True):
+                    body = TestClient(server.api).get("/live/state", params={"session": rt.cfg.id}).json()
+                speaker = next(s for s in body["speakers"] if s["id"] == "cluster:speaker_1")
+                self.assertEqual((speaker["name"], speaker["party"], speaker["source"]),
+                                 ("Иван Петров", "РИА Новости", "self_intro"))
+                self.assertEqual(body["turns"][0]["speaker"], "Unidentified speaker")
+                self.assertEqual(body["insights"][0]["introduced_name"], "Иван Петров")
 
 
 if __name__ == "__main__":
