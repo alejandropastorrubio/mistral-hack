@@ -4,6 +4,7 @@ from .glossary import SessionGlossary, build_glossary
 from .schema import (
     CONTENT_TYPES,
     INSIGHT_TEXT_KEYS,
+    TRANSLATABLE_TYPES,
     RevisionTracker,
     apply_translation_companion,
     compute_source_hash,
@@ -11,8 +12,10 @@ from .schema import (
     has_translatable_content,
     normalize_lang,
     numeric_field_pairs,
+    stamped_turn,
     translatable_fields,
     translation_matches,
+    turn_stamp,
 )
 from .service import (
     DEFAULT_FALLBACK_MODEL,
@@ -30,6 +33,7 @@ __all__ = [
     "INSIGHT_TEXT_KEYS",
     "RevisionTracker",
     "SessionGlossary",
+    "TRANSLATABLE_TYPES",
     "TranslatorService",
     "apply_translation_companion",
     "build_glossary",
@@ -40,7 +44,9 @@ __all__ = [
     "has_translatable_content",
     "normalize_lang",
     "numeric_field_pairs",
+    "stamped_turn",
     "translatable_fields",
     "translation_matches",
+    "turn_stamp",
     "verify_translation_numbers",
 ]

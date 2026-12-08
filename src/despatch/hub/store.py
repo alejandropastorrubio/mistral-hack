@@ -82,7 +82,10 @@ class SessionState:
             self.translations.clear()
             self.graph = empty()
         elif kind == "turn":
-            self.turns[event["id"]] = event
+            prev = self.turns.get(event["id"])
+            if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
+                    and event["revision"] < prev["revision"]):
+                self.turns[event["id"]] = event
         elif kind == "claim":
             prev = self.claims.get(event["id"])
             if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)

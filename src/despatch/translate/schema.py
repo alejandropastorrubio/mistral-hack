@@ -12,6 +12,8 @@ import json
 from despatch.text import strip_urls
 
 CONTENT_TYPES = frozenset({"claim", "check", "topic", "points", "point", "insight", "briefing"})
+# Card types are translated eagerly for viewers; transcript turns only on demand (side-by-side or export).
+TRANSLATABLE_TYPES = CONTENT_TYPES | {"turn"}
 INSIGHT_TEXT_KEYS = ("headline", "now", "answer_note", "position_reason", "position_quote")
 
 
@@ -99,6 +101,9 @@ def translatable_fields(event: dict) -> dict:
     if kind == "point":
         return {"point": str(event.get("point") or "")}
 
+    if kind == "turn":
+        return {"text": str(event.get("text") or "")}
+
     if kind == "insight":
         return {k: str(event.get(k) or "") for k in INSIGHT_TEXT_KEYS if event.get(k)}
 
@@ -167,7 +172,7 @@ def _has_non_empty_text(value) -> bool:
 
 def has_translatable_content(event: dict) -> bool:
     """True if `event` is a content event carrying at least one non-empty translatable text field."""
-    if event.get("type") not in CONTENT_TYPES:
+    if event.get("type") not in TRANSLATABLE_TYPES:
         return False
     return _has_non_empty_text(translatable_fields(event))
 
@@ -177,6 +182,27 @@ def compute_source_hash(event: dict) -> str:
     fields = translatable_fields(event)
     canonical = json.dumps(fields, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
+
+def turn_stamp(event: dict, source_lang: str) -> tuple[int, str, str]:
+    """Canonical `(revision, source_hash, source_lang)` of a transcript turn, without mutating it.
+
+    Stamped turns keep their own values; legacy unstamped turns (older hub logs) count as
+    revision 1 with a hash of their current text, so cached translations still match exactly.
+    """
+    rev = event.get("revision")
+    shash = event.get("source_hash")
+    return (
+        rev if isinstance(rev, int) else 1,
+        shash if isinstance(shash, str) and shash else compute_source_hash({**event, "type": "turn"}),
+        normalize_lang(event.get("source_lang") or source_lang),
+    )
+
+
+def stamped_turn(event: dict, source_lang: str) -> dict:
+    """A copy of a turn carrying its canonical stamp (for matching translations of legacy turns)."""
+    rev, shash, src = turn_stamp(event, source_lang)
+    return {**event, "revision": rev, "source_hash": shash, "source_lang": src}
 
 
 def translation_matches(item: dict | None, tx: dict | None, lang: str | None = None) -> bool:
@@ -290,6 +316,10 @@ def translated_text_pairs(event: dict, translated_fields: dict, lang: str = "en"
         if event.get("point"):
             pairs.append(("point", str(event["point"]), str(translated_fields.get("point") or "")))
 
+    elif kind == "turn":
+        if event.get("text"):
+            pairs.append(("text", str(event["text"]), str(translated_fields.get("text") or "")))
+
     elif kind == "insight":
         for k in ("headline", "now", "answer_note", "position_reason"):
             if event.get(k):
@@ -381,7 +411,7 @@ class RevisionTracker:
                     key = (sess, "claim", cid)
                     self._revs[key] = max(self._revs.get(key, 0), rev)
                 continue
-            if kind not in CONTENT_TYPES:
+            if kind not in TRANSLATABLE_TYPES:
                 continue
             eid = content_id(ev)
             if not eid:
@@ -422,7 +452,7 @@ class RevisionTracker:
             event["revision"] = rev
             return event
 
-        if kind not in CONTENT_TYPES:
+        if kind not in TRANSLATABLE_TYPES:
             return event
 
         event["source_lang"] = normalize_lang(event.get("source_lang") or source_lang)

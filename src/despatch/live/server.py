@@ -49,7 +49,7 @@ PORT = int(os.getenv("DESPATCH_PORT", "8080"))
 os.environ.setdefault("DESPATCH_HUB", f"http://127.0.0.1:{PORT}/hub")   # before importing the worker
 
 import uvicorn  # noqa: E402
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect  # noqa: E402
+from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect  # noqa: E402
 from fastapi.responses import JSONResponse, Response, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from mistralai.client import Mistral  # noqa: E402
@@ -70,8 +70,12 @@ from despatch.translate import (  # noqa: E402
     content_id,
     has_translatable_content,
     normalize_lang,
+    stamped_turn,
     translation_matches,
+    turn_stamp,
 )
+from despatch.translate.export import FORMATS as EXPORT_FORMATS, MODES as EXPORT_MODES, format_transcript  # noqa: E402
+from despatch.translate.service import LANG_NAMES  # noqa: E402
 
 from . import catalog  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
@@ -162,6 +166,10 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
             points_meta.clear()
             point_items.clear()
         elif kind == "turn":
+            prev = st["turns"].get(ev["id"])
+            t_rev = ev.get("revision")
+            if prev is not None and isinstance(prev.get("revision"), int) and isinstance(t_rev, int) and t_rev < prev["revision"]:
+                continue
             st["turns"][ev["id"]] = ev
         elif kind == "claim":
             cid = ev["id"]
@@ -287,6 +295,11 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
         if st["briefing"] is not None:
             bid = content_id(st["briefing"]) or "briefing"
             active_items.append(("briefing", bid, st["briefing"]))
+        if any(key[0] == "turn" for key in raw_tx):
+            # A stamped view (never the turn itself): legacy unstamped turns match as revision 1.
+            for tid, item in st["turns"].items():
+                rev, shash, _ = turn_stamp(item, "en")
+                active_items.append(("turn", tid, {"revision": rev, "source_hash": shash}))
 
         # Group raw_tx by (target_type, id) for O(1) lookup per active item.
         by_target: dict[tuple[str, str], list[dict]] = {}
@@ -662,6 +675,10 @@ class Runtime:
         self.turns.append(event)
         self.stats["turns"] = len(self.turns)
         self.publish(event)
+        if _can_translate_live():     # side-by-side transcript viewers get each turn as it closes
+            for lang in translator.active_turn_target_langs(self.cfg.id, self.cfg.source_language):
+                with contextlib.suppress(RuntimeError):
+                    translator.schedule(event, lang)
         self.spawn(self.ensure_profile(turn.who))
         self.analyzer.observe(event)
         self.spawn(self.analyse(event))
@@ -1106,11 +1123,19 @@ def _display_fields(event: dict) -> dict:
 
 
 @api.get("/live/stream")
-async def stream(session: str = DEFAULT, lang: str | None = None, since: int | None = None, request: Request = None):
-    """Everything a dashboard needs, live: hub events of this sitting plus captions and status."""
+async def stream(session: str = DEFAULT, lang: str | None = None, since: int | None = None, request: Request = None,
+                 turn_lang: str | None = None):
+    """Everything a dashboard needs, live: hub events of this sitting plus captions and status.
+
+    `turn_lang` (side-by-side transcript) translates each turn into that language as it closes
+    and forwards those turn translations; without it nothing about turns changes.
+    """
     target_lang = normalize_lang(lang) if lang else None
     cfg = all_sessions().get(session)
     source_lang = normalize_lang(cfg.source_language if cfg else "en")
+    turn_target = normalize_lang(turn_lang) if turn_lang else None
+    if turn_target not in LANG_NAMES or turn_target == source_lang:
+        turn_target = None
 
     # A language change reads a new snapshot before opening the stream. Resume at its
     # cursor so events written during the request still reach the dashboard.
@@ -1128,6 +1153,8 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
     entry = (session, queue)
     bus.subs.add(entry)
 
+    if turn_target:
+        translator.turn_viewer_joined(session, turn_target)
     if target_lang:
         count = translator.viewer_joined(session, target_lang)
         if count == 1 and target_lang != source_lang and translator._client is None:
@@ -1141,10 +1168,19 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
     pumping = asyncio.create_task(pump())
 
     def _decorate_for_lang(event: dict) -> dict | None:
+        etype = event.get("type")
+        if turn_target and etype == "turn":
+            view = stamped_turn(event, source_lang)
+            hs = hub.sessions.get(session)
+            tx = hs.translations.get("turn", {}).get(event.get("id"), {}).get(turn_target) if hs else None
+            pending = (view["source_lang"] != turn_target and bool(str(event.get("text") or "").strip())
+                       and not translation_matches(view, tx, turn_target))
+            event = {**event, "translation_pending": pending}
         if not target_lang:
             return event
-        etype = event.get("type")
         if etype == "translation":
+            if event.get("target_type") == "turn":
+                return event if normalize_lang(event.get("lang")) == (turn_target or target_lang) else None
             return event if normalize_lang(event.get("lang")) == target_lang else None
         if etype in CONTENT_TYPES:
             hs = hub.sessions.get(session)
@@ -1170,6 +1206,8 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
             pumping.cancel()
             hub.unsubscribe(sub)
             bus.subs.discard(entry)
+            if turn_target:
+                translator.turn_viewer_left(session, turn_target)
             if target_lang:
                 translator.viewer_left(session, target_lang)
 
@@ -1322,6 +1360,115 @@ async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool 
 
     tx = await translator.translate_event(event, target_lang, publish=True) if _can_translate_live() else None
     return apply_translation_companion(event, tx, lang=target_lang, source_lang=source_lang)
+
+
+# -- transcript: side-by-side translation and download ---------------------------------------
+def _transcript_turns(session: str) -> tuple[SessionConfig, dict, list[dict]]:
+    cfg = all_sessions()[session]
+    st, _, _ = _fold_with_meta([e for e in hub.events if e.get("session") == session])
+    turns = sorted(st["turns"].values(), key=lambda t: (t.get("t_start") or 0, t["id"]))
+    return cfg, st, turns
+
+
+def _turn_translation_status(st: dict, turns: list[dict], source_lang: str, lang: str) -> tuple[dict, list[str]]:
+    """Exact cached translations into `lang` (turn_id -> translation event) and the turns still missing one."""
+    by_turn = st["translations"].get("turn", {})
+    cached: dict[str, dict] = {}
+    missing: list[str] = []
+    for t in turns:
+        if not str(t.get("text") or "").strip() or turn_stamp(t, source_lang)[2] == lang:
+            continue
+        tx = by_turn.get(t["id"], {}).get(lang)
+        if tx is not None:
+            cached[t["id"]] = tx
+        else:
+            missing.append(t["id"])
+    return cached, missing
+
+
+def _target_lang(lang: str | None) -> str | None:
+    code = normalize_lang(lang, "") if lang else ""
+    return code if code in LANG_NAMES else None
+
+
+async def _translate_transcript(session: str, turns: list[dict], cached: dict, missing: list[str],
+                                lang: str) -> dict | JSONResponse:
+    if not missing:
+        return {"translations": cached, "translated": 0, "cached": len(cached),
+                "failed": [tid for tid, tx in cached.items() if tx.get("status") == "failed"]}
+    if not _can_translate_live():
+        return JSONResponse({"error": "Translation service is not available."}, status_code=503)
+    return await translator.translate_turns(session, turns, lang, existing_translations=cached)
+
+
+@api.get("/live/transcript/translations")
+async def transcript_translations(session: str = DEFAULT, lang: str | None = None):
+    """Cached turn translations into `lang` (read-only, no model calls)."""
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    target = _target_lang(lang)
+    if target is None:
+        return JSONResponse({"error": f"Unsupported language: {lang}"}, status_code=400)
+    cfg, st, turns = _transcript_turns(session)
+    source_lang = normalize_lang(cfg.source_language)
+    cached, missing = _turn_translation_status(st, turns, source_lang, target)
+    return {"session": session, "source_lang": source_lang, "lang": target, "translations": cached, "missing": missing}
+
+
+@api.post("/live/transcript/translate")
+async def transcript_translate(request: Request, session: str = DEFAULT, lang: str | None = None):
+    """Translate the transcript (or `{"turn_ids": [...]}`) into `lang`, reusing every cached turn."""
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    target = _target_lang(lang)
+    if target is None:
+        return JSONResponse({"error": f"Unsupported language: {lang}"}, status_code=400)
+    cfg, st, turns = _transcript_turns(session)
+    source_lang = normalize_lang(cfg.source_language)
+    base = {"session": session, "source_lang": source_lang, "lang": target}
+    if target == source_lang:
+        return {**base, "translations": {}, "translated": 0, "cached": 0, "failed": []}
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    wanted = body.get("turn_ids") if isinstance(body, dict) else None
+    if isinstance(wanted, list):
+        ids = {str(i) for i in wanted}
+        turns = [t for t in turns if t["id"] in ids]
+    cached, missing = _turn_translation_status(st, turns, source_lang, target)
+    result = await _translate_transcript(session, turns, cached, missing, target)
+    if isinstance(result, JSONResponse):
+        return result
+    return {**base, **result}
+
+
+@api.get("/live/transcript/export")
+async def transcript_export(session: str = DEFAULT, fmt: str = Query("txt", alias="format"), mode: str = "original",
+                            lang: str | None = None):
+    """Download the transcript as .txt, .md or .srt: original (no model calls), translated or bilingual."""
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    if fmt not in EXPORT_FORMATS:
+        return JSONResponse({"error": f"Unsupported format: {fmt}"}, status_code=400)
+    if mode not in EXPORT_MODES:
+        return JSONResponse({"error": f"Unsupported mode: {mode}"}, status_code=400)
+    cfg, st, turns = _transcript_turns(session)
+    source_lang = normalize_lang(cfg.source_language)
+    target = _target_lang(lang) if lang else source_lang
+    if target is None:
+        return JSONResponse({"error": f"Unsupported language: {lang}"}, status_code=400)
+    translations: dict = {}
+    if mode != "original" and target != source_lang:
+        cached, missing = _turn_translation_status(st, turns, source_lang, target)
+        result = await _translate_transcript(session, turns, cached, missing, target)
+        if isinstance(result, JSONResponse):
+            return result
+        translations = result["translations"]
+    body, media_type, filename = format_transcript(cfg, turns, st["speakers"], translations,
+                                                   fmt=fmt, mode=mode, target_lang=target)
+    return Response(content=body.encode("utf-8"), media_type=media_type,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 COUNTRY_SOURCE_LABELS = {"uk": "UK", "es": "Spanish", "ru": "Russian", "cn": "Chinese"}

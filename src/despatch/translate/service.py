@@ -30,6 +30,7 @@ from despatch.text import NumericVerification, verify_numbers
 from .glossary import SessionGlossary, build_glossary
 from .schema import (
     CONTENT_TYPES,
+    TRANSLATABLE_TYPES,
     compute_source_hash,
     content_id,
     has_translatable_content,
@@ -37,6 +38,7 @@ from .schema import (
     numeric_field_pairs,
     translated_text_pairs,
     translation_matches,
+    turn_stamp,
 )
 
 logger = logging.getLogger("despatch.translate")
@@ -51,7 +53,7 @@ LANG_NAMES = {
     "zh": "Simplified Chinese",
 }
 
-SUBSCRIBE_TYPES = "claim,check,topic,points,point,insight,briefing,session.reset,claim.retract"
+SUBSCRIBE_TYPES = "claim,check,topic,points,point,insight,briefing,turn,session.reset,claim.retract"
 _NATIVE_SCRIPT_RE = re.compile(r"[\u0400-\u052f\u3400-\u9fff\U00020000-\U0002ebef]")
 
 
@@ -118,6 +120,19 @@ class SinglePointTranslationOut(BaseModel):
     point: str = Field(description="Accurate neutral translation of the point")
 
 
+class SingleTurnTranslationOut(BaseModel):
+    text: str = Field(description="Complete, faithful translation of the spoken turn")
+
+
+class TurnBatchTranslationItem(BaseModel):
+    id: str = Field(description="Exact turn id verbatim; preserve this key exactly")
+    text: str = Field(description="Complete, faithful translation of this turn")
+
+
+class TurnBatchTranslationOut(BaseModel):
+    turns: list[TurnBatchTranslationItem] = Field(default_factory=list)
+
+
 class InsightTranslationOut(BaseModel):
     headline: str
     now: str
@@ -173,6 +188,47 @@ class BriefingTranslationOut(BaseModel):
 
 
 # ------------------------------------------------------------------------------------ prompts & normalization
+
+
+def _number_hints(source_lang: str) -> str:
+    if source_lang == "zh":
+        return (
+            "\n1万 = 10,000; 1亿 = 100 million; 6万亿元 = 6 trillion yuan. "
+            "Preserve 不是…而是, 不得超过, 不得突破 and 不低于."
+        )
+    if source_lang == "ru":
+        return (
+            "\nтыс. = thousand; млн = million; млрд = billion; трлн = trillion; 9,52% = 9.52%. "
+            "Preserve не…а and не должен превышать."
+        )
+    return ""
+
+
+def _turn_system_prompt(
+    source_lang: str, target_lang: str, glossary: SessionGlossary, payload: dict, *, batch: bool = False
+) -> str:
+    """Prompt for verbatim transcript turns: faithful, complete, never summarized."""
+    src_name = LANG_NAMES.get(normalize_lang(source_lang), source_lang)
+    dst_name = LANG_NAMES.get(normalize_lang(target_lang), target_lang)
+    base = (
+        f"Translate spoken remarks from a parliamentary sitting or press conference from {src_name} to {dst_name}. "
+        "Return JSON in the output schema.\n"
+        "This is a verbatim transcript: translate faithfully and completely, sentence by sentence. Never summarize, "
+        "shorten, merge, explain or omit sentences, including repetitions and interruptions. Preserve every figure, "
+        "unit, date, negation, speaker reference and form of address, and keep the speaker's tone, register and "
+        "person (first-person speech stays first person). Transliterate unfamiliar names without guessing an identity. "
+        "Do not add notes or commentary."
+    )
+    if batch:
+        base += (
+            " Translate each turn independently. Copy each id verbatim and return exactly one item per input turn, "
+            "in the same order."
+        )
+    base += _number_hints(normalize_lang(source_lang))
+    gloss_text = glossary.format_for_prompt(target_lang, text=json.dumps(payload, ensure_ascii=False))
+    if gloss_text:
+        base += "\n\nSESSION GLOSSARY (apply consistently):\n" + gloss_text
+    return base
 
 
 def _system_prompt(source_lang: str, target_lang: str, glossary: SessionGlossary, payload: dict) -> str:
@@ -266,6 +322,12 @@ def _build_request(event: dict, target_lang: str) -> tuple[type[BaseModel], dict
         if not text.strip():
             return None
         return SinglePointTranslationOut, {"type": "point", "point": text}
+
+    if kind == "turn":
+        text = str(event.get("text") or "")
+        if not text.strip():
+            return None
+        return SingleTurnTranslationOut, {"type": "turn", "text": text}
 
     if kind == "insight":
         payload = {
@@ -416,6 +478,10 @@ def _normalize_output(event: dict, parsed: BaseModel, target_lang: str) -> dict:
         assert isinstance(parsed, SinglePointTranslationOut)
         return {"point": parsed.point.strip()}
 
+    if kind == "turn":
+        assert isinstance(parsed, SingleTurnTranslationOut)
+        return {"text": parsed.text.strip()}
+
     if kind == "insight":
         assert isinstance(parsed, InsightTranslationOut)
         fields = {}
@@ -496,6 +562,26 @@ def verify_translation_numbers(
     return failures
 
 
+def _translation_problems(event: dict, candidate: dict, src_lang: str, target: str) -> list[str]:
+    """Retry hints for a candidate translation: missing/untranslated fields and numeric mismatches."""
+    missing = [path for path, src, dst in translated_text_pairs(event, candidate, target)
+               if src.strip() and (not dst.strip() or (
+                   target == "en" and src_lang in {"ru", "zh"}
+                   and src.strip() == dst.strip() and _NATIVE_SCRIPT_RE.search(src)
+               ))]
+    numbers = verify_translation_numbers(event, candidate, target)
+    problems = [f"{path}: provide the missing translation" for path in missing]
+    problems.extend(
+        f"{path}: preserve " + ", ".join(f"{n.raw} (value {n.value:g})" for n in result.missing)
+        for path, result in numbers if result.missing
+    )
+    problems.extend(
+        f"{path}: remove incorrect added amounts " + ", ".join(n.raw for n in result.unexpected)
+        for path, result in numbers if result.unexpected
+    )
+    return problems
+
+
 def _extract_content(response) -> str:
     content = response.choices[0].message.content
     if isinstance(content, str):
@@ -541,6 +627,8 @@ class TranslatorService:
 
         # Active viewer counts per (session, lang) for prewarmed English trigger
         self._viewers: dict[tuple[str, str], int] = {}
+        # Side-by-side transcript viewers per (session, lang): the only trigger for live turn translation
+        self._turn_viewers: dict[tuple[str, str], int] = {}
         # Deduplication & state tracking keyed by (session, target_type, id, revision, source_hash, lang)
         self.done: set[tuple[str, str, str, int, str, str]] = set()
         self.failed: set[tuple[str, str, str, int, str, str]] = set()
@@ -618,6 +706,26 @@ class TranslatorService:
             self._viewers[key] = cur
         return cur
 
+    # -- side-by-side transcript viewers (live per-turn translation) ----------------
+    def turn_viewer_joined(self, session: str, lang: str) -> int:
+        key = (session, normalize_lang(lang))
+        self._turn_viewers[key] = self._turn_viewers.get(key, 0) + 1
+        return self._turn_viewers[key]
+
+    def turn_viewer_left(self, session: str, lang: str) -> int:
+        key = (session, normalize_lang(lang))
+        cur = max(0, self._turn_viewers.get(key, 0) - 1)
+        if cur == 0:
+            self._turn_viewers.pop(key, None)
+        else:
+            self._turn_viewers[key] = cur
+        return cur
+
+    def active_turn_target_langs(self, session: str, source_lang: str) -> list[str]:
+        src = normalize_lang(source_lang)
+        return [lang for (sess, lang), count in list(self._turn_viewers.items())
+                if sess == session and count > 0 and lang != src]
+
     def clear_session(self, session: str) -> None:
         for k in [k for k in self.done if k[0] == session]:
             self.done.discard(k)
@@ -642,6 +750,8 @@ class TranslatorService:
         system: str,
         user_payload: dict,
         retry_hint: str | None = None,
+        *,
+        max_tokens: int = 2048,
     ) -> BaseModel:
         user_text = json.dumps(user_payload, ensure_ascii=False, separators=(",", ":"))
         if retry_hint:
@@ -649,7 +759,7 @@ class TranslatorService:
         response = await self.mistral().chat.complete_async(
             model=model,
             temperature=0.0,
-            max_tokens=2048,
+            max_tokens=max_tokens,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": user_text},
@@ -665,13 +775,15 @@ class TranslatorService:
         *,
         client: httpx.AsyncClient | None = None,
         publish: bool = True,
+        retry_hint: str | None = None,
     ) -> dict | None:
         """Translate one content event to `target_lang`, verify numbers, retry on fallback, and optionally publish.
 
         Returns a translation event (including terminal failures), or `None` if skipped.
+        `retry_hint` seeds the first attempt (e.g. a turn rejected from a batch).
         """
         kind = event.get("type")
-        if kind not in CONTENT_TYPES:
+        if kind not in TRANSLATABLE_TYPES:
             return None
         session = event.get("session")
         eid = content_id(event)
@@ -683,10 +795,13 @@ class TranslatorService:
         if src_lang == target:
             return None
 
-        revision = event.get("revision")
-        source_hash = event.get("source_hash") or compute_source_hash(event)
-        if not isinstance(revision, int):
-            revision = 1
+        if kind == "turn":
+            revision, source_hash, _ = turn_stamp(event, src_lang)
+        else:
+            revision = event.get("revision")
+            source_hash = event.get("source_hash") or compute_source_hash(event)
+            if not isinstance(revision, int):
+                revision = 1
 
         tx_key = (session, kind, eid, revision, source_hash, target)
         if tx_key in self.failed:
@@ -708,28 +823,17 @@ class TranslatorService:
             if req is None:
                 return None
             schema, payload = req
-            system = _system_prompt(src_lang, target, self.glossary_for(session), payload)
-            retry_hint = None
+            prompt = _turn_system_prompt if kind == "turn" else _system_prompt
+            system = prompt(src_lang, target, self.glossary_for(session), payload)
+            max_tokens = 4096 if kind == "turn" else 2048
             for chosen_model in (self.primary_model, self.fallback_model):
                 try:
                     async with self._sem:
-                        parsed = await self._call_model(chosen_model, schema, system, payload, retry_hint)
+                        parsed = await self._call_model(
+                            chosen_model, schema, system, payload, retry_hint, max_tokens=max_tokens
+                        )
                     candidate = _normalize_output(event, parsed, target)
-                    missing = [path for path, src, dst in translated_text_pairs(event, candidate, target)
-                               if src.strip() and (not dst.strip() or (
-                                   target == "en" and src_lang in {"ru", "zh"}
-                                   and src.strip() == dst.strip() and _NATIVE_SCRIPT_RE.search(src)
-                               ))]
-                    numbers = verify_translation_numbers(event, candidate, target)
-                    problems = [f"{path}: provide the missing translation" for path in missing]
-                    problems.extend(
-                        f"{path}: preserve " + ", ".join(f"{n.raw} (value {n.value:g})" for n in result.missing)
-                        for path, result in numbers if result.missing
-                    )
-                    problems.extend(
-                        f"{path}: remove incorrect added amounts " + ", ".join(n.raw for n in result.unexpected)
-                        for path, result in numbers if result.unexpected
-                    )
+                    problems = _translation_problems(event, candidate, src_lang, target)
                     if not problems:
                         fields = candidate
                         break
@@ -756,23 +860,24 @@ class TranslatorService:
             tx_event["fields"] = fields
 
         if publish:
-            if self._publish_fn is not None:
-                res = self._publish_fn(tx_event)
-                if asyncio.iscoroutine(res):
-                    await res
-            else:
-                http = client or self._client
-                if http is not None:
-                    resp = await http.post(f"{self.hub_url}/events", json=tx_event, timeout=10)
-                    resp.raise_for_status()
-                else:
-                    async with httpx.AsyncClient() as tmp_client:
-                        resp = await tmp_client.post(f"{self.hub_url}/events", json=tx_event, timeout=10)
-                        resp.raise_for_status()
-
-        if publish:
+            await self._publish(tx_event, client)
             (self.failed if fields is None else self.done).add(tx_key)
         return tx_event
+
+    async def _publish(self, tx_event: dict, client: httpx.AsyncClient | None = None) -> None:
+        if self._publish_fn is not None:
+            res = self._publish_fn(tx_event)
+            if asyncio.iscoroutine(res):
+                await res
+            return
+        http = client or self._client
+        if http is not None:
+            resp = await http.post(f"{self.hub_url}/events", json=tx_event, timeout=10)
+            resp.raise_for_status()
+            return
+        async with httpx.AsyncClient() as tmp_client:
+            resp = await tmp_client.post(f"{self.hub_url}/events", json=tx_event, timeout=10)
+            resp.raise_for_status()
 
     def schedule(
         self,
@@ -785,14 +890,17 @@ class TranslatorService:
         kind = event.get("type")
         session = event.get("session")
         eid = content_id(event)
-        if kind not in CONTENT_TYPES or not session or not eid or not has_translatable_content(event):
+        if kind not in TRANSLATABLE_TYPES or not session or not eid or not has_translatable_content(event):
             return None
         target = normalize_lang(target_lang)
         src_lang = self.session_source_lang(session, event)
         if src_lang == target:
             return None
-        rev = event.get("revision")
-        shash = event.get("source_hash")
+        if kind == "turn":
+            rev, shash, _ = turn_stamp(event, src_lang)
+        else:
+            rev = event.get("revision")
+            shash = event.get("source_hash")
         if not isinstance(rev, int) or not shash:
             return None
 
@@ -813,6 +921,142 @@ class TranslatorService:
         task = asyncio.create_task(_run())
         self.inflight[key] = task
         return task
+
+    # -- on-demand transcript translation (side-by-side view and export) -------------
+    async def translate_turns(
+        self,
+        session: str,
+        turns: list[dict],
+        target_lang: str,
+        *,
+        existing_translations: dict | None = None,
+        publish: bool = True,
+        chunk_size: int = 8,
+        max_chunk_chars: int = 3500,
+        client: httpx.AsyncClient | None = None,
+    ) -> dict[str, Any]:
+        """Translate transcript turns into `target_lang` in chunked structured calls.
+
+        Exact `(turn_id, revision, source_hash, lang)` matches in `existing_translations`
+        (turn_id -> translation event) are reused at no cost. Each chunk is one primary-model
+        call; a turn missing from the chunk output or failing validation is retried alone with
+        the primary and fallback models, so valid turns in the chunk are never re-translated.
+        Every result (including terminal failures) is published, pinning the cache.
+        """
+        target = normalize_lang(target_lang)
+        default_src = self.session_source_lang(session)
+        existing = existing_translations or {}
+        out: dict[str, dict] = {}
+        failed: list[str] = []
+        cached = 0
+        waiting: dict[str, asyncio.Task] = {}
+        by_src: dict[str, list[dict]] = {}
+
+        for turn in turns:
+            tid = turn.get("id")
+            text = str(turn.get("text") or "")
+            if not tid or not text.strip():
+                continue
+            rev, shash, src = turn_stamp(turn, default_src)
+            if src == target:
+                continue
+            view = {**turn, "type": "turn", "session": session, "revision": rev, "source_hash": shash,
+                    "source_lang": src}
+            key = (session, "turn", tid, rev, shash, target)
+            prior = existing.get(tid)
+            if translation_matches(view, prior, target):
+                out[tid] = prior
+                cached += 1
+                if prior.get("status") == "failed":
+                    failed.append(tid)
+                    self.failed.add(key)
+                else:
+                    self.done.add(key)
+                continue
+            task = self.inflight.get(key)
+            if task is not None and not task.done():
+                waiting[tid] = task      # already being translated live: share that call
+                continue
+            by_src.setdefault(src, []).append(view)
+
+        chunks: list[tuple[str, list[dict]]] = []
+        for src, items in by_src.items():
+            current: list[dict] = []
+            chars = 0
+            for item in items:
+                size = len(item["text"])
+                if current and (len(current) >= chunk_size or chars + size > max_chunk_chars):
+                    chunks.append((src, current))
+                    current, chars = [], 0
+                current.append(item)
+                chars += size
+            if current:
+                chunks.append((src, current))
+
+        glossary = self.glossary_for(session) if chunks else None
+        results: dict[str, dict | None] = {}
+
+        async def one(view: dict, hint: str | None = None) -> None:
+            results[view["id"]] = await self.translate_event(
+                view, target, client=client, publish=publish, retry_hint=hint
+            )
+
+        async def run_chunk(src: str, items: list[dict]) -> None:
+            payload = {"type": "transcript_turns", "turns": [{"id": v["id"], "text": v["text"]} for v in items]}
+            system = _turn_system_prompt(src, target, glossary, payload, batch=True)
+            model = self.primary_model
+            try:
+                async with self._sem:
+                    parsed = await self._call_model(model, TurnBatchTranslationOut, system, payload, max_tokens=4096)
+            except Exception as exc:
+                logger.warning("Turn batch of %d failed with %s (%s); translating one by one",
+                               len(items), model, type(exc).__name__)
+                await asyncio.gather(*(one(v) for v in items))
+                return
+            by_id: dict[str, str] = {}
+            for item in parsed.turns:
+                by_id.setdefault(item.id, item.text.strip())
+            retries = []
+            for view in items:
+                tid = view["id"]
+                if tid not in by_id:
+                    retries.append(one(view, "Translate the complete turn."))
+                    continue
+                candidate = {"text": by_id[tid]}
+                problems = _translation_problems(view, candidate, src, target)
+                if problems:
+                    logger.warning("Turn %s rejected from batch (%s); retrying alone", tid, "; ".join(problems))
+                    retries.append(one(view, "Fix these fields in your translation: " + "; ".join(problems)))
+                    continue
+                tx_event = {
+                    "type": "translation", "session": session, "target_type": "turn", "id": tid,
+                    "revision": view["revision"], "source_hash": view["source_hash"], "lang": target,
+                    "model": model, "fields": candidate,
+                }
+                if publish:
+                    await self._publish(tx_event, client)
+                    self.done.add((session, "turn", tid, view["revision"], view["source_hash"], target))
+                results[tid] = tx_event
+            if retries:
+                await asyncio.gather(*retries)
+
+        await asyncio.gather(*(run_chunk(src, items) for src, items in chunks))
+        for tid, task in waiting.items():
+            try:
+                results[tid] = await task
+            except (asyncio.CancelledError, Exception):
+                results[tid] = None
+
+        translated = 0
+        for tid, tx_event in results.items():
+            if tx_event is None or tx_event.get("status") == "failed":
+                failed.append(tid)
+                if tx_event is not None:
+                    out[tid] = tx_event
+                continue
+            out[tid] = tx_event
+            translated += 1
+        return {"translations": out, "translated": translated, "cached": cached, "failed": failed}
 
     async def drain(self, *, through_seq: int = 0) -> None:
         """Wait for the subscriber to consume a hub cursor and finish its queued work."""
@@ -912,11 +1156,17 @@ class TranslatorService:
                     if t and not t.done():
                         t.cancel()
             return []
-        if kind not in CONTENT_TYPES:
+        if kind == "turn":
+            src_lang = self.session_source_lang(sess, event)
+            # Only side-by-side transcript viewers trigger live turn translation: no viewer, no cost.
+            langs = self.active_turn_target_langs(sess, src_lang)
+        elif kind in CONTENT_TYPES:
+            src_lang = self.session_source_lang(sess, event)
+            langs = self.active_target_langs(sess, src_lang)
+        else:
             return []
-        src_lang = self.session_source_lang(sess, event)
         scheduled: list[asyncio.Task] = []
-        for lang in self.active_target_langs(sess, src_lang):
+        for lang in langs:
             t = self.schedule(event, lang, client=client)
             if t is not None:
                 scheduled.append(t)

@@ -9,6 +9,7 @@ import asyncio
 import json
 import os
 import random
+import re
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -33,15 +34,19 @@ from despatch.live.reader import (
 from despatch.live.sessions import CAMERON, SPAIN_DEBATE, SessionConfig
 from despatch.text import parse_numbers, verify_numbers
 from despatch.translate import (
+    CONTENT_TYPES,
     DEFAULT_FALLBACK_MODEL,
     DEFAULT_TRANSLATE_MODEL,
     RevisionTracker,
+    TRANSLATABLE_TYPES,
     TranslatorService,
     apply_translation_companion,
     build_glossary,
     compute_source_hash,
     translation_matches,
+    turn_stamp,
 )
+from despatch.translate.export import format_transcript
 from despatch.translate.schema import numeric_field_pairs
 from despatch.translate.service import verify_translation_numbers
 
@@ -1582,6 +1587,513 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(b3["translation"]["revision"], 2)
                 self.assertEqual(mock_write.await_count, 2)
                 self.assertEqual(self.mock_mistral.chat.complete_async.await_count, 2)
+
+
+# ------------------------------------------------------------------------------------ 6. Transcript turns: stamping,
+# on-demand / live side-by-side translation, and export
+
+
+def _zakharova_session(sid: str = "2026-12-02-zakharova-test") -> SessionConfig:
+    return SessionConfig(
+        id=sid, title="Брифинг Марии Захаровой", house="МИД России", date="2026-12-02",
+        clip_start_utc="2026-12-02T09:00:00Z", video="z.mp4", parliamentlive_event=None, chair="",
+        government_parties=("МИД России",), briefing="Брифинг официального представителя МИД.",
+        source_language="ru", output_languages=("en", "ru"), country="ru", timezone="Europe/Moscow",
+        uk_commons=False, voice_policy="open",
+    )
+
+
+RU_TURN_TEXT = {
+    "t_0001": "Инфляция составила 9,52% в прошлом году.",
+    "t_0002": "Бюджет составит 40,29 трлн рублей.",
+    "t_0003": "Мы не будем повышать НДФЛ.",
+    "t_0004": "Выделено 145,5 млрд рублей на дороги.",
+    "t_0005": "Спасибо, следующий вопрос.",
+    "t_0006": "МРОТ вырастет до 27 093 рублей.",
+}
+EN_TURN_TEXT = {
+    "t_0001": "Inflation was 9.52% last year.",
+    "t_0002": "The budget will be 40.29 trillion rubles.",
+    "t_0003": "We will not raise personal income tax.",
+    "t_0004": "145.5 billion rubles have been allocated to roads.",
+    "t_0005": "Thank you, next question.",
+    "t_0006": "The minimum wage will rise to 27,093 rubles.",
+}
+EN_BY_RU = {RU_TURN_TEXT[k]: v for k, v in EN_TURN_TEXT.items()}
+
+
+def _ru_turn(session: str, tid: str, t: float, **extra) -> dict:
+    return {"type": "turn", "session": session, "id": tid, "speaker": "Мария Захарова", "party": "МИД России",
+            "speaker_key": "мариязахарова", "side": "government", "t_start": t, "t_end": t + 8,
+            "text": RU_TURN_TEXT[tid], **extra}
+
+
+def _payload_of(call) -> dict:
+    user = call.kwargs["messages"][1]["content"]
+    return json.loads(user.split("\n\n", 1)[0])
+
+
+class TranscriptTurnStampingTests(unittest.TestCase):
+    def test_revision_tracker_stamps_turns_and_legacy_turns_match_without_mutation(self):
+        tracker = RevisionTracker()
+        turn = tracker.stamp(_ru_turn("s", "t_0001", 0.0), "ru")
+        self.assertEqual((turn["revision"], turn["source_lang"]), (1, "ru"))
+        self.assertEqual(turn["source_hash"], compute_source_hash(turn))
+        again = tracker.stamp(_ru_turn("s", "t_0001", 0.0), "ru")
+        self.assertEqual(again["revision"], 2)
+        self.assertEqual(again["source_hash"], turn["source_hash"])
+        self.assertIn("turn", TRANSLATABLE_TYPES)
+        self.assertNotIn("turn", CONTENT_TYPES)
+
+        legacy = _ru_turn("s", "t_0002", 10.0)
+        before = dict(legacy)
+        rev, shash, src = turn_stamp(legacy, "ru")
+        self.assertEqual((rev, src), (1, "ru"))
+        self.assertEqual(shash, compute_source_hash(legacy))
+        self.assertEqual(legacy, before, "turn_stamp never mutates the turn")
+        self.assertEqual(turn_stamp(turn, "en"), (1, turn["source_hash"], "ru"), "stamped values win")
+
+        # seeding from a log with legacy turns bumps the next stamp above them
+        seeded = RevisionTracker()
+        seeded.seed_from_events([legacy])
+        self.assertEqual(seeded.stamp(dict(legacy), "ru")["revision"], 2)
+
+    def test_fold_matches_stamped_and_legacy_turn_translations_exactly(self):
+        stamped = RevisionTracker().stamp(_ru_turn("s", "t_0001", 0.0), "ru")
+        legacy = _ru_turn("s", "t_0002", 10.0)
+        legacy_snapshot = json.dumps(legacy, sort_keys=True)
+        tx = lambda tid, rev, shash, lang="en": {  # noqa: E731
+            "type": "translation", "session": "s", "target_type": "turn", "id": tid, "revision": rev,
+            "source_hash": shash, "lang": lang, "fields": {"text": EN_TURN_TEXT[tid]},
+        }
+        good_1 = tx("t_0001", 1, stamped["source_hash"])
+        good_2 = tx("t_0002", 1, compute_source_hash(legacy))
+        stale = tx("t_0002", 1, "0000000000000000", "es")
+        st = server.fold([stamped, legacy, good_1, good_2, stale])
+        self.assertIs(st["translations"]["turn"]["t_0001"]["en"], good_1)
+        self.assertIs(st["translations"]["turn"]["t_0002"]["en"], good_2)
+        self.assertNotIn("es", st["translations"]["turn"]["t_0002"])
+        self.assertEqual(json.dumps(st["turns"]["t_0002"], sort_keys=True), legacy_snapshot)
+        self.assertNotIn("revision", st["turns"]["t_0002"])
+
+        # an older revision of a turn never replaces a newer one (fold and hub)
+        newer = {**stamped, "revision": 3, "text": "Новый текст."}
+        older = {**stamped, "revision": 2}
+        self.assertEqual(server.fold([newer, older])["turns"]["t_0001"]["revision"], 3)
+        hub = Hub()
+        hub.publish([newer, older, good_1])
+        self.assertEqual(hub.state("s")["turns"][0]["revision"], 3)
+        stored = hub.state("s")["translations"]["turn"]["t_0001"]["en"]
+        self.assertEqual(stored["fields"]["text"], EN_TURN_TEXT["t_0001"])
+        hub.publish([{"type": "session.reset", "session": "s"}])
+        self.assertEqual(hub.state("s")["translations"], {})
+
+
+class TranscriptTranslatorTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.cfg = _zakharova_session()
+        self.published: list[dict] = []
+        self.mistral = MagicMock()
+        self.svc = TranslatorService(mistral=self.mistral, sessions_fn=lambda: {self.cfg.id: self.cfg},
+                                     publish_fn=self.published.append)
+        self.tracker = RevisionTracker()
+
+    def _turn(self, tid: str, t: float = 0.0) -> dict:
+        return self.tracker.stamp(_ru_turn(self.cfg.id, tid, t), "ru")
+
+    async def test_turns_translate_live_only_for_side_by_side_viewers(self):
+        self.mistral.chat.complete_async = AsyncMock(
+            return_value=_mock_mistral_response({"text": EN_TURN_TEXT["t_0001"]}))
+        # A card viewer in English: cards prewarm, turns never do.
+        self.svc.viewer_joined(self.cfg.id, "en", trigger_backfill=False)
+        self.assertEqual(self.svc.handle_event(self._turn("t_0001")), [])
+        self.mistral.chat.complete_async.assert_not_awaited()
+
+        self.assertEqual(self.svc.turn_viewer_joined(self.cfg.id, "es"), 1)
+        self.assertEqual(self.svc.active_turn_target_langs(self.cfg.id, "ru"), ["es"])
+        self.assertEqual(self.svc.active_target_langs(self.cfg.id, "ru"), ["en"], "card viewers unaffected")
+        self.assertFalse(self.svc.is_prewarmed(self.cfg.id, "es"))
+        turn = self._turn("t_0001")
+        tasks = self.svc.handle_event(turn)
+        self.assertEqual(len(tasks), 1)
+        tx = await tasks[0]
+        call = self.mistral.chat.complete_async.await_args
+        self.assertEqual(call.kwargs["model"], DEFAULT_TRANSLATE_MODEL)
+        self.assertIn("verbatim transcript", call.kwargs["messages"][0]["content"])
+        self.assertEqual(_payload_of(call), {"type": "turn", "text": RU_TURN_TEXT["t_0001"]})
+        self.assertEqual(self.published, [tx])
+        self.assertEqual((tx["target_type"], tx["id"], tx["lang"], tx["revision"], tx["source_hash"]),
+                         ("turn", "t_0001", "es", turn["revision"], turn["source_hash"]))
+        self.assertEqual(tx["fields"], {"text": EN_TURN_TEXT["t_0001"]})
+        self.assertEqual(self.svc.handle_event(turn), [], "deduped once done")
+
+        self.assertEqual(self.svc.turn_viewer_left(self.cfg.id, "es"), 0)
+        self.assertEqual(self.svc.handle_event(self._turn("t_0002")), [])
+        self.assertEqual(self.mistral.chat.complete_async.await_count, 1)
+
+    async def test_translate_turns_batches_reuses_cache_and_retries_only_bad_turns(self):
+        turns = [self._turn(tid, 10.0 * i) for i, tid in enumerate(RU_TURN_TEXT)]
+        t1 = turns[0]
+        cached_ok = {"type": "translation", "session": self.cfg.id, "target_type": "turn", "id": "t_0001",
+                     "revision": t1["revision"], "source_hash": t1["source_hash"], "lang": "en",
+                     "fields": {"text": EN_TURN_TEXT["t_0001"]}}
+        stale = {**cached_ok, "id": "t_0002", "revision": turns[1]["revision"], "source_hash": "deadbeefdeadbeef",
+                 "fields": {"text": "old"}}
+
+        async def fake(**kwargs):
+            payload = json.loads(kwargs["messages"][1]["content"].split("\n\n", 1)[0])
+            if payload["type"] == "transcript_turns":
+                items = []
+                for item in payload["turns"]:
+                    if item["id"] == "t_0005":
+                        continue                       # dropped from the batch output
+                    text = EN_BY_RU[item["text"]]
+                    if item["id"] == "t_0004":
+                        text = "1,455 billion rubles have been allocated to roads."   # 10x error
+                    items.append({"id": item["id"], "text": text})
+                return _mock_mistral_response({"turns": items})
+            text = EN_BY_RU[payload["text"]]
+            if "145,5" in payload["text"] and kwargs["model"] == DEFAULT_TRANSLATE_MODEL:
+                text = "1,455 billion rubles have been allocated to roads."
+            return _mock_mistral_response({"text": text})
+
+        self.mistral.chat.complete_async = AsyncMock(side_effect=fake)
+        result = await self.svc.translate_turns(self.cfg.id, turns, "en", chunk_size=3,
+                                                existing_translations={"t_0001": cached_ok, "t_0002": stale})
+        calls = self.mistral.chat.complete_async.await_args_list
+        batches = [c for c in calls if _payload_of(c)["type"] == "transcript_turns"]
+        singles = [c for c in calls if _payload_of(c)["type"] == "turn"]
+        self.assertEqual([[t["id"] for t in _payload_of(c)["turns"]] for c in batches],
+                         [["t_0002", "t_0003", "t_0004"], ["t_0005", "t_0006"]])
+        for c in batches:
+            self.assertEqual((c.kwargs["model"], c.kwargs["temperature"], c.kwargs["max_tokens"]),
+                             (DEFAULT_TRANSLATE_MODEL, 0.0, 4096))
+        # t_0004 failed the numeric check twice (batch + Small) and was fixed by Medium; t_0005 retried once.
+        self.assertEqual(sorted((_payload_of(c)["text"], c.kwargs["model"]) for c in singles), sorted([
+            (RU_TURN_TEXT["t_0004"], DEFAULT_TRANSLATE_MODEL),
+            (RU_TURN_TEXT["t_0004"], DEFAULT_FALLBACK_MODEL),
+            (RU_TURN_TEXT["t_0005"], DEFAULT_TRANSLATE_MODEL),
+        ]))
+        hints = "".join(c.kwargs["messages"][1]["content"] for c in singles[:2])
+        self.assertIn("145,5", hints)
+        self.assertEqual((result["translated"], result["cached"], result["failed"]), (5, 1, []))
+        self.assertIs(result["translations"]["t_0001"], cached_ok)
+        self.assertEqual(result["translations"]["t_0004"]["model"], DEFAULT_FALLBACK_MODEL)
+        self.assertEqual(result["translations"]["t_0002"]["fields"]["text"], EN_TURN_TEXT["t_0002"])
+        for tid, tx in result["translations"].items():
+            self.assertTrue(translation_matches(next(t for t in turns if t["id"] == tid), tx, "en"), tid)
+        self.assertEqual(sorted(tx["id"] for tx in self.published), ["t_0002", "t_0003", "t_0004", "t_0005", "t_0006"])
+
+        # Everything is cached now: a second pass costs nothing.
+        cache = {tx["id"]: tx for tx in self.published} | {"t_0001": cached_ok}
+        again = await TranslatorService(mistral=self.mistral, sessions_fn=lambda: {self.cfg.id: self.cfg},
+                                        publish_fn=self.published.append).translate_turns(
+            self.cfg.id, turns, "en", existing_translations=cache)
+        self.assertEqual((again["translated"], again["cached"]), (0, 6))
+        self.assertEqual(len(calls), 5)
+
+        # A new revision of one turn re-translates only that turn.
+        revised = self.tracker.stamp(dict(turns[2]), "ru")
+        third = await TranslatorService(mistral=self.mistral, sessions_fn=lambda: {self.cfg.id: self.cfg},
+                                        publish_fn=self.published.append).translate_turns(
+            self.cfg.id, [*turns[:2], revised, *turns[3:]], "en", existing_translations=cache)
+        self.assertEqual((third["translated"], third["cached"]), (1, 5))
+        self.assertEqual(_payload_of(self.mistral.chat.complete_async.await_args)["turns"], [
+            {"id": "t_0003", "text": RU_TURN_TEXT["t_0003"]}])
+
+    async def test_translate_turns_bounds_chunk_size_and_falls_back_when_a_batch_call_fails(self):
+        long = {**self._turn("t_0002", 10.0), "text": RU_TURN_TEXT["t_0002"] + " " + "Да. " * 40}
+        turns = [self._turn("t_0001"), long, self._turn("t_0003", 20.0)]
+
+        async def fake(**kwargs):
+            payload = _payload_of(SimpleNamespace(kwargs=kwargs))
+            if payload["type"] == "transcript_turns":
+                if any(t["id"] == "t_0003" for t in payload["turns"]):
+                    raise RuntimeError("upstream 500")
+                return _mock_mistral_response({"turns": [
+                    {"id": t["id"], "text": EN_BY_RU.get(t["text"], "The budget will be 40.29 trillion rubles. Yes.")}
+                    for t in payload["turns"]]})
+            return _mock_mistral_response({"text": EN_BY_RU[payload["text"]]})
+
+        self.mistral.chat.complete_async = AsyncMock(side_effect=fake)
+        result = await self.svc.translate_turns(self.cfg.id, turns, "en", max_chunk_chars=120)
+        batches = [_payload_of(c) for c in self.mistral.chat.complete_async.await_args_list]
+        self.assertEqual([[t["id"] for t in b["turns"]] for b in batches if b["type"] == "transcript_turns"],
+                         [["t_0001"], ["t_0002"], ["t_0003"]])
+        self.assertEqual([b["text"] for b in batches if b["type"] == "turn"], [RU_TURN_TEXT["t_0003"]])
+        self.assertEqual((result["translated"], result["failed"]), (3, []))
+        # source == target or empty turns are skipped
+        empty = await self.svc.translate_turns(self.cfg.id, [{**turns[0], "text": " "}], "ru")
+        self.assertEqual(empty, {"translations": {}, "translated": 0, "cached": 0, "failed": []})
+
+
+class TranscriptApiTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.cfg = _zakharova_session()
+        self.test_hub = Hub()
+        self.test_revisions = RevisionTracker()
+        self.mistral = MagicMock()
+        self.mistral.chat.complete_async = AsyncMock(side_effect=self._fake)
+        self.sessions = {self.cfg.id: self.cfg, CAMERON.id: CAMERON}
+        self.test_translator = TranslatorService(mistral=self.mistral, sessions_fn=lambda: self.sessions,
+                                                 publish_fn=lambda ev: self.test_hub.publish([ev]))
+
+    @staticmethod
+    async def _fake(**kwargs):
+        payload = _payload_of(SimpleNamespace(kwargs=kwargs))
+        if payload["type"] == "transcript_turns":
+            return _mock_mistral_response({"turns": [{"id": t["id"], "text": EN_BY_RU[t["text"]]}
+                                                     for t in payload["turns"]]})
+        return _mock_mistral_response({"text": EN_BY_RU[payload["text"]]})
+
+    def _patch(self, translate: str):
+        return (
+            patch.object(server, "hub", self.test_hub),
+            patch.object(server, "revisions", self.test_revisions),
+            patch.object(server, "translator", self.test_translator),
+            patch.object(server, "runtimes", {}),
+            patch("despatch.live.server.all_sessions", return_value=self.sessions),
+            patch.dict(os.environ, {"DESPATCH_FACTCHECK": "0", "DESPATCH_TRANSLATE": translate}),
+        )
+
+    def _seed(self, tids=("t_0001", "t_0002", "t_0003")) -> list[dict]:
+        turns = [self.test_revisions.stamp(_ru_turn(self.cfg.id, tid, 10.0 * i), "ru") for i, tid in enumerate(tids)]
+        intro = {**self.test_revisions.stamp(_ru_turn(self.cfg.id, "t_0005", 75.0), "ru"),
+                 "speaker": "Unidentified speaker", "speaker_key": "cluster:speaker_1", "side": "unknown",
+                 "party": None}
+        self.test_hub.publish([*turns, intro, {"type": "speaker", "session": self.cfg.id, "id": "cluster:speaker_1",
+                                               "name": "Иван Петров", "kind": "member", "source": "self_intro",
+                                               "party": "РИА Новости"}])
+        return [*turns, intro]
+
+    async def _client(self):
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=server.api), base_url="http://live.test")
+
+    async def test_translations_and_translate_endpoints(self):
+        turns = self._seed()
+        p = self._patch("0")
+        with p[0], p[1], p[2], p[3], p[4], p[5]:
+            async with await self._client() as client:
+                self.assertEqual((await client.get("/live/transcript/translations",
+                                                   params={"session": "nope", "lang": "en"})).status_code, 404)
+                self.assertEqual((await client.get("/live/transcript/translations",
+                                                   params={"session": self.cfg.id, "lang": "fr"})).status_code, 400)
+                self.assertEqual((await client.post("/live/transcript/translate",
+                                                    params={"session": "nope", "lang": "en"})).status_code, 404)
+                self.assertEqual((await client.post("/live/transcript/translate",
+                                                    params={"session": self.cfg.id, "lang": "xx"})).status_code, 400)
+                listed = (await client.get("/live/transcript/translations",
+                                           params={"session": self.cfg.id, "lang": "en"})).json()
+                self.assertEqual(listed, {"session": self.cfg.id, "source_lang": "ru", "lang": "en",
+                                          "translations": {}, "missing": [t["id"] for t in turns]})
+                same = await client.post("/live/transcript/translate", params={"session": self.cfg.id, "lang": "ru"})
+                self.assertEqual(same.json(), {"session": self.cfg.id, "source_lang": "ru", "lang": "ru",
+                                               "translations": {}, "translated": 0, "cached": 0, "failed": []})
+                disabled = await client.post("/live/transcript/translate",
+                                             params={"session": self.cfg.id, "lang": "en"})
+                self.assertEqual(disabled.status_code, 503)
+                self.assertEqual(disabled.json(), {"error": "Translation service is not available."})
+        self.mistral.chat.complete_async.assert_not_awaited()
+
+        p = self._patch("1")
+        with p[0], p[1], p[2], p[3], p[4], p[5]:
+            async with await self._client() as client:
+                first = await client.post("/live/transcript/translate", params={"session": self.cfg.id, "lang": "en"},
+                                          json={"turn_ids": ["t_0001", "t_0002"]})
+                self.assertEqual(first.status_code, 200, first.text)
+                body = first.json()
+                self.assertEqual((body["translated"], body["cached"], body["failed"]), (2, 0, []))
+                self.assertEqual(sorted(body["translations"]), ["t_0001", "t_0002"])
+                self.assertEqual(self.mistral.chat.complete_async.await_count, 1)
+
+        # translation off again: the turns that are cached still come back, at no cost
+        p = self._patch("0")
+        with p[0], p[1], p[2], p[3], p[4], p[5]:
+            async with await self._client() as client:
+                cached = await client.post("/live/transcript/translate", params={"session": self.cfg.id, "lang": "en"},
+                                           json={"turn_ids": ["t_0001", "t_0002"]})
+                self.assertEqual(cached.status_code, 200)
+                self.assertEqual((cached.json()["translated"], cached.json()["cached"]), (0, 2))
+                listed = (await client.get("/live/transcript/translations",
+                                           params={"session": self.cfg.id, "lang": "en"})).json()
+                self.assertEqual(sorted(listed["translations"]), ["t_0001", "t_0002"])
+                self.assertEqual(listed["missing"], ["t_0003", "t_0005"])
+                self.assertEqual(listed["translations"]["t_0001"]["fields"]["text"], EN_TURN_TEXT["t_0001"])
+        self.assertEqual(self.mistral.chat.complete_async.await_count, 1)
+
+    async def test_stream_turn_lang_forwards_turn_translations_in_that_language(self):
+        p = self._patch("0")
+        with p[0], p[1], p[2], p[3], p[4], p[5], patch.dict(os.environ, {"MISTRAL_API_KEY": ""}):
+            self.test_translator._mistral = None
+            resp = await server.stream(session=self.cfg.id, lang="en", turn_lang="es")
+            self.assertEqual(self.test_translator.active_turn_target_langs(self.cfg.id, "ru"), ["es"])
+            self.assertEqual(self.test_translator.active_target_langs(self.cfg.id, "ru"), ["en"])
+            it = resp.body_iterator
+            received: list[dict] = []
+            try:
+                self.assertIn(": connected", await asyncio.wait_for(anext(it), timeout=2.0))
+                turn = self.test_revisions.stamp(_ru_turn(self.cfg.id, "t_0001", 0.0), "ru")
+                base = {"type": "translation", "session": self.cfg.id, "id": "t_0001", "revision": turn["revision"],
+                        "source_hash": turn["source_hash"], "model": DEFAULT_TRANSLATE_MODEL}
+                self.test_hub.publish([turn])
+                chunk = await asyncio.wait_for(anext(it), timeout=2.0)
+                received += [json.loads(line[5:]) for line in chunk.splitlines() if line.startswith("data:")]
+                self.test_hub.publish([
+                    {**base, "target_type": "turn", "lang": "en", "fields": {"text": "Inflation..."}},
+                    {**base, "target_type": "claim", "lang": "es", "fields": {"argument": "x"}},
+                    {**base, "target_type": "turn", "lang": "es", "fields": {"text": "La inflación fue del 9,52%."}},
+                ])
+                while len(received) < 2:
+                    chunk = await asyncio.wait_for(anext(it), timeout=2.0)
+                    received += [json.loads(line[5:]) for line in chunk.splitlines() if line.startswith("data:")]
+            finally:
+                await it.aclose()
+            self.assertEqual(self.test_translator.active_turn_target_langs(self.cfg.id, "ru"), [])
+            self.assertEqual(received[0]["type"], "turn")
+            self.assertTrue(received[0]["translation_pending"])
+            self.assertEqual(received[0]["text"], RU_TURN_TEXT["t_0001"])
+            self.assertEqual((received[1]["target_type"], received[1]["lang"]), ("turn", "es"))
+            self.assertEqual(len(received), 2)
+
+            # Without turn_lang the stream is unchanged: no pending marker, no turn viewer.
+            resp = await server.stream(session=self.cfg.id, lang="en")
+            self.assertEqual(self.test_translator.active_turn_target_langs(self.cfg.id, "ru"), [])
+            it = resp.body_iterator
+            try:
+                await asyncio.wait_for(anext(it), timeout=2.0)
+                self.test_hub.publish([self.test_revisions.stamp(_ru_turn(self.cfg.id, "t_0002", 10.0), "ru")])
+                chunk = await asyncio.wait_for(anext(it), timeout=2.0)
+            finally:
+                await it.aclose()
+            plain = [json.loads(line[5:]) for line in chunk.splitlines() if line.startswith("data:")][0]
+            self.assertNotIn("translation_pending", plain)
+
+    def test_runtime_stamps_turns_and_schedules_live_translation_for_turn_viewers(self):
+        p = self._patch("1")
+        with p[0], p[1], p[2], p[3], p[4], p[5], \
+                patch.object(server.Runtime, "spawn", lambda self, coro: coro.close()), \
+                patch.object(self.test_translator, "schedule") as schedule:
+            rt = server.Runtime(self.cfg, AsyncMock())
+            rt.analyzer.observe = MagicMock()
+            event = {k: v for k, v in _ru_turn(self.cfg.id, "t_0001", 0.0).items() if k != "session"}
+            asyncio.run(rt.on_close(dict(event), SimpleNamespace(who=None)))
+            schedule.assert_not_called()
+            published = self.test_hub.events[-1]
+            self.assertEqual((published["revision"], published["source_lang"]), (1, "ru"))
+            self.assertEqual(published["source_hash"], compute_source_hash(published))
+
+            self.test_translator.turn_viewer_joined(self.cfg.id, "es")
+            asyncio.run(rt.on_close({**event, "id": "t_0002"}, SimpleNamespace(who=None)))
+            schedule.assert_called_once()
+            self.assertEqual(schedule.call_args.args[0]["id"], "t_0002")
+            self.assertEqual(schedule.call_args.args[1], "es")
+
+    async def test_export_endpoint_original_translated_and_bilingual(self):
+        self._seed()
+        p = self._patch("0")
+        with p[0], p[1], p[2], p[3], p[4], p[5]:
+            async with await self._client() as client:
+                get = lambda **q: client.get("/live/transcript/export", params={"session": self.cfg.id, **q})  # noqa: E731
+                unknown = await client.get("/live/transcript/export", params={"session": "x"})
+                self.assertEqual(unknown.status_code, 404)
+                self.assertEqual((await get(format="pdf")).status_code, 400)
+                self.assertEqual((await get(mode="summary")).status_code, 400)
+                self.assertEqual((await get(mode="translated", lang="fr")).status_code, 400)
+
+                txt = await get(format="txt", mode="original")
+                self.assertEqual(txt.status_code, 200)
+                self.assertEqual(txt.headers["content-type"], "text/plain; charset=utf-8")
+                self.assertEqual(txt.headers["content-disposition"],
+                                 f'attachment; filename="{self.cfg.id}-transcript-ru.txt"')
+                self.assertIn("[00:00:10] Мария Захарова (МИД России)\n" + RU_TURN_TEXT["t_0002"], txt.text)
+                self.assertIn("[00:01:15] Иван Петров (РИА Новости)", txt.text)
+                self.assertNotIn("Unidentified", txt.text)
+
+                srt = await get(format="srt", mode="original")
+                self.assertEqual(srt.headers["content-type"], "application/x-subtitles+srt; charset=utf-8")
+                self.assertTrue(srt.text.startswith("1\n00:00:00,000 --> 00:00:08,000\nМария Захарова (МИД России): "))
+                # uncached translations cannot be produced while translation is off
+                self.assertEqual((await get(format="md", mode="bilingual", lang="en")).status_code, 503)
+        self.mistral.chat.complete_async.assert_not_awaited()
+
+        p = self._patch("1")
+        with p[0], p[1], p[2], p[3], p[4], p[5]:
+            async with await self._client() as client:
+                md = await client.get("/live/transcript/export", params={
+                    "session": self.cfg.id, "format": "md", "mode": "bilingual", "lang": "en"})
+                self.assertEqual(md.status_code, 200, md.text)
+                self.assertEqual(md.headers["content-type"], "text/markdown; charset=utf-8")
+                self.assertIn(f'filename="{self.cfg.id}-transcript-ru-en-bilingual.md"',
+                              md.headers["content-disposition"])
+                self.assertIn(RU_TURN_TEXT["t_0001"] + "\n\n> **[EN]** " + EN_TURN_TEXT["t_0001"], md.text)
+                self.assertEqual(self.mistral.chat.complete_async.await_count, 1)
+
+        p = self._patch("0")
+        with p[0], p[1], p[2], p[3], p[4], p[5]:
+            async with await self._client() as client:
+                srt = await client.get("/live/transcript/export", params={
+                    "session": self.cfg.id, "format": "srt", "mode": "translated", "lang": "en"})
+                self.assertEqual(srt.status_code, 200, "fully cached exports work with translation off")
+                self.assertIn(f'filename="{self.cfg.id}-transcript-en.srt"', srt.headers["content-disposition"])
+                self.assertIn("Мария Захарова (МИД России): " + EN_TURN_TEXT["t_0001"], srt.text)
+        self.assertEqual(self.mistral.chat.complete_async.await_count, 1)
+
+
+class TranscriptExportFormatTests(unittest.TestCase):
+    def test_srt_cues_are_valid_monotonic_and_bilingual_aligned(self):
+        cfg = _zakharova_session()
+        turns = [
+            {"id": "t_0002", "t_start": 9.0, "t_end": 9.0, "speaker": "Мария Захарова", "party": "МИД России",
+             "speaker_key": "мариязахарова", "text": RU_TURN_TEXT["t_0002"]},
+            {"id": "t_0001", "t_start": -1.0, "t_end": 12.25, "speaker": "Мария Захарова", "party": "МИД России",
+             "speaker_key": "мариязахарова", "text": RU_TURN_TEXT["t_0001"] + "\n\nВторой абзац."},
+            {"id": "t_0003", "t_start": 20.0, "t_end": 26.5, "speaker": "Unidentified speaker",
+             "speaker_key": "cluster:speaker_1", "text": RU_TURN_TEXT["t_0003"]},
+            {"id": "t_0004", "t_start": 30.0, "t_end": 31.0, "speaker": "x", "speaker_key": "x", "text": "  "},
+        ]
+        speakers = {"cluster:speaker_1": {"id": "cluster:speaker_1", "name": "Иван Петров", "party": "РИА Новости",
+                                          "source": "self_intro"}}
+        translations = {"t_0001": {"lang": "en", "fields": {"text": EN_TURN_TEXT["t_0001"]}},
+                        "t_0003": {"lang": "en", "status": "failed"}}
+        body, media, name = format_transcript(cfg, turns, speakers, translations, fmt="srt", mode="bilingual",
+                                              target_lang="en")
+        self.assertEqual((media, name), ("application/x-subtitles+srt; charset=utf-8",
+                                         f"{cfg.id}-transcript-ru-en-bilingual.srt"))
+        cues = body.strip().split("\n\n")
+        self.assertEqual(len(cues), 3)
+        spans = []
+        for i, cue in enumerate(cues, start=1):
+            lines = cue.split("\n")
+            self.assertEqual(lines[0], str(i))
+            m = re.fullmatch(r"(\d\d):(\d\d):(\d\d),(\d{3}) --> (\d\d):(\d\d):(\d\d),(\d{3})", lines[1])
+            self.assertIsNotNone(m, lines[1])
+            g = [int(x) for x in m.groups()]
+            ms = lambda h, m_, s_, f: ((h * 60 + m_) * 60 + s_) * 1000 + f  # noqa: E731
+            spans.append((ms(*g[:4]), ms(*g[4:])))
+            self.assertEqual(len(lines), 4, "bilingual: one original and one translated line per cue")
+        self.assertEqual(spans, [(0, 12250), (12250, 12750), (20000, 26500)])
+        self.assertEqual(cues[0].split("\n")[2], f"Мария Захарова (МИД России): {RU_TURN_TEXT['t_0001']} Второй абзац.")
+        self.assertEqual(cues[0].split("\n")[3], f"[EN] {EN_TURN_TEXT['t_0001']}")
+        self.assertEqual(cues[2].split("\n")[2], f"Иван Петров (РИА Новости): {RU_TURN_TEXT['t_0003']}")
+        self.assertEqual(cues[2].split("\n")[3], "[EN] [translation unavailable; original text]")
+
+        translated, media, name = format_transcript(cfg, turns, speakers, translations, fmt="txt", mode="translated",
+                                                    target_lang="en")
+        self.assertEqual((media, name), ("text/plain; charset=utf-8", f"{cfg.id}-transcript-en.txt"))
+        self.assertIn(f"[00:00:00] Мария Захарова (МИД России)\n{EN_TURN_TEXT['t_0001']}\n", translated)
+        self.assertIn(f"{RU_TURN_TEXT['t_0002']} [translation unavailable; original text]", translated)
+
+    def test_commons_times_use_the_session_clock_and_unknown_members(self):
+        turns = [{"id": "t_0001", "t_start": 10.0, "t_end": 20.0, "speaker": "David Cameron", "party": "Conservative",
+                  "speaker_key": "davidcameron", "text": "Hello."},
+                 {"id": "t_0002", "t_start": 25.0, "t_end": 30.0, "speaker": "Unidentified member",
+                  "speaker_key": "unknown", "text": "Hear, hear."}]
+        body, media, name = format_transcript(CAMERON, turns, {"unknown": {"name": "Ghost"}}, {}, fmt="md",
+                                              mode="translated", target_lang="en")
+        self.assertEqual((media, name), ("text/markdown; charset=utf-8", f"{CAMERON.id}-transcript-en.md"))
+        self.assertIn("**[16:03:50] David Cameron (Conservative)**\n\nHello.", body)
+        self.assertIn("**[16:04:05] Unidentified member**", body)
+        self.assertNotIn("Ghost", body)
 
 
 if __name__ == "__main__":

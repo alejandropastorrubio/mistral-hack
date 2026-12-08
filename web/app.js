@@ -88,6 +88,9 @@
   let CFG = null, SESSION = null, SESSIONS = [];
   const S = {};
   let tour = null;
+  // side-by-side transcript translation: off by default, so nothing is translated until someone asks
+  let trSideBySide = false, trTargetLang = null, trRequest = 0, trDownloading = false;
+  const trUnavailable = new Set();
   function blank() {
     Object.assign(S, {
       speakers: new Map(), turns: new Map(), claims: new Map(), checks: new Map(), points: new Map(), pointIds: new Map(),
@@ -95,7 +98,7 @@
       caption: { key: null, name: "", side: null, turn: null, words: [], all: [], started: 0, t: 0, at: 0 },
       open: new Set(), more: new Set(), speech: new Set(), topic: null, checkFilter: null, nowTurn: -1, voting: false,
       seenAt: new Map(), took: new Map(), briefing: null, handoffs: new Map(), nowDivision: null, nowInsight: null, business: null,
-      retracted: new Map(),
+      retracted: new Map(), turnTranslations: new Map(),   // turn id -> Map(lang -> translation event)
     });
   }
   blank();
@@ -749,9 +752,64 @@
   });
 
   // ------------------------------------------------------------------ transcript view
+  const trLangs = () => I18N.SUPPORTED.filter((code) => code !== I18N.sourceLang);
+  function renderTranscriptControls() {
+    const select = $("tr-lang");
+    if (!select || !CFG) return;
+    const langs = trLangs();
+    if (!langs.includes(trTargetLang)) {
+      trTargetLang = I18N.uiLang !== I18N.sourceLang ? I18N.uiLang : (I18N.sourceLang === "en" ? "es" : "en");
+      if (!langs.includes(trTargetLang)) trTargetLang = langs[0];
+    }
+    select.innerHTML = langs.map((code) => `<option value="${code}"${code === trTargetLang ? " selected" : ""}>${esc(I18N.langName(code))}</option>`).join("");
+    select.value = trTargetLang;
+    const toggle = $("tr-side-by-side");
+    if (toggle) toggle.checked = trSideBySide;
+    syncExportButton();
+  }
+  function syncExportButton() {
+    const btn = $("tr-export-btn");
+    if (btn) btn.disabled = trDownloading || ![...S.turns.values()].some((e) => e.turn);
+  }
+  function setTrStatus(text) {
+    const el = $("tr-status");
+    if (el) el.textContent = text || "";
+  }
+  // Exact (revision, source_hash) match; turns from older logs carry no stamp and match by id.
+  function turnTxMatches(turn, ev, lang) {
+    if (!turn || !ev || I18N.normalizeLang(ev.lang, "") !== I18N.normalizeLang(lang, "")) return false;
+    if (turn.revision != null && turn.source_hash) return translationMatches(turn, ev, lang);
+    return ev.id === turn.id;
+  }
+  function storeTurnTranslation(ev) {
+    const lang = I18N.normalizeLang(ev?.lang, "");
+    if (!ev?.id || !lang) return false;
+    const turn = S.turns.get(ev.id)?.turn;
+    if (turn && !turnTxMatches(turn, ev, lang)) return false;
+    let byLang = S.turnTranslations.get(ev.id);
+    if (!byLang) S.turnTranslations.set(ev.id, byLang = new Map());
+    if (byLang.get(lang)?.revision > ev.revision) return false;
+    byLang.set(lang, ev);
+    return true;
+  }
+  function turnTranslation(turn, lang) {
+    const ev = S.turnTranslations.get(turn.id)?.get(lang);
+    return turnTxMatches(turn, ev, lang) ? ev : null;
+  }
+  const needsTurnTranslation = (turn, lang) => Boolean(String(turn?.text || "").trim()) && langOf(turn) !== lang;
+  function translatedCell(turn) {
+    const lang = trTargetLang;
+    if (!needsTurnTranslation(turn, lang)) return `<p class="tr-text tr-translation content-text" lang="${langOf(turn)}">${esc(turn.text)}</p>`;
+    const ev = turnTranslation(turn, lang);
+    const text = ev?.status !== "failed" && ev?.fields?.text;
+    if (text) return `<p class="tr-text tr-translation content-text" lang="${lang}">${esc(text)}</p>`;
+    const key = ev?.status === "failed" || trUnavailable.has(lang) ? "tx.failed" : "tx.pending";
+    return `<p class="tr-text tr-muted" lang="${I18N.uiLang}">${ui(key)}</p>`;
+  }
   function renderTranscript() {
     const view = $("view-transcript");
     const atBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 80;
+    const sideBySide = trSideBySide && trTargetLang && trTargetLang !== I18N.sourceLang;
     const rows = [...S.turns.values()].filter((e) => e.turn).sort((a, b) => a.turn.t_start - b.turn.t_start).map((e) => {
       const t = e.turn, p = profileFor(t.speaker_key, t);
       let words = esc(t.text);
@@ -760,18 +818,112 @@
       if (at >= 0) {
         words = esc(t.text.slice(0, at)) + "<mark>" + esc(t.text.slice(at, at + quote.length)) + "</mark>" + esc(t.text.slice(at + quote.length));
       }
+      const original = `<p class="tr-text content-text" lang="${langOf(t)}">${words}</p>`;
       return `<div class="tr" data-turn="${esc(t.id)}"><button class="when" type="button" data-seek="${t.t_start}" title="${ui("timeline.play_from_here")}">${hhmm(t.t_start)}</button>
-        <div><p class="tr-who">${native(displayName(p, t.speaker_key))} <span class="tr-role">${esc(roleLine(p, t))}</span></p><p class="tr-text content-text" lang="${langOf(t)}">${words}</p></div></div>`;
+        <div><p class="tr-who">${native(displayName(p, t.speaker_key))} <span class="tr-role">${esc(roleLine(p, t))}</span></p>${
+          sideBySide ? `<div class="tr-cols">${original}${translatedCell(t)}</div>` : original}</div></div>`;
     });
     const c = S.caption;
     if (c.key && c.all.length && Date.now() - c.at < 8000) {
       const p = profileFor(c.key, { speaker: c.name, side: c.side });
-      rows.push(`<div class="tr live"><span class="when">${ui("timeline.now")}</span><div><p class="tr-who">${native(displayName(p, c.key))}</p><p class="tr-text">${native(joinCaptions(c.all))}</p></div></div>`);
+      // the open turn is never translated word by word: its translation arrives when the turn closes
+      const words = `<p class="tr-text">${native(joinCaptions(c.all))}</p>`;
+      rows.push(`<div class="tr live"><span class="when">${ui("timeline.now")}</span><div><p class="tr-who">${native(displayName(p, c.key))}</p>${
+        sideBySide ? `<div class="tr-cols">${words}<p class="tr-text tr-muted" lang="${I18N.uiLang}">${ui("transcript.wait_turn")}</p></div>` : words}</div></div>`);
     }
-    $("transcript").innerHTML = rows.join("") || `<p class="empty center">${ui("transcript.empty")}</p>`;
+    if (sideBySide && rows.length) {
+      rows.unshift(`<div class="tr tr-head" aria-hidden="true"><span></span><div class="tr-cols"><p class="tr-col-head">${esc(I18N.langName(I18N.sourceLang))}</p><p class="tr-col-head">${esc(I18N.langName(trTargetLang))}</p></div></div>`);
+    }
+    const box = $("transcript");
+    box.classList?.toggle("side-by-side", Boolean(sideBySide));
+    box.innerHTML = rows.join("") || `<p class="empty center">${ui("transcript.empty")}</p>`;
+    syncExportButton();
     if (!tour && $("follow").checked && (atBottom || capturing)) view.scrollTop = view.scrollHeight;
   }
   $("transcript").addEventListener("click", (ev) => { const s = ev.target.closest("[data-seek]"); if (s) playFrom(Number(s.dataset.seek)); });
+
+  const transcriptUrl = (endpoint, lang) => `/live/transcript/${endpoint}?${new URLSearchParams({ session: SESSION, lang })}`;
+  // Fetch (or produce) translations for every closed turn that lacks one. Cached turns cost nothing.
+  async function ensureTurnTranslations(lang = trTargetLang) {
+    if (!SESSION || !lang || lang === I18N.sourceLang) return true;
+    const missing = [...S.turns.values()].map((e) => e.turn)
+      .filter((turn) => needsTurnTranslation(turn, lang) && !turnTranslation(turn, lang));
+    if (!missing.length) return true;
+    const request = ++trRequest;
+    const current = () => request === trRequest && lang === trTargetLang;
+    setTrStatus(t("transcript.translating"));
+    let ok = false;
+    try {
+      const res = await fetch(transcriptUrl("translate", lang), {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ turn_ids: missing.map((turn) => turn.id) }),
+      });
+      let data = await res.json();
+      if (res.status === 503) {
+        trUnavailable.add(lang);
+        // what is already cached still shows
+        const cached = await fetch(transcriptUrl("translations", lang));
+        data = cached.ok ? await cached.json() : {};
+      } else if (res.ok) {
+        trUnavailable.delete(lang);
+        ok = true;
+      }
+      for (const ev of Object.values(data?.translations || {})) storeTurnTranslation(ev);
+      if (current()) {
+        setTrStatus(res.status === 503 ? t("transcript.unavailable")
+          : !res.ok ? t("tx.failed") : data.failed?.length ? t("transcript.some_failed") : "");
+      }
+    } catch {
+      if (current()) setTrStatus(t("tx.failed"));
+    }
+    if (current() && trSideBySide) renderTranscript();
+    return ok;
+  }
+  function setSideBySide(on) {
+    trSideBySide = Boolean(on);
+    if (!trSideBySide) { trRequest++; setTrStatus(""); }
+    if (!CFG) return;
+    listen();      // with turn_lang the server translates each new turn as it closes; without, it stops
+    if (trSideBySide) ensureTurnTranslations(trTargetLang);
+    renderTranscript();
+  }
+  $("tr-side-by-side").onchange = () => setSideBySide($("tr-side-by-side").checked);
+  $("tr-lang").onchange = () => {
+    trTargetLang = $("tr-lang").value;
+    if (trSideBySide) setSideBySide(true);
+  };
+  async function downloadTranscript() {
+    if (!SESSION || trDownloading) return;
+    const mode = $("tr-export-mode").value || "original", format = $("tr-export-format").value || "txt";
+    const lang = trTargetLang || I18N.sourceLang;
+    trDownloading = true;
+    syncExportButton();
+    setTrStatus(t("transcript.downloading"));
+    try {
+      if (mode !== "original" && lang !== I18N.sourceLang) await ensureTurnTranslations(lang);
+      const res = await fetch(`/live/transcript/export?${new URLSearchParams({ session: SESSION, format, mode, lang })}`);
+      if (!res.ok) throw new Error(res.status === 503 ? "unavailable" : String(res.status));
+      const blob = await res.blob();
+      const disposition = res.headers?.get?.("Content-Disposition") || "";
+      const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] || `${SESSION}-transcript.${format}`;
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = name;
+      a.hidden = true;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+      setTrStatus("");
+    } catch (err) {
+      setTrStatus(t(err?.message === "unavailable" ? "transcript.unavailable" : "transcript.download_failed"));
+    } finally {
+      trDownloading = false;
+      syncExportButton();
+    }
+  }
+  $("tr-export-btn").onclick = () => downloadTranscript();
 
   // ------------------------------------------------------------------ briefing
   let briefingRequest = 0;
@@ -1096,6 +1248,10 @@
 
   function onTranslation(ev) {
     const id = ev.id;
+    if (ev.target_type === "turn") {
+      if (storeTurnTranslation(ev) && trSideBySide && !$("view-transcript").hidden) renderTranscript();
+      return;
+    }
     if (ev.target_type === "points") {
       let changed = false;
       for (const cid of S.pointIds.get(id) || []) {
@@ -1138,7 +1294,7 @@
         if (ev.side !== "chair") renderCard(ev.id);
         if (S.caption.key === ev.speaker_key) S.caption.all = [];
         if (ev.id === S.caption.turn && ev.closed_by !== "passage") handOff();   // their speech is over: the card takes over
-        renderQuestion(); refreshViews();
+        renderQuestion(); refreshViews(); syncExportButton();
         return;
       }
       case "claim": {
@@ -1292,7 +1448,9 @@
 
   function listen() {
     stream?.close();
-    const es = new EventSource(`${liveUrl("stream")}${cursor == null ? "" : `&since=${cursor}`}`);
+    const turnLang = trSideBySide && trTargetLang && trTargetLang !== I18N.sourceLang
+      ? `&turn_lang=${encodeURIComponent(trTargetLang)}` : "";
+    const es = new EventSource(`${liveUrl("stream")}${turnLang}${cursor == null ? "" : `&since=${cursor}`}`);
     stream = es;
     es.onmessage = (m) => {
       if (es !== stream) return;
@@ -2410,6 +2568,7 @@
     renderBriefing();
     renderTopics();
     renderChecks();
+    renderTranscriptControls();
     renderTranscript();
     if (!liveRow.hidden) renderLiveRow();
     if (S.status) onStatus(S.status);
