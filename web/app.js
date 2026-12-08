@@ -106,7 +106,7 @@
   blank();
   let CHAPTERS = [];
   // recorded video: speakers whose face was looked for (see videoSpeaking)
-  const VID = { busy: new Set(), done: new Set(), tries: new Map(), lastTry: new Map(), disabled: false };
+  const VID = { busy: new Set(), done: new Set(), tries: new Map(), lastTry: new Map(), quality: new Map(), disabled: false };
 
   // ------------------------------------------------------------------ helpers
   const PARTY = { conservative: "#0063ba", labour: "#d50032", "liberal democrat": "#faa61a", "scottish national": "#e8c400",
@@ -1395,7 +1395,7 @@
     S.handoffs.forEach((h) => clearTimeout(h.timer));
     briefingRequest++;
     blank();
-    VID.busy.clear(); VID.done.clear(); VID.tries.clear(); VID.lastTry.clear(); VID.disabled = false;
+    VID.busy.clear(); VID.done.clear(); VID.tries.clear(); VID.lastTry.clear(); VID.quality.clear(); VID.disabled = false;
     floor.querySelectorAll(":scope > .row:not(.live-row)").forEach((r) => r.remove());
     liveRow.hidden = true;
     links.innerHTML = "";
@@ -2736,7 +2736,9 @@
   // vision model says whether the speaker is on screen (not a voiceover or a reaction shot), where their face is,
   // and reads any TV chyron naming them. The face is cropped here, on a canvas, and becomes their photo.
   // Off screen: tried again when the camera may have cut back to them, at most VID_MAX_TRIES times in all.
-  const VID_MAX_TRIES = 3, VID_RETRY_COOLDOWN_MS = 4000, VID_FRAME_DELAY_MS = 450;
+  // The model picks the frame where the speaker looks forward. A crop below VID_GOOD_QUALITY (looking down at notes,
+  // in profile) still fills the card, and a later try may replace it with a clearly better one.
+  const VID_MAX_TRIES = 3, VID_RETRY_COOLDOWN_MS = 4000, VID_FRAME_DELAY_MS = 450, VID_GOOD_QUALITY = 0.75;
   function grabVideoFrame(maxW = 640, maxH = 360) {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!(vw > 0) || !(vh > 0) || !(video.readyState >= 2)) return null;
@@ -2758,7 +2760,7 @@
     c.getContext("2d").drawImage(frame, sx, sy, side, side, 0, 0, 320, 320);
     const res = await fetch("/live/camera/photo", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session: SESSION, speaker: key, jpeg: c.toDataURL("image/jpeg", 0.85) }) });
-    if (res.ok) VID.done.add(key);
+    return res.ok;
   }
   const videoPlaying = () => !video.paused && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
   async function videoSpeaking(key, name) {
@@ -2766,30 +2768,42 @@
     if (!key || key === "unknown" || !videoPlaying()) return;
     // one request at a time: speaker 2 waits until speaker 1's face is identified and saved, so the next
     // request can show the model that photo as someone who is NOT speaking
-    if (VID.done.has(key) || VID.busy.size > 0 || S.speakers.get(key)?.photo) return;
+    // a photo from elsewhere (official, hydrated) is never replaced; a poor crop saved here may be upgraded
+    const prevQ = VID.quality.get(key);
+    const upgrading = prevQ != null && prevQ < VID_GOOD_QUALITY;
+    if (VID.done.has(key) || VID.busy.size > 0 || (S.speakers.get(key)?.photo && !upgrading)) return;
     if ((VID.tries.get(key) || 0) >= VID_MAX_TRIES || Date.now() - (VID.lastTry.get(key) || 0) < VID_RETRY_COOLDOWN_MS) return;
     VID.busy.add(key);
     try {
-      const frames = [];
-      let last = null;
+      const shots = [];
       for (let i = 0; i < 3; i++) {
         if (i) await sleep(VID_FRAME_DELAY_MS);
         // they stopped talking or the video stopped: these frames would mislead, and no try is spent
         if (S.caption.key !== key || !CFG || CFG.mic || !videoPlaying()) return;
         const shot = grabVideoFrame();
         if (!shot) return;
-        last = shot.canvas; frames.push(shot.dataUrl);
+        shots.push(shot);
       }
       VID.tries.set(key, (VID.tries.get(key) || 0) + 1);
       VID.lastTry.set(key, Date.now());
       const res = await fetch("/live/video/locate", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session: SESSION, speaker: key, name: isUnknownKey(key) ? null : name, frames }) });
+        body: JSON.stringify({ session: SESSION, speaker: key, name: isUnknownKey(key) ? null : name,
+          frames: shots.map((s) => s.dataUrl) }) });
       if (res.status === 503) { VID.disabled = true; return; }
       if (!res.ok) return;
       const r = await res.json();
       if (r.speaking_visible && r.seat) {
-        VID.done.add(key);
-        await videoPhoto(key, last, r.seat);
+        const q = typeof r.photo_quality === "number" ? r.photo_quality : 1;
+        const idx = Number.isInteger(r.best_frame) && r.best_frame >= 0 && r.best_frame < shots.length
+          ? r.best_frame : shots.length - 1;
+        // the first crop always fills the card; after that only a clearly better one replaces it
+        if (prevQ == null || q >= VID_GOOD_QUALITY || q > prevQ + 0.05) {
+          const ok = await videoPhoto(key, shots[idx].canvas, r.seat);
+          if (ok) {
+            VID.quality.set(key, q);
+            if (q >= VID_GOOD_QUALITY) VID.done.add(key);     // a forward-looking portrait: never asked again
+          }
+        }
       }
     } catch { /* a photo is a nicety: never break the dashboard */ }
     finally { VID.busy.delete(key); }

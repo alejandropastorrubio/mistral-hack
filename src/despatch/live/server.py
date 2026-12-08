@@ -1800,7 +1800,7 @@ async def camera_photo(request: Request):
     folder = FACES_DIR / sid
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{filename}.jpg").write_bytes(data)
-    photo = f"/faces/{sid}/{quote(filename, safe='')}.jpg?v={int(time.time())}"
+    photo = f"/faces/{sid}/{quote(filename, safe='')}.jpg?v={int(time.time() * 1000)}"
     photo_source = "camera" if rt.cfg.mic else "video"
     rt.publish({"type": "speaker", "id": speaker_id, "photo": photo, "photo_source": photo_source})
     rt._remember_profile(speaker_id, {"photo": photo, "photo_source": photo_source})

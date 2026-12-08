@@ -1206,6 +1206,91 @@ test("one video locate at a time: speaker 2 waits until speaker 1's face is iden
   assert.deepEqual(v.photos.map((p) => p.speaker), ["cluster:speaker_1", "cluster:speaker_2"]);
 });
 
+// the three captured frames differ in size, so a crop's source canvas tells which shot it came from
+function distinctFrames(v) {
+  const widths = [1280, 960, 640];            // at 720 high: shots of 640x360, 480x360 and 320x360
+  let tick = 0;
+  v.context.setTimeout = (fn, ms) => { if (ms === 450) { v.video.videoWidth = widths[++tick]; fn(); } return 0; };
+  return () => { tick = 0; v.video.videoWidth = widths[0]; v.video.videoHeight = 720; };
+}
+const crops = (v) => v.created.filter((el) => el.width === 320 && el.height === 320);
+
+test("the face is cropped from the frame the model picked, not always the last one", async () => {
+  const seat = { x: 0.5, y: 0.3, h: 0.2 };
+  const v = await videoSitting({
+    replies: { "cluster:speaker_1": [{ speaking_visible: true, seat, photo_quality: 0.9, best_frame: 0, chyron: null }] },
+  });
+  const rewind = distinctFrames(v);
+  rewind();
+  await v.speak("cluster:speaker_1");
+  assert.deepEqual(v.locate[0].frames.map(frameSize), ["640x360", "480x360", "320x360"]);
+  assert.equal(v.photos.length, 1);
+  assert.equal(crops(v).length, 1);
+  assert.deepEqual([crops(v)[0].draws[0][0].width, crops(v)[0].draws[0][0].height], [640, 360], "shot 0, not shot 2");
+});
+
+test("a looking-down portrait fills the card at once and is upgraded only by a clearly better, forward-looking one", async () => {
+  const seat = { x: 0.5, y: 0.3, h: 0.2 };
+  const v = await videoSitting({
+    replies: {
+      "cluster:speaker_1": [
+        { speaking_visible: true, seat, photo_quality: 0.4, best_frame: 0, chyron: null },     // looking down
+        { speaking_visible: true, seat, photo_quality: 0.35, best_frame: 2, chyron: null },    // no better
+        { speaking_visible: true, seat, photo_quality: 0.85, best_frame: 1, chyron: null },    // looking ahead
+      ],
+      "cluster:speaker_2": [
+        { speaking_visible: true, seat, photo_quality: 0.3, best_frame: 2, chyron: null },
+        { speaking_visible: true, seat, photo_quality: 0.9, best_frame: 0, chyron: null },
+      ],
+    },
+  });
+  const rewind = distinctFrames(v);
+  const located = (key) => v.locate.filter((r) => r.speaker === key).length;
+
+  rewind();
+  await v.speak("cluster:speaker_1");
+  assert.equal(v.photos.length, 1, "the card is not left blank while waiting for a better frame");
+  assert.equal(crops(v)[0].draws[0][0].width, 640, "cropped from shot 0");
+  // the server broadcasts the saved photo: it is this browser's own poor crop, so it may still be upgraded
+  push(v.sources, { type: "speaker", id: "cluster:speaker_1", photo: "/faces/z/s1.jpg?v=1", photo_source: "video" });
+  assert.match(v.card("t_0002"), /<img src="\/faces\/z\/s1\.jpg\?v=1"/);
+
+  rewind();
+  await v.speak("cluster:speaker_1");
+  assert.equal(located("cluster:speaker_1"), 1, "no retry within the cooldown");
+  v.later(5000);
+  rewind();
+  await v.speak("cluster:speaker_1");
+  assert.equal(located("cluster:speaker_1"), 2);
+  assert.equal(v.photos.length, 1, "a portrait no better than the saved one does not overwrite it");
+
+  v.later(5000);
+  rewind();
+  await v.speak("cluster:speaker_1");
+  assert.equal(located("cluster:speaker_1"), 3);
+  assert.equal(v.photos.length, 2, "the forward-looking portrait replaces the looking-down one");
+  assert.equal(v.photos[1].speaker, "cluster:speaker_1");
+  assert.equal(crops(v)[1].draws[0][0].width, 480, "cropped from shot 1");
+  push(v.sources, { type: "speaker", id: "cluster:speaker_1", photo: "/faces/z/s1.jpg?v=2", photo_source: "video" });
+  assert.match(v.card("t_0002"), /<img src="\/faces\/z\/s1\.jpg\?v=2"/);
+
+  // a good portrait on the second try locks the speaker before the try limit
+  rewind();
+  await v.speak("cluster:speaker_2");
+  push(v.sources, { type: "speaker", id: "cluster:speaker_2", photo: "/faces/z/s2.jpg?v=1", photo_source: "video" });
+  v.later(5000);
+  rewind();
+  await v.speak("cluster:speaker_2");
+  assert.equal(located("cluster:speaker_2"), 2);
+  assert.equal(v.photos.length, 4);
+  assert.equal(crops(v)[2].draws[0][0].width, 320, "speaker 2's first crop from shot 2");
+  assert.equal(crops(v)[3].draws[0][0].width, 640, "speaker 2's upgrade from shot 0");
+  for (let i = 0; i < 3; i++) { v.later(60_000); rewind(); await v.speak("cluster:speaker_2"); await v.speak("cluster:speaker_1"); }
+  assert.equal(located("cluster:speaker_2"), 2, "a good portrait: never asked again");
+  assert.equal(located("cluster:speaker_1"), 3);
+  assert.equal(v.photos.length, 4);
+});
+
 test("video vision turned off on the server stops every later request", async () => {
   const v = await videoSitting();
   const original = v.context.fetch;
