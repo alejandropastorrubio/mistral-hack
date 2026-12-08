@@ -15,6 +15,10 @@
   const observer = params.has("watch");
   const { t, tx, quoteParts, trim, tokenCount, joinCaptions, fmtDate, fmtTime, fmtNumber, translationMatches, attachTranslation } = I18N;
   const ui = (key, vars) => esc(t(key, vars));
+  // The Desk (desk.js) and the ⌘K palette (palette.js) are optional: without them this page is the dashboard alone.
+  const DESK = () => globalThis.DESPATCH_DESK || null;
+  const PALETTE = () => globalThis.DESPATCH_PALETTE || null;
+  const canRoute = () => typeof history !== "undefined" && typeof history.pushState === "function";
   function setLabel(id, key) {
     const el = $(id);
     if (key) el.dataset.i18n = key;
@@ -187,8 +191,17 @@
     if (I18N.sourceLang === "zh" && I18N.isCjk(name)) return p?.surname || Array.from(name)[0];
     return name.replace(/^(Sir|Dame|Dr|Mr|Mrs|Ms) /, "").split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join("");
   }
+  const safeHref = (u) => {
+    const s = String(u || "").trim();
+    return /^https?:\/\/[^\s<>]+$/i.test(s) ? s : "";
+  };
+  const safeMediaSrc = (u) => {
+    const s = String(u || "").trim();
+    return /^(?:https?:\/\/|\/(?![\\/]))[^\s<>]+$/i.test(s) ? s : "";
+  };
   function avatar(p, size = "") {
-    const img = p?.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<span class="ini">${esc(initials(p))}</span>`;
+    const photo = safeMediaSrc(p?.photo);
+    const img = photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : `<span class="ini">${esc(initials(p))}</span>`;
     return `<span class="ava ${size}" style="--ring:${partyColour(p)}">${img}</span>`;
   }
   function ukTime(t) {
@@ -374,7 +387,12 @@
         proof += `<p class="summ">${ui("proof.not_checkable")}</p>`;
       }
       if (k?.sources?.length) {
-        proof += `<h4>${ui("proof.source")}</h4>` + k.sources.slice(0, 2).map((s, i) => `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}${sourceBadge(s)}</p>${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}`).join("");
+        proof += `<h4>${ui("proof.source")}</h4>` + k.sources.slice(0, 2).map((s, i) => {
+          const href = safeHref(s.url);
+          const label = esc(s.label || s.url || "");
+          const link = href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${label}</a>` : label;
+          return `<p class="src">${link}${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}${sourceBadge(s)}</p>${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}`;
+        }).join("");
       }
       if (c.quote) proof += `<h4>${ui("proof.what_said")}</h4><blockquote>${quotation(c)}</blockquote>`;
       if (c.context?.length) proof += `<h4>${ui("proof.explained")}</h4><dl>${c.context.map((n, i) => `<dt>${native(n.term, langOf(c))}:</dt> <dd>${content(c, ["context", i, "explanation"])}</dd>`).join("")}</dl>`;
@@ -652,7 +670,7 @@
       <div class="r-bar"><i class="ay" style="width:${(d.ayes / total) * 100}%"></i><i class="no" style="width:${(d.noes / total) * 100}%"></i></div>
       <p class="r-nums"><span>${ui("result.ayes", { n: d.ayes })}</span><span>${ui("result.noes", { n: d.noes })}</span></p>
       ${compared ? `<p class="r-match">${ui("result.matched", { matched, compared })}</p><ul class="r-list">${rows}</ul>` : ""}
-      <p class="r-src"><a href="${esc(d.source)}" target="_blank" rel="noopener">${ui("result.division_link", { n: d.number })}</a></p>`;
+      ${safeHref(d.source) ? `<p class="r-src"><a href="${esc(safeHref(d.source))}" target="_blank" rel="noopener">${ui("result.division_link", { n: d.number })}</a></p>` : ""}`;
   }
 
   // ------------------------------------------------------------------ right now
@@ -735,7 +753,12 @@
       .sort((a, b) => ORDER.indexOf(a.v) - ORDER.indexOf(b.v) || b.c.t_audio - a.c.t_audio);
     $("checks").innerHTML = shown.map(({ c, v }) => {
       const k = S.checks.get(c.id);
-      const src = k?.sources?.length ? k.sources.slice(0, 2).map((s, i) => `<div class="fc-src">${ui("checks.source_prefix")} <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>${sourceBadge(s)}${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}</div>`).join("") : "";
+      const src = k?.sources?.length ? k.sources.slice(0, 2).map((s, i) => {
+        const href = safeHref(s.url);
+        const label = esc(s.label || s.url || "");
+        const link = href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${label}</a>` : label;
+        return `<div class="fc-src">${ui("checks.source_prefix")} ${link}${sourceBadge(s)}${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}</div>`;
+      }).join("") : "";
       const concl = v === "checking" ? ui("checks.searching") : (content(k, "conclusion") || ui(`meaning.${v}`)) +
         (k?.summary && k.summary !== k.conclusion ? ` ${content(k, "summary")}` : "");
       return `<article class="fc">${badge(v)}<div><p class="fc-who">${native(displayName(profileFor(c.speaker_key, c), c.speaker_key))}, ${hhmm(c.t_audio)}</p>
@@ -1712,10 +1735,11 @@
   setInterval(tick, 700);
 
   document.addEventListener("keydown", (ev) => {
-    if (!$("drawer").hidden) {
+    if ($("drawer") && !$("drawer").hidden) {
       if (ev.key === "Escape") { ev.preventDefault(); closeDrawer(); }
       return;
     }
+    if (document.body.classList.contains("desk-open")) return;
     if (quoteRun) {
       if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.target.closest?.("input, textarea, select")) return;
       if (ev.key === "Escape") closeQuote();
@@ -1960,7 +1984,7 @@
   }
 
   function quoteSource(check) {
-    return check?.sources?.find(s => s.quote && /^https?:\/\//.test(s.url));
+    return check?.sources?.find(s => s.quote && safeHref(s.url));
   }
 
   function quoteMarkup(words) {
@@ -1982,8 +2006,9 @@
     if (r.step === 2) return heading + `<h3>${argument}</h3><p>${esc(r.speaker)}</p>`;
     if (r.step === 3) return heading + verdict + `<h3>${argument}</h3><p>${summary}</p>`;
     const sourceLang = r.saved || !source ? "en" : tx(check, ["sources", check.sources.indexOf(source), "quote"]).lang;
+    const qhref = source && !pending(check) ? safeHref(source.url) : "";
     return heading + `<h3>${esc(r.speaker)}</h3>` + words +
-      (source && !pending(check) ? verdict + `<h3>${r.saved ? ui("qtour.saved_source_title") : esc(source.publisher || source.label)}</h3><blockquote lang="${sourceLang}">${quoteMarkup(source.quote)}</blockquote><a href="${esc(source.url)}${r.saved ? "#page=197" : ""}" target="_blank" rel="noopener">${ui(r.saved ? "qtour.saved_source_link" : "qtour.source_link")} ↗</a>` :
+      (qhref ? verdict + `<h3>${r.saved ? ui("qtour.saved_source_title") : esc(source.publisher || source.label)}</h3><blockquote lang="${sourceLang}">${quoteMarkup(source.quote)}</blockquote><a href="${esc(qhref)}${r.saved ? "#page=197" : ""}" target="_blank" rel="noopener">${ui(r.saved ? "qtour.saved_source_link" : "qtour.source_link")} ↗</a>` :
       `<p>${ui("qtour.no_source")}</p>`);
   }
 
@@ -2151,105 +2176,124 @@
   $("quote-brief").onclick = () => { closeQuote(false); showView("briefing"); };
   $("quote-restart").onclick = () => startQuote(false,true);
 
-  // ------------------------------------------------------------------ sittings drawer
-  // The drawer is modal: everything behind it is inert, so Tab and screen readers stay inside it.
+  // ------------------------------------------------------------------ switching sitting: the ⌘K palette
+  // The sitting button opens the palette (palette.js). Without it, the older sittings drawer is used when the page
+  // has one. The drawer is modal: everything behind it is inert, so Tab and screen readers stay inside it.
   const behindDrawer = () => [...document.body.children].filter((el) => el.id !== "drawer" && el.id !== "toasts");
   function openDrawer() {
     clearTimeout(recordStartTimer); if (quoteRun) closeQuote(); if (tour) finishTour();
-    $("drawer").hidden = false; behindDrawer().forEach((el) => { el.inert = true; });
-    renderSittings(); $("drawer-close").focus();
+    const drawer = $("drawer");
+    if (!drawer) { renderSittings(); return; }
+    drawer.hidden = false; behindDrawer().forEach((el) => { el.inert = true; });
+    renderSittings(); $("drawer-close")?.focus();
   }
-  function closeDrawer() { $("drawer").hidden = true; behindDrawer().forEach((el) => { el.inert = false; }); $("sitting-btn").focus(); }
-  $("sitting-btn").onclick = openDrawer;
-  $("drawer-close").onclick = closeDrawer;
-  $("drawer").addEventListener("click", (ev) => { if (ev.target === $("drawer")) closeDrawer(); });
+  function closeDrawer() {
+    const drawer = $("drawer");
+    if (!drawer || drawer.hidden) return;
+    drawer.hidden = true; behindDrawer().forEach((el) => { el.inert = false; }); $("sitting-btn").focus();
+  }
+  $("sitting-btn").onclick = () => (PALETTE() ? PALETTE().open() : openDrawer());
+  if ($("drawer-close")) $("drawer-close").onclick = closeDrawer;
+  $("drawer")?.addEventListener("click", (ev) => { if (ev.target === $("drawer")) closeDrawer(); });
   function renderSittings() {
+    if (!$("sittings")) return;
     $("sittings").innerHTML = SESSIONS.map((s) => `<li><button type="button" data-session="${esc(s.id)}" ${s.id === SESSION ? 'aria-current="true"' : ""}>
       <b lang="${esc(s.source_language)}">${esc(s.title)}</b><span><span lang="${esc(s.source_language)}">${esc(s.house)}</span>, ${fmtDate(s.date, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}${s.available ? "" : ui("drawer.no_video")}${s.imported && s.feed === "parliamentlive" ? ui("drawer.imported") : ""}</span></button></li>`).join("");
   }
-  $("sittings").addEventListener("click", (ev) => {
+  $("sittings")?.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-session]");
-    if (b) location.search = `?session=${encodeURIComponent(b.dataset.session)}`;
+    if (b) { closeDrawer(); go(b.dataset.session); }
   });
-  async function findEvents(url, label) {
-    $("find-status").textContent = `Looking up ${label}…`;
-    $("events").innerHTML = ""; $("agenda").hidden = true;
-    try {
-      const res = await fetch(url);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || res.statusText);
-      const events = data.events.filter((e) => !/^BSL/.test(e.title));
-      $("find-status").textContent = events.length ? "Choose a sitting to see its order of business." : "No sittings found.";
-      $("events").innerHTML = events.map((e) => `<li><button type="button" data-event="${esc(e.id)}" data-title="${esc(e.title)}" data-house="${esc(e.house)}" ${e.upcoming ? "disabled" : ""}><b>${esc(e.title)}</b><span>${esc(e.when || "")}${e.house ? `, ${esc(e.house)}` : ""}${e.upcoming ? ". Not started yet" : ""}</span></button></li>`).join("");
-    } catch (err) { $("find-status").textContent = `Could not reach parliamentlive.tv: ${err.message}`; }
-  }
-  $("find-latest").onclick = () => findEvents("/live/catalog/recent", "the latest sittings");
-  $("find-day-go").onclick = () => {
-    const d = $("find-day").value;
-    if (!d) { $("find-status").textContent = "Pick a day first."; return; }
-    findEvents(`/live/catalog/search?day=${d}`, `sittings on ${d}`);
-  };
-  $("events").addEventListener("click", async (ev) => {
-    const b = ev.target.closest("[data-event]");
-    if (!b) return;
-    const agenda = $("agenda");
-    agenda.hidden = false;
-    agenda.innerHTML = `<p class="hint">Reading the official log of “${esc(b.dataset.title)}”…</p>`;
-    agenda.scrollIntoView({ block: "start", behavior: "smooth" });
-    try {
-      const res = await fetch(`/live/catalog/agenda?event=${b.dataset.event}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || res.statusText);
-      if (!data.items.length) { agenda.innerHTML = '<p class="hint">Nobody spoke in this event\'s log, so there is nothing to analyse.</p>'; return; }
-      const startMs = Date.parse(data.video_start);
-      const at = (t) => fmtTime(startMs + t * 1000, data.timezone || CFG?.timezone, "en").slice(0, 5);
-      const minsOf = (i) => Math.max(1, Math.round(((i.end_t ?? i.t + 1200) - i.t) / 60));
-      agenda.innerHTML = `<h4>${esc(b.dataset.title)}: order of business</h4><ul>${data.items.map((i, n) => `<li><b>${esc(i.display_label ?? i.label)}</b>
-          <p>${at(i.t)}, about ${minsOf(i)} min, ${i.speakers.length} speaker${i.speakers.length > 1 ? "s" : ""}: ${esc(i.speakers.slice(0, 5).join(", "))}${i.speakers.length > 5 ? "…" : ""}</p>
-          <button type="button" data-item="${n}">Analyse ${Math.min(20, minsOf(i))} minutes from here</button><div class="job" id="job-${n}"></div></li>`).join("")}</ul>`;
+  // The parliamentlive.tv finder of pages without the Desk (desk.js has its own, localized one).
+  function wireLegacyFinder() {
+    async function findEvents(url, label) {
+      $("find-status").textContent = `Looking up ${label}…`;
+      $("events").innerHTML = ""; $("agenda").hidden = true;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || res.statusText);
+        const events = data.events.filter((e) => !/^BSL/.test(e.title));
+        $("find-status").textContent = events.length ? "Choose a sitting to see its order of business." : "No sittings found.";
+        $("events").innerHTML = events.map((e) => `<li><button type="button" data-event="${esc(e.id)}" data-title="${esc(e.title)}" data-house="${esc(e.house)}" ${e.upcoming ? "disabled" : ""}><b>${esc(e.title)}</b><span>${esc(e.when || "")}${e.house ? `, ${esc(e.house)}` : ""}${e.upcoming ? ". Not started yet" : ""}</span></button></li>`).join("");
+      } catch (err) { $("find-status").textContent = `Could not reach parliamentlive.tv: ${err.message}`; }
+    }
+    $("find-latest").onclick = () => findEvents("/live/catalog/recent", "the latest sittings");
+    $("find-day-go").onclick = () => {
+      const d = $("find-day").value;
+      if (!d) { $("find-status").textContent = "Pick a day first."; return; }
+      findEvents(`/live/catalog/search?day=${d}`, `sittings on ${d}`);
+    };
+    $("events").addEventListener("click", async (ev) => {
+      const b = ev.target.closest("[data-event]");
+      if (!b) return;
+      const agenda = $("agenda");
+      agenda.hidden = false;
+      agenda.innerHTML = `<p class="hint">Reading the official log of “${esc(b.dataset.title)}”…</p>`;
       agenda.scrollIntoView({ block: "start", behavior: "smooth" });
-      agenda.onclick = (e2) => {
-        const btn = e2.target.closest("[data-item]");
-        if (!btn) return;
-        const item = data.items[Number(btn.dataset.item)];
-        startImport({ event: b.dataset.event, title: item.display_label ?? item.label, house: b.dataset.house === "Lords" ? "House of Lords" : "House of Commons",
-          video_start: data.video_start, from_t: Math.max(0, item.t - 5), minutes: Math.min(20, minsOf(item)) }, btn, $(`job-${btn.dataset.item}`));
-      };
-    } catch (err) { agenda.innerHTML = `<p class="hint">Could not read that sitting: ${esc(err.message)}</p>`; }
-  });
-  async function startImport(body, btn, box) {
-    btn.disabled = true;
-    box.innerHTML = '<div class="progress"><i style="width:2%"></i></div><p class="hint">Downloading the video…</p>';
-    try {
-      const res = await fetch("/live/catalog/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const job = await res.json();
-      if (!res.ok) throw new Error(job.error || res.statusText);
-      const poll = async () => {
-        let j;
-        try {
-          const r = await fetch(`/live/catalog/job?id=${encodeURIComponent(job.id)}`);
-          j = await r.json().catch(() => ({}));
-          if (r.status === 404) { box.innerHTML = '<p class="hint">The server no longer has this import, perhaps after a restart. Start it again.</p>'; btn.disabled = false; return; }
-          if (!r.ok) throw new Error(j.error || r.statusText);
-        } catch (err) {
-          box.innerHTML = `<p class="hint">Lost contact with the import (${esc(err.message)}). It may still be running.</p><button type="button" class="retry">Check again</button>`;
-          box.querySelector(".retry").onclick = () => { box.innerHTML = '<p class="hint">Checking…</p>'; poll(); };
-          return;
-        }
-        box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
-        if (j.state === "ready") { box.innerHTML = '<p class="hint">Ready. Opening it…</p>'; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
-        if (j.state === "failed") { btn.disabled = false; return; }
-        setTimeout(poll, 1500);
-      };
-      poll();
-    } catch (err) { box.innerHTML = `<p class="hint">Could not import: ${esc(err.message)}</p>`; btn.disabled = false; }
+      try {
+        const res = await fetch(`/live/catalog/agenda?event=${b.dataset.event}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || res.statusText);
+        if (!data.items.length) { agenda.innerHTML = '<p class="hint">Nobody spoke in this event\'s log, so there is nothing to analyse.</p>'; return; }
+        const startMs = Date.parse(data.video_start);
+        const at = (t) => fmtTime(startMs + t * 1000, data.timezone || CFG?.timezone, "en").slice(0, 5);
+        const minsOf = (i) => Math.max(1, Math.round(((i.end_t ?? i.t + 1200) - i.t) / 60));
+        agenda.innerHTML = `<h4>${esc(b.dataset.title)}: order of business</h4><ul>${data.items.map((i, n) => `<li><b>${esc(i.display_label ?? i.label)}</b>
+            <p>${at(i.t)}, about ${minsOf(i)} min, ${i.speakers.length} speaker${i.speakers.length > 1 ? "s" : ""}: ${esc(i.speakers.slice(0, 5).join(", "))}${i.speakers.length > 5 ? "…" : ""}</p>
+            <button type="button" data-item="${n}">Analyse ${Math.min(20, minsOf(i))} minutes from here</button><div class="job" id="job-${n}"></div></li>`).join("")}</ul>`;
+        agenda.scrollIntoView({ block: "start", behavior: "smooth" });
+        agenda.onclick = (e2) => {
+          const btn = e2.target.closest("[data-item]");
+          if (!btn) return;
+          const item = data.items[Number(btn.dataset.item)];
+          startImport({ event: b.dataset.event, title: item.display_label ?? item.label, house: b.dataset.house === "Lords" ? "House of Lords" : "House of Commons",
+            video_start: data.video_start, from_t: Math.max(0, item.t - 5), minutes: Math.min(20, minsOf(item)) }, btn, $(`job-${btn.dataset.item}`));
+        };
+      } catch (err) { agenda.innerHTML = `<p class="hint">Could not read that sitting: ${esc(err.message)}</p>`; }
+    });
+    async function startImport(body, btn, box) {
+      btn.disabled = true;
+      box.innerHTML = '<div class="progress"><i style="width:2%"></i></div><p class="hint">Downloading the video…</p>';
+      try {
+        const res = await fetch("/live/catalog/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const job = await res.json();
+        if (!res.ok) throw new Error(job.error || res.statusText);
+        const poll = async () => {
+          let j;
+          try {
+            const r = await fetch(`/live/catalog/job?id=${encodeURIComponent(job.id)}`);
+            j = await r.json().catch(() => ({}));
+            if (r.status === 404) { box.innerHTML = '<p class="hint">The server no longer has this import, perhaps after a restart. Start it again.</p>'; btn.disabled = false; return; }
+            if (!r.ok) throw new Error(j.error || r.statusText);
+          } catch (err) {
+            box.innerHTML = `<p class="hint">Lost contact with the import (${esc(err.message)}). It may still be running.</p><button type="button" class="retry">Check again</button>`;
+            box.querySelector(".retry").onclick = () => { box.innerHTML = '<p class="hint">Checking…</p>'; poll(); };
+            return;
+          }
+          box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
+          if (j.state === "ready") { box.innerHTML = '<p class="hint">Ready. Opening it…</p>'; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
+          if (j.state === "failed") { btn.disabled = false; return; }
+          setTimeout(poll, 1500);
+        };
+        poll();
+      } catch (err) { box.innerHTML = `<p class="hint">Could not import: ${esc(err.message)}</p>`; btn.disabled = false; }
+    }
   }
-  $("reset-btn").onclick = async () => {
-    if (!confirm(t("drawer.reset_confirm"))) return;
-    stop();
+  if (!DESK()) wireLegacyFinder();
+
+  // Start the open sitting from scratch. The stream answers with "session.reset", which clears the page.
+  async function resetCurrentSession({ confirmed = false } = {}) {
+    if (!SESSION || !CFG) return false;
+    if (!confirmed && !confirm(t("drawer.reset_confirm"))) return false;
+    if (CFG.tab_audio && (capturing || connecting)) tabStop();
+    else if (CFG.mic && (capturing || connecting)) micStop();
+    else stop();
     await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
     closeDrawer();
-  };
+    return true;
+  }
+  if ($("reset-btn")) $("reset-btn").onclick = () => resetCurrentSession();
 
 
   // ------------------------------------------------------------------ our own debate, from the microphone
@@ -2315,90 +2359,94 @@
           script: $("m-script").value.split(",").map((x) => x.trim()).filter(Boolean) }) });
       if (!res.ok) throw new Error();
       const data = await res.json();
-      location.search = `?session=${encodeURIComponent(data.session)}`;
+      go(data.session);
     } catch { setLabel("m-status", "setup.create_failed"); }
   };
 
   // ------------------------------------------------------------------ a browser tab, a local file or a media URL
-  function failNote(id, key, detail) {
-    setLabel(id, key);
-    if (detail) $(id).textContent += ` ${detail}`;
+  // Tab, upload and URL forms of pages without the Desk (desk.js drives the same fields when it is loaded).
+  function wireLegacyIntake() {
+    function failNote(id, key, detail) {
+      setLabel(id, key);
+      if (detail) $(id).textContent += ` ${detail}`;
+    }
+    const jsonOf = (res) => res.json().catch(() => ({}));
+    for (const prefix of ["tab", "up", "url"]) {
+      const lang = $(`${prefix}-lang`), country = $(`${prefix}-country`);
+      if (lang && country) lang.onchange = () => { const mapped = LANG_COUNTRY[lang.value]; if (mapped) country.value = mapped; };
+    }
+    $("tab-create").onclick = async () => {
+      const btn = $("tab-create");
+      btn.disabled = true; setLabel("tab-status", "tab.creating");
+      try {
+        const res = await fetch("/live/tab", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: $("tab-title").value || "", source_language: $("tab-lang").value, country: $("tab-country").value }) });
+        const data = await jsonOf(res);
+        if (!res.ok || !data.session) throw new Error(data.error || "");
+        location.search = `?session=${encodeURIComponent(data.session)}`;
+      } catch (err) { failNote("tab-status", "tab.create_failed", err.message); btn.disabled = false; }
+    };
+    $("up-btn").onclick = async () => {
+      const btn = $("up-btn"), file = $("up-file").files?.[0];
+      if (!file) { setLabel("up-status", "upload.no_file"); return; }
+      const form = new FormData();
+      form.append("file", file, file.name);
+      form.append("title", $("up-title").value || "");
+      form.append("source_language", $("up-lang").value);
+      form.append("country", $("up-country").value);
+      btn.disabled = true; setLabel("up-status", "upload.uploading");
+      try {
+        const res = await fetch("/live/upload", { method: "POST", body: form });   // the browser sets the multipart boundary
+        const data = await jsonOf(res);
+        if (res.status === 413) { setLabel("up-status", "upload.too_large"); btn.disabled = false; return; }
+        if (!res.ok || !data.session) throw new Error(data.error || "");
+        location.search = `?session=${encodeURIComponent(data.session)}`;
+      } catch (err) { failNote("up-status", "upload.failed", err.message); btn.disabled = false; }
+    };
+    // A site that refuses server downloads (bot checks, datacenter IPs): say so, and offer the two ways that never
+    // download on the server, carrying over what was already filled in.
+    function urlFallback(target) {
+      const tab = target === "tab", prefix = tab ? "tab" : "up";
+      if (!$(`${prefix}-title`).value) $(`${prefix}-title`).value = $("url-title").value || "";
+      $(`${prefix}-lang`).value = $("url-lang").value;
+      $(`${prefix}-country`).value = $("url-country").value;
+      $(tab ? "tab-setup" : "upload-setup").scrollIntoView?.({ block: "start", behavior: "smooth" });
+      $(tab ? "tab-title" : "up-file").focus();
+    }
+    function renderUrlFailure(j, box) {
+      const hint = I18N.uiLang === "en" && j.fallback_hint ? j.fallback_hint : t("url_import.blocked_fallback");
+      box.innerHTML = `<div class="url-fallback${j.error_code === "blocked" ? " blocked" : ""}" role="alert">
+        <p class="url-error">${esc(j.message || t("url_import.failed"))}</p><p class="hint">${esc(hint)}</p>
+        <div class="fallback-actions"><button type="button" data-fallback="tab">${ui("url_import.use_tab")}</button><button type="button" data-fallback="upload">${ui("url_import.use_upload")}</button></div></div>`;
+      box.onclick = (ev) => { const b = ev.target.closest?.("[data-fallback]"); if (b) urlFallback(b.dataset.fallback); };
+    }
+    async function pollUrlJob(id, btn, box) {
+      let j;
+      try {
+        const r = await fetch(`/live/catalog/job?id=${encodeURIComponent(id)}`);
+        j = await jsonOf(r);
+        if (!r.ok) throw new Error(j.error || r.statusText);
+      } catch { box.innerHTML = `<p class="hint">${ui("url_import.lost")}</p>`; btn.disabled = false; return; }
+      if (j.state === "ready") { box.innerHTML = `<p class="hint">${ui("url_import.ready")}</p>`; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
+      if (j.state === "failed") { renderUrlFailure(j, box); btn.disabled = false; return; }
+      box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
+      setTimeout(() => pollUrlJob(id, btn, box), 1500);
+    }
+    $("url-import-btn").onclick = async () => {
+      const btn = $("url-import-btn"), box = $("url-job"), url = ($("url-input").value || "").trim();
+      if (!url) { box.innerHTML = `<p class="hint">${ui("url_import.no_url")}</p>`; return; }
+      btn.disabled = true;
+      box.innerHTML = `<div class="progress"><i style="width:2%"></i></div><p class="hint">${ui("url_import.starting")}</p>`;
+      try {
+        const res = await fetch("/live/catalog/import-url", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, title: $("url-title").value || "", source_language: $("url-lang").value, country: $("url-country").value }) });
+        const job = await jsonOf(res);
+        if (!res.ok || !job.id) throw new Error(job.error || "");
+        await pollUrlJob(job.id, btn, box);
+      } catch (err) { box.innerHTML = `<p class="hint">${ui("url_import.failed")}${err.message ? ` ${esc(err.message)}` : ""}</p>`; btn.disabled = false; }
+    };
   }
-  const jsonOf = (res) => res.json().catch(() => ({}));
-  for (const prefix of ["tab", "up", "url"]) {
-    const lang = $(`${prefix}-lang`), country = $(`${prefix}-country`);
-    if (lang && country) lang.onchange = () => { const mapped = LANG_COUNTRY[lang.value]; if (mapped) country.value = mapped; };
-  }
-  $("tab-create").onclick = async () => {
-    const btn = $("tab-create");
-    btn.disabled = true; setLabel("tab-status", "tab.creating");
-    try {
-      const res = await fetch("/live/tab", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: $("tab-title").value || "", source_language: $("tab-lang").value, country: $("tab-country").value }) });
-      const data = await jsonOf(res);
-      if (!res.ok || !data.session) throw new Error(data.error || "");
-      location.search = `?session=${encodeURIComponent(data.session)}`;
-    } catch (err) { failNote("tab-status", "tab.create_failed", err.message); btn.disabled = false; }
-  };
-  $("up-btn").onclick = async () => {
-    const btn = $("up-btn"), file = $("up-file").files?.[0];
-    if (!file) { setLabel("up-status", "upload.no_file"); return; }
-    const form = new FormData();
-    form.append("file", file, file.name);
-    form.append("title", $("up-title").value || "");
-    form.append("source_language", $("up-lang").value);
-    form.append("country", $("up-country").value);
-    btn.disabled = true; setLabel("up-status", "upload.uploading");
-    try {
-      const res = await fetch("/live/upload", { method: "POST", body: form });   // the browser sets the multipart boundary
-      const data = await jsonOf(res);
-      if (res.status === 413) { setLabel("up-status", "upload.too_large"); btn.disabled = false; return; }
-      if (!res.ok || !data.session) throw new Error(data.error || "");
-      location.search = `?session=${encodeURIComponent(data.session)}`;
-    } catch (err) { failNote("up-status", "upload.failed", err.message); btn.disabled = false; }
-  };
-  // A site that refuses server downloads (bot checks, datacenter IPs): say so, and offer the two ways that never
-  // download on the server, carrying over what was already filled in.
-  function urlFallback(target) {
-    const tab = target === "tab", prefix = tab ? "tab" : "up";
-    if (!$(`${prefix}-title`).value) $(`${prefix}-title`).value = $("url-title").value || "";
-    $(`${prefix}-lang`).value = $("url-lang").value;
-    $(`${prefix}-country`).value = $("url-country").value;
-    $(tab ? "tab-setup" : "upload-setup").scrollIntoView?.({ block: "start", behavior: "smooth" });
-    $(tab ? "tab-title" : "up-file").focus();
-  }
-  function renderUrlFailure(j, box) {
-    const hint = I18N.uiLang === "en" && j.fallback_hint ? j.fallback_hint : t("url_import.blocked_fallback");
-    box.innerHTML = `<div class="url-fallback${j.error_code === "blocked" ? " blocked" : ""}" role="alert">
-      <p class="url-error">${esc(j.message || t("url_import.failed"))}</p><p class="hint">${esc(hint)}</p>
-      <div class="fallback-actions"><button type="button" data-fallback="tab">${ui("url_import.use_tab")}</button><button type="button" data-fallback="upload">${ui("url_import.use_upload")}</button></div></div>`;
-    box.onclick = (ev) => { const b = ev.target.closest?.("[data-fallback]"); if (b) urlFallback(b.dataset.fallback); };
-  }
-  async function pollUrlJob(id, btn, box) {
-    let j;
-    try {
-      const r = await fetch(`/live/catalog/job?id=${encodeURIComponent(id)}`);
-      j = await jsonOf(r);
-      if (!r.ok) throw new Error(j.error || r.statusText);
-    } catch { box.innerHTML = `<p class="hint">${ui("url_import.lost")}</p>`; btn.disabled = false; return; }
-    if (j.state === "ready") { box.innerHTML = `<p class="hint">${ui("url_import.ready")}</p>`; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
-    if (j.state === "failed") { renderUrlFailure(j, box); btn.disabled = false; return; }
-    box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
-    setTimeout(() => pollUrlJob(id, btn, box), 1500);
-  }
-  $("url-import-btn").onclick = async () => {
-    const btn = $("url-import-btn"), box = $("url-job"), url = ($("url-input").value || "").trim();
-    if (!url) { box.innerHTML = `<p class="hint">${ui("url_import.no_url")}</p>`; return; }
-    btn.disabled = true;
-    box.innerHTML = `<div class="progress"><i style="width:2%"></i></div><p class="hint">${ui("url_import.starting")}</p>`;
-    try {
-      const res = await fetch("/live/catalog/import-url", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, title: $("url-title").value || "", source_language: $("url-lang").value, country: $("url-country").value }) });
-      const job = await jsonOf(res);
-      if (!res.ok || !job.id) throw new Error(job.error || "");
-      await pollUrlJob(job.id, btn, box);
-    } catch (err) { box.innerHTML = `<p class="hint">${ui("url_import.failed")}${err.message ? ` ${esc(err.message)}` : ""}</p>`; btn.disabled = false; }
-  };
+  if (!DESK()) wireLegacyIntake();
 
   async function micGraph() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -2438,7 +2486,14 @@
 
   let mic = null, micBase = 0, micSince = 0;
   const micElapsed = () => micBase + (capturing && micSince ? (performance.now() - micSince) / 1000 : 0);
+  let waveRunning = false;
+  function startWave() {
+    if (waveRunning) return;
+    waveRunning = true;
+    requestAnimationFrame(drawWave);
+  }
   function drawWave() {
+    if (!(CFG?.mic || CFG?.tab_audio)) { waveRunning = false; return; }
     const cv = $("mic-wave"), g = cv.getContext("2d"), w = cv.width, h = cv.height;
     g.clearRect(0, 0, w, h);
     if (mic && capturing) {
@@ -2551,7 +2606,7 @@
     micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
     if (micBase > 0) { setLabel("mic-btn", "mic.resume_debate"); $("mic-brief").hidden = false; }
     $("cam").hidden = false;
-    requestAnimationFrame(drawWave);
+    startWave();
   }
 
   // ------------------------------------------------------------------ a browser tab's sound, live
@@ -2572,7 +2627,7 @@
     micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
     if (micBase > 0) { setLabel("mic-btn", "tab.resume"); $("mic-brief").hidden = false; }
     $("cam").hidden = false;
-    requestAnimationFrame(drawWave);
+    startWave();
   }
   function stopTracks(stream) { stream?.getTracks?.().forEach((track) => track.stop()); }
   async function tabStart() {
@@ -2657,6 +2712,17 @@
     finally { CAM.starting = false; }
   }
   $("cam-on").onclick = camStart;
+  function camStop() {
+    clearTimeout(CAM.idle);
+    camVideo.srcObject?.getTracks?.().forEach((track) => track.stop());
+    camVideo.srcObject = null;
+    Object.assign(CAM, { on: false, starting: false, current: null, idle: null });
+    CAM.shot++;
+    for (const key of ["seats", "busy", "photos", "tries"]) CAM[key].clear();
+    camVideo.style.transition = camVideo.style.transform = "";
+    $("cam").classList.remove("live");
+    $("cam-label").hidden = true;
+  }
   function grab(width = 1024) {
     const c = document.createElement("canvas");
     c.width = width; c.height = Math.round(width * camVideo.videoHeight / camVideo.videoWidth);
@@ -2919,7 +2985,7 @@
     renderMicSetup();
     if (!CFG) return;
     renderLocale();
-    if (!$("drawer").hidden) renderSittings();
+    if ($("drawer") && !$("drawer").hidden) renderSittings();
     if (tour) renderTourText();
     if (quoteRun) { renderQuoteText(); focusQuote(false); }
     quoteAvailability();
@@ -2933,50 +2999,170 @@
     }
   });
 
-  async function boot() {
+  // ------------------------------------------------------------------ the Desk and the Chamber
+  // A bare / opens the Desk (when desk.js is loaded); ?session= opens that sitting in the Chamber. Moving between
+  // them keeps the page: going to the Desk leaves a running sitting (video, microphone or tab) going, and opening
+  // another sitting stops the current one first. The address bar follows, and Back/Forward work.
+  const DEMO = "2026-11-18-pmqs";
+  let booted = false, loadSeq = 0;
+  const brandName = () => (window.BRAND ? window.BRAND.name : "Marx");
+
+  async function refreshSessions() {
     const res = await (await fetch("/live/sessions")).json();
-    SESSIONS = res.sessions;
-    SESSION = params.get("session") || "2026-11-18-pmqs";
-    CFG = SESSIONS.find((s) => s.id === SESSION);
-    if (!params.has("session") && !CFG?.available) {
-      // a bare / without the Parliament demo opens the first recorded sitting that can play
-      const fallback = SESSIONS.find((s) => s.available && !s.mic && !s.tab_audio) || SESSIONS.find((s) => s.available);
-      if (fallback) { SESSION = fallback.id; CFG = fallback; }
+    SESSIONS = res.sessions || [];
+    const fresh = CFG && SESSIONS.find((s) => s.id === SESSION);
+    if (fresh && booted) {
+      // details edited on the Desk: the title and the brief, never the media the page is already playing
+      CFG = { ...CFG, title: fresh.title, question: fresh.question, briefing: fresh.briefing, context_bias: fresh.context_bias, summary: fresh.summary };
+      $("s-title").textContent = CFG.title;
+      if (!document.body.classList.contains("desk-open")) document.title = `${brandName()} · ${CFG.title}`;
     }
-    if (!params.has("session") && !params.has("t") && SESSION === "2026-11-18-pmqs") params.set("t", "end");
+    DESK()?.setSessions(SESSIONS, booted ? SESSION : null);
+    return SESSIONS;
+  }
+
+  function navigate(query, { push = true, replace = false } = {}) {
+    if (!canRoute()) return;
+    const current = new URLSearchParams(location.search);
+    const next = new URLSearchParams(query);
+    for (const key of ["lang", "brand", "watch"]) if (current.has(key) && !next.has(key)) next.set(key, current.get(key));
+    const qs = next.toString();
+    const url = `${location.pathname}${qs ? `?${qs}` : ""}`;
+    if (replace) history.replaceState(null, "", url);
+    else if (push && url !== `${location.pathname}${location.search}`) history.pushState(null, "", url);
+  }
+
+  // What the Desk's live dock and the palette need to know about the open sitting.
+  function getLiveInfo() {
+    if (!CFG || !booted) return null;
+    const capture = !!(CFG.mic || CFG.tab_audio);
+    return {
+      id: SESSION, title: CFG.title, lang: I18N.sourceLang, kind: CFG.mic ? "mic" : CFG.tab_audio ? "tab" : "video",
+      live: capturing || connecting || (!capture && wantLive && !video.paused),
+      elapsed: capture ? micElapsed() : video.currentTime || 0,
+    };
+  }
+
+  function showDesk({ push = true, replace = false, forget = false } = {}) {
+    const desk = DESK();
+    if (!desk) return;
+    clearTimeout(recordStartTimer);
+    if (quoteRun) closeQuote(false);
+    if (tour) finishTour(false);
+    closeDrawer();
+    if (forget && booted) { teardown(); booted = false; CFG = null; }   // the open sitting was deleted
+    desk.setSessions(SESSIONS, booted ? SESSION : null);
+    desk.show();
+    desk.setLiveSession(getLiveInfo());
+    navigate("", { push, replace });
+    document.title = `${brandName()} · ${t("desk.title")}`;
+  }
+
+  async function openSession(sessionId, { t: at = null, fresh = false, tour: tourParam = null, push = true, replace = false } = {}) {
+    if (!sessionId) return;
+    if (!canRoute()) {        // no History API: a plain page load
+      location.search = `?session=${encodeURIComponent(sessionId)}${at != null ? `&t=${encodeURIComponent(at)}` : ""}${fresh ? "&fresh" : ""}`;
+      return;
+    }
+    const query = new URLSearchParams({ session: sessionId });
+    if (at != null && at !== "") query.set("t", String(at));
+    navigate(query.toString(), { push, replace });
+    DESK()?.hide();
+    if (booted && sessionId === SESSION && CFG && !fresh && tourParam == null) {
+      document.title = `${brandName()} · ${CFG.title}`;
+      if (at != null && at !== "end" && !CFG.mic && !CFG.tab_audio && Number.isFinite(Number(at))) seekTo(Number(at));
+      return;
+    }
+    await loadSitting(sessionId, { t: at, fresh, tour: tourParam });
+  }
+
+  // Opens a sitting: in place when the Desk routes, otherwise with a page load (the older dashboard).
+  function go(sessionId, opts = {}) {
+    if (DESK() && canRoute()) { openSession(sessionId, opts); return; }
+    location.search = `?session=${encodeURIComponent(sessionId)}${opts.t != null ? `&t=${encodeURIComponent(opts.t)}` : ""}${opts.fresh ? "&fresh" : ""}`;
+  }
+
+  // Everything the open sitting holds: its capture, its stream, its media and the parts of the page it switched.
+  function teardown() {
+    clearTimeout(recordStartTimer);
+    if (quoteRun) closeQuote(false);
+    if (tour) finishTour(false);
+    if (CFG?.tab_audio && (capturing || connecting || mic || ws)) tabStop();
+    else if (CFG?.mic && (capturing || connecting || mic || ws)) micStop();
+    else stop();
+    if (ws) { try { ws.close(); } catch { /* already closed */ } ws = null; }
+    capturing = connecting = wantLive = halted = false;
+    nextCovered = null; failedAt = 0; micBase = 0; micSince = 0; scriptPos = -1;
+    generation++;
+    stream?.close(); stream = null; cursor = null;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    camStop();
+    CHAPTERS = [];
+    for (const [id, hidden] of [["mic", true], ["player", false], ["mic-people", false], ["cam-on", false], ["mic-restart", false],
+      ["mic-brief", true], ["bigplay", false], ["p-next", true], ["jump", true], ["lower-third", true]]) $(id).hidden = hidden;
+    document.querySelector(".screen").hidden = false;
+    for (const id of ["p-play", "p-back", "p-fwd", "p-next", "mic-btn"]) $(id).disabled = false;
+    delete $("lower-third").dataset.key;
+    $("mic").classList.remove("on");
+    $("tour-start").disabled = true;
+    note("");
+  }
+
+  async function loadSitting(id, { t: at = null, fresh = false, tour: tourParam = null, fromUrl = false } = {}) {
+    const seq = ++loadSeq;
+    const again = booted;
+    if (again) teardown();
+    if (!SESSIONS.some((s) => s.id === id)) {
+      try { await refreshSessions(); } catch { /* the list below says what is known */ }
+      if (seq !== loadSeq) return;
+    }
+    SESSION = id;
+    CFG = SESSIONS.find((s) => s.id === id) || null;
     if (!CFG) {
+      booted = false;
       setLabel("s-title", "top.choose_sitting");
       renderSession();
       renderMicSetup();
-      openDrawer();
+      if (DESK()) showDesk({ replace: true });
+      else openDrawer();
       return;
     }
+    booted = true;
     I18N.setSession(CFG);
     renderMicSetup();
+    if (again) resetUi();
     delete $("s-title").dataset.i18n;
     $("s-title").textContent = CFG.title;
     $("s-title").lang = I18N.sourceLang;
     setLabel("cam-on", "mic.cam_on");
     renderSession();
+    DESK()?.setSessions(SESSIONS, SESSION);
     const debates = SESSIONS.filter((x) => x.mic).sort((a, b) => (a.id < b.id ? 1 : -1));
     const jump = $("jump");
     if (CFG.mic) { setLabel("jump", "top.jump_parliament"); jump.onclick = async () => {
       // back to the prepared Parliament demo: same timeline, same minute, every time
       jump.disabled = true;
-      try { await fetch("/live/restore?session=2026-11-18-pmqs", { method: "POST" }); } catch { /* still go back */ }
-      location.search = "?session=2026-11-18-pmqs&t=end";
+      try { await fetch(`/live/restore?session=${DEMO}`, { method: "POST" }); } catch { /* still go back */ }
+      jump.disabled = false;
+      go(DEMO, { t: "end" });
     }; jump.hidden = false; }
-    else if (debates.length) { setLabel("jump", "top.jump_live_debate"); jump.onclick = () => { location.search = `?session=${encodeURIComponent(debates[0].id)}&fresh`; }; jump.hidden = false; }
-    document.title = `${window.BRAND ? window.BRAND.name : "Marx"} · ${CFG.title}`;
-    if (params.has("fresh")) {
+    else if (debates.length) { setLabel("jump", "top.jump_live_debate"); jump.onclick = () => go(debates[0].id, { fresh: true }); jump.hidden = false; }
+    document.title = `${brandName()} · ${CFG.title}`;
+    if (fresh) {
       await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
-      params.delete("fresh");
-      history.replaceState(null, "", `${location.pathname}?${params}`);
+      if (seq !== loadSeq) return;
+      if (fromUrl) {
+        params.delete("fresh");
+        history.replaceState(null, "", `${location.pathname}?${params}`);
+      }
     }
     if (CFG.mic || CFG.tab_audio) {
       // live capture: the microphone, or a browser tab's sound. Never a recording to play.
       renderQuestion();
       await hydrate();
+      if (seq !== loadSeq) return;
       if (CFG.tab_audio) setupTabAudio();
       else setupMic();
       fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
@@ -2988,24 +3174,84 @@
     else {
       note(null, "player.note_no_video");
       $("bigplay").hidden = true;
-      for (const id of ["p-play", "p-back", "p-fwd", "p-next"]) $(id).disabled = true;
+      for (const btn of ["p-play", "p-back", "p-fwd", "p-next"]) $(btn).disabled = true;
     }
-    // ?t=end opens where the analysis stopped: pressing play carries on live from there
-    let start = params.get("t") === "end" ? null : params.has("t") ? Number(params.get("t")) : CFG.start_at;
-    const seekStart = () => { if (start != null && video.readyState >= 1) { video.currentTime = start; drawPlayhead(); updateMode(); } };
+    // t=end opens where the analysis stopped: pressing play carries on live from there
+    let start = at === "end" ? null : at != null && at !== "" ? Number(at) : CFG.start_at;
+    const seekStart = () => {
+      if (seq !== loadSeq) return;
+      if (start != null && video.readyState >= 1) { video.currentTime = start; drawPlayhead(); updateMode(); }
+    };
     video.addEventListener("loadedmetadata", seekStart, { once: true });
     if (observer) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
     renderQuestion();
     await hydrate();
+    if (seq !== loadSeq) return;
     if (start == null) { start = Math.max(CFG.start_at, ...(S.coverage || []).map(([, b]) => b + 0.5)); seekStart(); }
     $("tour-start").disabled = false;
     quoteAvailability();
-    if (params.get("tour") === "record") recordStartTimer = setTimeout(() => startQuote(true), 1500);
-    else if (params.get("tour") === "quote") startQuote();
-    else if (params.has("tour")) startTour();
-    fetch(`/live/chapters?session=${encodeURIComponent(SESSION)}`).then((r) => r.json()).then((d) => { CHAPTERS = d.chapters || []; drawChapters(); }).catch(() => {});
+    if (tourParam === "record") recordStartTimer = setTimeout(() => startQuote(true), 1500);
+    else if (tourParam === "quote") startQuote();
+    else if (tourParam != null) startTour();
+    fetch(`/live/chapters?session=${encodeURIComponent(SESSION)}`).then((r) => r.json()).then((d) => {
+      if (seq !== loadSeq) return;
+      CHAPTERS = d.chapters || []; drawChapters();
+    }).catch(() => {});
     fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
     updateMode();
   }
-  boot().catch((err) => { setLabel("s-title", "top.could_not_load"); note(String(err)); });
+
+  // The guided tours start from the Desk too: on the open recording, or on the prepared demo.
+  function startGuidedTour() {
+    const playable = (s) => s && s.available && !s.mic && !s.tab_audio;
+    if (booted && playable(CFG)) {
+      openSession(SESSION);
+      if (!tour) startTour();
+      return;
+    }
+    const demo = SESSIONS.find((s) => s.id === DEMO && playable(s)) || SESSIONS.find(playable);
+    if (demo) openSession(demo.id, { tour: "" });
+  }
+  function startQuoteTour() {
+    if (booted && CFG && !CFG.mic && !CFG.tab_audio && (SESSION === maySitting || liveQuote())) {
+      openSession(SESSION);
+      if (!quoteRun) startQuote();
+      return;
+    }
+    const may = SESSIONS.find((s) => s.id === maySitting && s.available);
+    if (may) openSession(may.id, { tour: "quote" });
+    else startGuidedTour();
+  }
+
+  window.addEventListener("popstate", () => {
+    const p = new URLSearchParams(location.search);
+    if (p.has("session")) openSession(p.get("session"), { t: p.get("t"), push: false });
+    else if (DESK()) showDesk({ push: false });
+  });
+
+  globalThis.DESPATCH_APP = {
+    openSession, showDesk, refreshSessions, resetCurrentSession, getLiveInfo, startGuidedTour, startQuoteTour,
+  };
+
+  async function boot() {
+    await refreshSessions();
+    if (DESK() && !params.has("session") && !params.has("tour")) { showDesk({ replace: true }); return; }
+    let id = params.get("session") || DEMO;
+    const cfg = SESSIONS.find((s) => s.id === id);
+    if (!params.has("session") && !cfg?.available) {
+      // a bare / without the Parliament demo opens the first recorded sitting that can play
+      const fallback = SESSIONS.find((s) => s.available && !s.mic && !s.tab_audio) || SESSIONS.find((s) => s.available);
+      if (fallback) id = fallback.id;
+    }
+    if (!params.has("session") && !params.has("t") && id === DEMO) params.set("t", "end");
+    await loadSitting(id, {
+      t: params.has("t") ? params.get("t") : null, fresh: params.has("fresh"),
+      tour: params.has("tour") ? params.get("tour") : null, fromUrl: true,
+    });
+  }
+  boot().catch((err) => {
+    setLabel("s-title", "top.could_not_load");
+    note(String(err));
+    if (DESK() && !booted) DESK().refresh();
+  });
 })();

@@ -1,0 +1,907 @@
+"""The desk API: library summaries, editing, deleting, searching, exporting and importing sittings, and jobs.
+
+Every test runs against a temporary _local (sessions, video, thumbnails, faces), a fresh Hub, an in-memory
+ArchiveIndex and its own JobManager, so nothing reaches the developer's _local/ or archive database.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from starlette.testclient import TestClient
+
+from despatch.hub.store import Hub
+from despatch.live import catalog, server, sessions, storage
+from despatch.live.jobs import JobManager
+from despatch.live.sessions import CAMERON, SessionConfig
+from despatch.live.storage import ArchiveIndex, MediaStore
+
+SOURCE = [{"url": "https://www.ons.gov.uk/economy/inflation", "label": "ONS"}]
+
+
+def _cfg(sid: str, **overrides) -> SessionConfig:
+    base = dict(id=sid, title=f"Sitting {sid}", house="Test Chamber", date="2026-12-01",
+                clip_start_utc="2026-12-01T12:00:00Z", video="", parliamentlive_event=None, chair="",
+                government_parties=(), briefing="A neutral briefing.", uk_commons=False, imported=True)
+    base.update(overrides)
+    return SessionConfig(**base)
+
+
+def _turn(sid, tid, t_start, t_end, speaker="Ada Lovelace", key="ada-lovelace", side="government", text=None,
+          **extra):
+    return {"type": "turn", "session": sid, "id": tid, "t_start": t_start, "t_end": t_end, "speaker": speaker,
+            "speaker_key": key, "side": side, "party": extra.pop("party", "Independent"),
+            "text": text or f"{speaker} speaks about the matter before the House.", **extra}
+
+
+def _claim(sid, cid, tid, quote, *, speaker="Ada Lovelace", key="ada-lovelace", topic="Economy",
+           topic_id="economy", t_audio=10.0, checkable=True, **extra):
+    return {"type": "claim", "session": sid, "id": cid, "turn_id": tid, "speaker": speaker, "speaker_key": key,
+            "quote": quote, "argument": extra.pop("argument", quote), "topic": topic, "topic_id": topic_id,
+            "t_audio": t_audio, "checkable": checkable, **extra}
+
+
+def _check(sid, cid, status, **extra):
+    return {"type": "check", "session": sid, "claim_id": cid, "status": status, "final": True,
+            "sources": extra.pop("sources", SOURCE), "conclusion": extra.pop("conclusion", f"Rated {status}."),
+            **extra}
+
+
+def _wait_until(predicate, timeout: float = 5.0, message: str = "condition"):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(0.01)
+    raise AssertionError(f"timed out waiting for {message}")
+
+
+# ------------------------------------------------------------------------------------------ ArchiveIndex
+class ArchiveSummaryTests(unittest.TestCase):
+    SID = "2026-12-01-summary"
+
+    def setUp(self):
+        self.hub = Hub()
+        self.index = ArchiveIndex(":memory:")
+        self.addCleanup(self.index.close)
+        self.cfg = _cfg(self.SID, chair="Madam Chair")
+
+    def summary(self, **kw):
+        return self.index.summary_for(self.cfg, self.hub, **kw)
+
+    def test_an_untouched_sitting_is_empty(self):
+        s = self.summary()
+        self.assertEqual(s["status"], "empty")
+        self.assertEqual((s["turns"], s["claims"], s["coverage_pct"], s["coverage_s"], s["resume_at"]),
+                         (0, 0, 0, 0.0, 0.0))
+        self.assertEqual(s["verdicts"], dict.fromkeys(storage.VERDICTS, 0))
+        self.assertEqual((s["speakers"], s["topics"], s["headline"], s["has_briefing"]), ([], [], "", False))
+        self.assertIsNone(s["active_job_id"])
+
+    def test_partial_coverage_of_a_known_length(self):
+        self.index.set_media_meta(self.SID, duration_s=600.0)
+        self.hub.publish([_turn(self.SID, "t_0001", 0.0, 50.0), _turn(self.SID, "t_0002", 60.0, 100.0)])
+        s = self.summary()
+        self.assertEqual(s["status"], "partial")
+        self.assertEqual(s["duration_s"], 600.0)
+        self.assertEqual(s["resume_at"], 100.0)
+        self.assertEqual(s["coverage_pct"], 17)            # 100 s of 600 s
+        self.assertEqual(s["coverage_s"], 102.0)           # the 10 s gap is bridged, padded 2 s, clipped at 0
+        self.assertEqual(s["turns"], 2)
+
+    def test_complete_at_ninety_percent_or_with_a_briefing(self):
+        self.index.set_media_meta(self.SID, duration_s=600.0)
+        self.hub.publish([_turn(self.SID, "t_0001", 0.0, 560.0)])
+        s = self.summary()
+        self.assertEqual((s["status"], s["coverage_pct"]), ("complete", 93))
+
+        other = _cfg("2026-12-01-briefed")
+        self.hub.publish([_turn(other.id, "t_0001", 0.0, 30.0),
+                          {"type": "briefing", "session": other.id, "id": "briefing", "headline": "Deal agreed"}])
+        s = self.index.summary_for(other, self.hub)
+        self.assertEqual(s["status"], "complete")          # no known length: the briefing settles it
+        self.assertEqual(s["coverage_pct"], 100)
+        self.assertTrue(s["has_briefing"])
+        self.assertEqual(s["headline"], "Deal agreed")
+
+    def test_an_active_job_or_listening_reads_as_analysing(self):
+        self.hub.publish([_turn(self.SID, "t_0001", 0.0, 30.0)])
+        self.assertEqual(self.summary(active_job_id="job_1")["status"], "analysing")
+        self.assertEqual(self.summary(active_job_id="job_1")["active_job_id"], "job_1")
+        self.assertEqual(self.summary(is_listening=True)["status"], "analysing")
+
+    def test_verdict_counts_and_check_progress(self):
+        statuses = ["supported", "contradicted", "misleading", "context", "unverified", "checking"]
+        events = [_turn(self.SID, "t_0001", 0.0, 60.0)]
+        for i, status in enumerate(statuses):
+            cid = f"c_{i}"
+            events += [_claim(self.SID, cid, "t_0001", f"Claim number {i}"), _check(self.SID, cid, status)]
+        events.append(_claim(self.SID, "c_unchecked", "t_0001", "Nobody checked this yet"))
+        self.hub.publish(events)
+        s = self.summary()
+        self.assertEqual(s["verdicts"], dict.fromkeys(statuses, 1))
+        self.assertEqual(s["claims"], 7)
+        self.assertEqual(s["checks_total"], 7)
+        self.assertEqual(s["checks_done"], 5)              # "checking" is not done yet
+
+    def test_top_speakers_skip_the_chair_and_topics_rank_by_claims(self):
+        events = [
+            _turn(self.SID, "t_0001", 0, 5, speaker="Madam Chair", key="madam-chair", side="chair"),
+            _turn(self.SID, "t_0002", 5, 20, speaker="Ada Lovelace", key="ada-lovelace"),
+            _turn(self.SID, "t_0003", 20, 40, speaker="Bea Brown", key="bea-brown", side="opposition"),
+            _turn(self.SID, "t_0004", 40, 60, speaker="Ada Lovelace", key="ada-lovelace"),
+            {"type": "speaker", "session": self.SID, "id": "ada-lovelace", "name": "Ada Lovelace",
+             "party": "Analytical Party", "photo": "/faces/ada.jpg"},
+            _claim(self.SID, "c_1", "t_0002", "Housing costs rose", topic="Housing", topic_id="housing"),
+            _claim(self.SID, "c_2", "t_0003", "Rents doubled", topic="Housing", topic_id="housing"),
+            _claim(self.SID, "c_3", "t_0004", "Exports grew", topic="Trade", topic_id="trade"),
+            {"type": "topic", "session": self.SID, "id": "housing", "title": "Housing and rents"},
+        ]
+        self.hub.publish(events)
+        s = self.summary()
+        self.assertEqual([sp["id"] for sp in s["speakers"]], ["ada-lovelace", "bea-brown"])
+        self.assertEqual(s["speakers"][0], {"id": "ada-lovelace", "name": "Ada Lovelace", "photo": "/faces/ada.jpg",
+                                            "party": "Analytical Party"})
+        self.assertEqual(s["topics"], ["Housing and rents", "Trade"])
+
+    def test_headline_falls_back_to_the_latest_insight(self):
+        self.hub.publish([
+            _turn(self.SID, "t_0001", 0, 20), _turn(self.SID, "t_0002", 30, 50),
+            {"type": "insight", "session": self.SID, "id": "t_0002", "turn_id": "t_0002", "headline": "Later point"},
+            {"type": "insight", "session": self.SID, "id": "t_0001", "turn_id": "t_0001", "headline": "Early point"},
+        ])
+        self.assertEqual(self.summary()["headline"], "Later point")
+        self.hub.publish([{"type": "briefing", "session": self.SID, "id": "briefing", "headline": "The briefing"}])
+        self.assertEqual(self.summary()["headline"], "The briefing")
+
+
+class ArchiveSyncTests(unittest.TestCase):
+    def setUp(self):
+        self.index = ArchiveIndex(":memory:")
+        self.addCleanup(self.index.close)
+        self.a, self.b = _cfg("2026-12-01-a"), _cfg("2026-12-01-b")
+        self.cfgs = {self.a.id: self.a, self.b.id: self.b}
+
+    def turns(self, sid):
+        row = self.index._db.execute("SELECT turns FROM session_summary WHERE session_id = ?", (sid,)).fetchone()
+        return row[0] if row else None
+
+    def test_new_events_only_reindex_the_sitting_they_touch(self):
+        hub = Hub()
+        hub.publish([_turn(self.a.id, "t_0001", 0, 10), _turn(self.b.id, "t_0001", 0, 10)])
+        self.index.sync_from_hub(hub, self.cfgs)
+        self.assertEqual((self.turns(self.a.id), self.turns(self.b.id)), (1, 1))
+
+        with patch.object(self.index, "_index_session", wraps=self.index._index_session) as spy:
+            self.index.sync_from_hub(hub, self.cfgs)
+            spy.assert_not_called()                       # nothing new: nothing re-read
+            hub.publish([_turn(self.a.id, "t_0002", 10, 20)])
+            self.index.sync_from_hub(hub, self.cfgs)
+            self.assertEqual([c.args[0] for c in spy.call_args_list], [self.a.id])
+        self.assertEqual((self.turns(self.a.id), self.turns(self.b.id)), (2, 1))
+
+        edited = {**self.cfgs, self.b.id: _cfg(self.b.id, title="Renamed sitting")}
+        with patch.object(self.index, "_index_session", wraps=self.index._index_session) as spy:
+            self.index.sync_from_hub(hub, edited)        # a changed config re-reads that sitting too
+            self.assertEqual([c.args[0] for c in spy.call_args_list], [self.b.id])
+
+    def test_a_replaced_or_shorter_hub_rebuilds_everything(self):
+        first = Hub()
+        first.publish([_turn(self.a.id, "t_0001", 0, 10), _turn(self.a.id, "t_0002", 10, 20),
+                       _turn(self.b.id, "t_0001", 0, 10)])
+        self.index.sync_from_hub(first, self.cfgs)
+        self.assertEqual((self.turns(self.a.id), self.turns(self.b.id)), (2, 1))
+
+        second = Hub()                                   # a restarted server with a new log
+        second.publish([_turn(self.a.id, "t_0009", 0, 10)])
+        self.index.sync_from_hub(second, self.cfgs)
+        self.assertEqual((self.turns(self.a.id), self.turns(self.b.id)), (1, 0))
+
+        events = [_turn(self.a.id, f"t_000{i}", 10 * i, 10 * i + 10) for i in (1, 2, 3)]
+        fake = SimpleNamespace(events=list(events), seq=3, sessions={})
+        self.index.sync_from_hub(fake, self.cfgs)
+        self.assertEqual(self.turns(self.a.id), 3)
+        fake.events, fake.seq = events[:1], 1            # the same hub, truncated
+        self.index.sync_from_hub(fake, self.cfgs)
+        self.assertEqual(self.turns(self.a.id), 1)
+
+
+# ------------------------------------------------------------------------------------------ the HTTP desk
+class _Desk(unittest.TestCase):
+    """A temporary _local and fresh hub / archive / media store / jobs, patched into server."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.imported = self.root / "_local/sessions"
+        self.video_dir = self.root / "_local/video"
+        self.video_dir.mkdir(parents=True)
+        self.thumbs = self.root / "_local/thumbs"
+        self.faces = self.root / "_local/faces"
+        self.hub = Hub()
+        self.archive = ArchiveIndex(":memory:")
+        self.addCleanup(self.archive.close)
+        self.media = MediaStore(thumbs_dir=self.thumbs, faces_dir=self.faces)
+        self.jobs = JobManager(max_concurrent=2)
+        for p in (patch.object(sessions, "IMPORTED", self.imported),
+                  patch.object(sessions, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "ROOT", self.root),
+                  patch.object(catalog, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "hub", self.hub),
+                  patch.object(server, "archive", self.archive),
+                  patch.object(server, "media_store", self.media),
+                  patch.object(server, "jobs", self.jobs),
+                  patch.object(server, "runtimes", {}),
+                  patch.object(server, "http_client", None),
+                  patch.object(storage, "_ffmpeg_bin", lambda: None),     # no real ffmpeg on fake media
+                  patch.object(storage, "_ffprobe_bin", lambda: None),
+                  patch.dict("os.environ", {"DESPATCH_FACTCHECK": "0", "DESPATCH_TRANSLATE": "0"})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.client = TestClient(server.api)
+
+    def add_session(self, sid, *, video="", video_bytes=b"media", **overrides) -> SessionConfig:
+        cfg = _cfg(sid, video=video, **overrides)
+        cfg.save()
+        if video and video_bytes is not None:
+            (self.video_dir / video).write_bytes(video_bytes)
+        return cfg
+
+    def listed(self) -> dict:
+        res = self.client.get("/live/sessions")
+        self.assertEqual(res.status_code, 200, res.text)
+        return {s["id"]: s for s in res.json()["sessions"]}
+
+
+class SessionListTests(_Desk):
+    def test_every_sitting_carries_its_summary_and_desk_fields(self):
+        cfg = self.add_session("2026-12-01-upload-listed", video="upload_listed.mp4", workspace_id="newsroom",
+                               context_bias=("Lovelace", "Babbage"))
+        self.archive.set_media_meta(cfg.id, duration_s=200.0, workspace_id="newsroom")
+        self.hub.publish([_turn(cfg.id, "t_0001", 0.0, 40.0)])
+        listed = self.listed()
+        self.assertIn(CAMERON.id, listed)
+        for sid, item in listed.items():
+            with self.subTest(sid=sid):
+                for key in ("summary", "source_kind", "workspace_id", "briefing", "context_bias"):
+                    self.assertIn(key, item)
+                self.assertIsInstance(item["summary"], dict)
+                self.assertIn(item["summary"]["status"], ("empty", "partial", "complete", "analysing"))
+        mine = listed[cfg.id]
+        self.assertEqual((mine["source_kind"], mine["workspace_id"]), ("upload", "newsroom"))
+        self.assertEqual(mine["briefing"], "A neutral briefing.")
+        self.assertEqual(mine["context_bias"], ["Lovelace", "Babbage"])
+        self.assertEqual(mine["summary"]["status"], "partial")
+        self.assertEqual((mine["summary"]["turns"], mine["summary"]["coverage_pct"]), (1, 20))
+        self.assertEqual(listed[CAMERON.id]["source_kind"], "builtin")
+        self.assertEqual(listed[CAMERON.id]["summary"]["status"], "empty")
+
+
+class StartupBackfillTests(_Desk):
+    def test_backfills_available_recordings_once_and_skips_missing_media(self):
+        available = self.add_session("2026-12-01-upload-backfill", video="available.mp4", start_at=12.0)
+        missing = self.add_session("2026-12-01-upload-missing", video="missing.mp4", video_bytes=None)
+        probe = AsyncMock(return_value=123.4)
+        extract = AsyncMock(return_value="/thumbs/test.jpg")
+
+        with patch.object(self.media, "probe_duration", probe), \
+                patch.object(self.media, "extract_thumbnail", extract):
+            asyncio.run(server._backfill_media_meta())
+
+        meta = self.archive.get_media_meta(available.id)
+        self.assertIsNotNone(meta)
+        self.assertEqual((meta["duration_s"], meta["thumbnail"]), (123.4, "/thumbs/test.jpg"))
+        self.assertIsNone(self.archive.get_media_meta(missing.id))
+        probe.assert_awaited_once_with(available.video_path)
+        extract.assert_awaited_once_with(available.video_path, available.id, seek_s=12.0)
+
+        probe.reset_mock()
+        extract.reset_mock()
+        with patch.object(self.media, "probe_duration", probe), \
+                patch.object(self.media, "extract_thumbnail", extract):
+            asyncio.run(server._backfill_media_meta())
+        probe.assert_not_called()
+        extract.assert_not_called()
+
+
+class UploadDeskTests(_Desk):
+    def upload(self, client=None, **form):
+        return (client or self.client).post(
+            "/live/upload", files={"file": ("Budget night.mp4", b"\x00\x00\x00\x18ftypmp42" + b"v" * 64,
+                                            "application/octet-stream")}, data=form)
+
+    def test_upload_keeps_every_desk_field_in_live_mode(self):
+        res = self.upload(title="Budget night", layout="split", question="  Should the budget pass?  ",
+                          stance_for="Backs it", stance_against="Opposes it", briefing="  Custom context.  ",
+                          context_bias="Reeves, OBR\nfiscal rules, OBR", mode="live")
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertEqual(body["mode"], "live")
+        self.assertIsNone(body["job_id"])
+        self.assertEqual(self.jobs.list_jobs(), [])
+        cfg = sessions.all_sessions()[body["session"]]
+        self.assertEqual(cfg.layout, "split")
+        self.assertEqual(cfg.format, "debate")
+        self.assertEqual(cfg.question, "Should the budget pass?")
+        self.assertEqual(cfg.stance_labels, ("Backs it", "Opposes it"))
+        self.assertEqual(cfg.briefing, "Custom context.")
+        self.assertEqual(cfg.context_bias, ("Reeves", "OBR", "fiscal rules"))
+        self.assertEqual(cfg.source_kind, "upload")
+        self.assertIsNotNone(self.archive.get_media_meta(cfg.id))      # media meta recorded (in memory)
+
+    def test_an_unknown_mode_is_refused_before_anything_is_saved(self):
+        res = self.upload(mode="turbo")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("mode", res.json()["error"])
+        self.assertEqual(list(self.video_dir.iterdir()), [])
+        self.assertEqual(sessions.load_imported(), {})
+
+    def test_batch_mode_starts_and_records_a_job(self):
+        finished = threading.Event()
+        seen = {}
+
+        async def fake_batch(rt, *, on_progress, portraits, auto_briefing):
+            seen.update(session=rt.cfg.id, portraits=portraits, auto_briefing=auto_briefing)
+            on_progress("transcribing", 0.3, "Transcribing")
+            finished.set()
+            return {"session": rt.cfg.id, "turns": 3, "claims": 1, "briefing": True}
+
+        async def fake_runtime(session):
+            return SimpleNamespace(cfg=sessions.all_sessions()[session])
+
+        with patch.object(server, "run_batch_analysis", fake_batch), patch.object(server, "runtime", fake_runtime), \
+                TestClient(server.api) as client:
+            res = self.upload(client, mode="batch")
+            self.assertEqual(res.status_code, 200, res.text)
+            body = res.json()
+            self.assertEqual(body["mode"], "batch")
+            self.assertTrue(body["job_id"])
+            job = self.jobs.get(body["job_id"])
+            self.assertIsNotNone(job)
+            self.assertEqual((job["kind"], job["session"]), ("batch_analyse", body["session"]))
+            self.assertTrue(finished.wait(5))
+            _wait_until(lambda: self.jobs.get(body["job_id"])["state"] == "ready", message="batch job ready")
+            listed = client.get("/live/jobs").json()["jobs"]
+            self.assertEqual([j["id"] for j in listed], [body["job_id"]])
+            self.assertEqual(listed[0]["state"], "ready")
+            self.assertEqual(listed[0]["result"]["turns"], 3)
+        self.assertEqual(seen, {"session": body["session"], "portraits": True, "auto_briefing": True})
+
+
+class PatchSessionTests(_Desk):
+    SID = "2026-12-01-upload-editable"
+
+    def setUp(self):
+        super().setUp()
+        self.add_session(self.SID, video="upload_editable.mp4")
+
+    def test_edits_are_saved_and_listed(self):
+        res = self.client.patch(f"/live/sessions/{self.SID}", json={
+            "title": "  Edited   title ", "layout": "split", "briefing": " New briefing. ",
+            "question": " Is it fair? ", "context_bias": ["alpha", "beta", "alpha", " "]})
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertEqual((body["title"], body["layout"], body["briefing"], body["question"]),
+                         ("Edited title", "split", "New briefing.", "Is it fair?"))
+        self.assertEqual(body["context_bias"], ["alpha", "beta"])
+        self.assertIn("summary", body)
+        saved = json.loads((self.imported / f"{self.SID}.json").read_text())
+        self.assertEqual((saved["title"], saved["layout"], saved["briefing"], saved["question"]),
+                         ("Edited title", "split", "New briefing.", "Is it fair?"))
+        self.assertEqual(saved["context_bias"], ["alpha", "beta"])
+        listed = self.listed()[self.SID]
+        self.assertEqual((listed["title"], listed["layout"], listed["briefing"], listed["question"],
+                          listed["context_bias"]), ("Edited title", "split", "New briefing.", "Is it fair?",
+                                                    ["alpha", "beta"]))
+        # a comma-separated string and a cleared question
+        res = self.client.patch(f"/live/sessions/{self.SID}", json={"context_bias": "x, y", "question": None})
+        self.assertEqual(res.status_code, 200, res.text)
+        cfg = sessions.all_sessions()[self.SID]
+        self.assertEqual((cfg.context_bias, cfg.question), (("x", "y"), None))
+
+    def test_refuses_builtin_unknown_and_invalid_edits(self):
+        self.assertEqual(self.client.patch(f"/live/sessions/{CAMERON.id}", json={"title": "Hacked"}).status_code, 403)
+        self.assertEqual(self.client.patch("/live/sessions/no-such-sitting", json={"title": "X"}).status_code, 404)
+        before = (self.imported / f"{self.SID}.json").read_text()
+        for body in ({"title": ""}, {"title": "x" * 81}, {"title": 5}, {"layout": "triple"}, {"briefing": 12},
+                     {"briefing": "x" * 20_001}, {"question": 3}, {"context_bias": 7}, {"format": "rally"},
+                     {"stance_labels": ["only one"]}, {"source_language": "fr"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.client.patch(f"/live/sessions/{self.SID}", json=body).status_code, 400)
+        res = self.client.patch(f"/live/sessions/{self.SID}", content=b"[1, 2]",
+                                headers={"content-type": "application/json"})
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual((self.imported / f"{self.SID}.json").read_text(), before)
+
+
+class DeleteSessionTests(_Desk):
+    def make_files(self, cfg):
+        self.thumbs.mkdir(parents=True, exist_ok=True)
+        self.media.thumb_path(cfg.id).write_bytes(b"jpeg")
+        face_dir = self.faces / cfg.id
+        face_dir.mkdir(parents=True, exist_ok=True)
+        (face_dir / "speaker_1.jpg").write_bytes(b"face")
+        self.archive.set_media_meta(cfg.id, duration_s=100.0, thumbnail=self.media.thumb_url(cfg.id))
+        self.hub.publish([_turn(cfg.id, "t_0001", 0, 10, text="Deletable words here")])
+        self.archive.sync_from_hub(self.hub, sessions.all_sessions())
+
+    def rows(self, sid):
+        db = self.archive._db
+        return sum(db.execute(f"SELECT COUNT(*) FROM {table} WHERE session_id = ?", (sid,)).fetchone()[0]
+                   for table in ("session_meta", "session_summary", "search_docs", "search_items"))
+
+    def test_deletes_everything_a_sitting_owns(self):
+        cfg = self.add_session("2026-12-01-upload-doomed", video="upload_doomed.mp4")
+        self.make_files(cfg)
+        self.assertGreater(self.rows(cfg.id), 0)
+        res = self.client.delete(f"/live/sessions/{cfg.id}")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json(), {"deleted": cfg.id})
+        self.assertFalse((self.imported / f"{cfg.id}.json").exists())
+        self.assertFalse((self.video_dir / cfg.video).exists())
+        self.assertFalse(self.media.thumb_path(cfg.id).exists())
+        self.assertFalse((self.faces / cfg.id).exists())
+        self.assertEqual(self.rows(cfg.id), 0)
+        self.assertNotIn(cfg.id, self.listed())
+        self.assertEqual(self.client.get("/live/search", params={"q": "Deletable"}).json()["sittings"], [])
+        self.archive.sync_from_hub(self.hub, sessions.all_sessions())
+        self.assertEqual(self.rows(cfg.id), 0)
+        self.assertNotIn(cfg.id, self.listed())
+
+    def test_refuses_builtin_and_unknown_sittings(self):
+        self.assertEqual(self.client.delete(f"/live/sessions/{CAMERON.id}").status_code, 403)
+        self.assertEqual(self.client.delete("/live/sessions/no-such-sitting").status_code, 404)
+
+    def test_a_shared_recording_stays_until_its_last_sitting_goes(self):
+        first = self.add_session("2026-12-01-upload-first", video="upload_shared.mp4")
+        second = self.add_session("2026-12-01-upload-second", video="upload_shared.mp4")
+        self.assertEqual(self.client.delete(f"/live/sessions/{first.id}").status_code, 200)
+        self.assertTrue((self.video_dir / "upload_shared.mp4").exists())
+        self.assertEqual(self.client.delete(f"/live/sessions/{second.id}").status_code, 200)
+        self.assertFalse((self.video_dir / "upload_shared.mp4").exists())
+
+    def test_never_deletes_outside_the_video_folder(self):
+        outside = self.root / "_local/escape.mp4"
+        outside.write_bytes(b"precious")
+        store = MediaStore(video_dir=self.video_dir, thumbs_dir=self.thumbs, faces_dir=self.faces,
+                           sessions_dir=self.imported)
+        for video in ("../escape.mp4", str(outside), ".."):
+            with self.subTest(video=video):
+                store.delete_session_files(_cfg("2026-12-01-escape", video=video), [])
+                self.assertEqual(outside.read_bytes(), b"precious")
+        self.assertTrue(self.video_dir.is_dir())
+
+
+class SearchTests(_Desk):
+    def setUp(self):
+        super().setUp()
+        self.en = self.add_session("2026-12-01-budget", title="Budget statement", date="2026-12-01")
+        self.es = self.add_session("2026-11-20-vivienda", title="Debate sobre vivienda", date="2026-11-20",
+                                   source_language="es", country="es", timezone="Europe/Madrid")
+        self.zh = self.add_session("2026-03-06-zh", title="经济主题记者会", date="2026-03-06",
+                                   source_language="zh", country="cn", timezone="Asia/Shanghai")
+        ada = {"type": "speaker", "id": "ada-lovelace", "name": "Ada Lovelace", "party": "Analytical Party",
+               "photo": "/faces/ada.jpg"}
+        self.hub.publish([
+            {**ada, "session": self.en.id},
+            _turn(self.en.id, "t_0001", 30, 60, text="Inflation fell to two percent, said Ada."),
+            _turn(self.en.id, "t_0002", 60, 90, speaker="Bea Brown", key="bea-brown", side="opposition",
+                  text="Unemployment is at a record low."),
+            _claim(self.en.id, "c_1", "t_0001", "Inflation fell to two percent", t_audio=42.5),
+            _check(self.en.id, "c_1", "contradicted"),
+            _claim(self.en.id, "c_2", "t_0002", "Unemployment is at a record low", speaker="Bea Brown",
+                   key="bea-brown", t_audio=71.0),
+            _check(self.en.id, "c_2", "supported"),
+            {**ada, "session": self.es.id},
+            _turn(self.es.id, "t_0001", 5, 25, text="Inflation doubled under the last government."),
+            _claim(self.es.id, "c_9", "t_0001", "Inflation doubled under the last government", t_audio=12.0),
+            _check(self.es.id, "c_9", "misleading"),
+            _turn(self.zh.id, "t_0001", 0, 20, speaker="郑栅洁", key="郑栅洁", text="我们讨论经济发展和就业。"),
+        ])
+
+    def search(self, **params):
+        res = self.client.get("/live/search", params=params)
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    def test_matches_sittings_claims_and_speakers(self):
+        out = self.search(q="inflation")
+        claims = {c["claim_id"]: c for c in out["claims"]}
+        self.assertEqual(set(claims), {"c_1", "c_9"})
+        self.assertEqual((claims["c_1"]["t_audio"], claims["c_1"]["verdict"], claims["c_1"]["session_id"]),
+                         (42.5, "contradicted", self.en.id))
+        self.assertEqual(claims["c_1"]["session_title"], "Budget statement")
+        self.assertEqual((claims["c_9"]["t_audio"], claims["c_9"]["lang"]), (12.0, "es"))
+        self.assertEqual({s["session_id"] for s in out["sittings"]}, {self.en.id, self.es.id})
+        ada = next(s for s in out["speakers"] if s["speaker_key"] == "ada-lovelace")
+        self.assertEqual(ada["name"], "Ada Lovelace")
+        self.assertEqual(ada["photo"], "/faces/ada.jpg")
+        self.assertEqual(ada["claims_count"], 2)
+        self.assertEqual({s["session_id"] for s in ada["sittings"]}, {self.en.id, self.es.id})
+        self.assertEqual((ada["verdicts"]["contradicted"], ada["verdicts"]["misleading"]), (1, 1))
+
+        titled = self.search(q="budget")
+        self.assertTrue(next(s for s in titled["sittings"] if s["session_id"] == self.en.id)["matched_title"])
+
+    def test_verdict_and_language_filters(self):
+        out = self.search(q="inflation", verdict="contradicted")
+        self.assertEqual([c["claim_id"] for c in out["claims"]], ["c_1"])
+        self.assertEqual([s["session_id"] for s in out["sittings"]], [self.en.id])
+        self.assertEqual([c["claim_id"] for c in self.search(verdict="supported")["claims"]], ["c_2"])
+        es = self.search(q="inflation", lang="es")
+        self.assertEqual([c["claim_id"] for c in es["claims"]], ["c_9"])
+        self.assertEqual({s["session_id"] for s in es["sittings"]}, {self.es.id})
+
+    def test_punctuation_never_reaches_the_query_syntax(self):
+        for q in ("?", "*", '"', "'", ":", "-", '?*"\':-', "inflation?*\"':-", 'NEAR("a"', "a OR", "(", "^",
+                  "inflation AND", "\\", "%", "_"):
+            with self.subTest(q=q):
+                out = self.search(q=q)
+                self.assertEqual(set(out), {"query", "sittings", "claims", "speakers"})
+        self.assertEqual({c["claim_id"] for c in self.search(q="inflation?*\"':-")["claims"]}, {"c_1", "c_9"})
+
+    def test_cjk_substring_search(self):
+        for q in ("经济", "经济发展", "就业"):
+            with self.subTest(q=q):
+                out = self.search(q=q)
+                self.assertIn(self.zh.id, [s["session_id"] for s in out["sittings"]])
+                self.assertIn("郑栅洁", [s["name"] for s in out["speakers"]])
+        self.assertIn(self.zh.id, [s["session_id"] for s in self.search(q="记者会")["sittings"]])
+
+    def test_unknown_cluster_speakers_never_merge_across_sittings(self):
+        self.hub.publish([
+            _turn(self.en.id, "t_u1", 95, 110, speaker="Unidentified speaker", key="cluster:speaker_1",
+                  text="Tariffs will raise consumer costs."),
+            _claim(self.en.id, "c_u1", "t_u1", "Tariffs raise costs", speaker="Unidentified speaker",
+                   key="cluster:speaker_1", t_audio=98.0),
+            _turn(self.es.id, "t_u2", 30, 45, speaker="Unidentified speaker", key="cluster:speaker_1",
+                  text="Tariffs were debated last week."),
+            _claim(self.es.id, "c_u2", "t_u2", "Tariffs were debated", speaker="Unidentified speaker",
+                   key="cluster:speaker_1", t_audio=33.0),
+        ])
+        out = self.search(q="tariffs")
+        self.assertEqual(len(out["speakers"]), 2)
+        self.assertTrue(all(len(sp["sittings"]) == 1 for sp in out["speakers"]))
+
+
+class ExportTests(_Desk):
+    SID = "2026-12-01-upload-export"
+
+    def publish_sitting(self, *, title="Budget debate", hostile=False):
+        cfg = self.add_session(self.SID, title=title, question="Should the budget pass?")
+        bad = "<script>alert(1)</script>"
+        speaker = bad if hostile else "Ada Lovelace"
+        quote = f"Inflation {bad} fell" if hostile else "Inflation fell to two percent"
+        self.hub.publish([
+            _turn(self.SID, "t_0001", 0, 10, text="Words from before the reset."),
+            {"type": "session.reset", "session": self.SID},
+            _turn(self.SID, "t_0002", 12, 40, speaker=speaker, text="The new transcript line about inflation."),
+            _claim(self.SID, "c_1", "t_0002", quote, speaker=speaker),
+            _check(self.SID, "c_1", "contradicted", conclusion="Inflation actually rose.",
+                   sources=[{"url": "javascript:alert(1)", "label": "Bad link"},
+                            {"url": "https://example.org/report", "label": "Good source"}]),
+            {"type": "briefing", "session": self.SID, "id": "briefing", "headline": "Budget clears first hurdle",
+             "summary": "A short summary of the sitting."},
+        ])
+        return cfg
+
+    def export(self, fmt, sid=SID):
+        return self.client.get(f"/live/sessions/{sid}/export", params={"format": fmt})
+
+    def test_json_dossier_holds_only_what_came_after_the_last_reset(self):
+        self.publish_sitting()
+        res = self.export("json")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertIn("attachment", res.headers["content-disposition"])
+        dossier = res.json()
+        self.assertEqual(dossier["schema"], "despatch.dossier.v1")
+        self.assertEqual(dossier["session"]["id"], self.SID)
+        self.assertEqual([e["type"] for e in dossier["events"]], ["turn", "claim", "check", "briefing"])
+        self.assertNotIn("Words from before the reset.", json.dumps(dossier))
+        self.assertEqual([t["id"] for t in dossier["state"]["turns"]], ["t_0002"])
+        self.assertEqual(dossier["state"]["briefing"]["headline"], "Budget clears first hurdle")
+        self.assertEqual(dossier["summary"]["status"], "complete")
+
+    def test_markdown_report(self):
+        self.publish_sitting()
+        res = self.export("md")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertTrue(res.headers["content-type"].startswith("text/markdown"))
+        text = res.text
+        self.assertTrue(text.startswith("# Budget debate\n"))
+        for part in ("## Briefing", "Budget clears first hurdle", "A short summary of the sitting.", "## Claims",
+                     "Inflation fell to two percent", "contradicted", "Inflation actually rose.", "## Transcript",
+                     "The new transcript line about inflation.", "(<https://example.org/report>)"):
+            self.assertIn(part, text)
+        self.assertNotIn("javascript:", text)
+        self.assertNotIn("Words from before the reset.", text)
+
+    def test_html_report_escapes_everything_and_drops_unsafe_links(self):
+        self.publish_sitting(title="<script>alert(1)</script>", hostile=True)
+        res = self.export("html")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertTrue(res.headers["content-type"].startswith("text/html"))
+        html = res.text
+        self.assertNotIn("<script>", html)
+        self.assertIn("<title>&lt;script&gt;alert(1)&lt;/script&gt;</title>", html)
+        self.assertIn("<h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1>", html)
+        self.assertGreaterEqual(html.count("&lt;script&gt;alert(1)&lt;/script&gt;"), 4)    # title, speaker, quote
+        self.assertNotIn("javascript:", html)
+        self.assertIn("Bad link", html)                    # kept as plain text, never as a link
+        self.assertIn('href="https://example.org/report"', html)
+
+    def test_unknown_sitting_and_format(self):
+        self.publish_sitting()
+        self.assertEqual(self.export("json", sid="no-such-sitting").status_code, 404)
+        self.assertEqual(self.export("pdf").status_code, 400)
+
+
+class ImportDossierTests(_Desk):
+    SID = "2026-12-01-upload-original"
+
+    def dossier(self) -> dict:
+        self.add_session(self.SID, title="Original sitting", context_bias=("Lovelace",))
+        self.hub.publish([
+            _turn(self.SID, "t_0001", 0, 20, text="A sentence worth keeping."),
+            _claim(self.SID, "c_1", "t_0001", "Exports grew by ten percent"),
+            _check(self.SID, "c_1", "supported"),
+        ])
+        res = self.client.get(f"/live/sessions/{self.SID}/export", params={"format": "json"})
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    def assert_imported(self, res, payload):
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertNotEqual(body["session"], self.SID)
+        self.assertEqual((body["title"], body["events"]), ("Original sitting", 3))
+        cfg = sessions.all_sessions()[body["session"]]
+        self.assertTrue(cfg.imported)
+        self.assertEqual(cfg.context_bias, ("Lovelace",))
+        mine = [e for e in self.hub.events if e.get("session") == body["session"]]
+        self.assertEqual([e["type"] for e in mine], ["turn", "claim", "check"])
+        again = self.client.get(f"/live/sessions/{body['session']}/export", params={"format": "json"}).json()
+        self.assertEqual([t["text"] for t in again["state"]["turns"]], ["A sentence worth keeping."])
+        self.assertEqual(self.listed()[body["session"]]["summary"]["claims"], 1)
+        return body["session"]
+
+    def test_json_body_and_file_upload_round_trip_with_fresh_ids(self):
+        payload = self.dossier()
+        first = self.assert_imported(self.client.post("/live/sessions/import-dossier", json=payload), payload)
+        second = self.assert_imported(self.client.post("/live/sessions/import-dossier", json=payload), payload)
+        third = self.assert_imported(self.client.post(
+            "/live/sessions/import-dossier",
+            files={"file": ("dossier.json", json.dumps(payload).encode(), "application/json")}), payload)
+        self.assertEqual(len({self.SID, first, second, third}), 4)
+
+    def test_rejects_what_is_not_a_dossier(self):
+        bad = [
+            dict(content=b"not json", headers={"content-type": "application/json"}),
+            dict(json=["a", "list"]),
+            dict(json={"schema": "something.else", "session": {}}),
+            dict(json={"schema": "despatch.dossier.v1", "session": "nope"}),
+            dict(json={"schema": "despatch.dossier.v1", "session": {"title": "T"}, "events": "nope"}),
+            dict(files={"other": ("a.json", b"{}", "application/json")}),
+        ]
+        for kwargs in bad:
+            with self.subTest(kwargs=list(kwargs)):
+                self.assertEqual(self.client.post("/live/sessions/import-dossier", **kwargs).status_code, 400)
+        self.assertEqual(sessions.load_imported(), {})
+
+    def test_strips_a_recording_path_that_leaves_the_video_folder(self):
+        (self.video_dir / "kept.mp4").write_bytes(b"video")
+        for video, expected in (("../../etc/passwd", ""), ("/etc/passwd", ""), (".hidden.mp4", ""),
+                                ("missing.mp4", ""), ("kept.mp4", "kept.mp4")):
+            with self.subTest(video=video):
+                res = self.client.post("/live/sessions/import-dossier", json={
+                    "schema": "despatch.dossier.v1", "session": {"title": "Traversal", "video": video,
+                                                                 "voice_refs": {"X": [video, 0, 5]}},
+                    "events": []})
+                self.assertEqual(res.status_code, 200, res.text)
+                cfg = sessions.all_sessions()[res.json()["session"]]
+                self.assertEqual(cfg.video, expected)
+                self.assertFalse(cfg.mic or cfg.tab_audio or cfg.live)
+
+    def test_strips_unsafe_event_urls_and_blocks_cross_origin_imports(self):
+        payload = self.dossier()
+        self.assertEqual(
+            self.client.post("/live/sessions/import-dossier", json=payload,
+                             headers={"origin": "https://evil.example"}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post("/live/sessions/import-dossier", content=b"a=1",
+                             headers={"content-type": "application/x-www-form-urlencoded"}).status_code,
+            415,
+        )
+        poisoned = {
+            **payload,
+            "session": {**payload["session"], "portraits": {"Bad": "//evil.example/p.jpg", "Ok": "/faces/ok.jpg"}},
+            "events": [
+                payload["events"][0],
+                payload["events"][1],
+                {**payload["events"][2],
+                 "sources": [{"url": "javascript:alert(1)", "label": "Evil"},
+                             {"url": "https://www.ons.gov.uk/economy/inflation", "label": "ONS"}]},
+                {"type": "speaker", "id": "ada-lovelace", "name": "Ada Lovelace", "photo": "//evil.example/s.jpg"},
+                {"type": "division", "id": "div_1", "title": "Motion", "ayes": 10, "noes": 5,
+                 "source": "javascript:alert(2)"},
+            ],
+        }
+        res = self.client.post("/live/sessions/import-dossier", json=poisoned)
+        self.assertEqual(res.status_code, 200, res.text)
+        sid = res.json()["session"]
+        self.assertEqual(sessions.all_sessions()[sid].portraits, {"Ok": "/faces/ok.jpg"})
+        mine = {e["type"]: e for e in self.hub.events if e.get("session") == sid}
+        self.assertEqual([s["url"] for s in mine["check"]["sources"]], ["https://www.ons.gov.uk/economy/inflation"])
+        self.assertNotIn("photo", mine["speaker"])
+        self.assertNotIn("source", mine["division"])
+
+
+# ------------------------------------------------------------------------------------------ jobs
+class JobManagerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_never_runs_more_than_the_cap(self):
+        manager = JobManager(max_concurrent=2)
+        gate = asyncio.Event()
+        running, peak = 0, 0
+
+        def work(i):
+            async def run(update):
+                nonlocal running, peak
+                running += 1
+                peak = max(peak, running)
+                update(stage="working", progress=0.5, message=f"job {i}")
+                await gate.wait()
+                running -= 1
+            return run
+
+        jobs = [manager.submit("test", title=f"Job {i}", session=f"s{i}", coro_factory=work(i)) for i in range(4)]
+        for _ in range(20):
+            await asyncio.sleep(0)
+        self.assertEqual(sorted(j["state"] for j in jobs), ["queued", "queued", "running", "running"])
+        self.assertEqual(running, 2)
+        gate.set()
+        await asyncio.gather(*manager._tasks.values())
+        self.assertEqual(peak, 2)
+        self.assertEqual([j["state"] for j in jobs], ["ready"] * 4)
+        self.assertEqual([j["progress"] for j in jobs], [1.0] * 4)
+        self.assertIsNone(manager.active_for_session("s0"))
+
+    async def test_failures_and_cancellation_are_recorded(self):
+        manager = JobManager(max_concurrent=1)
+        started = asyncio.Event()
+
+        async def forever(update):
+            started.set()
+            await asyncio.Event().wait()
+
+        async def never(update):
+            raise AssertionError("a job cancelled while queued must never start")
+
+        async def broken(update):
+            raise RuntimeError("disk full")
+
+        running = manager.submit("test", title="Forever", session="a", coro_factory=forever)
+        queued = manager.submit("test", title="Never", session="b", coro_factory=never)
+        await started.wait()
+        self.assertEqual(manager.active_for_session("a")["id"], running["id"])
+        self.assertEqual(manager.cancel(queued["id"])["state"], "cancelled")
+        self.assertEqual(manager.cancel(running["id"])["state"], "cancelled")
+        results = await asyncio.gather(*manager._tasks.values(), return_exceptions=True)
+        self.assertTrue(all(isinstance(r, asyncio.CancelledError) or r is None for r in results))
+        self.assertTrue(all(t.done() for t in manager._tasks.values()))
+        self.assertIsNone(manager.cancel("job_missing"))
+
+        with self.assertLogs("despatch.live.jobs", "WARNING") as logs:
+            failed = manager.submit("test", title="Broken", coro_factory=broken)
+            await manager._tasks[failed["id"]]
+        self.assertIn("disk full", logs.output[0])
+        self.assertEqual((failed["state"], failed["message"], failed["error_code"]),
+                         ("failed", "disk full", "job_failed"))
+        self.assertEqual(manager.cancel(failed["id"])["state"], "failed")       # finished jobs stay as they ended
+
+    async def test_jobs_stream_sends_every_job_then_each_change(self):
+        manager = JobManager(max_concurrent=2)
+        disconnected = False
+
+        async def is_disconnected():
+            return disconnected
+
+        request = SimpleNamespace(is_disconnected=is_disconnected)
+        manager.register_external({"id": "job_before", "state": "running"}, kind="import", title="Before",
+                                  session="s1")
+        with patch.object(server, "jobs", manager):
+            response = await server.jobs_stream(request)
+            self.assertEqual(response.media_type, "text/event-stream")
+            later = manager.register_external({"id": "job_later", "state": "queued"}, kind="import", title="Later")
+            stream = response.body_iterator
+
+            async def chunk():
+                return await asyncio.wait_for(anext(stream), timeout=2)
+
+            self.assertEqual(await chunk(), ": connected\n\n")
+            snapshot = [json.loads((await chunk()).removeprefix("data: ")) for _ in range(2)]
+            self.assertEqual({j["id"] for j in snapshot}, {"job_before", "job_later"})
+            pushed = json.loads((await chunk()).removeprefix("data: "))
+            self.assertEqual((pushed["id"], pushed["state"]), ("job_later", "queued"))
+            later["state"] = "ready"
+            manager.notify_external(later)
+            pushed = json.loads((await chunk()).removeprefix("data: "))
+            self.assertEqual((pushed["id"], pushed["state"]), ("job_later", "ready"))
+            disconnected = True                           # the viewer left: the stream ends and unsubscribes
+            with self.assertRaises(StopAsyncIteration):
+                await chunk()
+        self.assertEqual(manager._subs, set())
+
+
+class JobEndpointTests(_Desk):
+    def test_lists_and_cancels_jobs(self):
+        self.jobs.register_external({"id": "job_ext", "state": "running"}, kind="import", title="Import", session="x")
+        res = self.client.get("/live/jobs")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual([j["id"] for j in res.json()["jobs"]], ["job_ext"])
+        res = self.client.post("/live/jobs/job_ext/cancel")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["job"]["state"], "cancelled")
+        self.assertEqual(self.client.post("/live/jobs/job_nope/cancel").status_code, 404)
+
+    def test_cancelling_a_running_batch_stops_its_task(self):
+        cfg = self.add_session("2026-12-01-upload-cancel", video="upload_cancel.mp4")
+        started = threading.Event()
+
+        async def endless_batch(rt, **kwargs):
+            started.set()
+            await asyncio.Event().wait()
+
+        with patch.object(server, "run_batch_analysis", endless_batch), \
+                patch.object(server, "runtime", AsyncMock(return_value=SimpleNamespace(cfg=cfg))), \
+                TestClient(server.api) as client:
+            res = client.post(f"/live/sessions/{cfg.id}/analyse", json={})
+            self.assertEqual(res.status_code, 200, res.text)
+            job_id = res.json()["job_id"]
+            self.assertTrue(started.wait(5))
+            self.assertEqual(self.jobs.get(job_id)["state"], "running")
+            res = client.post(f"/live/jobs/{job_id}/cancel")
+            self.assertEqual(res.status_code, 200, res.text)
+            self.assertEqual(res.json()["job"]["state"], "cancelled")
+            _wait_until(lambda: self.jobs._tasks[job_id].done(), message="the cancelled task to finish")
+            self.assertTrue(self.jobs._tasks[job_id].cancelled())
+            self.assertEqual(client.get("/live/jobs").json()["jobs"][0]["state"], "cancelled")
+            self.assertIsNone(self.jobs.active_for_session(cfg.id))
+
+    def test_reset_cancels_active_batch_and_audio_ws_refuses_while_busy(self):
+        cfg = self.add_session("2026-12-01-upload-reset", video="upload_reset.mp4")
+        started = threading.Event()
+
+        async def endless_batch(rt, **kwargs):
+            started.set()
+            await asyncio.Event().wait()
+
+        with patch.object(server, "run_batch_analysis", endless_batch), \
+                patch.object(server, "runtime", AsyncMock(return_value=SimpleNamespace(cfg=cfg))), \
+                TestClient(server.api) as client:
+            res = client.post(f"/live/sessions/{cfg.id}/analyse", json={})
+            self.assertEqual(res.status_code, 200, res.text)
+            job_id = res.json()["job_id"]
+            self.assertTrue(started.wait(5))
+            with client.websocket_connect("/live/audio") as ws:
+                ws.send_json({"session": cfg.id, "offset": 0})
+                self.assertEqual(ws.receive_json()["code"], "busy")
+            res = client.post("/live/reset", params={"session": cfg.id})
+            self.assertEqual(res.status_code, 200, res.text)
+            _wait_until(lambda: self.jobs._tasks[job_id].done(), message="reset cancels active batch")
+            self.assertIsNone(self.jobs.active_for_session(cfg.id))
+
+
+if __name__ == "__main__":
+    unittest.main()

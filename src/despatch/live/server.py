@@ -24,6 +24,8 @@ import asyncio
 import base64
 import binascii
 import contextlib
+import dataclasses
+import html as _html
 import json
 import logging
 import os
@@ -35,7 +37,8 @@ import sys
 import time
 from array import array
 from contextlib import asynccontextmanager
-from datetime import timedelta, timezone as dt_timezone
+from dataclasses import asdict
+from datetime import datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -55,6 +58,7 @@ from .sessions import (
     all_sessions,
     fact_check_sources,
 )
+from . import sessions as _sessions
 
 load_dotenv(ROOT / ".env")
 PORT = int(os.getenv("DESPATCH_PORT", "8080"))
@@ -71,7 +75,7 @@ from despatch.analysis import TurnAnalyzer  # noqa: E402
 from despatch.factcheck.messages import check_message  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
-from despatch.hub.store import Hub, SessionState  # noqa: E402
+from despatch.hub.store import Hub, SessionState, validate as validate_event  # noqa: E402
 from despatch.text import legacy_name_key, name_key, to_simplified, token_count  # noqa: E402
 from despatch.translate import (  # noqa: E402
     CONTENT_TYPES,
@@ -90,6 +94,9 @@ from despatch.translate.export import FORMATS as EXPORT_FORMATS, MODES as EXPORT
 from despatch.translate.service import LANG_NAMES  # noqa: E402
 
 from . import catalog  # noqa: E402
+from .batch import build_briefing_event, run_batch_analysis  # noqa: E402
+from .jobs import ACTIVE_STATES, JobManager  # noqa: E402
+from .storage import THUMBS_DIR, ArchiveIndex, MediaStore  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
 from .members import Members  # noqa: E402
 from .reader import Reader, TurnReading, verify_self_introduction  # noqa: E402
@@ -962,14 +969,134 @@ translator = TranslatorService(publish_fn=lambda ev: hub.publish([ev]))
 bus = Bus()
 runtimes: dict[str, Runtime] = {}
 http_client: httpx.AsyncClient | None = None
-importer = catalog.Importer()
+media_store = MediaStore()          # reads sessions.VIDEO_DIR / IMPORTED at call time
+archive = ArchiveIndex(ROOT / f"_local/live/archive-{PORT}.db")
+jobs = JobManager()
 background: set[asyncio.Task] = set()
+
+
+def _parse_context_bias(raw: str | list | tuple | None) -> tuple[str, ...]:
+    """Context-bias terms from a JSON list, a comma/newline separated string or a list: trimmed, distinct, 40 at most."""
+    if raw is None:
+        return ()
+    if isinstance(raw, str):
+        text = raw.strip()
+        items: list = []
+        if text.startswith("["):
+            try:
+                loaded = json.loads(text)
+            except ValueError:
+                loaded = None
+            if isinstance(loaded, list):
+                items = loaded
+            else:
+                items = re.split(r"[,\n]", text.strip("[]"))
+        else:
+            items = re.split(r"[,\n]", text)
+    elif isinstance(raw, (list, tuple)):
+        items = list(raw)
+    else:
+        return ()
+    out: list[str] = []
+    for item in items:
+        if not isinstance(item, (str, int, float)) or isinstance(item, bool):
+            continue
+        term = str(item).strip()
+        if term and term not in out:
+            out.append(term)
+    return tuple(out[:40])
+
+
+async def _media_meta(cfg: SessionConfig) -> tuple[float | None, str | None]:
+    """Best effort: the recording's length and a poster frame, saved to the archive. Never raises."""
+    duration_s = thumb = None
+    if cfg.video and not cfg.mic and not cfg.tab_audio:
+        try:
+            duration_s = await media_store.probe_duration(cfg.video_path)
+        except Exception as error:
+            log.debug("duration probe failed for %s: %s", cfg.id, error)
+        try:
+            thumb = await media_store.extract_thumbnail(cfg.video_path, cfg.id)
+        except Exception as error:
+            log.debug("thumbnail failed for %s: %s", cfg.id, error)
+    try:
+        archive.set_media_meta(cfg.id, duration_s=duration_s, thumbnail=thumb, workspace_id=cfg.workspace_id)
+    except Exception as error:
+        log.debug("archive media meta failed for %s: %s", cfg.id, error)
+    return duration_s, thumb
+
+
+def _submit_batch_job(cfg: SessionConfig, *, portraits: bool = True, auto_briefing: bool = True) -> dict:
+    """Analyse a whole local recording now (batch.run_batch_analysis), as a background job."""
+    session_id = cfg.id
+
+    async def work(update):
+        update(stage="preparing", message="Preparing the analysis")
+        rt = await runtime(session_id)
+
+        def on_progress(stage: str, progress: float, message: str) -> None:
+            update(stage=stage, progress=progress, message=message)
+
+        result = await run_batch_analysis(rt, on_progress=on_progress, portraits=portraits,
+                                          auto_briefing=auto_briefing)
+        with contextlib.suppress(Exception):
+            archive.sync_from_hub(hub, all_sessions())
+        update(stage="done", progress=1.0, message=f"Analysed {result.get('turns', 0)} turns", result=result)
+
+    return jobs.submit("batch_analyse", title=f"Analyse: {cfg.title}", session=session_id, coro_factory=work)
+
+
+async def _on_imported_session(cfg: SessionConfig, mode: str, job: dict) -> None:
+    """An imported recording was saved: note its length and poster frame, and start a batch run if asked."""
+    await _media_meta(cfg)
+    if mode == "batch":
+        batch_job = _submit_batch_job(cfg)
+        job["batch_job_id"] = batch_job["id"]
+
+
+importer = catalog.Importer(job_manager=jobs, on_session_ready=_on_imported_session)
+
+
+async def _backfill_media_meta() -> None:
+    """Probe durations and extract poster frames once on startup for available sittings missing them."""
+    for cfg in list(all_sessions().values()):
+        if cfg.mic or cfg.tab_audio or not cfg.video:
+            continue
+        try:
+            if not cfg.video_path.is_file():
+                continue
+        except OSError:
+            continue
+        meta = archive.get_media_meta(cfg.id) or {}
+        existing_duration = meta.get("duration_s")
+        existing_thumb = meta.get("thumbnail") or media_store.resolve_thumb_url(cfg.id)
+        if existing_duration and existing_thumb:
+            continue
+        duration_s = None
+        thumb = None
+        if not existing_duration:
+            with contextlib.suppress(Exception):
+                duration_s = await media_store.probe_duration(cfg.video_path)
+        if not existing_thumb:
+            with contextlib.suppress(Exception):
+                thumb = await media_store.extract_thumbnail(
+                    cfg.video_path, cfg.id, seek_s=max(2.0, float(cfg.start_at or 0.0)),
+                )
+        if duration_s is not None or thumb is not None:
+            with contextlib.suppress(Exception):
+                archive.set_media_meta(
+                    cfg.id, duration_s=duration_s, thumbnail=thumb, workspace_id=cfg.workspace_id,
+                )
 
 
 @asynccontextmanager
 async def lifespan(app):
     global http_client
     http_client = httpx.AsyncClient(headers=UA, follow_redirects=True)
+    if os.getenv("DESPATCH_BACKFILL_MEDIA", "1") == "1":
+        backfill_task = asyncio.create_task(_backfill_media_meta())
+        background.add(backfill_task)
+        backfill_task.add_done_callback(background.discard)
     if os.getenv("DESPATCH_FACTCHECK", "1") == "1":
         async def factcheck():
             await asyncio.sleep(1.0)        # let uvicorn start serving /hub first
@@ -982,7 +1109,13 @@ async def lifespan(app):
             await translator.run()
         background.add(asyncio.create_task(run_translator()))
     yield
-    for task in list(background) + [t for rt in runtimes.values() for t in rt.jobs]:
+    for job in jobs.list_jobs(limit=10_000):
+        if job.get("state") in ACTIVE_STATES:
+            with contextlib.suppress(Exception):
+                if job["id"] in importer.jobs:
+                    importer.cancel(job["id"])
+                jobs.cancel(job["id"])
+    for task in list(background) + [t for rt in runtimes.values() for t in rt.jobs] + list(importer.tasks):
         task.cancel()
     await http_client.aclose()
 
@@ -1037,10 +1170,27 @@ def _schedule_missing_translations(session: str, st: dict, points_meta: dict[str
                 translator.schedule(item, target_lang)
 
 
+def _summary(cfg: SessionConfig) -> dict | None:
+    """The library card numbers of a sitting (status, coverage, verdicts, thumbnail), or None if unreadable."""
+    try:
+        active = jobs.active_for_session(cfg.id)
+        rt = runtimes.get(cfg.id)
+        is_listening = bool(rt and rt.stats.get("listening"))
+        return archive.summary_for(cfg, hub, active_job_id=active["id"] if active else None,
+                                   is_listening=is_listening, media_store=media_store)
+    except Exception as error:
+        log.warning("archive summary failed for %s: %s", cfg.id, error)
+        return None
+
+
 @api.get("/live/sessions")
 async def list_sessions():
     sessions = all_sessions()
-    return {"default": DEFAULT, "sessions": [s.public() for s in sessions.values()]}
+    try:
+        archive.sync_from_hub(hub, sessions)
+    except Exception as error:
+        log.warning("archive sync failed: %s", error)
+    return {"default": DEFAULT, "sessions": [{**s.public(), "summary": _summary(s)} for s in sessions.values()]}
 
 
 @api.get("/live/state")
@@ -1256,16 +1406,7 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
 async def reset(session: str = DEFAULT):
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
-    old = runtimes.pop(session, None)
-    if old:
-        for task in list(old.jobs):
-            task.cancel()
-        if old.stream_task:
-            old.stream_task.cancel()
-    revisions.clear_session(session)
-    translator.clear_session(session)
-    hub.publish([{"type": "session.reset", "session": session}])
-    hub.sessions[session] = SessionState(session)     # the team's /hub/state starts clean too
+    _reset_session_state(session)
     await runtime(session)
     return {"reset": session}
 
@@ -1283,16 +1424,7 @@ async def restore(session: str = DEFAULT):
     mine = [e for e in mine[last + 1:] if e["type"] != "session.reset"]
     if not mine:
         return JSONResponse({"error": "the snapshot has nothing for this sitting"}, status_code=404)
-    old = runtimes.pop(session, None)
-    if old:
-        for task in list(old.jobs):
-            task.cancel()
-        if old.stream_task:
-            old.stream_task.cancel()
-    revisions.clear_session(session)
-    translator.clear_session(session)
-    hub.publish([{"type": "session.reset", "session": session}])
-    hub.sessions[session] = SessionState(session)
+    _reset_session_state(session)
     hub.publish(mine)
     revisions.seed_from_events(mine, session=session)
     rt = await runtime(session)
@@ -1344,44 +1476,11 @@ async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool 
     if reuse_existing:
         event = existing
     else:
-        from .reader import write_briefing
-        start = utc(rt.cfg.clip_start_utc)
-        tz = _session_tz(rt.cfg.timezone)
-        hhmm = lambda t: (start + timedelta(seconds=t)).astimezone(tz).strftime("%H:%M")
-        lines = []
-        for t in turns:
-            if t["side"] == "chair":
-                continue
-            ins = st["insights"].get(t["id"], {})
-            pts = st["points"].get(t["id"], {})
-            claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
-            speaker, party = t["speaker"], t.get("party") or ""
-            named = st["speakers"].get(t.get("speaker_key") or "") if is_unknown_speaker_key(t.get("speaker_key")) else None
-            if named and named.get("name"):      # an unidentified voice that introduced itself
-                speaker, party = named["name"], named.get("party") or ""
-            lines.append(f"[{hhmm(t['t_start'])}] {speaker}{' (' + t['role'] + ')' if t.get('role') else ''}, {party}")
-            if ins.get("headline"):
-                lines.append(f"  headline: {ins['headline']}")
-            if ins.get("answer") in ("partial", "not_addressed"):
-                lines.append(f"  answer: {ins['answer']} ({ins.get('answer_note', '')})")
-            if ins.get("position") not in (None, "unclear", "not_stated"):
-                lines.append(f"  position: {ins['position']} ({ins.get('position_reason', '')})")
-            for c in claims:
-                k = st["checks"].get(c["id"])
-                verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]" if k and k.get("final") is not False and k["status"] not in ("unverified", "checking") else ""
-                lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
-            lines.append(f"  speech: {t['text'][:900]}")
-        for d in st["divisions"].values():
-            if d.get("status") == "result":
-                lines.append(f"[{d['utc'][11:16]}] Division: {d['title']}: Ayes {d['ayes']}, Noes {d['noes']}")
-        started = time.perf_counter()
         try:
-            out = await write_briefing(rt.reader, "\n".join(lines))
+            event = await build_briefing_event(rt, [e for e in hub.events if e.get("session") == session])
         except Exception as error:
             log.warning("briefing failed: %s", error)
             return JSONResponse({"error": "The briefing could not be written. Try again."}, status_code=502)
-        event = {"type": "briefing", "id": "briefing", "session": session, "turns": len(turns),
-                 "until": latest_until, "seconds": round(time.perf_counter() - started, 1), **out.model_dump()}
         rt.publish(event)
 
     if not target_lang:
@@ -1563,6 +1662,15 @@ async def create_mic_debate(request: Request):
             "source_language": source_language, "country": country, "timezone": tz}
 
 
+def _stance_labels(stance_for, stance_against) -> tuple[str, str] | None:
+    """("For", "Against") with either side renamed, or None when neither was given."""
+    a = str(stance_for or "").strip()[:60]
+    b = str(stance_against or "").strip()[:60]
+    if not a and not b:
+        return None
+    return a or "For", b or "Against"
+
+
 def _language_and_country(language: str | None, country: str | None) -> tuple[str, str] | JSONResponse:
     source_language = (language or "en").strip().lower()
     if source_language not in LANGUAGE_COUNTRIES:
@@ -1594,19 +1702,29 @@ async def create_tab_session(request: Request):
     fmt = str(body.get("format") or ("briefing" if layout == "single" else "debate")).strip().lower()
     if not fmt or fmt not in FORMATS:
         return JSONResponse({"error": f"Unsupported format: {fmt}"}, status_code=400)
+    labels = _stance_labels(body.get("stance_for"), body.get("stance_against"))
+    custom_briefing = str(body.get("briefing") or "").strip()
+    bias = _parse_context_bias(body.get("context_bias"))
     now = datetime.now(timezone.utc)
     sid = catalog.unique_session_id(f"{now:%Y-%m-%d}-tab-{now:%H%M%S}")
     title = (str(body.get("title") or "").strip() or "Live browser tab")[:80]
     question = str(body.get("question") or "").strip() or None
+    extra = {}
+    if labels:
+        extra["stance_labels"] = labels
+    if bias:
+        extra["context_bias"] = bias
+    if custom_briefing:
+        extra["briefing"] = custom_briefing
     cfg = SessionConfig(
         id=sid, title=title, house="Browser tab", date=now.date().isoformat(),
         clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video="", parliamentlive_event=None, chair="",
         government_parties=(), source_language=source_language, country=country, timezone=COUNTRY_TIMEZONES[country],
         uk_commons=False, mic=False, tab_audio=True, imported=True, voice_policy="open", format=fmt, layout=layout,
         question=question,
-        briefing=f"Live audio from a browser tab, recorded on {now:%d %B %Y}: {title}. Nothing is known about the "
-                 f"speakers in advance: they are identified from what they say. Facts should be checked against "
-                 f"{fact_check_sources(country)} as of today.")
+        **{"briefing": f"Live audio from a browser tab, recorded on {now:%d %B %Y}: {title}. Nothing is known about "
+                       f"the speakers in advance: they are identified from what they say. Facts should be checked "
+                       f"against {fact_check_sources(country)} as of today.", **extra})
     cfg.save()
     return {"session": cfg.id, "title": cfg.title, "source_language": source_language, "country": country,
             "timezone": cfg.timezone, "voice_policy": "open"}
@@ -1645,8 +1763,12 @@ async def _ffmpeg_to_mp4(source: Path, target: Path, audio_only: bool) -> bool:
 
 @api.post("/live/upload")
 async def upload_media(request: Request, file: UploadFile = File(...), title: str = Form(""),
-                       source_language: str = Form("en"), country: str = Form(""), layout: str = Form("single")):
-    """A local audio or video file becomes a sitting. Streamed to disk in 1 MB chunks, never held in memory."""
+                       source_language: str = Form("en"), country: str = Form(""), layout: str = Form("single"),
+                       format: str = Form(""), question: str = Form(""), stance_for: str = Form(""),
+                       stance_against: str = Form(""), briefing: str = Form(""), context_bias: str = Form(""),
+                       mode: str = Form("live")):
+    """A local audio or video file becomes a sitting. Streamed to disk in 1 MB chunks, never held in memory.
+    mode "batch" analyses the whole recording right away (the response carries its job_id)."""
     from datetime import datetime, timezone
     picked = _language_and_country(source_language, country)
     if isinstance(picked, JSONResponse):
@@ -1655,6 +1777,16 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
     layout = (layout or "single").strip().lower()
     if layout not in ("single", "split"):
         return JSONResponse({"error": f"Unsupported layout: {layout}"}, status_code=400)
+    mode = (mode or "live").strip().lower()
+    if mode not in ("live", "batch"):
+        return JSONResponse({"error": f"Unsupported mode: {mode}"}, status_code=400)
+    fmt = (format or "").strip().lower() or ("debate" if layout == "split" else "briefing")
+    if fmt not in FORMATS:
+        return JSONResponse({"error": f"Unsupported format: {fmt}"}, status_code=400)
+    clean_question = (question or "").strip() or None
+    labels = _stance_labels(stance_for, stance_against)
+    custom_briefing = (briefing or "").strip()
+    bias = _parse_context_bias(context_bias)
     original = Path(file.filename or "")
     ext = original.suffix.lower()
     if ext not in NATIVE_MEDIA_EXTS | CONVERT_MEDIA_EXTS:
@@ -1705,18 +1837,32 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
         final = f"upload_{sid}{ext}"
         os.replace(temp, VIDEO_DIR / final)
 
+    extra = {}
+    if clean_question:
+        extra["question"] = clean_question
+    if labels:
+        extra["stance_labels"] = labels
+    if bias:
+        extra["context_bias"] = bias
     cfg = SessionConfig(
         id=sid, title=clean_title, house="Uploaded media", date=now.date().isoformat(),
         clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=final, parliamentlive_event=None, chair="",
         government_parties=(), source_language=source_language, country=country, timezone=COUNTRY_TIMEZONES[country],
         uk_commons=False, mic=False, tab_audio=False, imported=True, voice_policy="open",
-        format="debate" if layout == "split" else "briefing", layout=layout,
-        briefing=f"An uploaded recording, {clean_title}, added on {now:%d %B %Y}. Nothing is known about the "
-                 f"speakers in advance: they are identified from what they say. Facts should be checked against "
-                 f"{fact_check_sources(country)} as of that date.")
+        format=fmt, layout=layout,
+        briefing=custom_briefing or (
+            f"An uploaded recording, {clean_title}, added on {now:%d %B %Y}. Nothing is known about the "
+            f"speakers in advance: they are identified from what they say. Facts should be checked against "
+            f"{fact_check_sources(country)} as of that date."),
+        **extra)
     cfg.save()
+    duration_s, thumb = await _media_meta(cfg)
+    job_id = None
+    if mode == "batch":
+        job_id = _submit_batch_job(cfg)["id"]
     return {"session": cfg.id, "title": cfg.title, "video": f"/media/{final}", "bytes": written,
-            "source_language": source_language, "country": country, "timezone": cfg.timezone, "voice_policy": "open"}
+            "source_language": source_language, "country": country, "timezone": cfg.timezone, "voice_policy": "open",
+            "mode": mode, "job_id": job_id, "duration_s": duration_s, "thumbnail": thumb}
 
 
 # -- camera: where each speaker sits, zoom and profile photo (see camera.py) ---------------------------
@@ -1964,7 +2110,14 @@ async def catalog_import_url(request: Request):
         job = importer.start_url(str(body.get("url") or ""), title=str(body.get("title") or ""),
                                  source_language=str(body.get("source_language") or "en"),
                                  country=str(body.get("country") or ""), layout=str(body.get("layout") or "single"),
-                                 minutes=body.get("minutes", 30.0))
+                                 minutes=body.get("minutes", 30.0),
+                                 format=str(body.get("format") or "") or None,
+                                 question=str(body.get("question") or ""),
+                                 stance_for=str(body.get("stance_for") or ""),
+                                 stance_against=str(body.get("stance_against") or ""),
+                                 briefing=str(body.get("briefing") or ""),
+                                 context_bias=_parse_context_bias(body.get("context_bias")),
+                                 mode=str(body.get("mode") or "live"))
     except (KeyError, ValueError) as error:
         return JSONResponse({"error": str(error)}, status_code=400)
     return job
@@ -1974,6 +2127,794 @@ async def catalog_import_url(request: Request):
 async def catalog_job(id: str):
     job = importer.status(id)
     return job or JSONResponse({"error": "no such import"}, status_code=404)
+
+
+# -- the archive: analyse, edit, delete, search, export and import sittings ---------------------
+async def _json_body(request: Request) -> dict | None:
+    """The request's JSON object; {} for an empty body, None when it is not a JSON object."""
+    raw = await request.body()
+    if not raw.strip():
+        return {}
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def _flag(value, default: bool) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, str):
+        return value.strip().lower() not in ("0", "false", "no", "off", "")
+    return bool(value)
+
+
+def _stop_runtime(session_id: str) -> None:
+    old = runtimes.pop(session_id, None)
+    if old is None:
+        return
+    for task in list(old.jobs):
+        task.cancel()
+    if old.stream_task:
+        old.stream_task.cancel()
+    warming = getattr(old, "warming", None)
+    if warming is not None:
+        warming.cancel()
+
+
+def _cancel_session_jobs(session_id: str) -> None:
+    while (active := jobs.active_for_session(session_id)) is not None:
+        if active["id"] in importer.jobs:
+            importer.cancel(active["id"])
+        if jobs.cancel(active["id"]) is None or jobs.active_for_session(session_id) == active:
+            break
+
+
+def _reset_session_state(session_id: str) -> None:
+    _cancel_session_jobs(session_id)
+    _stop_runtime(session_id)
+    revisions.clear_session(session_id)
+    translator.clear_session(session_id)
+    hub.publish([{"type": "session.reset", "session": session_id}])
+    hub.sessions[session_id] = SessionState(session_id)     # the team's /hub/state starts clean too
+
+
+@api.post("/live/sessions/{session_id}/analyse")
+async def analyse_session(session_id: str, request: Request):
+    """Analyse a whole recording on this server at once (batch), instead of following it at 1x speed."""
+    cfg = all_sessions().get(session_id)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    if cfg.mic or cfg.tab_audio or not cfg.video or not cfg.video_path.exists():
+        return JSONResponse({"error": "Only a sitting with a recording on this server can be analysed at once."},
+                            status_code=400)
+    active = jobs.active_for_session(session_id)
+    if active:
+        return JSONResponse({"error": "This sitting is already being analysed.", "job_id": active["id"]},
+                            status_code=409)
+    rt = runtimes.get(session_id)
+    if rt and rt.stats.get("listening"):
+        return JSONResponse({"error": "This sitting is being followed live. Stop playback first."}, status_code=409)
+    body = await _json_body(request)
+    if body is None:
+        return JSONResponse({"error": "Send a JSON object."}, status_code=400)
+    existing = fold(_current_events(session_id))
+    if existing["turns"] or existing["claims"] or existing.get("briefing"):
+        if not _flag(body.get("force"), False):
+            return JSONResponse(
+                {"error": "This sitting already has analysis results. Pass force=true to analyse again."},
+                status_code=409,
+            )
+        _reset_session_state(session_id)
+    job = _submit_batch_job(cfg, portraits=_flag(body.get("portraits"), True),
+                            auto_briefing=_flag(body.get("auto_briefing"), True))
+    return {"job_id": job["id"], "job": dict(job)}
+
+
+@api.patch("/live/sessions/{session_id}")
+async def update_session(session_id: str, request: Request):
+    """Edit an imported sitting: title, layout, format, question, sides, briefing, context terms, language, country."""
+    cfg = all_sessions().get(session_id)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    if not cfg.imported:
+        return JSONResponse({"error": "Built-in sittings cannot be modified."}, status_code=403)
+    body = await _json_body(request)
+    if body is None:
+        return JSONResponse({"error": "Send a JSON object."}, status_code=400)
+
+    def bad(message: str) -> JSONResponse:
+        return JSONResponse({"error": message}, status_code=400)
+
+    changes: dict = {}
+    if "title" in body:
+        title = re.sub(r"\s+", " ", str(body["title"] or "")).strip() if isinstance(body["title"], (str, type(None))) else ""
+        if not title or len(title) > 80:
+            return bad("The title must be 1 to 80 characters.")
+        changes["title"] = title
+    if "layout" in body:
+        layout = str(body["layout"] or "").strip().lower()
+        if layout not in ("single", "split"):
+            return bad(f"Unsupported layout: {layout}")
+        changes["layout"] = layout
+    if "format" in body:
+        raw_fmt = body["format"]
+        if raw_fmt is not None and not isinstance(raw_fmt, str):
+            return bad("format must be a string.")
+        fmt = (raw_fmt or "").strip().lower() or None
+        if fmt not in FORMATS:
+            return bad(f"Unsupported format: {fmt}")
+        changes["format"] = fmt
+    if "question" in body:
+        if body["question"] is not None and not isinstance(body["question"], str):
+            return bad("question must be a string or null.")
+        changes["question"] = (body["question"] or "").strip() or None
+    if "stance_labels" in body:
+        labels = body["stance_labels"]
+        if (not isinstance(labels, (list, tuple)) or len(labels) != 2
+                or not all(isinstance(x, str) and x.strip() for x in labels)):
+            return bad("stance_labels must be two non-empty strings.")
+        changes["stance_labels"] = (labels[0].strip()[:60], labels[1].strip()[:60])
+    if "briefing" in body:
+        if not isinstance(body["briefing"], str):
+            return bad("briefing must be a string.")
+        if len(body["briefing"]) > 20_000:
+            return bad("The briefing is too long (20,000 characters at most).")
+        changes["briefing"] = body["briefing"].strip()
+    if "context_bias" in body:
+        if body["context_bias"] is not None and not isinstance(body["context_bias"], (str, list, tuple)):
+            return bad("context_bias must be a list or a comma-separated string.")
+        changes["context_bias"] = _parse_context_bias(body["context_bias"])
+    if "source_language" in body or "country" in body:
+        language = str(body.get("source_language") or cfg.source_language).strip().lower()
+        if language not in LANGUAGE_COUNTRIES:
+            return bad(f"Unsupported language: {language}")
+        country = str(body.get("country") or cfg.country).strip().lower()
+        if country not in COUNTRY_TIMEZONES:
+            return bad(f"Unsupported country: {country}")
+        if language != cfg.source_language:
+            rt = runtimes.get(session_id)
+            if jobs.active_for_session(session_id) or (rt and rt.stats.get("listening")):
+                return JSONResponse({"error": "Stop the analysis before changing the language."}, status_code=409)
+            changes["source_language"] = language
+            default_outputs = tuple(dict.fromkeys(("en", cfg.source_language)))
+            if cfg.output_languages == default_outputs:
+                changes["output_languages"] = ()          # recomputed from the new language
+            else:
+                changes["output_languages"] = tuple(dict.fromkeys(
+                    language if lang == cfg.source_language else lang for lang in cfg.output_languages))
+        if country != cfg.country:
+            changes["country"] = country
+            changes["timezone"] = COUNTRY_TIMEZONES[country]
+    if not changes:
+        return {**cfg.public(), "summary": _summary(cfg)}
+    try:
+        new_cfg = dataclasses.replace(cfg, **changes)
+    except (ValueError, TypeError) as error:
+        return bad(str(error))
+    new_cfg.save()
+    rt = runtimes.get(session_id)
+    if rt is not None:
+        if new_cfg.source_language != cfg.source_language:
+            _stop_runtime(session_id)                  # rebuilt with the new language on next use
+        else:
+            rt.cfg = new_cfg
+            rt.analyzer.briefing = new_cfg.briefing
+            rt.reader.briefing = new_cfg.briefing
+            rt.reader.question = new_cfg.question
+            rt.reader.labels = new_cfg.stance_labels
+    try:
+        archive.sync_from_hub(hub, all_sessions())
+    except Exception as error:
+        log.warning("archive sync failed: %s", error)
+    return {**new_cfg.public(), "summary": _summary(new_cfg)}
+
+
+@api.delete("/live/sessions/{session_id}")
+async def delete_session(session_id: str):
+    """Remove an imported sitting: its files, its analysis and its archive rows."""
+    cfgs = all_sessions()
+    cfg = cfgs.get(session_id)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    if not cfg.imported:
+        return JSONResponse({"error": "Built-in sittings cannot be deleted."}, status_code=403)
+    _cancel_session_jobs(session_id)
+    _stop_runtime(session_id)
+    media_store.delete_session_files(cfg, [c for c in cfgs.values() if c.id != session_id])
+    voices_root = (ROOT / "_local/voices").resolve()
+    with contextlib.suppress(OSError, RuntimeError):
+        voices = cfg.voice_dir.resolve()
+        if cfg.mic and voices_root in voices.parents:
+            shutil.rmtree(voices, ignore_errors=True)
+    revisions.clear_session(session_id)
+    translator.clear_session(session_id)
+    if any(e.get("session") == session_id for e in hub.events):
+        hub.publish([{"type": "session.reset", "session": session_id}])
+    hub.sessions.pop(session_id, None)
+    archive.delete_session(session_id)
+    return {"deleted": session_id}
+
+
+@api.get("/live/search")
+async def search_archive(q: str = "", verdict: str | None = None, lang: str | None = None,
+                         limit: int = Query(30, ge=1, le=100)):
+    """Search every sitting: titles and briefings, fact-checked claims (by verdict) and what was said."""
+    return archive.search(q, hub, all_sessions(), verdict=verdict or None, lang=lang or None, limit=limit)
+
+
+def _current_events(session_id: str) -> list[dict]:
+    """The sitting's hub events since its last reset (what the dashboard shows), as copies."""
+    mine = [e for e in hub.events if e.get("session") == session_id]
+    last = max((i for i, e in enumerate(mine) if e.get("type") == "session.reset"), default=-1)
+    return [dict(e) for e in mine[last + 1:]]
+
+
+def _dossier(cfg: SessionConfig) -> dict:
+    events = _current_events(cfg.id)
+    st = fold(events)
+    turns = sorted(st["turns"].values(), key=lambda t: (t.get("t_start") or 0, t["id"]))
+    return {
+        "schema": "despatch.dossier.v1",
+        "exported_at": datetime.now(dt_timezone.utc).isoformat(),
+        "session": asdict(cfg),
+        "summary": _summary(cfg),
+        "state": {
+            "turns": turns,
+            "claims": list(st["claims"].values()),
+            "checks": list(st["checks"].values()),
+            "speakers": list(st["speakers"].values()),
+            "insights": list(st["insights"].values()),
+            "points": st["points"],
+            "topics": list(st["topics"].values()),
+            "divisions": list(st["divisions"].values()),
+            "floor": st["floor"],
+            "briefing": st["briefing"],
+        },
+        "events": events,
+    }
+
+
+def _safe_http_url(url) -> str | None:
+    """An http(s) URL with a host, or None: nothing else (javascript:, data:...) ever becomes a link."""
+    if not isinstance(url, str):
+        return None
+    url = url.strip()
+    if not url or len(url) > 2048 or any(c.isspace() or ord(c) < 0x20 or c in "<>\"'\\" for c in url):
+        return None
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
+        return None
+    return url
+
+
+def _safe_local_or_http_url(url) -> str | None:
+    """An http(s) URL or a safe local path under `/` (never `//`, `/\\`, `..`, whitespace or angle brackets)."""
+    if not isinstance(url, str):
+        return None
+    s = url.strip()
+    if not s or len(s) > 2048 or any(c.isspace() or ord(c) < 0x20 or c in "<>\"'\\" for c in s):
+        return None
+    if s.startswith("/"):
+        if s.startswith("//") or ".." in s.split("?", 1)[0].split("/"):
+            return None
+        return s
+    return _safe_http_url(s)
+
+
+def _same_origin_ok(headers) -> bool:
+    """Reject cross-site requests with a mismatched Origin header while allowing same-host and loopback."""
+    origin = (headers.get("origin") or "").strip()
+    if not origin:
+        return True
+    try:
+        parts = urlsplit(origin)
+    except ValueError:
+        return False
+    host = headers.get("host") or ""
+    if host and parts.netloc == host:
+        return True
+    return parts.scheme in ("http", "https") and parts.hostname in ("127.0.0.1", "localhost")
+
+
+def _safe_filename(cfg: SessionConfig, ext: str) -> str:
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "-", cfg.id).strip("-.")[:80] or "sitting"
+    return f"{stem}-dossier.{ext}"
+
+
+def _report(dossier: dict, cfg: SessionConfig) -> dict:
+    """What the Markdown and HTML reports show, in display order, as plain (unescaped) text."""
+    state = dossier["state"]
+    speakers = {s.get("id"): s for s in state["speakers"] if isinstance(s, dict)}
+    try:
+        start = utc(cfg.clip_start_utc)
+    except Exception:
+        start = None
+    tz = _session_tz(cfg.timezone)
+
+    def stamp(t) -> str:
+        try:
+            t = float(t or 0.0)
+        except (TypeError, ValueError):
+            t = 0.0
+        clock = catalog.hms(max(0.0, t))
+        if start is not None:
+            with contextlib.suppress(Exception):
+                return f"{clock} ({(start + timedelta(seconds=t)).astimezone(tz):%H:%M})"
+        return clock
+
+    def who(item: dict) -> str:
+        name = str(item.get("speaker") or "")
+        key = item.get("speaker_key") or ""
+        named = speakers.get(key) if is_unknown_speaker_key(key) else None
+        if named and named.get("name"):
+            name = str(named["name"])
+        return name or "Unidentified speaker"
+
+    turns = state["turns"]
+    turn_by_id = {t["id"]: t for t in turns}
+    checks = {k.get("claim_id") or k.get("id"): k for k in state["checks"]}
+    verdicts: dict[str, int] = {}
+    claims = []
+    for c in sorted(state["claims"], key=lambda c: (turn_by_id.get(c.get("turn_id"), {}).get("t_start") or 0,
+                                                     str(c.get("id")))):
+        k = checks.get(c.get("id"))
+        status = None
+        if k and k.get("final") is not False:
+            status = str(k.get("status") or "") or None
+        if status:
+            verdicts[status] = verdicts.get(status, 0) + 1
+        turn = turn_by_id.get(c.get("turn_id")) or {}
+        sources = []
+        for src in (k or {}).get("sources") or []:
+            if isinstance(src, dict):
+                sources.append({"label": str(src.get("label") or src.get("publisher") or src.get("url") or "Source"),
+                                "url": _safe_http_url(src.get("url"))})
+        claims.append({"speaker": who({**turn, **c}) if (c.get("speaker") or turn) else "Unidentified speaker",
+                       "when": stamp(turn.get("t_start")) if turn else "",
+                       "quote": str(c.get("quote") or ""), "argument": str(c.get("argument") or ""),
+                       "topic": str(c.get("topic") or ""), "verdict": status,
+                       "conclusion": str((k or {}).get("conclusion") or (k or {}).get("summary") or ""),
+                       "sources": sources})
+    transcript = [{"when": stamp(t.get("t_start")), "speaker": who(t), "party": str(t.get("party") or ""),
+                   "chair": t.get("side") == "chair", "text": str(t.get("text") or "")} for t in turns]
+    summary = dossier.get("summary") or {}
+    return {"briefing": state.get("briefing") or None, "claims": claims, "transcript": transcript,
+            "verdicts": verdicts, "headline": str(summary.get("headline") or ""),
+            "duration_s": summary.get("duration_s")}
+
+
+def _briefing_sections(briefing: dict) -> list[tuple[str, list[str]]]:
+    """(heading, lines) for each part of a briefing event that has content."""
+    def rows(key: str, fmt) -> list[str]:
+        out = []
+        for item in briefing.get(key) or []:
+            with contextlib.suppress(Exception):
+                text = fmt(item) if isinstance(item, dict) else str(item)
+                if text.strip():
+                    out.append(text)
+        return out
+    return [(title, lines) for title, lines in (
+        ("Key moments", rows("key_moments", lambda m: f"{m.get('time', '')} {m.get('speaker', '')}: {m.get('what', '')}")),
+        ("Each side's case", rows("sides", lambda s: f"{s.get('side', '')}: {s.get('case', '')} "
+                                                     f"Strongest: {s.get('strongest', '')} Weakest: {s.get('weakest', '')}")),
+        ("Not answered", rows("unanswered", lambda u: f"{u.get('asked_by', '')} to {u.get('asked_to', '')}: "
+                                                      f"{u.get('question', '')}")),
+        ("Flagged by the fact-check", rows("flagged", lambda f: f"{f.get('speaker', '')}: {f.get('claim', '')} "
+                                                                 f"({f.get('verdict', '')}: {f.get('why', '')})")),
+        ("Commitments", rows("commitments", lambda c: f"{c.get('speaker', '')}: {c.get('commitment', '')}")),
+        ("Quotes", rows("quotes", lambda q: f"{q.get('speaker', '')}: “{q.get('quote', '')}”")),
+        ("Watch next", rows("watch_next", str)),
+    ) if lines]
+
+
+def _md_text(text) -> str:
+    """One line of user or model text, safe inside Markdown (no stray headings, links or HTML)."""
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    return re.sub(r"([\\`*_{}\[\]<>#|!])", r"\\\1", text)
+
+
+def _markdown_report(dossier: dict, cfg: SessionConfig) -> str:
+    r = _report(dossier, cfg)
+    out = [f"# {_md_text(cfg.title)}", ""]
+    meta = [("House", cfg.house), ("Date", cfg.date), ("Language", LANG_NAMES.get(cfg.source_language, cfg.source_language)),
+            ("Country", cfg.country.upper()), ("Question", cfg.question or ""),
+            ("Sides", " / ".join(cfg.stance_labels) if cfg.question else ""), ("Exported", dossier["exported_at"])]
+    out += [f"- **{k}:** {_md_text(v)}" for k, v in meta if v]
+    out.append("")
+    briefing = r["briefing"]
+    if briefing:
+        out += ["## Briefing", ""]
+        if briefing.get("headline"):
+            out += [f"**{_md_text(briefing['headline'])}**", ""]
+        if briefing.get("summary"):
+            out += [_md_text(briefing["summary"]), ""]
+        for title, lines in _briefing_sections(briefing):
+            out += [f"### {title}", ""] + [f"- {_md_text(line)}" for line in lines] + [""]
+    elif r["headline"]:
+        out += ["## Summary", "", _md_text(r["headline"]), ""]
+    if r["verdicts"]:
+        out += ["## Fact-check verdicts", ""]
+        out += [f"- {_md_text(k)}: {v}" for k, v in sorted(r["verdicts"].items(), key=lambda kv: -kv[1])] + [""]
+    if r["claims"]:
+        out += ["## Claims", ""]
+        for i, c in enumerate(r["claims"], 1):
+            head = f"{i}. **{_md_text(c['speaker'])}**"
+            if c["when"]:
+                head += f" at {c['when']}"
+            if c["verdict"]:
+                head += f": *{_md_text(c['verdict'])}*"
+            out.append(head)
+            if c["quote"]:
+                out.append(f"   > {_md_text(c['quote'])}")
+            if c["argument"]:
+                out.append(f"   - Claim: {_md_text(c['argument'])}")
+            if c["conclusion"]:
+                out.append(f"   - Fact-check: {_md_text(c['conclusion'])}")
+            for src in c["sources"]:
+                label = _md_text(src["label"])
+                out.append(f"   - Source: [{label}](<{src['url']}>)" if src["url"] else f"   - Source: {label}")
+        out.append("")
+    if r["transcript"]:
+        out += ["## Transcript", ""]
+        for t in r["transcript"]:
+            who = _md_text(t["speaker"]) + (f" ({_md_text(t['party'])})" if t["party"] else "")
+            out += [f"**[{t['when']}] {who}:** {_md_text(t['text'])}", ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+_REPORT_CSS = """
+:root { color-scheme: light; --ink: #1d1b18; --muted: #6b655c; --rule: #d9d3c7; --paper: #fbfaf7; --accent: #8a2c1d; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 16px/1.6 Georgia, "Iowan Old Style", "Times New Roman", serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .75rem; }
+h2 { font: 600 .8rem/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--accent); border-top: 1px solid var(--rule); padding-top: 1rem; margin: 2.25rem 0 .75rem; }
+h3 { font-size: 1rem; margin: 1.25rem 0 .25rem; }
+.meta { font: .85rem/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--muted); margin: 0; padding: 0; list-style: none; }
+.meta b { color: var(--ink); font-weight: 600; }
+.lede { font-size: 1.2rem; font-weight: 600; }
+.counts { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; list-style: none;
+  font: .85rem/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.counts li { border: 1px solid var(--rule); border-radius: 999px; padding: .15rem .65rem; }
+.claim { border-left: 3px solid var(--rule); padding: .25rem 0 .25rem 1rem; margin: 1.25rem 0; break-inside: avoid; }
+.claim .who { font: 600 .85rem/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.verdict { text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin-left: .35rem; }
+blockquote { margin: .4rem 0; font-style: italic; }
+.small { font: .85rem/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--muted); }
+.turn { margin: .9rem 0; break-inside: avoid; }
+.turn .who { font: 600 .8rem/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--muted); }
+.turn.chair { color: var(--muted); }
+a { color: var(--accent); word-break: break-word; }
+@media print { body { background: #fff; } main { padding: 0; } a { color: inherit; } }
+"""
+
+
+def _html_report(dossier: dict, cfg: SessionConfig) -> str:
+    esc = lambda value: _html.escape(str(value or ""), quote=True)  # noqa: E731
+    r = _report(dossier, cfg)
+    parts = ["<!doctype html>", f'<html lang="{esc(cfg.source_language)}">', "<head>", '<meta charset="utf-8">',
+             '<meta name="viewport" content="width=device-width, initial-scale=1">',
+             f"<title>{esc(cfg.title)}</title>", f"<style>{_REPORT_CSS}</style>", "</head>", "<body><main>",
+             f"<h1>{esc(cfg.title)}</h1>", '<ul class="meta">']
+    meta = [("House", cfg.house), ("Date", cfg.date), ("Language", LANG_NAMES.get(cfg.source_language, cfg.source_language)),
+            ("Country", cfg.country.upper()), ("Question", cfg.question or ""),
+            ("Sides", " / ".join(cfg.stance_labels) if cfg.question else ""), ("Exported", dossier["exported_at"])]
+    parts += [f"<li><b>{esc(k)}:</b> {esc(v)}</li>" for k, v in meta if v]
+    parts.append("</ul>")
+    briefing = r["briefing"]
+    if briefing:
+        parts.append("<h2>Briefing</h2>")
+        if briefing.get("headline"):
+            parts.append(f'<p class="lede">{esc(briefing["headline"])}</p>')
+        if briefing.get("summary"):
+            parts.append(f"<p>{esc(briefing['summary'])}</p>")
+        for title, lines in _briefing_sections(briefing):
+            parts.append(f"<h3>{esc(title)}</h3><ul>" + "".join(f"<li>{esc(line)}</li>" for line in lines) + "</ul>")
+    elif r["headline"]:
+        parts += ["<h2>Summary</h2>", f'<p class="lede">{esc(r["headline"])}</p>']
+    if r["verdicts"]:
+        parts.append('<h2>Fact-check verdicts</h2><ul class="counts">')
+        parts += [f"<li>{esc(k)}: {int(v)}</li>" for k, v in sorted(r["verdicts"].items(), key=lambda kv: -kv[1])]
+        parts.append("</ul>")
+    if r["claims"]:
+        parts.append("<h2>Claims</h2>")
+        for c in r["claims"]:
+            head = esc(c["speaker"]) + (f' <span class="small">{esc(c["when"])}</span>' if c["when"] else "")
+            if c["verdict"]:
+                head += f'<span class="verdict">{esc(c["verdict"])}</span>'
+            block = [f'<div class="claim"><div class="who">{head}</div>']
+            if c["quote"]:
+                block.append(f"<blockquote>“{esc(c['quote'])}”</blockquote>")
+            if c["argument"]:
+                block.append(f"<p>{esc(c['argument'])}</p>")
+            if c["conclusion"]:
+                block.append(f'<p class="small"><b>Fact-check:</b> {esc(c["conclusion"])}</p>')
+            if c["sources"]:
+                links = []
+                for src in c["sources"]:
+                    if src["url"]:
+                        links.append(f'<a href="{esc(src["url"])}" rel="noopener noreferrer nofollow" '
+                                     f'target="_blank">{esc(src["label"])}</a>')
+                    else:
+                        links.append(esc(src["label"]))
+                block.append(f'<p class="small">Sources: {" · ".join(links)}</p>')
+            block.append("</div>")
+            parts.append("".join(block))
+    if r["transcript"]:
+        parts.append("<h2>Transcript</h2>")
+        for t in r["transcript"]:
+            who = esc(t["speaker"]) + (f" ({esc(t['party'])})" if t["party"] else "")
+            cls = "turn chair" if t["chair"] else "turn"
+            parts.append(f'<div class="{cls}"><div class="who">{esc(t["when"])} · {who}</div>'
+                         f"<div>{esc(t['text'])}</div></div>")
+    parts += ["</main></body>", "</html>"]
+    return "\n".join(parts) + "\n"
+
+
+@api.get("/live/sessions/{session_id}/export")
+async def export_session(session_id: str, fmt: str = Query("json", alias="format")):
+    """The whole sitting as a portable dossier (json, re-importable), or a readable report (md, html)."""
+    cfg = all_sessions().get(session_id)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    fmt = (fmt or "json").strip().lower()
+    if fmt not in ("json", "md", "html"):
+        return JSONResponse({"error": f"Unsupported format: {fmt}. Use json, md or html."}, status_code=400)
+    dossier = _dossier(cfg)
+    if fmt == "json":
+        body = json.dumps(dossier, ensure_ascii=False, indent=2, default=str)
+        media_type = "application/json"
+    elif fmt == "md":
+        body, media_type = _markdown_report(dossier, cfg), "text/markdown; charset=utf-8"
+    else:
+        body, media_type = _html_report(dossier, cfg), "text/html; charset=utf-8"
+    return Response(content=body.encode("utf-8"), media_type=media_type,
+                    headers={"Content-Disposition": f'attachment; filename="{_safe_filename(cfg, fmt)}"'})
+
+
+MAX_DOSSIER_BYTES = 25 * 1024 * 1024
+
+
+def _config_from_dossier(raw: dict, sid: str) -> SessionConfig:
+    """A SessionConfig from an exported `session` dict, with the same type repairs as sessions.load_imported,
+    a fresh id, and nothing that would reach the microphone, a tab or a file this server does not have."""
+    data = {k: v for k, v in raw.items() if k in _sessions._CONFIG_FIELDS}
+    if "source_language" not in data and isinstance(raw.get("audio_language"), str):
+        data["source_language"] = raw["audio_language"]
+    for name in ("title", "house", "date", "clip_start_utc", "chair", "briefing", "source_language", "country",
+                 "timezone", "video"):
+        if name in data and not isinstance(data[name], str):
+            data.pop(name)
+    now = datetime.now(dt_timezone.utc)
+    data.setdefault("title", "Imported dossier")
+    data["title"] = re.sub(r"\s+", " ", data["title"]).strip()[:80] or "Imported dossier"
+    data.setdefault("house", "Imported dossier")
+    data.setdefault("date", now.date().isoformat())
+    data.setdefault("clip_start_utc", now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    data.setdefault("chair", "")
+    data.setdefault("briefing", "")
+    if data.get("parliamentlive_event") is not None and not isinstance(data["parliamentlive_event"], str):
+        data["parliamentlive_event"] = None
+    data.setdefault("parliamentlive_event", None)
+    if data.get("source_language", "en") not in LANGUAGE_COUNTRIES:
+        data.pop("source_language", None)
+    if data.get("country", "uk") not in COUNTRY_TIMEZONES:
+        data.pop("country", None)
+        data.pop("timezone", None)
+    video = data.get("video") or ""
+    safe_video = bool(video) and video == Path(video).name and not video.startswith(".")
+    if not (safe_video and (_sessions.VIDEO_DIR / video).is_file()):
+        video = ""
+    data["video"] = video
+    refs = {}
+    if video and isinstance(data.get("voice_refs"), dict):
+        for name, ref in data["voice_refs"].items():
+            with contextlib.suppress(TypeError, ValueError):
+                clip, start, length = ref
+                if isinstance(clip, str) and clip == Path(clip).name and (_sessions.VIDEO_DIR / clip).is_file():
+                    refs[str(name)] = (clip, float(start), float(length))
+    data["voice_refs"] = refs
+    data["government_parties"] = tuple(str(p) for p in (data.get("government_parties") or ()) if isinstance(p, str))
+    for name in ("stance_labels", "vote_keywords", "context_bias", "output_languages", "script"):
+        if name in data:
+            if not isinstance(data[name], (list, tuple)):
+                data.pop(name)
+            else:
+                data[name] = tuple(data[name])
+    for name in ("topics", "speaker_cues"):
+        if name in data:
+            if not isinstance(data[name], (list, tuple)):
+                data.pop(name)
+            else:
+                data[name] = tuple(tuple(t) for t in data[name] if isinstance(t, (list, tuple)))
+    data["participants"] = tuple(p for p in (data.get("participants") or ()) if isinstance(p, dict)
+                                 and isinstance(p.get("name"), str) and p["name"].strip())
+    for name in ("portraits", "participant_parties", "translation_glossary"):
+        value = data.get(name)
+        data[name] = {str(k): v for k, v in value.items() if isinstance(v, str)} if isinstance(value, dict) else {}
+    data["portraits"] = {k: safe for k, v in data["portraits"].items()
+                         if (safe := _safe_local_or_http_url(v))}
+    if "lane_labels" in data and data["lane_labels"] is not None:
+        data["lane_labels"] = tuple(data["lane_labels"]) if isinstance(data["lane_labels"], (list, tuple)) else None
+    if not isinstance(data.get("workspace_id", "default"), str) or not data.get("workspace_id", "default"):
+        data.pop("workspace_id", None)
+    if data.get("owner_id") is not None and not isinstance(data["owner_id"], str):
+        data["owner_id"] = str(data["owner_id"])
+    for name in ("vote_window_days",):
+        if name in data and (not isinstance(data[name], int) or isinstance(data[name], bool)):
+            data.pop(name)
+    if "start_at" in data and (not isinstance(data["start_at"], (int, float)) or isinstance(data["start_at"], bool)):
+        data.pop("start_at")
+    for name in ("live", "uk_commons"):
+        if name in data:
+            data[name] = bool(data[name])
+    data.update(id=sid, imported=True, mic=False, tab_audio=False, live=False)
+    return SessionConfig(**data)
+
+
+async def _read_capped(chunks, limit: int) -> bytes | None:
+    """All of `chunks` (an async iterator of bytes), or None as soon as it passes `limit` bytes."""
+    buf = bytearray()
+    async for chunk in chunks:
+        buf += chunk
+        if len(buf) > limit:
+            return None
+    return bytes(buf)
+
+
+def _sanitize_import_event(ev: dict, session_id: str) -> dict:
+    clean = {**ev, "session": session_id}
+    etype = clean.get("type")
+    if etype == "check" and isinstance(clean.get("sources"), list):
+        kept = []
+        for src in clean["sources"]:
+            if isinstance(src, dict) and (safe_url := _safe_http_url(src.get("url"))):
+                kept.append({**src, "url": safe_url})
+        clean["sources"] = kept
+    elif etype == "speaker" and "photo" in clean:
+        if (safe_photo := _safe_local_or_http_url(clean.get("photo"))):
+            clean["photo"] = safe_photo
+        else:
+            clean.pop("photo", None)
+    elif etype == "division" and "source" in clean:
+        if (safe_src := _safe_http_url(clean.get("source"))):
+            clean["source"] = safe_src
+        else:
+            clean.pop("source", None)
+    return clean
+
+
+@api.post("/live/sessions/import-dossier")
+async def import_dossier(request: Request):
+    """Bring in a dossier exported from /live/sessions/{id}/export (JSON body, or a multipart `file`)."""
+    if not _same_origin_ok(request.headers):
+        return JSONResponse({"error": "Cross-site dossier imports are not allowed."}, status_code=403)
+    too_large = JSONResponse({"error": "The dossier is too large (25 MB at most)."}, status_code=413)
+    with contextlib.suppress(TypeError, ValueError):
+        if int(request.headers.get("content-length") or 0) > MAX_DOSSIER_BYTES + MULTIPART_SLACK:
+            return too_large
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type == "multipart/form-data":
+        form = await request.form()
+        try:
+            upload = form.get("file")
+            if upload is None or isinstance(upload, str) or not hasattr(upload, "read"):
+                return JSONResponse({"error": "Attach the dossier as `file`."}, status_code=400)
+
+            async def file_chunks():
+                while chunk := await upload.read(UPLOAD_CHUNK):
+                    yield chunk
+            raw = await _read_capped(file_chunks(), MAX_DOSSIER_BYTES)
+        finally:
+            await form.close()
+    elif content_type and content_type != "application/json":
+        return JSONResponse({"error": "Send JSON or multipart/form-data."}, status_code=415)
+    else:
+        raw = await _read_capped(request.stream(), MAX_DOSSIER_BYTES)
+    if raw is None:
+        return too_large
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        return JSONResponse({"error": "The dossier is not valid JSON."}, status_code=400)
+    if (not isinstance(payload, dict) or payload.get("schema") != "despatch.dossier.v1"
+            or not isinstance(payload.get("session"), dict)):
+        return JSONResponse({"error": "This is not a Despatch dossier (schema despatch.dossier.v1)."}, status_code=400)
+    events = payload.get("events")
+    if events is None:
+        events = []
+    if not isinstance(events, list):
+        return JSONResponse({"error": "The dossier's events must be a list."}, status_code=400)
+
+    now = datetime.now(dt_timezone.utc)
+    title = payload["session"].get("title") if isinstance(payload["session"].get("title"), str) else ""
+    sid = catalog.unique_session_id(f"{now:%Y-%m-%d}-dossier-{catalog.slug(title or '') or 'sitting'}-{now:%H%M%S}")
+    try:
+        cfg = _config_from_dossier(payload["session"], sid)
+    except (ValueError, TypeError, KeyError) as error:
+        return JSONResponse({"error": f"The dossier's sitting is not valid: {error}"}, status_code=400)
+
+    valid_events = []
+    for ev in events:
+        if not isinstance(ev, dict) or ev.get("type") in ("session.reset", *EPHEMERAL):
+            continue
+        ev = _sanitize_import_event(ev, sid)
+        if validate_event(ev) is None:
+            valid_events.append(ev)
+
+    cfg.save()
+    try:
+        if any(e.get("session") == sid for e in hub.events):     # an old log under the same id starts clean
+            hub.publish([{"type": "session.reset", "session": sid}])
+            hub.sessions[sid] = SessionState(sid)
+        if valid_events:
+            hub.publish(valid_events)
+    except ValueError as error:
+        with contextlib.suppress(OSError):
+            (_sessions.IMPORTED / f"{sid}.json").unlink(missing_ok=True)
+        return JSONResponse({"error": f"The dossier's events could not be loaded: {error}"}, status_code=400)
+    revisions.seed_from_events(valid_events, session=sid)
+    summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
+    duration = summary.get("duration_s")
+    if cfg.video:
+        await _media_meta(cfg)
+    if isinstance(duration, (int, float)) and not isinstance(duration, bool) and duration > 0:
+        with contextlib.suppress(Exception):
+            archive.set_media_meta(sid, duration_s=float(duration), workspace_id=cfg.workspace_id)
+    try:
+        archive.sync_from_hub(hub, all_sessions())
+    except Exception as error:
+        log.warning("archive sync failed: %s", error)
+    return {"session": sid, "title": cfg.title, "events": len(valid_events)}
+
+
+# -- background jobs (imports, batch analyses) -----------------------------------------------------
+@api.get("/live/jobs")
+async def list_jobs():
+    return {"jobs": jobs.list_jobs()}
+
+
+@api.get("/live/jobs/stream")
+async def jobs_stream(request: Request):
+    """Server-sent events: every job now, then each job again whenever it changes."""
+    queue = jobs.subscribe()
+
+    async def events():
+        try:
+            yield ": connected\n\n"
+            for job in reversed(jobs.list_jobs()):
+                yield f"data: {json.dumps(job, ensure_ascii=False, default=str)}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    job = await asyncio.wait_for(queue.get(), timeout=15)
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+                    continue
+                yield f"data: {json.dumps(job, ensure_ascii=False, default=str)}\n\n"
+        finally:
+            jobs.unsubscribe(queue)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@api.post("/live/jobs/{job_id}/cancel")
+async def cancel_job(job_id: str):
+    imported = importer.cancel(job_id) if job_id in importer.jobs else None
+    managed = jobs.cancel(job_id)
+    updated = managed or imported
+    if updated is None:
+        return JSONResponse({"error": "no such job"}, status_code=404)
+    return {"job": dict(updated)}
 
 
 # -- audio in ------------------------------------------------------------------------------
@@ -1994,9 +2935,7 @@ def stream_error(error: BaseException) -> dict:
 
 @api.websocket("/live/audio")
 async def audio(ws: WebSocket):
-    origin = ws.headers.get("origin", "")
-    same_site = urlsplit(origin).netloc == ws.headers.get("host")    # the page this server served
-    if origin and not same_site and not origin.startswith(("http://127.0.0.1", "http://localhost")):
+    if not _same_origin_ok(ws.headers):
         await ws.close(code=1008)
         return
     await ws.accept()
@@ -2006,6 +2945,11 @@ async def audio(ws: WebSocket):
         session = hello.get("session") or DEFAULT
         offset = float(hello.get("offset", 0))
         if not known(session) or not 0 <= offset <= 12 * 3600:
+            await ws.close(code=1008)
+            return
+        if jobs.active_for_session(session) is not None:
+            await ws.send_json({"type": "error", "code": "busy",
+                                "message": "Batch analysis is running for this sitting."})
             await ws.close(code=1008)
             return
         rt = await runtime(session)
@@ -2028,6 +2972,10 @@ async def audio(ws: WebSocket):
 
 api.mount("/media", StaticFiles(directory=VIDEO_DIR, check_dir=False), name="media")
 api.mount("/faces", StaticFiles(directory=FACES_DIR), name="faces")
+THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+api.mount("/thumbs", StaticFiles(directory=THUMBS_DIR, check_dir=False), name="thumbs")
+
+
 class _NoCacheStaticFiles(StaticFiles):
     """The dashboard's own files: browsers revalidate them, so a deploy is never hidden behind a stale app.js."""
 

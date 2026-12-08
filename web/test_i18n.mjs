@@ -6,6 +6,7 @@ import vm from "node:vm";
 
 await import("./i18n.js");
 const TOUR_KEY = /^(tour|qtour|settings)\./;
+const DESK_KEY = /^(desk|palette|jobs|archive)\./;
 const { t, tx, quoteParts, setSession, attachTranslation, fmtTime, fmtDate, joinCaptions, trim, tokenCount, STRINGS } = globalThis.I18N;
 
 test("Russian selects all three integer plural forms, including 21", () => {
@@ -334,7 +335,7 @@ test("English keeps the existing dashboard copy, including punctuation and plura
     "url_import.use_upload": "Upload a file",
   };
   for (const [key, text] of Object.entries(added)) assert.equal(STRINGS.en[key], text, key);
-  const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key)));
+  const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key) && !DESK_KEY.test(key)));
   const digest = createHash("sha256").update(JSON.stringify(legacy)).digest("hex");
   assert.equal(digest, "ae4703ea8df0000232d73c103783b7d607e9aa749ae46775feda7eca799d2898");
   for (const lang of ["es", "ru", "zh"]) assert.deepEqual(Object.keys(STRINGS[lang]).sort(), Object.keys(STRINGS.en).sort());
@@ -372,6 +373,50 @@ test("every tour, quote-tour and settings key exists in en, ru and zh, and the d
     assert.doesNotMatch(zh, /[這個與們會議發開論點時間錄證據來結讀聽確實際觀條遞]/u, `${key} uses a Traditional character`);
     assert.doesNotMatch(zh.replace(/\{\w+\}/g, ""), /[,.;:!?"]|\p{Script=Han}\s+[,.]/u, `${key} uses Western punctuation`);
   }
+});
+
+test("every Desk, palette, jobs and archive key exists in en, es, ru and zh, and the Desk only uses existing keys", () => {
+  const keys = Object.keys(STRINGS.en).filter((key) => DESK_KEY.test(key));
+  assert.ok(keys.length > 200, `only ${keys.length} Desk keys`);
+  for (const lang of ["en", "es", "ru", "zh"]) {
+    for (const key of keys) {
+      assert.equal(typeof STRINGS[lang][key], "string", `${lang} ${key}`);
+      assert.ok(STRINGS[lang][key].trim(), `${lang} ${key} is empty`);
+      assert.deepEqual(STRINGS[lang][key].match(/\{\w+\}/g), STRINGS.en[key].match(/\{\w+\}/g), `${lang} ${key} placeholders`);
+      if (lang !== "en") assert.notEqual(STRINGS[lang][key], STRINGS.en[key], `${lang} ${key} is translated`);
+    }
+  }
+  for (const key of keys) {
+    const zh = STRINGS.zh[key];
+    assert.match(zh, /\p{Script=Han}/u, `${key} has no Han characters`);
+    assert.doesNotMatch(zh, /[這個與們會議發開論點時間錄證據來結讀聽確實際觀條遞譯語載檔顯標籤頁傳選擇聲網聯絡務]/u, `${key} uses a Traditional character: ${zh}`);
+    assert.doesNotMatch(zh, /[,.;:!?"]/u, `${key} uses Western punctuation: ${zh}`);
+  }
+
+  const read = (file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
+  const source = ["desk.js", "palette.js", "index.html", "app.js"].map(read).join("\n");
+  const quoted = [...source.matchAll(/["'`]((?:desk|archive|jobs|palette|settings)\.[a-z0-9_]*[a-z0-9])["'`]/g)].map((m) => m[1]);
+  // Not i18n keys: script and stylesheet names in index.html, and the Desk's remembered view in localStorage.
+  const notKeys = new Set(["desk.js", "desk.css", "palette.js", "desk.view"]);
+  const used = new Set(quoted.filter((key) => !notKeys.has(key)));
+  assert.ok(used.size > 200, `only ${used.size} keys found in the Desk sources`);
+  // Prefixes completed at run time, enumerated with every value the code can build.
+  const dynamic = {
+    "archive.source_": ["parliament", "upload", "url", "tab", "mic"],          // sourceLabel(sourceGroup(kind))
+    "archive.status_": ["live", "processing", "ready", "failed", "draft"],      // statusLabel(st)
+    "archive.verdict_": ["true", "false", "misleading", "context", "unverified"],
+    "jobs.stage_": ["queued", "convert", "download", "transcribe", "analyse", "factcheck", "briefing", "done", "failed", "cancelled"],
+    "desk.layout_": ["single", "split", "single_hint", "split_hint"],
+    "desk.processing_": ["batch", "live", "batch_hint", "live_hint"],
+  };
+  for (const [prefix, values] of Object.entries(dynamic)) {
+    assert.ok(source.includes(prefix), `${prefix} is no longer built at run time; update this list`);
+    for (const value of values) used.add(prefix + value);
+  }
+  const composed = [...source.matchAll(/["'`]((?:desk|archive|jobs|palette)\.[a-z0-9_]*_)\$\{/g)].map((m) => m[1]);
+  for (const prefix of composed) assert.ok(prefix in dynamic, `${prefix}\${...} is composed at run time but not enumerated`);
+  const missing = [...used].filter((key) => typeof STRINGS.en[key] !== "string");
+  assert.deepEqual(missing, [], "the Desk uses keys missing from STRINGS.en");
 });
 
 test("English tour and quote-tour copy is unchanged", () => {

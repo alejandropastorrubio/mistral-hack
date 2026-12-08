@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -106,6 +107,8 @@ class SessionConfig:
     format: str | None = None
     layout: str | None = None
     lane_labels: tuple[str, str] | None = None   # headings for the two lanes, overriding the bench names
+    workspace_id: str = "default"  # the archive (team or person) this sitting belongs to
+    owner_id: str | None = None    # who added it, when known
 
     def __post_init__(self):
         if self.voice_policy not in (None, "open", "closed"):
@@ -132,6 +135,21 @@ class SessionConfig:
             return self.voice_policy
         return "closed" if self.mic and not self.tab_audio else "open"
 
+    @property
+    def source_kind(self) -> str:
+        """Where the sitting's media came from: mic, tab, builtin, parliamentlive, url or upload."""
+        if self.mic:
+            return "mic"
+        if self.tab_audio:
+            return "tab"
+        if not self.imported:
+            return "builtin"
+        if self.parliamentlive_event:
+            return "parliamentlive"
+        if self.video.startswith("url_") or re.match(r"^\d{4}-\d{2}-\d{2}-url-", self.id):
+            return "url"
+        return "upload"
+
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
@@ -148,7 +166,9 @@ class SessionConfig:
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only",
                 "voice_policy": self.effective_voice_policy,
                 "format": self.format, "layout": self.layout,
-                "lane_labels": list(self.lane_labels) if self.lane_labels is not None else None}
+                "lane_labels": list(self.lane_labels) if self.lane_labels is not None else None,
+                "workspace_id": self.workspace_id, "source_kind": self.source_kind,
+                "briefing": self.briefing, "context_bias": list(self.context_bias)}
 
     def participant(self, name: str) -> dict | None:
         from despatch.text import name_key
@@ -410,6 +430,10 @@ def load_imported() -> dict[str, SessionConfig]:
                         data[name] = tuple(tuple(t) for t in data[name])
             if "participants" in data:
                 data["participants"] = tuple(data["participants"] or ())
+            if not isinstance(data.get("workspace_id", "default"), str) or not data.get("workspace_id", "default"):
+                data.pop("workspace_id", None)
+            if data.get("owner_id") is not None and not isinstance(data["owner_id"], str):
+                data["owner_id"] = str(data["owner_id"])
             if "lane_labels" in data and data["lane_labels"] is not None:
                 if not isinstance(data["lane_labels"], (list, tuple)):
                     raise ValueError(f"lane_labels must be a list, not {data['lane_labels']!r}")

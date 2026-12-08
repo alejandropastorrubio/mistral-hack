@@ -1,0 +1,439 @@
+"""Batch analysis of a whole recording (despatch.live.batch) and POST /live/sessions/{id}/analyse.
+
+ffmpeg / ffprobe and Voxtral are faked: the fake ffmpeg writes chunk files into the batch's temporary folder,
+the fake ffprobe reports each chunk's length, and the fake Mistral client returns diarized segments either as
+SDK objects (attributes) or as plain dicts.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import tempfile
+import threading
+import time
+import unittest
+import wave
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from starlette.testclient import TestClient
+
+from despatch.hub.store import Hub
+from despatch.live import batch, catalog, server, sessions, storage
+from despatch.live.jobs import JobManager
+from despatch.live.sessions import SessionConfig
+from despatch.live.storage import ArchiveIndex, MediaStore
+
+VIDEO = "upload_batch.wav"
+LONG_A = "Good evening and welcome to tonight's debate on the national budget."
+LONG_B = "Thank you very much, I am delighted to be here to defend these plans."
+
+
+def _cfg(sid="2026-12-01-upload-batch", **overrides) -> SessionConfig:
+    base = dict(id=sid, title="Batch sitting", house="Uploaded media", date="2026-12-01",
+                clip_start_utc="2026-12-01T12:00:00Z", video=VIDEO, parliamentlive_event=None, chair="",
+                government_parties=(), briefing="A neutral briefing.", uk_commons=False, imported=True,
+                context_bias=("Lovelace", "budget"))
+    base.update(overrides)
+    return SessionConfig(**base)
+
+
+def _write_wav(path: Path, seconds: float = 0.5) -> None:
+    """A real (silent) 16 kHz mono WAV, so the recording on disk is genuine media."""
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(batch.RATE)
+        out.writeframes(b"\x00\x00" * int(batch.RATE * seconds))
+
+
+def _seg_obj(start, end, speaker, text):
+    return SimpleNamespace(start=start, end=end, speaker_id=speaker, text=text)
+
+
+def _seg_dict(start, end, speaker, text):
+    return {"start": start, "end": end, "speaker_id": speaker, "text": text}
+
+
+class FakeMedia:
+    """Stands in for batch._run: ffmpeg's segment muxer and ffprobe's duration probe."""
+
+    def __init__(self, durations, *, hang_on_probe=False):
+        self.durations = list(durations)
+        self.hang_on_probe = hang_on_probe
+        self.workdirs: list[Path] = []
+        self.calls: list[tuple] = []
+        self.probing = asyncio.Event()
+
+    async def __call__(self, *args):
+        self.calls.append(args)
+        if args[0] == "ffmpeg" and "segment" in args:
+            pattern = Path(args[-1])
+            self.workdirs.append(pattern.parent)
+            for i in range(len(self.durations)):
+                (pattern.parent / f"chunk_{i:03d}.mp3").write_bytes(b"ID3fake" + bytes([i]))
+            return 0, "", ""
+        if args[0] == "ffprobe" and "format=duration" in args:
+            if self.hang_on_probe:
+                self.probing.set()
+                await asyncio.Event().wait()
+            idx = int(Path(args[-1]).stem.split("_")[-1])
+            return 0, f"{self.durations[idx]}\n", ""
+        return 1, "", "not faked"
+
+
+class FakeTranscriptions:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls: list[dict] = []
+
+    def complete(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.responses.pop(0)
+
+
+def _client(*responses):
+    tx = FakeTranscriptions(responses)
+    return SimpleNamespace(audio=SimpleNamespace(transcriptions=tx)), tx
+
+
+class _BatchCase(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.video_dir = self.root / "video"
+        self.video_dir.mkdir()
+        for p in (patch.object(sessions, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "ROOT", self.root),
+                  patch.object(batch, "_ffmpeg", lambda: "ffmpeg"),
+                  patch.object(batch, "_ffprobe", lambda: "ffprobe"),
+                  patch.dict("os.environ", {"DESPATCH_FACTCHECK": "0", "DESPATCH_TRANSLATE": "0"})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.briefing = AsyncMock(return_value=MagicMock(model_dump=lambda: {
+            "headline": "Budget plans defended", "summary": "Two voices on the budget."}))
+        p = patch("despatch.live.reader.write_briefing", self.briefing)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def runtime(self, **cfg_overrides):
+        cfg = _cfg(**cfg_overrides)
+        _write_wav(self.video_dir / cfg.video)
+        rt = server.Runtime(cfg, AsyncMock())
+        rt.published = []
+
+        def publish(event):
+            event.setdefault("session", rt.cfg.id)
+            rt.published.append(event)
+        rt.publish = publish
+
+        async def analyse(turn):
+            rt.publish({"type": "claim", "id": f"c_{turn['id']}", "turn_id": turn["id"], "checkable": False,
+                        "quote": turn["text"][:40], "argument": f"Argument of {turn['id']}", "topic_id": "budget",
+                        "topic": "Budget", "t_audio": turn["t_start"], "speaker_key": turn["speaker_key"],
+                        "side": turn["side"]})
+            rt.stats["claims"] += 1
+        rt.analyse = AsyncMock(side_effect=analyse)
+        rt.read = AsyncMock()
+        return rt
+
+    def turns(self, rt):
+        return [e for e in rt.published if e["type"] == "turn"]
+
+    async def run_batch(self, rt, media, client, **kwargs):
+        progress: list[tuple[str, float, str]] = []
+        with patch.object(batch, "_run", media):
+            result = await batch.run_batch_analysis(
+                rt, client=client, portraits=False, hub_events_fn=lambda: rt.published,
+                on_progress=lambda stage, value, message: progress.append((stage, value, message)), **kwargs)
+        return result, progress
+
+
+class RunBatchTests(_BatchCase):
+    async def test_publishes_turns_on_the_recording_clock_and_analyses_them(self):
+        rt = self.runtime()
+        media = FakeMedia([600.0, 300.0])
+        client, tx = _client(
+            SimpleNamespace(segments=[_seg_obj(0.0, 6.0, "speaker_1", LONG_A),
+                                      _seg_obj(6.5, 14.0, "speaker_2", LONG_B)], text=""),
+            {"segments": [_seg_dict(2.0, 9.5, "speaker_1", "A new voice in the second part of the recording.")]})
+        result, progress = await self.run_batch(rt, media, client)
+
+        turns = self.turns(rt)
+        self.assertEqual([(t["t_start"], t["t_end"]) for t in turns], [(0.0, 6.0), (6.5, 14.0), (602.0, 609.5)])
+        self.assertEqual([t["text"] for t in turns],
+                         [LONG_A, LONG_B, "A new voice in the second part of the recording."])
+        self.assertEqual([t["speaker_key"] for t in turns],
+                         ["cluster:c0_speaker_1", "cluster:c0_speaker_2", "cluster:c1_speaker_1"])   # per chunk
+        self.assertEqual({t["speaker"] for t in turns}, {"Unidentified speaker"})
+        self.assertEqual(result, {"session": rt.cfg.id, "turns": 3, "claims": 3, "briefing": True})
+
+        # Voxtral was asked for diarized segments in the sitting's language, with its context terms
+        self.assertEqual(len(tx.calls), 2)
+        for call in tx.calls:
+            self.assertEqual((call["diarize"], call["timestamp_granularities"], call["language"]),
+                             (True, ["segment"], "en"))
+            self.assertEqual(call["context_bias"], ["Lovelace", "budget"])
+            self.assertTrue(call["file"]["content"].startswith(b"ID3fake"))
+
+        # block 2 for every turn, the reader in order, coverage and position updated
+        self.assertEqual(sorted(c.args[0]["id"] for c in rt.analyse.await_args_list), [t["id"] for t in turns])
+        self.assertEqual([c.args[0]["id"] for c in rt.read.await_args_list], [t["id"] for t in turns])
+        self.assertEqual(rt.coverage, [[0.0, 609.5]])            # the batch heard the whole span
+        self.assertEqual((rt.stats["position"], rt.stats["turns"]), (609.5, 3))
+        self.assertEqual([t["id"] for t in rt.turns], [t["id"] for t in turns])
+        self.assertIn("status", [e["type"] for e in rt.published])
+
+        # the briefing is written from the published events and published like a live one
+        self.briefing.assert_awaited_once()
+        material = self.briefing.await_args.args[1]
+        self.assertIn(LONG_A, material)
+        self.assertIn("Argument of t_0001", material)
+        briefings = [e for e in rt.published if e["type"] == "briefing"]
+        self.assertEqual(len(briefings), 1)
+        self.assertEqual((briefings[0]["headline"], briefings[0]["session"], briefings[0]["turns"],
+                          briefings[0]["until"]), ("Budget plans defended", rt.cfg.id, 3, 609.5))
+
+        # progress: ordered stages, a bar that never goes back, and the temporary folder is gone
+        stages = list(dict.fromkeys(stage for stage, _, _ in progress))
+        self.assertEqual(stages[:3], ["extracting_audio", "transcribing", "analysing"])
+        self.assertLess(stages.index("analysing"), stages.index("briefing"))
+        self.assertEqual(stages[-1], "done")
+        values = [value for _, value, _ in progress]
+        self.assertEqual(values, sorted(values))
+        self.assertEqual(values[-1], 1.0)
+        self.assertEqual(len(media.workdirs), 1)
+        self.assertFalse(media.workdirs[0].exists())
+
+    async def test_closed_voice_policy_pairs_voices_with_participants(self):
+        participants = ({"name": "Ada Lovelace", "party": "Red", "side": "for", "role": "candidate"},
+                        {"name": "Bea Brown", "party": "Blue", "side": "against", "role": "candidate"})
+        segments = [_seg_dict(0.0, 6.0, "speaker_1", LONG_A), _seg_dict(6.5, 14.0, "speaker_2", LONG_B)]
+        outcomes = {}
+        for policy in ("closed", "open"):
+            rt = self.runtime(voice_policy=policy, participants=participants,
+                              participant_parties={"Ada Lovelace": "Red", "Bea Brown": "Blue"})
+            rt.voices = {"Ada Lovelace": "wav", "Bea Brown": "wav"}       # an enrolled voice library
+            client, _ = _client({"segments": list(segments)})
+            await self.run_batch(rt, FakeMedia([60.0]), client, auto_briefing=False)
+            outcomes[policy] = self.turns(rt)
+
+        closed = outcomes["closed"]
+        # each anonymous voice is paired with a different enrolled participant, who keeps their party and side
+        self.assertEqual({t["speaker"] for t in closed}, {"Ada Lovelace", "Bea Brown"})
+        expected = {"Ada Lovelace": ("Red", "government"), "Bea Brown": ("Blue", "opposition")}
+        for t in closed:
+            self.assertEqual((t["party"], t["side"]), expected[t["speaker"]])
+        self.assertEqual([t["role"] for t in closed], ["candidate", "candidate"])
+        self.assertEqual({t["name_source"] for t in closed}, {"voice_paired"})
+        opened = outcomes["open"]
+        self.assertEqual([t["speaker"] for t in opened], ["Unidentified speaker"] * 2)
+        self.assertEqual([t["speaker_key"] for t in opened], ["cluster:speaker_1", "cluster:speaker_2"])
+        self.assertEqual({t["side"] for t in opened}, {"unknown"})
+        self.briefing.assert_not_awaited()
+
+    async def test_chinese_is_simplified_and_joined_without_spaces(self):
+        rt = self.runtime(source_language="zh", country="cn", timezone="Asia/Shanghai", context_bias=())
+        client, tx = _client(SimpleNamespace(segments=[
+            _seg_obj(0.0, 2.5, "speaker_1", "這是一個測試。"), _seg_obj(2.5, 9.0, "speaker_1", "我們討論經濟發展。")]))
+        await self.run_batch(rt, FakeMedia([60.0]), client, auto_briefing=False)
+        turns = self.turns(rt)
+        self.assertEqual([t["text"] for t in turns], ["这是一个测试。我们讨论经济发展。"])
+        self.assertEqual((turns[0]["t_start"], turns[0]["t_end"]), (0.0, 9.0))
+        self.assertEqual(tx.calls[0]["language"], "zh")
+        self.assertIsNone(tx.calls[0]["context_bias"])
+
+    async def test_chinese_merges_long_adjacent_segments_and_splits_on_real_silence(self):
+        rt = self.runtime(source_language="zh", country="cn", timezone="Asia/Shanghai", context_bias=())
+        client, _ = _client({"segments": [
+            _seg_dict(0.0, 4.0, "speaker_1", "這是一個超過三秒的句子。"),
+            _seg_dict(4.0, 9.0, "speaker_1", "接下來繼續說明經濟狀況。"),
+            _seg_dict(12.5, 17.0, "speaker_1", "停頓三秒半後再發言。"),
+        ]})
+        await self.run_batch(rt, FakeMedia([60.0]), client, auto_briefing=False)
+        turns = self.turns(rt)
+        self.assertEqual([(t["t_start"], t["t_end"]) for t in turns], [(0.0, 9.0), (12.5, 17.0)])
+        self.assertEqual([t["text"] for t in turns],
+                         ["这是一个超过三秒的句子。接下来继续说明经济状况。", "停顿三秒半后再发言。"])
+
+    async def test_a_failure_still_removes_the_temporary_folder(self):
+        rt = self.runtime()
+        media = FakeMedia([60.0])
+
+        class Broken:
+            def complete(self, **kwargs):
+                raise RuntimeError("Voxtral is down")
+        client = SimpleNamespace(audio=SimpleNamespace(transcriptions=Broken()))
+        with self.assertRaisesRegex(RuntimeError, "Voxtral is down"):
+            await self.run_batch(rt, media, client)
+        self.assertFalse(media.workdirs[0].exists())
+        self.assertEqual(self.turns(rt), [])
+
+    async def test_cancelling_propagates_and_cleans_up(self):
+        rt = self.runtime()
+        media = FakeMedia([60.0], hang_on_probe=True)
+        client, tx = _client()
+        with patch.object(batch, "_run", media):
+            task = asyncio.create_task(batch.run_batch_analysis(rt, client=client, portraits=False,
+                                                                hub_events_fn=lambda: rt.published))
+            await asyncio.wait_for(media.probing.wait(), timeout=5)
+            self.assertTrue(media.workdirs[0].exists())
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertFalse(media.workdirs[0].exists())
+        self.assertEqual(tx.calls, [])
+        rt.analyse.assert_not_awaited()
+
+    async def test_a_missing_recording_is_refused(self):
+        rt = self.runtime()
+        (self.video_dir / VIDEO).unlink()
+        with self.assertRaises(FileNotFoundError):
+            await batch.run_batch_analysis(rt, client=_client()[0])
+
+
+class ParseTranscriptionTests(unittest.TestCase):
+    def test_object_and_dict_shapes_read_the_same(self):
+        objects = SimpleNamespace(segments=[_seg_obj(1.0, 3.0, "speaker_2", " Hello   there "),
+                                            _seg_obj(3.0, 2.0, None, "backwards end"), _seg_obj(4, 5, "x", "  ")])
+        dicts = {"segments": [_seg_dict(1.0, 3.0, "speaker_2", " Hello   there "),
+                              _seg_dict(3.0, 2.0, None, "backwards end"), _seg_dict(4, 5, "x", "  ")]}
+        for response in (objects, dicts):
+            with self.subTest(shape=type(response).__name__):
+                out = batch.parse_transcription(response, idx=2, offset_s=100.0, chunk_duration=60.0,
+                                                multi_chunk=True, chinese=False)
+                self.assertEqual(out, [
+                    {"start": 101.0, "end": 103.0, "speaker": "c2_speaker_2", "text": " Hello there"},
+                    {"start": 103.0, "end": 103.0, "speaker": None, "text": " backwards end"}])
+
+    def test_text_without_segments_becomes_one_segment(self):
+        out = batch.parse_transcription({"segments": [], "text": "Only text"}, idx=0, offset_s=0.0,
+                                        chunk_duration=42.0, multi_chunk=False, chinese=False)
+        self.assertEqual(out, [{"start": 0.0, "end": 42.0, "speaker": None, "text": " Only text"}])
+
+
+# ---------------------------------------------------------------------- POST /live/sessions/{id}/analyse
+class AnalyseEndpointTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.imported = self.root / "_local/sessions"
+        self.video_dir = self.root / "_local/video"
+        self.video_dir.mkdir(parents=True)
+        self.hub = Hub()
+        self.archive = ArchiveIndex(":memory:")
+        self.addCleanup(self.archive.close)
+        self.jobs = JobManager(max_concurrent=2)
+        for p in (patch.object(sessions, "IMPORTED", self.imported),
+                  patch.object(sessions, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "ROOT", self.root),
+                  patch.object(catalog, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "hub", self.hub),
+                  patch.object(server, "archive", self.archive),
+                  patch.object(server, "media_store", MediaStore(thumbs_dir=self.root / "thumbs",
+                                                                 faces_dir=self.root / "faces")),
+                  patch.object(server, "jobs", self.jobs),
+                  patch.object(server, "runtimes", {}),
+                  patch.object(server, "http_client", None),
+                  patch.object(storage, "_ffmpeg_bin", lambda: None),
+                  patch.object(storage, "_ffprobe_bin", lambda: None),
+                  patch.dict("os.environ", {"DESPATCH_FACTCHECK": "0", "DESPATCH_TRANSLATE": "0"})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.client = TestClient(server.api)
+
+    def add(self, sid, *, recording=True, **overrides):
+        cfg = _cfg(sid, **overrides)
+        cfg.save()
+        if recording and cfg.video:
+            _write_wav(self.video_dir / cfg.video)
+        return cfg
+
+    def test_starts_a_batch_job(self):
+        cfg = self.add("2026-12-01-upload-analyse")
+        done = threading.Event()
+        seen = {}
+
+        async def fake_batch(rt, *, on_progress, portraits, auto_briefing):
+            seen.update(session=rt.cfg.id, portraits=portraits, auto_briefing=auto_briefing)
+            on_progress("transcribing", 0.3, "Transcribing")
+            done.set()
+            return {"session": rt.cfg.id, "turns": 4, "claims": 2, "briefing": False}
+
+        with patch.object(server, "run_batch_analysis", fake_batch), \
+                patch.object(server, "runtime", AsyncMock(return_value=SimpleNamespace(cfg=cfg))), \
+                TestClient(server.api) as client:
+            res = client.post(f"/live/sessions/{cfg.id}/analyse", json={"portraits": False, "auto_briefing": "0"})
+            self.assertEqual(res.status_code, 200, res.text)
+            body = res.json()
+            self.assertEqual(body["job"]["id"], body["job_id"])
+            self.assertEqual((body["job"]["kind"], body["job"]["session"]), ("batch_analyse", cfg.id))
+            self.assertTrue(done.wait(5))
+            deadline = time.monotonic() + 5
+            while self.jobs.get(body["job_id"])["state"] != "ready" and time.monotonic() < deadline:
+                time.sleep(0.01)
+            job = self.jobs.get(body["job_id"])
+            self.assertEqual((job["state"], job["progress"], job["message"]), ("ready", 1.0, "Analysed 4 turns"))
+        self.assertEqual(seen, {"session": cfg.id, "portraits": False, "auto_briefing": False})
+
+    def test_unknown_sitting(self):
+        self.assertEqual(self.client.post("/live/sessions/no-such-sitting/analyse", json={}).status_code, 404)
+
+    def test_needs_a_recording_on_this_server(self):
+        cases = (self.add("2026-12-01-mic", video="", mic=True),
+                 self.add("2026-12-01-tab", video="", tab_audio=True),
+                 self.add("2026-12-01-novideo", video=""),
+                 self.add("2026-12-01-missing", video="gone.mp4", recording=False))
+        for cfg in cases:
+            with self.subTest(sid=cfg.id):
+                res = self.client.post(f"/live/sessions/{cfg.id}/analyse", json={})
+                self.assertEqual(res.status_code, 400, res.text)
+        self.assertEqual(self.jobs.list_jobs(), [])
+
+    def test_refuses_a_second_run_and_a_bad_body(self):
+        cfg = self.add("2026-12-01-upload-busy")
+        active = self.jobs.register_external({"id": "job_busy", "state": "running"}, kind="batch_analyse",
+                                             title="Analyse", session=cfg.id)
+        res = self.client.post(f"/live/sessions/{cfg.id}/analyse", json={})
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertEqual(res.json()["job_id"], active["id"])
+        active["state"] = "ready"
+        self.jobs.notify_external(active)
+        res = self.client.post(f"/live/sessions/{cfg.id}/analyse", content=b"[1]",
+                               headers={"content-type": "application/json"})
+        self.assertEqual(res.status_code, 400, res.text)
+        self.assertEqual([j["id"] for j in self.jobs.list_jobs()], ["job_busy"])
+
+    def test_existing_analysis_requires_force_and_resets_before_reanalysing(self):
+        cfg = self.add("2026-12-01-upload-reanalyse")
+        self.hub.publish([{"type": "turn", "session": cfg.id, "id": "t_0001", "t_start": 0.0, "t_end": 10.0,
+                           "speaker": "Ada Lovelace", "speaker_key": "ada-lovelace", "side": "government",
+                           "text": "Earlier turn."}])
+        res = self.client.post(f"/live/sessions/{cfg.id}/analyse", json={})
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertEqual(self.jobs.list_jobs(), [])
+
+        done = threading.Event()
+
+        async def fake_batch(rt, *, on_progress, portraits, auto_briefing):
+            done.set()
+            return {"session": rt.cfg.id, "turns": 1, "claims": 0, "briefing": False}
+
+        with patch.object(server, "run_batch_analysis", fake_batch), \
+                patch.object(server, "runtime", AsyncMock(return_value=SimpleNamespace(cfg=cfg))), \
+                TestClient(server.api) as client:
+            res = client.post(f"/live/sessions/{cfg.id}/analyse", json={"force": True})
+            self.assertEqual(res.status_code, 200, res.text)
+            self.assertTrue(done.wait(5))
+            deadline = time.monotonic() + 5
+            while self.jobs.get(res.json()["job_id"])["state"] != "ready" and time.monotonic() < deadline:
+                time.sleep(0.01)
+        self.assertTrue(any(e.get("type") == "session.reset" and e.get("session") == cfg.id for e in self.hub.events))
+
+
+if __name__ == "__main__":
+    unittest.main()
