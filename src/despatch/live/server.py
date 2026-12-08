@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import binascii
 import contextlib
 import json
 import logging
@@ -628,6 +629,30 @@ class Runtime:
         self._remember_profile(speaker_key, event)
         self.profiled.add(speaker_key)
         reading.introduced_name, reading.introduced_org = name, org
+        return event
+
+    def _maybe_publish_chyron(self, speaker_key: str | None, chyron: dict | None) -> dict | None:
+        """A TV lower-third read off the recording names an anonymous voice cluster. Same rules as a
+        self-introduction: only a cluster, only a confident caption, never over a name the voice already has
+        and never as someone already known in this sitting. A photo-only profile has no name yet: it may be named."""
+        from . import camera
+        if not (isinstance(speaker_key, str) and speaker_key.startswith("cluster:")):
+            return None
+        cleaned = camera.clean_chyron(chyron)
+        if not cleaned or cleaned["confidence"] < camera.CHYRON_MIN_CONFIDENCE:
+            return None
+        name, role, org = cleaned["name"], cleaned["role"], cleaned["org"]
+        existing = self.speaker_profiles.get(speaker_key) or {}
+        if existing.get("name") or existing.get("source") in ("annunciator", "voice", "voice_paired", "broadcast_cue",
+                                                                "script", "self_intro"):
+            return None
+        if name_key(name) in self._known_name_keys():
+            return None
+        event = {"type": "speaker", "id": speaker_key, "name": name, "kind": "member", "source": "chyron",
+                 **({"role": role} if role else {}), **({"party": org} if org else {})}
+        self.publish(event)
+        self._remember_profile(speaker_key, event)
+        self.profiled.add(speaker_key)
         return event
 
     async def division(self, entry: FloorEntry):
@@ -1530,14 +1555,33 @@ async def create_mic_debate(request: Request):
             "source_language": source_language, "country": country, "timezone": tz}
 
 
-# -- camera (mic debates only): where each speaker sits, zoom and profile photo (see camera.py) --------
+# -- camera: where each speaker sits, zoom and profile photo (see camera.py) ---------------------------
+# Mic debates: the webcam. Recorded sittings: frames of the video being played (/live/video/locate).
 FACES_DIR = ROOT / "_local/faces"
 FACES_DIR.mkdir(parents=True, exist_ok=True)
+MAX_FACE_BYTES = 512 * 1024
 
 
 async def is_mic_debate(session: str) -> bool:
-    """The camera never touches recorded Parliament sittings: only debates from our own microphone."""
+    """The webcam zoom never touches recorded sittings: only debates from our own microphone."""
     return known(session) and (await runtime(session)).cfg.mic
+
+
+def _speaker_photo_id(raw) -> str:
+    """The speaker a photo belongs to: an anonymous voice keeps its exact "cluster:<label>" key (name_key would
+    turn "cluster:speaker_2" into "clusterspeaker"); a name or key goes through name_key. Never bare "unknown"."""
+    raw = str(raw or "").strip()
+    if raw.startswith("cluster:"):
+        slug = re.sub(r"[^A-Za-z0-9._-]", "", raw[len("cluster:"):])
+        return f"cluster:{slug}" if slug.strip(".") else ""
+    key = name_key(raw)
+    return "" if key == "unknown" else key
+
+
+def _face_filename(speaker_id: str) -> str:
+    """One safe path segment for a speaker's photo: no colons, slashes or dot-dot ("cluster:speaker_1" ->
+    "cluster_speaker_1"); Unicode names stay as they are."""
+    return re.sub(r"[^\w.-]+", "_", speaker_id).strip("._") or "speaker"
 
 
 @api.post("/live/camera/locate")
@@ -1562,19 +1606,70 @@ async def camera_locate(request: Request):
 
 @api.post("/live/camera/photo")
 async def camera_photo(request: Request):
-    """Crop of a participant's face from the webcam -> the photo on their speaker card."""
+    """Crop of a speaker's face (webcam in a mic debate, the recording otherwise) -> the photo on their card.
+    An official portrait (Members API, configured portraits) is never replaced by a video crop."""
     body = await request.json()
-    session, speaker, jpeg = body.get("session", ""), name_key(body.get("speaker", "")), body.get("jpeg", "")
-    if not await is_mic_debate(session) or not speaker or not jpeg.startswith("data:image/jpeg;base64,"):
+    session = str(body.get("session") or "")
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    speaker_id = _speaker_photo_id(body.get("speaker"))
+    jpeg = body.get("jpeg")
+    prefix = "data:image/jpeg;base64,"
+    if not speaker_id or not isinstance(jpeg, str) or not jpeg.startswith(prefix):
         return JSONResponse({"error": "bad photo"}, status_code=400)
+    try:
+        data = base64.b64decode(jpeg[len(prefix):], validate=True)
+    except (binascii.Error, ValueError):
+        return JSONResponse({"error": "bad photo"}, status_code=400)
+    if not data or len(data) > MAX_FACE_BYTES:
+        return JSONResponse({"error": "bad photo"}, status_code=400)
+    rt = await runtime(session)
+    if not rt.cfg.mic:
+        existing = rt.speaker_profiles.get(speaker_id) or {}
+        portrait = next((url for name, url in rt.cfg.portraits.items()
+                         if name == existing.get("name") or name_key(name) == speaker_id), None)
+        official = bool(existing.get("photo")) and (existing.get("photo_source") not in (None, "video", "camera")
+                                                    or bool(existing.get("member_id")))
+        if official or portrait:
+            return {"photo": existing.get("photo") or portrait, "speaker": speaker_id, "kept_existing": True}
     sid = "".join(c for c in session if c.isalnum() or c == "-")
+    filename = _face_filename(speaker_id)
     folder = FACES_DIR / sid
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{speaker}.jpg").write_bytes(base64.b64decode(jpeg.split(",", 1)[1]))
+    (folder / f"{filename}.jpg").write_bytes(data)
+    photo = f"/faces/{sid}/{quote(filename, safe='')}.jpg?v={int(time.time())}"
+    photo_source = "camera" if rt.cfg.mic else "video"
+    rt.publish({"type": "speaker", "id": speaker_id, "photo": photo, "photo_source": photo_source})
+    rt._remember_profile(speaker_id, {"photo": photo, "photo_source": photo_source})
+    return {"photo": photo, "speaker": speaker_id}
+
+
+@api.post("/live/video/locate")
+async def video_locate(request: Request):
+    """Recorded sittings: 1-3 frames of the video while someone without a photo speaks -> whether they are on
+    screen, where their face is (the browser crops it) and any chyron naming them (Mistral vision)."""
+    from . import camera
+    body = await request.json()
+    session = str(body.get("session") or "")
+    if not known(session):
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
-    photo = f"/faces/{sid}/{quote(speaker, safe='')}.jpg?v={int(time.time())}"
-    rt.publish({"type": "speaker", "id": speaker, "photo": photo, "photo_source": "camera"})
-    return {"photo": photo}
+    speaker_id = _speaker_photo_id(body.get("speaker"))
+    frames = [f for f in body.get("frames") or [] if isinstance(f, str) and f.startswith("data:image/")][:3]
+    if rt.cfg.mic or not speaker_id or not frames:
+        return JSONResponse({"error": "bad request"}, status_code=400)
+    if os.getenv("DESPATCH_VIDEO_VISION", "1") == "0" or (camera._client is None and not os.getenv("MISTRAL_API_KEY")):
+        return JSONResponse({"error": "video vision is off"}, status_code=503)
+    name = body.get("name")
+    who = None if is_unknown_speaker_key(speaker_id) or not isinstance(name, str) else name.strip()[:120] or None
+    try:
+        found = await camera.locate_video(frames, who=who)
+    except Exception as error:
+        log.warning("video locate failed: %s", error)
+        return JSONResponse({"error": f"{type(error).__name__}: {error}"}, status_code=502)
+    applied = rt._maybe_publish_chyron(speaker_id, found["chyron"]) if found.get("chyron") else None
+    log.info("video: %s -> %s chyron=%s (%.1f s)", speaker_id, found["seat"], bool(applied), found["seconds"])
+    return {**found, "speaker": speaker_id, "chyron_applied": bool(applied)}
 
 
 @api.get("/live/chapters")

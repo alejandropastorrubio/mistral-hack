@@ -15,18 +15,32 @@ Asking for the centre of the face, after a short description of who is talking, 
 than asking for bounding boxes (measured on PMQs frames: mistral-medium-latest got the speaker right in
 3/3 shots in ~2.5 s; its boxes were offset, and mistral-large-2512 / mistral-small-latest picked the
 wrong person more often).
+
+Recorded broadcasts and press conferences (not mic mode) use `locate_video`: the dashboard sends three 640x360
+frames of the video it is playing the first time a speaker without a photo talks. The model says whether the
+person speaking is actually on screen (not a voiceover, a reaction shot or a slide), where their face is, and
+reads any TV lower-third that names them. The browser crops the face on a <canvas>; a confident chyron can
+name an anonymous voice cluster (server.Runtime._maybe_publish_chyron).
 """
 
 from __future__ import annotations
 
 import base64
 import os
+import re
 import time
 
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model
 from pydantic import BaseModel, Field
 
 MODEL = os.getenv("DESPATCH_VISION_MODEL", "mistral-medium-latest")
+DEFAULT_VIDEO_MODEL = "mistral-small-latest"
+CHYRON_MIN_CONFIDENCE = 0.8
+
+
+def video_model() -> str:
+    """The vision model for recorded video, read at call time so DESPATCH_VIDEO_VISION_MODEL can change it."""
+    return os.getenv("DESPATCH_VIDEO_VISION_MODEL", DEFAULT_VIDEO_MODEL)
 
 PROMPT = """These are {n} consecutive frames, about 0.4 seconds apart, from a webcam filming a live debate in a room.
 One person in the shot is speaking right now{who}.{known}
@@ -51,6 +65,83 @@ class Located(BaseModel):
     reasoning: str
     found: bool
     speaker: Speaker
+
+
+VIDEO_PROMPT = """These are {n} consecutive frames, about 0.4-0.5 seconds apart, from a recorded TV broadcast or press
+conference. Someone is speaking right now{who}.
+
+1. Decide whether the person CURRENTLY SPEAKING is clearly visible on screen. Set speaking_visible to true ONLY when
+   the active speaker's face is clearly visible: their mouth moves across the frames, or they are talking at a podium,
+   lectern or microphone, or the shot is a solo close-up / medium shot of them. Set speaking_visible to false for an
+   off-camera voice (voiceover), a shot of listeners or the audience reacting, a wide room shot where faces are tiny,
+   or slides, graphics and title cards.
+2. When speaking_visible is true, give the centre of the active speaker's FACE (between the eyes and the mouth) in the
+   LAST frame as x, y normalised to 0-1000 (x from the left edge, y from the top edge), the height of their face
+   (chin to top of the head) in the same units of image height, and photo_quality (0-1: facing the camera, eyes open,
+   sharp, not covered). When it is false, fill those fields with 0.
+3. Independently, read any clearly legible on-screen TV lower-third / chyron / nameplate that identifies the ACTIVE
+   SPEAKER into chyron.name, chyron.role (job title) and chyron.org (organisation, party or outlet), with your
+   confidence (0-1) that it names the person speaking now. Never copy news tickers, channel logos, programme titles,
+   watermark dates or times, or subtitles/captions of what is being said as a name. If there is no such caption, or
+   you are unsure it belongs to the speaker, leave the fields null and the confidence low.
+
+First describe briefly what you see (who is speaking, the shot, any caption), then fill the fields."""
+
+
+class Chyron(BaseModel):
+    name: str | None = None
+    role: str | None = None
+    org: str | None = None
+    confidence: float = Field(default=0.0, ge=0, le=1)
+
+
+class VideoLocated(BaseModel):
+    reasoning: str
+    speaking_visible: bool
+    speaker: Speaker
+    chyron: Chyron = Field(default_factory=Chyron)
+
+
+# Broadcast badges and placeholders that sit where a name would: never a speaker's name.
+_JUNK_NAMES = {
+    "live", "live now", "en vivo", "directo", "en directo", "breaking", "breaking news", "news", "latest", "replay",
+    "archive", "archived", "exclusive", "urgent", "update", "watch", "today", "now", "video", "photo", "file",
+    "última hora", "ultima hora", "noticias", "en vivo ahora", "прямой эфир", "эфир", "срочно", "новости", "повтор",
+    "архив", "直播", "现场直播", "现场", "重播", "新闻", "快讯", "突发", "unknown", "unidentified", "speaker", "null",
+    "none", "n/a", "na", "tbd", "anonymous",
+}
+_URLISH = re.compile(r"(https?://|www\.|@|\.(com|org|net|gov|tv|ru|cn|es|uk|io|info)\b)", re.I)
+
+
+def _clean_field(value, limit: int = 80) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = " ".join(value.split())
+    if not text or len(text) > limit or _URLISH.search(text) or not any(c.isalpha() for c in text):
+        return None
+    return text
+
+
+def clean_chyron(chyron: Chyron | dict | None) -> dict | None:
+    """A chyron worth showing: {"name", "role", "org", "confidence"}, or None when the name is junk."""
+    if chyron is None:
+        return None
+    if isinstance(chyron, Chyron):
+        raw = chyron.model_dump()
+    elif isinstance(chyron, dict):
+        raw = chyron
+    else:
+        return None
+    name = _clean_field(raw.get("name"))
+    if not name or len(name) < 2 or name.strip(" .,:;!-–—|").casefold() in _JUNK_NAMES:
+        return None
+    try:
+        confidence = min(1.0, max(0.0, float(raw.get("confidence") or 0.0)))
+    except (TypeError, ValueError):
+        confidence = 0.0
+    role, org = _clean_field(raw.get("role"), 120), _clean_field(raw.get("org"), 120)
+    return {"name": name, "role": role if role and role.casefold() != name.casefold() else None,
+            "org": org if org and org.casefold() != name.casefold() else None, "confidence": round(confidence, 2)}
 
 
 _client = None
@@ -98,3 +189,32 @@ async def locate(frames: list[str | bytes], who: str | None = None, others: dict
             seat = {"x": round(x, 4), "y": round(y, 4), "h": round(h, 4)}
     return {"seat": seat, "photo_quality": round(s.photo_quality, 2), "reasoning": out.reasoning, "model": model,
             "seconds": round(time.perf_counter() - started, 2)}
+
+
+async def locate_video(frames: list[str | bytes], who: str | None = None, model: str | None = None) -> dict:
+    """Recorded video: is the person speaking on screen, where is their face, and does a chyron name them?
+    Returns {"speaking_visible", "seat": {"x", "y", "h"} in 0-1 or None, "photo_quality", "chyron" (clean_chyron)
+    "reasoning", "model", "seconds"}."""
+    started = time.perf_counter()
+    chosen = model or video_model()
+    content = [{"type": "text", "text": VIDEO_PROMPT.format(
+        n=len(frames), who=f" (the transcript says this may be {who})" if who else "")}]
+    content += [{"type": "image_url", "image_url": as_data_url(f)} for f in frames]
+    res = await client().chat.complete_async(
+        model=chosen, messages=[{"role": "user", "content": content}],
+        response_format=response_format_from_pydantic_model(VideoLocated), temperature=0, max_tokens=900)
+    out = VideoLocated.model_validate_json(res.choices[0].message.content)
+    s = out.speaker
+    seat = None
+    if out.speaking_visible and s.face_height >= 50:     # a face under 5% of the frame makes no usable photo
+        seat = {"x": round(min(1.0, max(0.0, s.x / 1000)), 4), "y": round(min(1.0, max(0.0, s.y / 1000)), 4),
+                "h": round(min(0.65, max(0.04, s.face_height / 1000)), 4)}
+    return {
+        "speaking_visible": seat is not None,
+        "seat": seat,
+        "photo_quality": round(s.photo_quality, 2),
+        "chyron": clean_chyron(out.chyron),
+        "reasoning": out.reasoning,
+        "model": chosen,
+        "seconds": round(time.perf_counter() - started, 2),
+    }

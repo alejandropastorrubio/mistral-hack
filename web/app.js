@@ -103,6 +103,8 @@
   }
   blank();
   let CHAPTERS = [];
+  // recorded video: speakers whose face was looked for (see videoSpeaking)
+  const VID = { busy: new Set(), done: new Set(), tries: new Map(), lastTry: new Map(), disabled: false };
 
   // ------------------------------------------------------------------ helpers
   const PARTY = { conservative: "#0063ba", labour: "#d50032", "liberal democrat": "#faa61a", "scottish national": "#e8c400",
@@ -1128,6 +1130,8 @@
       document.querySelectorAll("#mic-people span").forEach((el) => el.classList.toggle("talking", el.dataset.key === ev.speaker_key));
       camSpeaking(ev.speaker_key, ev.speaker);
       lowerThird(ev.speaker_key, ev.speaker);
+    } else if (CFG && CFG.available && !observer) {
+      videoSpeaking(ev.speaker_key, ev.speaker);
     }
     clearTimeout(liveTimer);
     liveTimer = setTimeout(handOff, 7000);
@@ -1363,6 +1367,7 @@
     S.handoffs.forEach((h) => clearTimeout(h.timer));
     briefingRequest++;
     blank();
+    VID.busy.clear(); VID.done.clear(); VID.tries.clear(); VID.lastTry.clear(); VID.disabled = false;
     floor.querySelectorAll(":scope > .row:not(.live-row)").forEach((r) => r.remove());
     liveRow.hidden = true;
     links.innerHTML = "";
@@ -2529,6 +2534,68 @@
     if (res.ok) CAM.photos.add(k);
   }
   window.despatchCam = { speaking: camSpeaking, seats: CAM.seats };   // for debugging from the console
+
+  // ------------------------------------------------------------------ recorded video: a face for every card
+  // The first time someone without a photo speaks, three frames of the video go to /live/video/locate: a Mistral
+  // vision model says whether the speaker is on screen (not a voiceover or a reaction shot), where their face is,
+  // and reads any TV chyron naming them. The face is cropped here, on a canvas, and becomes their photo.
+  // Off screen: tried again when the camera may have cut back to them, at most VID_MAX_TRIES times in all.
+  const VID_MAX_TRIES = 3, VID_RETRY_COOLDOWN_MS = 4000, VID_FRAME_DELAY_MS = 450;
+  function grabVideoFrame(maxW = 640, maxH = 360) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!(vw > 0) || !(vh > 0) || !(video.readyState >= 2)) return null;
+    try {
+      const scale = Math.min(maxW / vw, maxH / vh, 1);
+      const w = Math.max(1, Math.round(vw * scale)), h = Math.max(1, Math.round(vh * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(video, 0, 0, w, h);
+      return { canvas, dataUrl: canvas.toDataURL("image/jpeg", 0.8) };
+    } catch { return null; }     // e.g. a cross-origin video taints the canvas
+  }
+  async function videoPhoto(key, frame, seat) {
+    const w = frame.width, h = frame.height;
+    const side = Math.min(w, h, seat.h * h * 2.1);
+    const sx = Math.min(w - side, Math.max(0, seat.x * w - side / 2));
+    const sy = Math.min(h - side, Math.max(0, seat.y * h - side * 0.55));
+    const c = document.createElement("canvas"); c.width = c.height = 320;
+    c.getContext("2d").drawImage(frame, sx, sy, side, side, 0, 0, 320, 320);
+    const res = await fetch("/live/camera/photo", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: SESSION, speaker: key, jpeg: c.toDataURL("image/jpeg", 0.85) }) });
+    if (res.ok) VID.done.add(key);
+  }
+  const videoPlaying = () => !video.paused && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
+  async function videoSpeaking(key, name) {
+    if (!CFG || CFG.mic || !CFG.available || observer || VID.disabled) return;
+    if (!key || key === "unknown" || !videoPlaying()) return;
+    if (VID.done.has(key) || VID.busy.has(key) || S.speakers.get(key)?.photo) return;
+    if ((VID.tries.get(key) || 0) >= VID_MAX_TRIES || Date.now() - (VID.lastTry.get(key) || 0) < VID_RETRY_COOLDOWN_MS) return;
+    VID.busy.add(key);
+    try {
+      const frames = [];
+      let last = null;
+      for (let i = 0; i < 3; i++) {
+        if (i) await sleep(VID_FRAME_DELAY_MS);
+        // they stopped talking or the video stopped: these frames would mislead, and no try is spent
+        if (S.caption.key !== key || !CFG || CFG.mic || !videoPlaying()) return;
+        const shot = grabVideoFrame();
+        if (!shot) return;
+        last = shot.canvas; frames.push(shot.dataUrl);
+      }
+      VID.tries.set(key, (VID.tries.get(key) || 0) + 1);
+      VID.lastTry.set(key, Date.now());
+      const res = await fetch("/live/video/locate", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session: SESSION, speaker: key, name: isUnknownKey(key) ? null : name, frames }) });
+      if (res.status === 503) { VID.disabled = true; return; }
+      if (!res.ok) return;
+      const r = await res.json();
+      if (r.speaking_visible && r.seat) {
+        VID.done.add(key);
+        await videoPhoto(key, last, r.seat);
+      }
+    } catch { /* a photo is a nicety: never break the dashboard */ }
+    finally { VID.busy.delete(key); }
+  }
 
   // ------------------------------------------------------------------ boot and locale changes
   function renderSession() {
