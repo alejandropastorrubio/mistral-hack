@@ -18,8 +18,10 @@ from despatch.live import camera, catalog, server, sessions
 from despatch.live.members import Members
 from despatch.hub.store import Hub
 from despatch.live.feeds import FloorEntry, FloorFeed
+from despatch.live.jobs import JobManager
 from despatch.live.reader import INTRO_ASK, INTRO_SKIP, Flagged, Reader, TurnReading, verify_self_introduction
 from despatch.live.sessions import BREXIT, CAMERON, PMQS, SPAIN_DEBATE, SessionConfig
+from despatch.live.storage import ArchiveIndex, MediaStore
 from despatch.live.turns import Identity, Segment, TurnBuilder, is_unknown_speaker_key
 
 
@@ -1570,11 +1572,18 @@ class _MediaDirs:
         self.imported = self.root / "_local/sessions"
         self.video_dir = self.root / "_local/video"
         self.video_dir.mkdir(parents=True)
+        fresh_jobs = JobManager()
         for p in (patch.object(sessions, "IMPORTED", self.imported),
                   patch.object(sessions, "VIDEO_DIR", self.video_dir),
                   patch.object(server, "VIDEO_DIR", self.video_dir),
                   patch.object(server, "ROOT", self.root),
                   patch.object(catalog, "VIDEO_DIR", self.video_dir),
+                  # the archive, poster frames and jobs of these tests never reach the developer's _local/
+                  patch.object(server, "archive", ArchiveIndex(":memory:")),
+                  patch.object(server, "media_store", MediaStore(thumbs_dir=self.root / "thumbs",
+                                                                 faces_dir=self.root / "faces")),
+                  patch.object(server, "jobs", fresh_jobs),
+                  patch.object(server.importer, "job_manager", fresh_jobs),
                   patch.dict("os.environ", {"DESPATCH_FACTCHECK": "0", "DESPATCH_TRANSLATE": "0"})):
             p.start()
             self.addCleanup(p.stop)

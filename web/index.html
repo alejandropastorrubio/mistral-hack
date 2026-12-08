@@ -11,11 +11,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="desk.css">
 </head>
 <body>
 <header class="top">
-  <span class="mark"><img id="brand-logo" src="brand/marx-logo.svg" alt="marx" width="96" height="24"></span>
+  <button type="button" class="mark" id="brand-home" aria-label="Go to the Desk" data-i18n-aria="desk.home_aria"><img id="brand-logo" src="brand/marx-logo.svg" alt="marx" width="96" height="24"></button>
   <span class="brand-switch" id="brand-switch" role="group" aria-label="Product name" data-i18n-aria="brand.group_aria" title="Show the dashboard as Marx or Arco" data-i18n-title="brand.group_title"><button type="button" data-brand="marx" aria-pressed="true">Marx</button><button type="button" data-brand="arco" aria-pressed="false">Arco</button></span>
+  <button type="button" class="desk-nav-btn" id="desk-btn" aria-pressed="false" aria-label="Open the Desk: bring in, track and find sittings" data-i18n-aria="desk.nav_aria"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="5" height="5" rx="1"/><rect x="9" y="2.5" width="5" height="5" rx="1"/><rect x="2" y="9.5" width="5" height="5" rx="1"/><rect x="9" y="9.5" width="5" height="5" rx="1"/></svg><span data-i18n="desk.nav_btn">Desk</span><span class="job-dot" id="desk-job-badge" hidden></span></button>
   <div class="settings" id="settings">
     <button type="button" class="settings-btn" id="settings-btn" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings" data-i18n-aria="settings.button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="settings-chip" aria-hidden="true"></span></button>
     <div class="settings-panel" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden></div>
@@ -36,7 +38,306 @@
   <time class="clock" id="clock" title="Time in the chamber (UK)">--:--:--</time>
 </header>
 
-<div class="app">
+<section class="desk" id="desk" aria-label="Desk" data-i18n-aria="desk.title" hidden>
+  <div class="live-dock" id="live-dock" role="status" hidden>
+    <i aria-hidden="true"></i><span data-i18n="desk.live_dock">Live now</span><b id="live-dock-title"></b><time id="live-dock-time"></time>
+    <button type="button" id="live-dock-btn" data-i18n="desk.live_return">Back to the live sitting</button>
+  </div>
+  <div class="desk-wrap">
+    <header class="desk-top">
+      <div>
+        <h1 data-i18n="desk.title">Desk</h1>
+        <p data-i18n="desk.subtitle">Bring in a sitting, follow its analysis and find any claim you have checked.</p>
+      </div>
+      <div class="desk-search-box" role="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+        <input type="search" id="desk-search" autocomplete="off" spellcheck="false" placeholder="Search sittings, claims and speakers" data-i18n-placeholder="desk.search_placeholder" aria-label="Search the archive" data-i18n-aria="desk.search_aria">
+        <button type="button" class="desk-btn ghost" id="desk-search-clear" aria-label="Clear search" data-i18n-aria="archive.search_clear" hidden>×</button>
+        <kbd id="desk-search-kbd">⌘K</kbd>
+      </div>
+    </header>
+
+    <section class="desk-section" aria-labelledby="intake-title">
+      <div class="desk-section-head"><h2 id="intake-title" data-i18n="desk.intake_title">Bring in a sitting</h2></div>
+      <div class="intake" id="intake">
+        <div class="intake-tabs" role="tablist" aria-label="How to bring in a sitting" data-i18n-aria="desk.intake_tabs_aria">
+          <button type="button" role="tab" id="intake-tab-upload" data-intake-tab="upload" aria-selected="true" aria-controls="intake-panel-upload"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.5V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg><span data-i18n="desk.mode_upload">Upload</span></button>
+          <button type="button" role="tab" id="intake-tab-url" data-intake-tab="url" aria-selected="false" aria-controls="intake-panel-url" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.8.8M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.8-.8"/></svg><span data-i18n="desk.mode_url">Link</span></button>
+          <button type="button" role="tab" id="intake-tab-parliament" data-intake-tab="parliament" aria-selected="false" aria-controls="intake-panel-parliament" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12M3 11.5v-5M6.3 11.5v-5M9.7 11.5v-5M13 11.5v-5M1.8 5 8 2l6.2 3z"/></svg><span data-i18n="desk.mode_parliament">UK Parliament</span></button>
+          <button type="button" role="tab" id="intake-tab-tab" data-intake-tab="tab" aria-selected="false" aria-controls="intake-panel-tab" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M1.5 6h13M5.5 3v3"/></svg><span data-i18n="desk.mode_tab">Browser tab</span></button>
+          <button type="button" role="tab" id="intake-tab-mic" data-intake-tab="mic" aria-selected="false" aria-controls="intake-panel-mic" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg><span data-i18n="desk.mode_mic">Microphone</span></button>
+        </div>
+        <div class="intake-body">
+
+          <div class="intake-panel" role="tabpanel" id="intake-panel-upload" aria-labelledby="intake-tab-upload" data-intake-panel="upload">
+            <h3 class="sr-only" data-i18n="upload.setup_title">Upload an audio or video file</h3>
+            <label class="dropzone" id="up-dropzone">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              <b data-i18n="desk.drop_title">Drop a video or audio file here</b>
+              <span data-i18n="desk.drop_or">or choose a file</span>
+              <small data-i18n="desk.drop_formats">MP4, WebM, MKV, MOV, MP3, WAV, M4A, OGG, Opus, FLAC or AAC</small>
+              <input type="file" id="up-file" accept="video/*,audio/*,.mp4,.webm,.mkv,.mov,.mp3,.wav,.m4a,.ogg,.opus,.flac,.aac" aria-label="File" data-i18n-aria="upload.file">
+            </label>
+            <div class="file-preview" id="up-preview" hidden></div>
+            <div class="intake-row">
+              <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="up-title" maxlength="80" placeholder="Name this sitting" data-i18n-placeholder="desk.title_placeholder"></label>
+              <label class="field"><span data-i18n="setup.language">Language</span>
+                <select id="up-lang" data-intake-lang>
+                  <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
+                  <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
+                  <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
+                  <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
+                </select>
+              </label>
+              <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
+                <select id="up-country" data-intake-country>
+                  <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
+                  <option value="es" data-i18n="setup.country_es">Spain (es)</option>
+                  <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
+                  <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
+                  <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
+                </select>
+              </label>
+            </div>
+            <div class="intake-slot" data-settings-slot></div>
+            <div class="upload-progress" id="up-progress" hidden>
+              <div class="upload-progress-row"><span id="up-progress-label"></span><span id="up-progress-pct"></span></div>
+              <progress id="up-progress-bar" max="100"></progress>
+            </div>
+            <div class="intake-actions">
+              <p class="status-line" id="up-status" aria-live="polite"></p>
+              <button type="button" class="desk-btn" id="up-cancel" data-i18n="desk.upload_cancel" hidden>Cancel upload</button>
+              <button type="button" class="desk-btn primary" id="up-btn" data-i18n="upload.btn">Upload and open</button>
+            </div>
+          </div>
+
+          <div class="intake-panel" role="tabpanel" id="intake-panel-url" aria-labelledby="intake-tab-url" data-intake-panel="url" hidden>
+            <h3 class="sr-only" data-i18n="url_import.setup_title">Import from a media URL</h3>
+            <p class="seg-hint" data-i18n="url_import.setup_hint">Paste the address of a public video or audio page. Some sites block downloads from servers: if that happens, listen to the tab or upload the file instead.</p>
+            <div class="intake-row">
+              <label class="field"><span data-i18n="desk.url_label">Video or audio page address</span> <input type="url" id="url-input" placeholder="Paste a link to a public video or audio page" data-i18n-placeholder="desk.url_placeholder" inputmode="url" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <div class="parl-browser" id="url-parl" hidden>
+              <h3 class="desk-subhead" data-i18n="desk.parl_agenda">Business on the day</h3>
+              <p class="status-line" id="url-parl-status" aria-live="polite"></p>
+              <ul class="parl-list" id="url-parl-agenda"></ul>
+            </div>
+            <div class="intake-row">
+              <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="url-title" maxlength="80" placeholder="Name this sitting" data-i18n-placeholder="desk.title_placeholder"></label>
+              <label class="field"><span data-i18n="setup.language">Language</span>
+                <select id="url-lang" data-intake-lang>
+                  <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
+                  <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
+                  <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
+                  <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
+                </select>
+              </label>
+              <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
+                <select id="url-country" data-intake-country>
+                  <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
+                  <option value="es" data-i18n="setup.country_es">Spain (es)</option>
+                  <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
+                  <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
+                  <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
+                </select>
+              </label>
+            </div>
+            <div class="intake-slot" data-settings-slot></div>
+            <div class="job" id="url-job" aria-live="polite"></div>
+            <div class="intake-actions">
+              <p class="status-line" id="url-status" aria-live="polite"></p>
+              <button type="button" class="desk-btn primary" id="url-import-btn" data-i18n="url_import.btn">Import</button>
+            </div>
+          </div>
+
+          <div class="intake-panel" role="tabpanel" id="intake-panel-parliament" aria-labelledby="intake-tab-parliament" data-intake-panel="parliament" hidden>
+            <div class="parl-browser">
+              <h3 class="sr-only" data-i18n="desk.parl_title">Find a UK Parliament sitting</h3>
+              <p class="seg-hint" data-i18n="desk.parl_hint">Pick a sitting day to see the Commons and Lords business with video.</p>
+              <div class="intake-row">
+                <label class="field"><span data-i18n="desk.parl_day">Sitting day</span> <input type="date" id="find-day"></label>
+                <button type="button" class="desk-btn" id="find-day-go" data-i18n="desk.parl_search">Find sittings</button>
+                <button type="button" class="desk-btn ghost" id="find-latest" data-i18n="desk.parl_recent">Recent sittings</button>
+              </div>
+              <p class="status-line" id="find-status" aria-live="polite"></p>
+              <ul class="parl-list" id="events" hidden></ul>
+              <div class="parl-browser" id="agenda" hidden></div>
+            </div>
+            <div class="job" id="parl-job" aria-live="polite"></div>
+            <div class="intake-actions">
+              <p class="status-line" id="parl-status" aria-live="polite"></p>
+              <button type="button" class="desk-btn primary" id="parl-import-btn" data-i18n="desk.submit_parliament" disabled>Import this sitting</button>
+            </div>
+          </div>
+
+          <div class="intake-panel" role="tabpanel" id="intake-panel-tab" aria-labelledby="intake-tab-tab" data-intake-panel="tab" hidden>
+            <h3 class="sr-only" data-i18n="tab.setup_title">Listen to a browser tab</h3>
+            <p class="seg-hint" data-i18n="tab.setup_hint">Analyse any tab live: a YouTube video, a stream, a call or a briefing. Your browser shares the tab’s sound as it plays, so nothing is downloaded on the server.</p>
+            <p class="status-line" data-tone="error" id="tab-browser-warn" data-i18n="tab.unsupported" hidden>This browser cannot share a tab’s sound. Use Chrome or Edge on a computer.</p>
+            <div class="intake-row">
+              <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="tab-title" placeholder="Live press briefing" data-i18n-placeholder="tab.title_placeholder" maxlength="80"></label>
+              <label class="field"><span data-i18n="setup.language">Language</span>
+                <select id="tab-lang" data-intake-lang>
+                  <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
+                  <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
+                  <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
+                  <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
+                </select>
+              </label>
+              <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
+                <select id="tab-country" data-intake-country>
+                  <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
+                  <option value="es" data-i18n="setup.country_es">Spain (es)</option>
+                  <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
+                  <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
+                  <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
+                </select>
+              </label>
+            </div>
+            <div class="intake-slot" data-settings-slot></div>
+            <div class="intake-actions">
+              <p class="status-line" id="tab-status" aria-live="polite"></p>
+              <button type="button" class="desk-btn primary" id="tab-create" data-i18n="tab.create">Create and open</button>
+            </div>
+          </div>
+
+          <div class="intake-panel" role="tabpanel" id="intake-panel-mic" aria-labelledby="intake-tab-mic" data-intake-panel="mic" hidden>
+            <h3 class="sr-only" data-i18n="setup.title">Run your own debate, live from the microphone</h3>
+            <p class="seg-hint" data-i18n="desk.mic_hint">Record a debate in the room. Add the people taking part so each voice gets a name.</p>
+            <div class="intake-row">
+              <label class="field"><span data-i18n="setup.question">Motion or question</span> <input id="m-question" placeholder="Should the UK rejoin the EU single market?" data-i18n-placeholder="setup.question_placeholder"></label>
+            </div>
+            <div class="intake-row">
+              <label class="field"><span data-i18n="setup.side_for">Side for</span> <input id="m-for" value="For"></label>
+              <label class="field"><span data-i18n="setup.side_against">Side against</span> <input id="m-against" value="Against"></label>
+              <label class="field"><span data-i18n="setup.language">Language</span>
+                <select id="m-lang">
+                  <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
+                  <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
+                  <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
+                  <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
+                </select>
+              </label>
+              <label class="field"><span data-i18n="setup.country">Country</span>
+                <select id="m-country">
+                  <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
+                  <option value="es" data-i18n="setup.country_es">Spain (es)</option>
+                  <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
+                  <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
+                  <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
+                </select>
+              </label>
+            </div>
+            <p class="seg-hint" data-i18n="setup.voice_hint">Each person says one or two sentences while their voice is recorded (12 seconds), so the system knows who is speaking.</p>
+            <ul class="people" id="m-people"></ul>
+            <div class="intake-row">
+              <label class="field"><span data-i18n="setup.script">Speaking order, if rehearsed (names separated by commas)</span> <input id="m-script" placeholder="Alex, Rodrigo, Bernardo"></label>
+            </div>
+            <div class="intake-actions">
+              <p class="status-line" id="m-status" aria-live="polite"></p>
+              <button type="button" class="desk-btn" id="m-preset" data-i18n="setup.preset_btn">Load the tax debate</button>
+              <button type="button" class="desk-btn" id="m-add" data-i18n="setup.add_btn">Add a participant</button>
+              <button type="button" class="desk-btn primary" id="m-create" data-i18n="setup.create_btn">Create the debate</button>
+            </div>
+          </div>
+
+          <div class="intake-shared" id="intake-shared">
+            <div class="intake-settings" id="intake-settings" role="group" aria-label="Analysis settings" data-i18n-aria="desk.settings_aria">
+              <div class="field">
+                <span id="layout-label" data-i18n="desk.layout_label">Layout</span>
+                <div class="seg" id="seg-layout" role="radiogroup" aria-labelledby="layout-label">
+                  <button type="button" role="radio" data-value="single" aria-checked="true" data-i18n="desk.layout_single">Single</button>
+                  <button type="button" role="radio" data-value="split" aria-checked="false" tabindex="-1" data-i18n="desk.layout_split">Split</button>
+                </div>
+                <small class="seg-hint" id="layout-hint" data-i18n="desk.layout_single_hint">One stream of speakers, in order.</small>
+              </div>
+              <div class="field" id="processing-field">
+                <span id="processing-label" data-i18n="desk.processing_label">Processing</span>
+                <div class="seg" id="seg-processing" role="radiogroup" aria-labelledby="processing-label">
+                  <button type="button" role="radio" data-value="batch" aria-checked="true" data-i18n="desk.processing_batch">Batch</button>
+                  <button type="button" role="radio" data-value="live" aria-checked="false" tabindex="-1" data-i18n="desk.processing_live">Live</button>
+                </div>
+                <small class="seg-hint" id="processing-hint" data-i18n="desk.processing_batch_hint">Analyse the whole recording at once. Best for finished sittings.</small>
+              </div>
+            </div>
+            <details class="analyst-brief" id="analyst-brief">
+              <summary data-i18n="desk.brief_title">Brief the analyst</summary>
+              <div>
+                <label class="field"><span data-i18n="desk.brief_hint">Tell the analyst what matters: the motion, who is who and which claims to watch.</span> <textarea id="brief-notes" rows="3" placeholder="For example: a second-reading debate on the housing bill. Watch claims about the number of new homes." data-i18n-placeholder="desk.brief_placeholder"></textarea></label>
+                <label class="field"><span data-i18n="setup.question">Motion or question</span> <input id="brief-question" placeholder="Should the UK rejoin the EU single market?" data-i18n-placeholder="setup.question_placeholder"></label>
+                <label class="field"><span data-i18n="desk.brief_speakers">Expected speakers</span> <textarea id="brief-terms" rows="3" placeholder="One name per line, with a role if you know it" data-i18n-placeholder="desk.brief_speakers_placeholder"></textarea></label>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="desk-section" id="jobs-section" aria-labelledby="jobs-title" hidden>
+      <div class="desk-section-head"><h2 id="jobs-title" data-i18n="jobs.title">In progress</h2><span class="seg-hint" id="jobs-count"></span></div>
+      <p class="status-line" id="jobs-note" aria-live="polite" hidden></p>
+      <div class="jobs-strip" id="jobs-strip" role="list" aria-label="Active jobs" data-i18n-aria="jobs.aria"></div>
+    </section>
+
+    <section class="desk-section" id="search-section" aria-labelledby="search-title" hidden>
+      <div class="desk-section-head"><h2 id="search-title"></h2><button type="button" class="desk-btn ghost" id="search-clear" data-i18n="archive.search_clear">Clear search</button></div>
+      <div class="search-results" id="search-results" aria-live="polite"></div>
+    </section>
+
+    <section class="desk-section" id="archive-section" aria-labelledby="archive-title">
+      <div class="archive-head">
+        <h2 id="archive-title"><span data-i18n="archive.title">Archive</span><b id="archive-count"></b></h2>
+        <div class="seg view-toggle" id="archive-view" role="group" aria-label="View" data-i18n-aria="archive.view_label">
+          <button type="button" data-value="grid" aria-pressed="true" data-i18n="archive.view_grid">Cards</button>
+          <button type="button" data-value="table" aria-pressed="false" data-i18n="archive.view_table">Table</button>
+        </div>
+      </div>
+      <div class="archive-filters" id="archive-filters" role="group" aria-label="Filter the archive" data-i18n-aria="archive.filters_aria">
+        <button type="button" class="chip" data-status="all" aria-pressed="true" data-i18n="archive.filter_all">All</button>
+        <button type="button" class="chip" data-status="live" aria-pressed="false" style="--c: var(--live)"><i></i><span data-i18n="archive.filter_live">Live</span></button>
+        <button type="button" class="chip" data-status="processing" aria-pressed="false" style="--c: var(--mislead)"><i></i><span data-i18n="archive.filter_processing">Processing</span></button>
+        <button type="button" class="chip" data-status="ready" aria-pressed="false" style="--c: var(--true)"><i></i><span data-i18n="archive.filter_ready">Ready</span></button>
+        <button type="button" class="chip" data-status="draft" aria-pressed="false"><i></i><span data-i18n="archive.status_draft">Not analysed</span></button>
+        <button type="button" class="chip" id="archive-flagged" aria-pressed="false" style="--c: var(--false)"><i></i><span data-i18n="brief.md_flagged">Claims that did not stand up</span></button>
+        <select id="archive-source" aria-label="Source" data-i18n-aria="archive.filter_source">
+          <option value="any" data-i18n="archive.source_any">Any source</option>
+          <option value="parliament" data-i18n="archive.source_parliament">Parliament</option>
+          <option value="upload" data-i18n="archive.source_upload">Uploads</option>
+          <option value="url" data-i18n="archive.source_url">Links</option>
+          <option value="tab" data-i18n="archive.source_tab">Browser tab</option>
+          <option value="mic" data-i18n="archive.source_mic">Microphone</option>
+        </select>
+        <select id="archive-lang" aria-label="Language" data-i18n-aria="archive.search_language">
+          <option value="any" data-i18n="archive.search_any_language">Any language</option>
+        </select>
+        <select id="archive-sort" aria-label="Sort" data-i18n-aria="archive.sort_label">
+          <option value="newest" data-i18n="archive.sort_newest">Newest first</option>
+          <option value="oldest" data-i18n="archive.sort_oldest">Oldest first</option>
+          <option value="title" data-i18n="archive.sort_title">By title</option>
+          <option value="claims" data-i18n="archive.sort_claims">Most claims</option>
+        </select>
+      </div>
+      <div id="archive-content"><p class="status-line" data-i18n="archive.loading">Loading the archive…</p></div>
+    </section>
+
+    <footer class="desk-footer">
+      <div>
+        <h2 data-i18n="desk.tours_title">Guided walkthroughs</h2>
+        <div class="desk-tours">
+          <button type="button" id="desk-tour-dash" data-i18n="desk.tour_dashboard">Following a sitting</button>
+          <button type="button" id="desk-tour-quote" data-i18n="desk.tour_quote">From quote to verdict</button>
+        </div>
+      </div>
+      <div class="dossier-import">
+        <label class="desk-btn" for="dossier-file"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 12.5h11"/></svg><span data-i18n="desk.import_dossier">Import a dossier</span></label>
+        <input type="file" id="dossier-file" accept=".json,application/json">
+        <p class="status-line" id="dossier-status" aria-live="polite"><span data-i18n="desk.import_dossier_hint">Open a dossier exported from Marx or Arco, with its transcript, claims and checks.</span></p>
+      </div>
+      <p class="status-line" id="desk-shortcut"></p>
+    </footer>
+  </div>
+</section>
+<div class="app" id="chamber">
   <aside class="side" aria-label="The chamber" data-i18n-aria="side.aria">
     <div class="screen">
       <video id="video" playsinline preload="auto"></video>
@@ -200,144 +501,13 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
-  <div class="drawer-panel">
-    <header><h2 id="drawer-title" data-i18n="drawer.title">Sittings</h2><button type="button" class="x" id="drawer-close" aria-label="Close" data-i18n-aria="drawer.close">×</button></header>
-    <section>
-      <h3 data-i18n="drawer.ready">Ready to analyse</h3>
-      <ul class="sittings" id="sittings"></ul>
-    </section>
-    <section class="setup tab-setup" id="tab-setup">
-      <h3 data-i18n="tab.setup_title">Listen to a browser tab</h3>
-      <p class="hint" data-i18n="tab.setup_hint">Analyse any tab live: a YouTube video, a stream, a call or a briefing. Your browser shares the tab’s sound as it plays, so nothing is downloaded on the server.</p>
-      <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="tab-title" placeholder="Live press briefing" data-i18n-placeholder="tab.title_placeholder" maxlength="80"></label>
-      <div class="field-row">
-        <label class="field"><span data-i18n="setup.language">Language</span>
-          <select id="tab-lang">
-            <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
-            <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
-            <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
-            <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
-          </select>
-        </label>
-        <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
-          <select id="tab-country">
-            <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
-            <option value="es" data-i18n="setup.country_es">Spain (es)</option>
-            <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
-            <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
-            <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
-          </select>
-        </label>
-      </div>
-      <div class="finder"><button type="button" class="primary" id="tab-create" data-i18n="tab.create">Create and open</button></div>
-      <p class="hint" id="tab-status" aria-live="polite"></p>
-    </section>
-    <section class="setup upload-setup" id="upload-setup">
-      <h3 data-i18n="upload.setup_title">Upload an audio or video file</h3>
-      <p class="hint" data-i18n="upload.setup_hint">MP4, WebM, MP3, WAV, M4A, OGG and Opus files play as they are. MKV, MOV, M4V, FLAC and AAC files are converted first.</p>
-      <label class="field"><span data-i18n="upload.file">File</span> <input type="file" id="up-file" accept="video/*,audio/*,.mp4,.webm,.mkv,.mov,.mp3,.wav,.m4a,.ogg,.opus,.flac,.aac"></label>
-      <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="up-title" maxlength="80"></label>
-      <div class="field-row">
-        <label class="field"><span data-i18n="setup.language">Language</span>
-          <select id="up-lang">
-            <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
-            <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
-            <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
-            <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
-          </select>
-        </label>
-        <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
-          <select id="up-country">
-            <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
-            <option value="es" data-i18n="setup.country_es">Spain (es)</option>
-            <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
-            <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
-            <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
-          </select>
-        </label>
-      </div>
-      <div class="finder"><button type="button" class="primary" id="up-btn" data-i18n="upload.btn">Upload and open</button></div>
-      <p class="hint" id="up-status" aria-live="polite"></p>
-    </section>
-    <section class="setup url-setup" id="url-setup">
-      <h3 data-i18n="url_import.setup_title">Import from a media URL</h3>
-      <p class="hint" data-i18n="url_import.setup_hint">Paste the address of a public video or audio page. Some sites block downloads from servers: if that happens, listen to the tab or upload the file instead.</p>
-      <label class="field"><span data-i18n="url_import.url">Page address</span> <input type="url" id="url-input" placeholder="https://" inputmode="url" autocomplete="off" spellcheck="false"></label>
-      <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="url-title" maxlength="80"></label>
-      <div class="field-row">
-        <label class="field"><span data-i18n="setup.language">Language</span>
-          <select id="url-lang">
-            <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
-            <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
-            <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
-            <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
-          </select>
-        </label>
-        <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
-          <select id="url-country">
-            <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
-            <option value="es" data-i18n="setup.country_es">Spain (es)</option>
-            <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
-            <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
-            <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
-          </select>
-        </label>
-      </div>
-      <div class="finder"><button type="button" class="primary" id="url-import-btn" data-i18n="url_import.btn">Import</button></div>
-      <div class="job" id="url-job" aria-live="polite"></div>
-    </section>
-    <section lang="en">
-      <h3>Find a sitting on parliamentlive.tv</h3>
-      <div class="finder">
-        <button type="button" id="find-latest">Latest sittings</button>
-        <span class="or">or</span>
-        <input type="date" id="find-day" aria-label="Day of the sitting">
-        <button type="button" id="find-day-go">Search that day</button>
-      </div>
-      <p class="hint" id="find-status"></p>
-      <ul class="events" id="events"></ul>
-      <div class="agenda" id="agenda" hidden></div>
-    </section>
-    <section class="setup">
-      <h3 data-i18n="setup.title">Run your own debate, live from the microphone</h3>
-      <label class="field"><span data-i18n="setup.question">Motion or question</span> <input id="m-question" placeholder="Should the UK rejoin the EU single market?" data-i18n-placeholder="setup.question_placeholder"></label>
-      <div class="field-row">
-        <label class="field"><span data-i18n="setup.side_for">Side for</span> <input id="m-for" value="For"></label>
-        <label class="field"><span data-i18n="setup.side_against">Side against</span> <input id="m-against" value="Against"></label>
-      </div>
-      <div class="field-row">
-        <label class="field"><span data-i18n="setup.language">Language</span>
-          <select id="m-lang">
-            <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
-            <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
-            <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
-            <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
-          </select>
-        </label>
-        <label class="field"><span data-i18n="setup.country">Country</span>
-          <select id="m-country">
-            <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
-            <option value="es" data-i18n="setup.country_es">Spain (es)</option>
-            <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
-            <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
-            <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
-          </select>
-        </label>
-      </div>
-      <p class="hint" data-i18n="setup.voice_hint">Each person says one or two sentences while their voice is recorded (12 seconds), so the system knows who is speaking.</p>
-      <ul class="people" id="m-people"></ul>
-      <label class="field"><span data-i18n="setup.script">Speaking order, if rehearsed (names separated by commas)</span> <input id="m-script" placeholder="Alex, Rodrigo, Bernardo"></label>
-      <div class="finder"><button type="button" id="m-preset" data-i18n="setup.preset_btn">Load the tax debate</button><button type="button" id="m-add" data-i18n="setup.add_btn">Add a participant</button><button type="button" class="primary" id="m-create" data-i18n="setup.create_btn">Create the debate</button></div>
-      <p class="hint" id="m-status"></p>
-    </section>
-    <section class="danger">
-      <button type="button" id="reset-btn" data-i18n="drawer.reset_btn">Start this sitting from scratch</button>
-      <p class="hint" data-i18n="drawer.reset_hint">Clears everything analysed so far for the sitting that is open.</p>
-    </section>
-  </div>
-</div>
+<div class="drop-veil" id="drop-veil" hidden><div><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b data-i18n="desk.drop_veil_title">Drop to bring it in</b><span data-i18n="desk.drop_veil_hint">We will upload it and open the analysis settings.</span></div></div>
+<div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+<div class="palette-backdrop" id="palette-backdrop" hidden></div>
 
+<script src="api.js"></script>
+<script src="desk.js"></script>
+<script src="palette.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

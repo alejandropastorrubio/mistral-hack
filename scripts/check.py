@@ -29,6 +29,7 @@ def main() -> int:
         ),
         ("repository unit tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "tests"]),
         ("web i18n", ["node", "web/test_i18n.mjs"]),
+        ("web desk", ["node", "web/test_desk.mjs"]),
     ])
     for name, cmd in steps:
         print(f"=== {name} ===", flush=True)
