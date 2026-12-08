@@ -249,7 +249,7 @@ def tidy(text: str, sentences: int = 2, chars: int = 260) -> str:
 # in the transcript, the name is in those words, and nothing marks it as someone the speaker merely talks about.
 HANDOVER_TAIL = 350      # characters at the end of the previous turn where a call to speak can be
 _CUE_WINDOW = 40         # normalised characters before the name that decide what kind of mention it is
-_START_WINDOW = 100      # a bare introduction counts only near the start of the turn (after a greeting)
+_START_WINDOW = 160      # a bare introduction counts only near the start of the turn (after a polite greeting)
 _SHORT_HANDOVER = 15     # tokens: a turn this short just before is a handover, whatever it says
 _MAX_NAME = 80
 
@@ -270,6 +270,11 @@ _INTRO_CUES = [
     ("i'm", 3), ("i am", 3), ("my name", 3), ("this is", 2), ("speaking", 2),
     ("меня зовут", 2), ("я", 1), ("представляю", 3),
     ("soy", 3), ("me llamo", 2), ("mi nombre", 2),
+    # press conferences: the journalist's role or outlet just before their name ("Корреспондент РИА Новости Иван
+    # Петров"); only the bare nominative counts, so "слова корреспондента ТАСС" stays a third-party mention
+    ("корреспондент", 3), ("журналист", 3), ("агентство", 3), ("информагентство", 3), ("телеканал", 3),
+    ("газета", 3), ("издание", 3), ("радио", 3), ("correspondent", 3), ("reporter", 3), ("corresponsal", 3),
+    ("periodista", 3),
     ("我是", 12), ("我叫", 6), ("我来自", 12),
 ]
 _THIRD_PARTY_CUES = [

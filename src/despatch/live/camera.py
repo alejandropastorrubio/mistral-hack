@@ -68,13 +68,18 @@ class Located(BaseModel):
 
 
 VIDEO_PROMPT = """These are {n} consecutive frames, about 0.4-0.5 seconds apart, from a recorded TV broadcast or press
-conference. Someone is speaking right now{who}.
+conference. Someone is speaking right now{who}.{excluded}
+
+During press conferences and Q&As the camera often stays on the host or official, listening silently at a podium,
+while an off-camera journalist asks a question. Being on screen, at a podium, lectern or microphone, or in a solo
+close-up does NOT make someone the active speaker.
 
 1. Decide whether the person CURRENTLY SPEAKING is clearly visible on screen. Set speaking_visible to true ONLY when
-   the active speaker's face is clearly visible: their mouth moves across the frames, or they are talking at a podium,
-   lectern or microphone, or the shot is a solo close-up / medium shot of them. Set speaking_visible to false for an
-   off-camera voice (voiceover), a shot of listeners or the audience reacting, a wide room shot where faces are tiny,
-   or slides, graphics and title cards.
+   the person visible on screen is ACTIVELY SPEAKING ACROSS THE CONSECUTIVE FRAMES (mouth / lips visibly open and
+   moving in speech from frame to frame, NOT silently listening, nodding, reading notes, blinking or waiting at a
+   podium) AND is NOT one of the excluded speakers shown in the reference photos (if any). Set speaking_visible to
+   false for an off-camera voice (voiceover, an off-camera journalist), a shot of listeners or the audience reacting,
+   a host or official listening, a wide room shot where faces are tiny, or slides, graphics and title cards.
 2. When speaking_visible is true, give the centre of the active speaker's FACE (between the eyes and the mouth) in the
    LAST frame as x, y normalised to 0-1000 (x from the left edge, y from the top edge), the height of their face
    (chin to top of the head) in the same units of image height, and photo_quality (0-1: facing the camera, eyes open,
@@ -86,6 +91,12 @@ conference. Someone is speaking right now{who}.
    you are unsure it belongs to the speaker, leave the fields null and the confidence low.
 
 First describe briefly what you see (who is speaking, the shot, any caption), then fill the fields."""
+
+EXCLUDED_NOTE = """
+The first images are REFERENCE PHOTOS of excluded speakers: other people from this sitting who are NOT speaking right
+now. After them come the {n} live video frames. If the person on screen in the live frames is one of the excluded
+speakers, the active speaker is someone else (off camera): set speaking_visible to false."""
+MAX_EXCLUDED = 4
 
 
 class Chyron(BaseModel):
@@ -155,6 +166,26 @@ def client():
     return _client
 
 
+def _extract_text(content) -> str:
+    """The text of a chat message: a plain string, or the text chunks of a list of content chunks (thinking and
+    other non-text chunks skipped)."""
+    if isinstance(content, str):
+        text = content
+    elif isinstance(content, list):
+        parts = []
+        for chunk in content:
+            kind = chunk.get("type") if isinstance(chunk, dict) else getattr(chunk, "type", None)
+            value = chunk.get("text") if isinstance(chunk, dict) else getattr(chunk, "text", None)
+            if kind == "text" and isinstance(value, str):
+                parts.append(value)
+        text = "".join(parts)
+    else:
+        text = ""
+    if not text.strip():
+        raise ValueError("Model returned empty content")
+    return text
+
+
 def as_data_url(frame: str | bytes) -> str:
     if isinstance(frame, bytes):
         return "data:image/jpeg;base64," + base64.b64encode(frame).decode()
@@ -178,7 +209,7 @@ async def locate(frames: list[str | bytes], who: str | None = None, others: dict
     res = await client().chat.complete_async(
         model=model, messages=[{"role": "user", "content": content}],
         response_format=response_format_from_pydantic_model(Located), temperature=0, max_tokens=800)
-    out = Located.model_validate_json(res.choices[0].message.content)
+    out = Located.model_validate_json(_extract_text(res.choices[0].message.content))
     s = out.speaker
     seat = None
     if out.found:
@@ -191,19 +222,29 @@ async def locate(frames: list[str | bytes], who: str | None = None, others: dict
             "seconds": round(time.perf_counter() - started, 2)}
 
 
-async def locate_video(frames: list[str | bytes], who: str | None = None, model: str | None = None) -> dict:
+async def locate_video(frames: list[str | bytes], who: str | None = None, model: str | None = None,
+                       exclude: list[tuple[str, str | bytes]] | None = None) -> dict:
     """Recorded video: is the person speaking on screen, where is their face, and does a chyron name them?
+    `exclude`: (label, photo) of other speakers from this sitting who are not speaking now (up to MAX_EXCLUDED are
+    shown before the live frames), so a host listening at the podium is not taken for an off-camera journalist.
     Returns {"speaking_visible", "seat": {"x", "y", "h"} in 0-1 or None, "photo_quality", "chyron" (clean_chyron)
     "reasoning", "model", "seconds"}."""
     started = time.perf_counter()
     chosen = model or video_model()
-    content = [{"type": "text", "text": VIDEO_PROMPT.format(
-        n=len(frames), who=f" (the transcript says this may be {who})" if who else "")}]
+    excluded = list(exclude or [])[:MAX_EXCLUDED]
+    prompt = VIDEO_PROMPT.format(n=len(frames), who=f" (the transcript says this may be {who})" if who else "",
+                                 excluded=EXCLUDED_NOTE.format(n=len(frames)) if excluded else "")
+    content = [{"type": "text", "text": prompt}]
+    for label, img in excluded:
+        content += [{"type": "text", "text": f"EXCLUDED SPEAKER (NOT speaking right now): {label}"},
+                    {"type": "image_url", "image_url": as_data_url(img)}]
+    if excluded:
+        content.append({"type": "text", "text": f"LIVE VIDEO FRAMES ({len(frames)} consecutive frames, ~0.45s apart):"})
     content += [{"type": "image_url", "image_url": as_data_url(f)} for f in frames]
     res = await client().chat.complete_async(
         model=chosen, messages=[{"role": "user", "content": content}],
         response_format=response_format_from_pydantic_model(VideoLocated), temperature=0, max_tokens=900)
-    out = VideoLocated.model_validate_json(res.choices[0].message.content)
+    out = VideoLocated.model_validate_json(_extract_text(res.choices[0].message.content))
     s = out.speaker
     seat = None
     if out.speaking_visible and s.face_height >= 50:     # a face under 5% of the frame makes no usable photo

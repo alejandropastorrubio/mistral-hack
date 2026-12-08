@@ -884,7 +884,8 @@ class SelfIntroductionTests(unittest.IsolatedAsyncioTestCase):
 
     def test_rejected_introductions(self):
         long_en = ("Thank you, Minister. I have been following this question for many years now and a great many "
-                   "people disagree with you. Yesterday Anna Smith of the Guardian reported that the plan was dead.")
+                   "people disagree with you, here in this room and across the whole country, as you well know. "
+                   "Yesterday Anna Smith of the Guardian reported that the plan was dead.")
         vdl_prev = {"id": "t_1", "text": "Мы много раз это говорили, и вот вчера, как заявила Урсула фон дер Ляйен, "
                                          "санкции продолжатся, а мы ответим."}
         cases = [
@@ -916,6 +917,37 @@ class SelfIntroductionTests(unittest.IsolatedAsyncioTestCase):
         for label, reading, text, previous in cases:
             with self.subTest(label):
                 self.assertEqual(self.check(reading, text, previous), (None, None))
+
+    def test_press_conference_introductions_after_a_long_greeting(self):
+        greeting = ("Добрый день, Мария Владимировна, большое спасибо за возможность задать вопрос. ")
+        text = greeting + "Корреспондент РИА Новости Алексей Иванов. У меня вопрос о санкциях."
+        reading = _intro("Алексей Иванов", "РИА Новости", "Корреспондент РИА Новости Алексей Иванов")
+        self.assertEqual(self.check(reading, text), ("Алексей Иванов", "РИА Новости"))
+        # no role cue at all: the name still counts within the longer opening window
+        long_greeting = greeting + "Очень рада снова вас видеть на брифинге, здравствуйте, коллеги. "
+        self.assertGreater(len(" ".join(long_greeting.split())), 100)
+        self.assertEqual(self.check(_intro("Алексей Иванов", "РИА Новости", "Алексей Иванов, РИА Новости"),
+                                    long_greeting + "Алексей Иванов, РИА Новости. Вопрос о газе."),
+                         ("Алексей Иванов", "РИА Новости"))
+        for label, reading, text in [
+            ("это", _intro("Анна Смирнова", "ТАСС", "Это Анна Смирнова, ТАСС"),
+             greeting + "Это Анна Смирнова, ТАСС. Вопрос о газе."),
+            ("en reporter", _intro("Anna Smith", "Reuters", "Reuters reporter Anna Smith"),
+             "Good afternoon and thank you very much for taking my question today, Minister, it is much appreciated. "
+             "Reuters reporter Anna Smith. On the budget."),
+        ]:
+            with self.subTest(label):
+                self.assertEqual(self.check(reading, text), (reading.introduced_name, reading.introduced_org))
+        for label, reading, text in [
+            ("телеканале", _intro("Дождь", None, "вопрос о телеканале Дождь"),
+             greeting + "У меня вопрос о телеканале Дождь и его лицензии."),
+            ("слова корреспондента", _intro("ТАСС", None, "слова корреспондента ТАСС"),
+             greeting + "Как вы прокомментируете слова корреспондента ТАСС о переговорах?"),
+            ("это third party", _intro("Путин", None, "это Путин"),
+             "У меня вопрос о том, что это Путин сказал на встрече вчера."),
+        ]:
+            with self.subTest(label):
+                self.assertEqual(self.check(reading, text), (None, None))
 
     def test_generic_placeholders_are_rejected(self):
         for name in ("Unknown", "unidentified speaker", "Unidentified member", "Speaker", "journalist", "Reporter",
@@ -1116,6 +1148,8 @@ class RuntimeSelfIntroTests(unittest.IsolatedAsyncioTestCase):
 # ------------------------------------------------------------------ recorded video: speaker photos and chyrons
 JPEG = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0fake-jpeg").decode()
 FRAMES = [JPEG, JPEG, JPEG]
+ZAKHAROVA_JPEG = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0zakharova").decode()
+OWN_JPEG = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0own").decode()
 
 
 def _vision_reply(**out):
@@ -1191,6 +1225,49 @@ class VideoVisionTests(unittest.IsolatedAsyncioTestCase):
                          {"name": "王明", "role": None, "org": "新华社", "confidence": 0.8})
         self.assertEqual(camera.clean_chyron({"name": "Иван Петров", "org": "Иван Петров", "confidence": "bad"}),
                          {"name": "Иван Петров", "role": None, "org": None, "confidence": 0.0})
+
+
+    async def test_excluded_portraits_come_before_the_live_frames(self):
+        portrait = b"\xff\xd8\xff\xe0zakharova"
+        out, call = await self.locate(_vision_reply(), exclude=[("Мария Захарова", portrait)])
+        self.assertTrue(out["speaking_visible"])
+        content = call["messages"][0]["content"]
+        self.assertIn("REFERENCE PHOTOS of excluded speakers", content[0]["text"])
+        self.assertEqual(content[1], {"type": "text", "text": "EXCLUDED SPEAKER (NOT speaking right now): Мария Захарова"})
+        self.assertEqual(content[2], {"type": "image_url", "image_url": camera.as_data_url(portrait)})
+        self.assertEqual(content[3], {"type": "text", "text": "LIVE VIDEO FRAMES (3 consecutive frames, ~0.45s apart):"})
+        self.assertEqual(content[4:], [{"type": "image_url", "image_url": f} for f in FRAMES])
+        # at most four reference photos
+        out, call = await self.locate(_vision_reply(), exclude=[(f"P{i}", portrait) for i in range(6)])
+        labels = [c["text"] for c in call["messages"][0]["content"] if c["type"] == "text" and "EXCLUDED" in c["text"]]
+        self.assertEqual(len(labels), 4)
+        # without exclusions: one prompt and the frames, as before
+        for exclude in (None, []):
+            out, call = await self.locate(_vision_reply(), exclude=exclude)
+            content = call["messages"][0]["content"]
+            self.assertEqual([c["type"] for c in content], ["text", "image_url", "image_url", "image_url"])
+            self.assertNotIn("REFERENCE PHOTOS", content[0]["text"])
+
+    def test_prompt_has_no_podium_loophole(self):
+        prompt = camera.VIDEO_PROMPT
+        self.assertNotIn("or they are talking at a podium", prompt)
+        self.assertNotIn("solo close-up / medium shot of them", prompt)
+        self.assertIn("ACTIVELY SPEAKING ACROSS THE CONSECUTIVE FRAMES", prompt)
+        self.assertIn("off-camera journalist", prompt)
+
+    async def test_content_chunks_are_unwrapped(self):
+        payload = json.dumps({"reasoning": "r", "speaking_visible": True,
+                              "speaker": {"x": 500, "y": 300, "face_height": 200, "photo_quality": 0.8}})
+        chunks = [{"type": "thinking", "thinking": [{"type": "text", "text": "hmm"}]},
+                  MagicMock(type="text", text=payload[:20]), {"type": "text", "text": payload[20:]}]
+        self.assertEqual(camera._extract_text(chunks), payload)
+        self.assertEqual(camera._extract_text(payload), payload)
+        for empty in ("", "  ", [], [{"type": "thinking", "thinking": "x"}], None):
+            with self.subTest(empty=empty), self.assertRaises(ValueError):
+                camera._extract_text(empty)
+        reply = MagicMock(choices=[MagicMock(message=MagicMock(content=chunks))])
+        out, _ = await self.locate(reply)
+        self.assertEqual(out["seat"], {"x": 0.5, "y": 0.3, "h": 0.2})
 
 
 class VideoEndpointTests(unittest.IsolatedAsyncioTestCase):
@@ -1371,6 +1448,65 @@ class VideoEndpointTests(unittest.IsolatedAsyncioTestCase):
         res, mock = self.locate("alice")
         self.assertEqual(res.status_code, 400)
         mock.assert_not_called()
+
+
+    def test_other_speakers_photos_are_excluded(self):
+        rt = self.sitting()
+        rt.speaker_profiles["cluster:speaker_3"] = {"name": None}
+        self.assertEqual(self.photo("cluster:speaker_3").status_code, 200)       # an anonymous cluster: listed last
+        self.assertEqual(self.photo(ZAKHAROVA, jpeg=ZAKHAROVA_JPEG).status_code, 200)
+        self.assertEqual(self.photo("cluster:speaker_2", jpeg=OWN_JPEG).status_code, 200)
+        rt.speaker_profiles["мариязахарова"]["name"] = ZAKHAROVA
+        res, mock = self.locate("cluster:speaker_2")
+        self.assertEqual(res.status_code, 200, res.text)
+        exclude = mock.call_args.kwargs["exclude"]
+        self.assertEqual(exclude[0], (ZAKHAROVA, b"\xff\xd8\xff\xe0zakharova"))
+        self.assertEqual(exclude[1], ("cluster:speaker_3", b"\xff\xd8\xff\xe0fake-jpeg"))
+        self.assertNotIn(b"\xff\xd8\xff\xe0own", [data for _, data in exclude])
+        self.assertNotIn("cluster:speaker_2", [label for label, _ in exclude])
+        # a saved face with no profile still counts; at most four are sent
+        for i in range(4, 8):
+            (self.faces / self.SID / f"cluster_speaker_{i}.jpg").write_bytes(b"\xff\xd8x" * i)
+        res, mock = self.locate("cluster:speaker_2")
+        exclude = mock.call_args.kwargs["exclude"]
+        self.assertEqual(len(exclude), 4)
+        self.assertEqual(exclude[0][0], ZAKHAROVA)
+
+    def test_configured_portraits_are_excluded_and_nothing_means_no_exclude(self):
+        self.sitting()
+        res, mock = self.locate("cluster:speaker_1")
+        self.assertNotIn("exclude", mock.call_args.kwargs, "nobody else yet: the call is unchanged")
+        server.runtimes.pop(self.SID)
+        self.sitting(portraits={"Pedro Sánchez": "/portraits/sanchez.jpg", "Bad": "/../pyproject.toml"})
+        res, mock = self.locate("cluster:speaker_1")
+        exclude = mock.call_args.kwargs["exclude"]
+        self.assertEqual([label for label, _ in exclude], ["Pedro Sánchez"])
+        self.assertEqual(exclude[0][1], (server.ROOT / "web/portraits/sanchez.jpg").read_bytes())
+        res, mock = self.locate("Pedro Sánchez", name="Pedro Sánchez")
+        self.assertNotIn("exclude", mock.call_args.kwargs, "never their own portrait")
+
+    def test_a_chyron_naming_a_known_speaker_clears_the_anonymous_seat(self):
+        rt = self.sitting()
+        self.assertEqual(self.photo(ZAKHAROVA, jpeg=ZAKHAROVA_JPEG).status_code, 200)
+        rt.speaker_profiles["мариязахарова"]["name"] = ZAKHAROVA
+        res, _ = self.locate("cluster:speaker_2", self.found(name=ZAKHAROVA, role="Официальный представитель",
+                                                             org="МИД России"))
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertFalse(body["speaking_visible"])
+        self.assertIsNone(body["seat"])
+        self.assertFalse(body["chyron_applied"])
+        self.assertNotIn("cluster:speaker_2", rt.speaker_profiles)
+        # an unsure chyron or a new name leaves the seat alone
+        for found in (self.found(name=ZAKHAROVA, confidence=0.5), self.found(name="Алексей Иванов")):
+            with self.subTest(found["chyron"]):
+                res, _ = self.locate("cluster:speaker_2", found)
+                self.assertTrue(res.json()["speaking_visible"])
+                self.assertEqual(res.json()["seat"], {"x": 0.5, "y": 0.3, "h": 0.2})
+        # a known speaker's own chyron is never a clash
+        res, _ = self.locate("мариязахарова", self.found(name=ZAKHAROVA), name=ZAKHAROVA)
+        self.assertTrue(res.json()["speaking_visible"])
+
 
 
 # ------------------------------------------------------------------ PR 5: browser tab audio, file upload, URL import
@@ -1697,6 +1833,13 @@ class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
         self.assertEqual((job["state"], job["error_code"]), ("failed", "failed"))
         self.assertIn("Unsupported URL", job["message"])
         self.assertTrue(job["fallback_hint"])
+
+
+class StaticAssetCacheTests(unittest.TestCase):
+    def test_dashboard_assets_are_revalidated_after_a_deploy(self):
+        res = TestClient(server.api).get("/app.js")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers.get("cache-control"), "no-cache")
 
 
 if __name__ == "__main__":
