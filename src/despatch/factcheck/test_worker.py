@@ -79,6 +79,41 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(guard_verdict(verdict, evidence).status, "unverified")
 
 
+class SnippetCleaningTests(unittest.TestCase):
+    def test_entry_snippet_strips_inline_tags_and_unescapes_entities(self):
+        entry = {"description": "The council said <strong>24 member states supported the proposal</strong>. &quot;We&#x27;re ready,&quot; it added &amp; voted."}
+        self.assertEqual(worker._entry_snippet(entry),
+                         "The council said 24 member states supported the proposal. \"We're ready,\" it added & voted.")
+        self.assertEqual(worker._entry_snippet({"snippet": "<p>First paragraph.</p><p>Second<br>line.</p>"}),
+                         "First paragraph. Second line.")
+
+    def test_entry_snippet_joins_distinct_extra_snippets(self):
+        entry = {
+            "description": "Inflation rose to <strong>3.2%</strong> in March.",
+            "snippets": ["rose to 3.2%", "The Bank of England held rates at 5.25%.", "", 7, "The Bank of England held rates at 5.25%."],
+        }
+        self.assertEqual(worker._entry_snippet(entry),
+                         "Inflation rose to 3.2% in March. [...] The Bank of England held rates at 5.25%.")
+        self.assertEqual(worker._entry_snippet({"snippets": ["Only <b>extra</b> passages here."]}), "Only extra passages here.")
+        self.assertEqual(worker._entry_snippet({}), "")
+
+    def test_snippet_fallback_cleans_html(self):
+        from despatch.factcheck.packs import RU
+        candidate = {"url": "https://www.imf.org/x", "label": "IMF",
+                     "snippet": "<strong>24 member states supported the proposal</strong>. &quot;Agreed&quot;"}
+        fallback = worker._snippet_fallback(candidate, "timeout", pack=RU)
+        self.assertEqual(fallback["text"], '24 member states supported the proposal. "Agreed"')
+        self.assertTrue(fallback["unreachable"])
+
+    def test_quote_matches_normalises_typography_but_keeps_case(self):
+        source = "The minister said \u201cwe\u2019ll deliver 2020\u20132024 growth\u201d \u2014 a clear pledge."
+        self.assertTrue(worker._quote_matches("said \"we'll deliver 2020-2024 growth\" - a clear pledge", source))
+        self.assertTrue(worker._quote_matches("said \u201cwe\u2019ll deliver", 'The minister said "we\'ll deliver it.'))
+        self.assertTrue(worker._quote_matches("<strong>we\u2019ll deliver</strong>", source))
+        self.assertFalse(worker._quote_matches("The Minister said \u201cwe\u2019ll deliver", source))
+        self.assertFalse(worker._quote_matches("The minister said [...] a clear pledge", source))
+
+
 class AsyncTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         # Tests exercise the Mistral search path; Exa is used only when a key is configured.

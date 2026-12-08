@@ -511,6 +511,39 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual((await check_pack_claim(None, mistral, claim, None, report, pack=pack)).summary,
                                      quote_unverified)
 
+    async def test_pack_claim_repairs_unverifiable_quote_once(self):
+        url = "https://www.boe.es/example"
+        text = "El Gobierno aprobó un aumento del salario mínimo interprofesional hasta 1.134 euros mensuales en 2024."
+        claim = {"id": "c_es_q", "session": "test", "source_lang": "es", "argument": "El salario mínimo subió a 1.134 euros"}
+        verbatim = "aumento del salario mínimo interprofesional hasta 1.134 euros mensuales"
+        paraphrase = "raised the minimum wage to 1,134 euros a month"
+
+        def proposal(quote):
+            return Verdict(status="supported", summary="Respaldado.", conclusion="Respaldado.",
+                           sources=[Source(label="BOE", url=url, quote=quote)])
+
+        for second, recovered in ((proposal(verbatim), True), (proposal(paraphrase), False)):
+            with self.subTest(recovered=recovered):
+                mistral = MagicMock()
+                mistral.beta.conversations.start_async = AsyncMock(return_value=_ToolSearchResponse({
+                    "1": {"url": url, "title": "BOE", "date": "2024-01-01", "snippet": "Salario mínimo."},
+                }))
+                with patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock,
+                           return_value={"url": url, "text": text}), \
+                     patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock,
+                           side_effect=[proposal(paraphrase), second]) as editor:
+                    verdict = await check_pack_claim(None, mistral, claim, None, AsyncMock(), pack=ES)
+                self.assertEqual(editor.await_count, 2)
+                retry_payload = editor.await_args_list[1].args[1]
+                self.assertTrue(retry_payload.startswith(editor.await_args_list[0].args[1]))
+                self.assertIn("could not be verified verbatim", retry_payload)
+                if recovered:
+                    self.assertNotEqual(verdict.status, "unverified")
+                    self.assertEqual([source.quote for source in verdict.sources], [verbatim])
+                else:
+                    self.assertEqual(verdict.status, "unverified")
+                    self.assertEqual(verdict.sources, [])
+
     async def test_fetch_source_decodes_windows_1251_and_gbk_pages(self):
         ru_body = "Ключевая ставка Банка России была повышена до 21 процента годовых в октябре 2024 года. " * 6
         zh_body = "国家统计局发布数据，2024年中国国内生产总值达到134.9万亿元，同比增长5.0%，全国居民人均可支配收入达到41314元。" * 6

@@ -1,6 +1,7 @@
 """Consume claims from the event hub and publish evidence-backed checks."""
 
 import asyncio
+import html
 from io import BytesIO
 import json
 import logging
@@ -167,13 +168,31 @@ def _page_long_enough(text: str) -> bool:
     return cjk_char_count(text) >= MIN_CJK_PAGE_CHARS or len(text) >= MIN_PAGE_CHARS
 
 
+_BLOCK_TAG = re.compile(r"</?(?:p|div|br|li|tr|td|th|h[1-6]|blockquote)\b[^>]*>", re.IGNORECASE)
+_INLINE_TAG = re.compile(r"<[^>]+>")
+
+
+def _strip_html(value: str) -> str:
+    """Plain text from a search snippet: block tags become spaces, inline highlights vanish, entities decode."""
+    text = _INLINE_TAG.sub("", _BLOCK_TAG.sub(" ", value))
+    return " ".join(html.unescape(text).split())
+
+
+def _norm_quote_text(text: str) -> str:
+    # Case is deliberately preserved: a quote must match the source's own capitalisation.
+    text = re.sub(r"[\u2018\u2019\u201a\u201b]", "'", _strip_html(text))
+    text = re.sub(r"[\u201c\u201d\u201e\u201f\u00ab\u00bb]", '"', text)
+    text = re.sub(r"[\u2013\u2014\u2212\u2010\u2011]", "-", text)
+    return " ".join(text.split())
+
+
 def _quote_matches(quote: str, source_text: str) -> bool:
     if not is_cjk(quote):
-        return " ".join(quote.split()) in " ".join(source_text.split())
-    norm_quote = re.sub(r"\s+", "", to_simplified(quote))
+        return _norm_quote_text(quote) in _norm_quote_text(source_text)
+    norm_quote = re.sub(r"\s+", "", to_simplified(_strip_html(quote)))
     if not norm_quote:
         return False
-    norm_source = re.sub(r"\s+", "", to_simplified(source_text))
+    norm_source = re.sub(r"\s+", "", to_simplified(_strip_html(source_text)))
     return norm_quote in norm_source
 
 
@@ -201,11 +220,23 @@ def trusted_url(url: str, domains=TRUSTED_DOMAINS) -> bool:
 
 
 def _entry_snippet(entry: dict) -> str:
+    passages = []
     for key in ("snippet", "description", "content", "text"):
         value = entry.get(key)
         if isinstance(value, str) and value.strip():
-            return " ".join(value.split())[:4000]
-    return ""
+            cleaned = _strip_html(value)
+            if cleaned:
+                passages.append(cleaned)
+                break
+    extra = entry.get("snippets")
+    if isinstance(extra, (list, tuple)):
+        for item in extra:
+            if not isinstance(item, str):
+                continue
+            cleaned = _strip_html(item)
+            if cleaned and not any(cleaned in passage for passage in passages):
+                passages.append(cleaned)
+    return " [...] ".join(passages)[:4000]
 
 
 def search_results(response, *, spanish_as_of=None, pack: Pack | None = None, as_of: str | None = None) -> list[dict]:
@@ -413,7 +444,7 @@ def _snippet_fallback(candidate: dict, reason: str, pack: Pack | None = None) ->
     active = pack if pack is not None else pack_for(candidate.get("country"))
     if not active.snippet_fallback:
         return None
-    snippet = " ".join(str(candidate.get("snippet") or "").split())
+    snippet = _strip_html(str(candidate.get("snippet") or ""))
     if _quote_long_enough(snippet):
         return {
             "url": candidate["url"],
@@ -543,23 +574,33 @@ def apply_source_policy(verdict: Verdict, pack: Pack | None = None) -> Verdict:
 
 def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = None, *, language: str | None = None) -> Verdict:
     valid = {item["url"]: item for item in evidence}
-    sources = [
-        Source(
+    sources = []
+    for source in verdict.sources:
+        if source.url not in valid:
+            reason = "unknown_url"
+        elif "[...]" in source.quote:
+            reason = "ellipsis"
+        elif not _quote_long_enough(source.quote):
+            reason = "too_short"
+        elif not _quote_matches(source.quote, valid[source.url]["text"]):
+            reason = "no_match"
+        else:
+            reason = None
+        if reason:
+            logger.info("Dropped citation (%s): %s quote=%r", reason, source.url, source.quote[:120])
+            continue
+        item = valid[source.url]
+        sources.append(Source(
             url=source.url,
-            label=valid[source.url]["label"],
-            quote=" ".join(source.quote.split()),
-            publisher=valid[source.url].get("publisher") or publisher_for(source.url, pack=pack),
-            date=valid[source.url].get("date"),
-            source_type=valid[source.url].get("source_type") or source_type_for(source.url, pack=pack),
-            snippet_only=True if (valid[source.url].get("snippet_only") or valid[source.url].get("unreachable")) else None,
-        )
-        for source in verdict.sources
-        if source.url in valid
-        and "[...]" not in source.quote
-        and _quote_long_enough(source.quote)
-        and _quote_matches(source.quote, valid[source.url]["text"])
-    ]
+            label=item["label"],
+            quote=_strip_html(source.quote),
+            publisher=item.get("publisher") or publisher_for(source.url, pack=pack),
+            date=item.get("date"),
+            source_type=item.get("source_type") or source_type_for(source.url, pack=pack),
+            snippet_only=True if (item.get("snippet_only") or item.get("unreachable")) else None,
+        ))
     if verdict.status in {"supported", "contradicted", "misleading"} and not sources:
+        logger.info("Downgraded %s verdict to unverified: no citation survived the quote guard", verdict.status)
         lang = normalize_lang(language or (pack.language if pack else None))
         return Verdict(status="unverified", summary=check_message("quote_unverified", lang),
                        conclusion=check_message("no_verdict_quote", lang), sources=[])
@@ -752,6 +793,13 @@ async def publish(client: httpx.AsyncClient, check: dict):
 quick_slots = asyncio.Semaphore(int(os.getenv("DESPATCH_QUICK_CONCURRENCY", "8")))
 
 
+QUOTE_REPAIR_NOTE = (
+    "\n\nYour previous answer cited a quote that could not be verified verbatim against the supplied source text. "
+    "Copy one exact, continuous passage from a source's text, in that source's original language: "
+    "no [...], no translation, no paraphrasing. If no passage supports a verdict, return unverified."
+)
+
+
 async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack: Pack, session=None):
     started = time.perf_counter()
     cutoff = pack.cutoff_for(claim, session)
@@ -827,12 +875,15 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         summary = fixed_check_translation(pack.no_evidence_summary, pack.language, editor_language) or pack.no_evidence_summary
         return Verdict(status="unverified", summary=summary)
     await report_sources(evidence)
-    result = guard_verdict(
-        await run_fast_editor(mistral, payload_for(claim, turn, evidence), pack.editor_rules, language=editor_language),
-        evidence,
-        pack=pack,
-        language=editor_language,
-    )
+    payload = payload_for(claim, turn, evidence)
+    proposed = await run_fast_editor(mistral, payload, pack.editor_rules, language=editor_language)
+    result = guard_verdict(proposed, evidence, pack=pack, language=editor_language)
+    if (proposed.status in {"supported", "contradicted", "misleading"} and proposed.sources
+            and result.status == "unverified" and not result.sources):
+        # One repair attempt: the model often paraphrases or translates a passage it did read.
+        logger.info("%s: retrying %s verdict whose citations failed the quote guard", claim.get("id"), proposed.status)
+        repaired = await run_fast_editor(mistral, payload + QUOTE_REPAIR_NOTE, pack.editor_rules, language=editor_language)
+        result = guard_verdict(repaired, evidence, pack=pack, language=editor_language)
     if result.status == "context" and not result.sources:
         return Verdict(status="unverified", summary=check_message("no_context", editor_language))
     return result

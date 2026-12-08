@@ -1803,3 +1803,37 @@ test("bare / opens the first available recording when the Parliament demo is mis
   await flush(5);
   assert.equal(demo.getElementById("s-title").textContent, "PMQs", "the demo stays the default when it can play");
 });
+
+// ------------------------------------------------------------------ recorded player
+async function playerSitting(chapters) {
+  const cfg = sitting({ id: "2026-12-01-rec", video: "/media/rec.mp4" });
+  const respond = (pathname) => (pathname === "/live/chapters" ? { body: { chapters } } : null);
+  const loaded = loadDashboard({ search: `?session=${cfg.id}&lang=en`, cfg, state: emptyState(), respond });
+  loaded.getElementById("p-next").hidden = false;   // boot must hide it until chapters arrive
+  await flush(8);
+  assert.equal(loaded.getElementById("screen-note").textContent, "", "boot failed");
+  return { ...loaded, video: loaded.getElementById("video"), ptime: loaded.getElementById("ptime") };
+}
+
+test("the recorded player shows position and total length, and follows durationchange", async () => {
+  const p = await playerSitting([]);
+  Object.assign(p.video, { duration: NaN, currentTime: 0 });
+  p.video.dispatch("timeupdate");
+  assert.equal(p.ptime.textContent, "00:00 / --:--");
+
+  Object.assign(p.video, { duration: 35 * 60 + 18, currentTime: 9 * 60 + 40 });
+  p.video.dispatch("durationchange");
+  assert.equal(p.ptime.textContent, "09:40 / 35:18");
+
+  p.video.duration = 3600 + 12 * 60 + 5;
+  p.video.dispatch("durationchange");
+  assert.equal(p.ptime.textContent, "0:09:40 / 1:12:05");
+});
+
+test("Next speaker shows only when the chapters list a member", async () => {
+  const none = await playerSitting([]);
+  assert.equal(none.getElementById("p-next").hidden, true);
+
+  const members = await playerSitting([{ t: 30, kind: "procedure", name: "Prayers" }, { t: 60, kind: "member", name: "A Member", party: "Labour" }]);
+  assert.equal(members.getElementById("p-next").hidden, false);
+});
