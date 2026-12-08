@@ -1170,11 +1170,11 @@ class VideoVisionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(camera.MODEL, os.getenv("DESPATCH_VISION_MODEL", "mistral-medium-latest"))
         self.assertEqual(camera.CHYRON_MIN_CONFIDENCE, 0.8)
 
-    async def locate(self, reply, **kwargs):
+    async def locate(self, reply, frames=FRAMES, **kwargs):
         fake = MagicMock()
         fake.chat.complete_async = AsyncMock(return_value=reply)
         with patch.object(camera, "_client", fake):
-            out = await camera.locate_video(FRAMES, **kwargs)
+            out = await camera.locate_video(frames, **kwargs)
         return out, fake.chat.complete_async.call_args.kwargs
 
     async def test_visible_speaker_with_chyron(self):
@@ -1209,9 +1209,36 @@ class VideoVisionTests(unittest.IsolatedAsyncioTestCase):
                 out, _ = await self.locate(_vision_reply(**reply))
                 self.assertFalse(out["speaking_visible"])
                 self.assertIsNone(out["seat"])
+                self.assertIsNone(out["best_frame"])
                 self.assertIsNone(out["chyron"])
         out, _ = await self.locate(_vision_reply(speaking_visible=False, chyron={"name": "Anna Smith", "confidence": 0.9}))
         self.assertEqual(out["chyron"]["name"], "Anna Smith", "a chyron is read whether or not the face is visible")
+
+    async def test_best_frame_is_the_forward_looking_frame_as_a_0_based_index(self):
+        out, call = await self.locate(_vision_reply(best_frame=2))
+        self.assertEqual(out["best_frame"], 1, "the model's 1-based frame 2 is frames[1]")
+        self.assertEqual(out["seat"], {"x": 0.5, "y": 0.3, "h": 0.2})
+        prompt = call["messages"][0]["content"][0]["text"]
+        self.assertIn("best_frame", prompt)
+        self.assertIn("(1 to 3)", prompt)
+        self.assertIn("LOOKING FORWARD", prompt)
+        self.assertIn("look down at notes or papers", prompt)
+        self.assertIn("in THAT best_frame", prompt)
+        out, _ = await self.locate(_vision_reply(best_frame=1))
+        self.assertEqual(out["best_frame"], 0)
+        out, _ = await self.locate(_vision_reply())
+        self.assertEqual(out["best_frame"], 2, "no best_frame: the last frame, as before")
+        # a frame the browser did not send is clamped to the frames there are
+        out, _ = await self.locate(_vision_reply(best_frame=3), frames=[JPEG])
+        self.assertEqual(out["best_frame"], 0)
+        out, _ = await self.locate(_vision_reply(best_frame=3), frames=[JPEG, JPEG])
+        self.assertEqual(out["best_frame"], 1)
+        # nobody to photograph: no frame either
+        out, _ = await self.locate(_vision_reply(speaking_visible=False, best_frame=1))
+        self.assertIsNone(out["best_frame"])
+        out, _ = await self.locate(_vision_reply(best_frame=2, speaker={"x": 500, "y": 500, "face_height": 40,
+                                                                        "photo_quality": 0.9}))
+        self.assertIsNone(out["best_frame"], "a face under 5% of the frame")
 
     def test_clean_chyron_rejects_junk(self):
         for name in ("LIVE", "Breaking", "BREAKING NEWS", "DIRECTO", "ПРЯМОЙ ЭФИР", "直播", "REPLAY", "Archive",

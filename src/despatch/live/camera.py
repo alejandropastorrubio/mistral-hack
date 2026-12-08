@@ -80,10 +80,15 @@ close-up does NOT make someone the active speaker.
    podium) AND is NOT one of the excluded speakers shown in the reference photos (if any). Set speaking_visible to
    false for an off-camera voice (voiceover, an off-camera journalist), a shot of listeners or the audience reacting,
    a host or official listening, a wide room shot where faces are tiny, or slides, graphics and title cards.
-2. When speaking_visible is true, give the centre of the active speaker's FACE (between the eyes and the mouth) in the
-   LAST frame as x, y normalised to 0-1000 (x from the left edge, y from the top edge), the height of their face
-   (chin to top of the head) in the same units of image height, and photo_quality (0-1: facing the camera, eyes open,
-   sharp, not covered). When it is false, fill those fields with 0.
+2. When speaking_visible is true, pick best_frame: the 1-based index (1 to {n}) of the live video frame where the
+   active speaker's face makes the best portrait, LOOKING FORWARD toward the camera or audience with eyes open.
+   Strongly prefer a frame where they look up or ahead over one where they look down at notes or papers, are turned
+   sideways or in profile, or are mid-blink. Then give the centre of the active speaker's FACE (between the eyes and
+   the mouth) in THAT best_frame as x, y normalised to 0-1000 (x from the left edge, y from the top edge), the height
+   of their face (chin to top of the head) in the same units of image height, and photo_quality (0-1) for that frame:
+   0.8 or more ONLY when they look forward / ahead toward the camera with eyes open, sharp and uncovered; 0.5 or less
+   when they look down at notes or papers, are turned sideways or in profile, are blinking, or are partially covered.
+   When speaking_visible is false, fill those fields with 0 and set best_frame to 1.
 3. Independently, read any clearly legible on-screen TV lower-third / chyron / nameplate that identifies the ACTIVE
    SPEAKER into chyron.name, chyron.role (job title) and chyron.org (organisation, party or outlet), with your
    confidence (0-1) that it names the person speaking now. Never copy news tickers, channel logos, programme titles,
@@ -110,6 +115,8 @@ class VideoLocated(BaseModel):
     reasoning: str
     speaking_visible: bool
     speaker: Speaker
+    best_frame: int = Field(default=3, ge=1, le=3, description="1-based index of the live video frame (1 to N) where "
+                            "the active speaker's face makes the best forward-looking portrait")
     chyron: Chyron = Field(default_factory=Chyron)
 
 
@@ -227,8 +234,8 @@ async def locate_video(frames: list[str | bytes], who: str | None = None, model:
     """Recorded video: is the person speaking on screen, where is their face, and does a chyron name them?
     `exclude`: (label, photo) of other speakers from this sitting who are not speaking now (up to MAX_EXCLUDED are
     shown before the live frames), so a host listening at the podium is not taken for an off-camera journalist.
-    Returns {"speaking_visible", "seat": {"x", "y", "h"} in 0-1 or None, "photo_quality", "chyron" (clean_chyron)
-    "reasoning", "model", "seconds"}."""
+    Returns {"speaking_visible", "seat": {"x", "y", "h"} in 0-1 or None, "photo_quality", "best_frame" (0-based index
+    into `frames` of the frame the seat is in, or None), "chyron" (clean_chyron), "reasoning", "model", "seconds"}."""
     started = time.perf_counter()
     chosen = model or video_model()
     excluded = list(exclude or [])[:MAX_EXCLUDED]
@@ -250,10 +257,12 @@ async def locate_video(frames: list[str | bytes], who: str | None = None, model:
     if out.speaking_visible and s.face_height >= 50:     # a face under 5% of the frame makes no usable photo
         seat = {"x": round(min(1.0, max(0.0, s.x / 1000)), 4), "y": round(min(1.0, max(0.0, s.y / 1000)), 4),
                 "h": round(min(0.65, max(0.04, s.face_height / 1000)), 4)}
+    best_idx = max(0, min(len(frames) - 1, out.best_frame - 1))
     return {
         "speaking_visible": seat is not None,
         "seat": seat,
         "photo_quality": round(s.photo_quality, 2),
+        "best_frame": best_idx if seat is not None else None,
         "chyron": clean_chyron(out.chyron),
         "reasoning": out.reasoning,
         "model": chosen,
