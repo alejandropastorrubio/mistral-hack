@@ -11,6 +11,7 @@ import html as _html
 import io
 import re
 import zipfile
+from urllib.parse import urlparse
 from xml.sax.saxutils import escape as _xml_escape
 
 _VERDICT_LABELS = {
@@ -24,6 +25,12 @@ _VERDICT_LABELS = {
 
 def _clean(value) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def _safe_http_url(url) -> str:
+    """Allow only http/https schemes when rendering clickable HTML or DOCX source links."""
+    cleaned = _clean(url)
+    return cleaned if urlparse(cleaned).scheme.lower() in {"http", "https"} else ""
 
 
 def _xml_safe(value) -> str:
@@ -266,7 +273,7 @@ def render_briefing_html(
                 links = []
                 for src in c["sources"]:
                     slabel = esc(_clean(src.get("label") or src.get("url")))
-                    surl = _clean(src.get("url"))
+                    surl = _safe_http_url(src.get("url"))
                     if surl:
                         links.append(f'<a href="{esc(surl)}" target="_blank" rel="noopener noreferrer">{slabel}</a>')
                     else:
@@ -493,8 +500,8 @@ def render_briefing_docx(
                     if idx:
                         src_runs.append(_w_run(" · ", color="5E5A52", size=18))
                     slabel = _clean(src.get("label") or src.get("url"))
-                    surl = _clean(src.get("url"))
-                    if surl.startswith(("http://", "https://")):
+                    surl = _safe_http_url(src.get("url"))
+                    if surl:
                         src_runs.append(link_run(slabel, surl))
                     else:
                         src_runs.append(_w_run(slabel, color="5E5A52", size=18))

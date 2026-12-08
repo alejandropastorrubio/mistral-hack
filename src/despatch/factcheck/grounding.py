@@ -23,6 +23,7 @@ from urllib.parse import urlparse
 
 from pypdf import PdfReader
 
+from despatch.factcheck.asof import AsOf, iso_date
 from despatch.factcheck.retrieval import relevant_excerpt
 from despatch.live.sessions import ROOT
 from despatch.live.storage import safe_session_slug
@@ -215,10 +216,18 @@ def session_evidence(
     max_excerpts: int = 4,
     min_overlap: float = 0.0,
     docs_dir: Path | None = None,
+    as_of: AsOf | None = None,
 ) -> list[dict]:
-    """Return ranked, excerpted evidence entries from a sitting's uploaded reference documents."""
+    """Return ranked, excerpted evidence entries from a sitting's uploaded reference documents.
+
+    With an `as_of` cutoff, a document dated after it is dropped, as every other retrieval path does. An undated
+    document is kept even in a replay: the analyst attached it to this sitting as its ground truth.
+    """
     folder = _session_dir(session_id, docs_dir)
     records = _read_index(folder)
+    cutoff = as_of.date if isinstance(as_of, AsOf) else None
+    if cutoff:
+        records = [r for r in records if not ((dated := iso_date(r.get("date"), prefix=True)) and dated > cutoff)]
     if not records:
         return []
     query_text = " ".join(

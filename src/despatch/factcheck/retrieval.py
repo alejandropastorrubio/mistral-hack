@@ -11,9 +11,13 @@ import httpx
 
 from despatch.text import is_cjk, tokens as text_tokens
 
+from .asof import AsOf, coerce_as_of
+
 logger = logging.getLogger("despatch.factcheck")
 STOPWORDS = {"a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "of", "on", "or", "that", "the", "their", "to", "was", "will", "with"}
 GENERIC_NAMES = {"opposition", "government", "working", "welfare", "prime", "minister"}
+# Context kinds whose model-written `term` (never its `explanation`) may seed a search query.
+SEARCH_CONTEXT_KINDS = frozenset({"law", "bill", "decree", "report", "policy", "programme", "institution"})
 _ASCII_TERM = re.compile(r"[a-z]{4,}|\d[\d,\.]*")
 _CJK_INTER_SPACE = re.compile(
     r"(?<=[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002ebef])\s+"
@@ -43,7 +47,7 @@ def scoring_tokens(text: str) -> set[str]:
 def query_terms(claim: dict) -> list[str]:
     queries = []
     for note in claim.get("context") or []:
-        if isinstance(note, dict) and note.get("kind") in {"law", "bill", "report", "policy", "programme", "institution"}:
+        if isinstance(note, dict) and note.get("kind") in SEARCH_CONTEXT_KINDS:
             term = str(note.get("term") or "").strip()
             if 2 <= len(term) <= 100:
                 queries.append(term)
@@ -64,10 +68,16 @@ def query_terms(claim: dict) -> list[str]:
 
 
 def session_date(session: str) -> date | None:
+    """Deprecated: the session-id prefix only. Use `asof.effective_as_of`, which prefers the sitting's own date."""
     try:
         return date.fromisoformat(session[:10])
     except (ValueError, TypeError):
         return None
+
+
+def _cutoff(claim: dict, as_of: AsOf | str | None) -> date | None:
+    found = coerce_as_of(as_of, claim).date
+    return date.fromisoformat(found) if found else None
 
 
 def relevant_excerpt(text: str, claim: dict, width: int = 1600, maximum: int = 3) -> str:
@@ -84,11 +94,20 @@ def relevant_excerpt(text: str, claim: dict, width: int = 1600, maximum: int = 3
         score = sum(3 if token[0].isdigit() else 1 for token in terms & chunk_tokens)
         windows.append((score, start, chunk))
     best = sorted(sorted(windows, key=lambda item: (-item[0], item[1]))[:maximum], key=lambda item: item[1])
-    return " [...] ".join(chunk for _, _, chunk in best)
+    # Selected windows that overlap or touch become one span, so contiguous source text never gains a "[...]" seam
+    # (a verbatim quote crossing a window boundary must still match).
+    spans: list[list[int]] = []
+    for _, start, chunk in best:
+        end = start + len(chunk)
+        if spans and start <= spans[-1][1]:
+            spans[-1][1] = max(spans[-1][1], end)
+        else:
+            spans.append([start, end])
+    return " [...] ".join(text[start:end] for start, end in spans)
 
 
-async def gov_search(client: httpx.AsyncClient, claim: dict) -> list[dict]:
-    as_of = session_date(str(claim.get("session") or ""))
+async def gov_search(client: httpx.AsyncClient, claim: dict, as_of: AsOf | str | None = None) -> list[dict]:
+    as_of = _cutoff(claim, as_of)
     words = {word.lower() for word in re.findall(r"[A-Za-z]{4,}", str(claim.get("argument") or "")) if word.lower() not in STOPWORDS | GENERIC_NAMES}
 
     async def query(text: str) -> list[dict]:
@@ -128,7 +147,7 @@ async def gov_search(client: httpx.AsyncClient, claim: dict) -> list[dict]:
     return [{"url": candidate["url"], "label": candidate["label"], "publisher": "GOV.UK", "date": candidate["date"]} for candidate in ranked]
 
 
-async def parliament_votes(client: httpx.AsyncClient, claim: dict) -> dict | None:
+async def parliament_votes(client: httpx.AsyncClient, claim: dict, as_of: AsOf | str | None = None) -> dict | None:
     argument = str(claim.get("argument") or "")
     member_id = claim.get("target_member_id")
     if member_id is None and re.search(r"\bI\s+voted\b", str(claim.get("quote") or ""), re.IGNORECASE):
@@ -136,7 +155,7 @@ async def parliament_votes(client: httpx.AsyncClient, claim: dict) -> dict | Non
     if not re.search(r"\b(vot(?:e|ed|es|ing)|division|ballot)\b", argument, re.IGNORECASE) or not isinstance(member_id, int) or member_id <= 0:
         return None
     params = {"memberId": member_id, "take": 3, "searchTerm": str(claim.get("topic") or "")[:100]}
-    as_of = session_date(str(claim.get("session") or ""))
+    as_of = _cutoff(claim, as_of)
     if as_of:
         params["endDate"] = as_of.isoformat()
     try:

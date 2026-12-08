@@ -111,6 +111,8 @@ class CheckEvent(BaseModel):
     sources: list[CheckSource] = Field(default_factory=list)
     final: bool | None = None
     t_audio: float | None = None
+    # fingerprint(claim)[:16] of the claim this check answers: lets restore/replay skip claims already checked.
+    claim_fp: str | None = Field(default=None, pattern=r"^[0-9a-f]{16}$")
 
     @model_validator(mode="after")
     def _decisive_verdict_requires_source_url(self) -> "CheckEvent":

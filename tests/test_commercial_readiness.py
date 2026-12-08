@@ -88,6 +88,24 @@ class GroundingAndCorpusFirstTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(grounding.delete_document("sess-1", rec["id"], docs_dir=docs_dir))
             self.assertEqual(grounding.list_documents("sess-1", docs_dir=docs_dir), [])
 
+    def test_reference_documents_honour_the_as_of_cutoff(self):
+        from despatch.factcheck.asof import AsOf
+
+        claim = {"argument": "The windfall levy is capped at 35%", "numbers": ["35%"]}
+        with tempfile.TemporaryDirectory() as tmp:
+            docs_dir = Path(tmp)
+            dated = (("Earlier briefing", "2026-01-10"), ("Later amendment", "2026-03-01"), ("Undated notes", None))
+            for label, date in dated:
+                grounding.add_document("sess-asof", label=label, text=f"{label}: the windfall levy is capped at 35%.",
+                                       date=date, docs_dir=docs_dir)
+            labels = lambda as_of: sorted(e["label"] for e in grounding.session_evidence(  # noqa: E731
+                "sess-asof", claim, docs_dir=docs_dir, as_of=as_of))
+            everything = ["Earlier briefing", "Later amendment", "Undated notes"]
+            self.assertEqual(labels(None), everything)
+            self.assertEqual(labels(AsOf(None, False, "none")), everything)
+            # A replay of the 2026-02-01 sitting cannot cite an amendment dated after it; undated analyst docs stay.
+            self.assertEqual(labels(AsOf("2026-02-01", False, "date")), ["Earlier briefing", "Undated notes"])
+
     async def test_corpus_first_resolves_claim_without_web_search(self):
         with tempfile.TemporaryDirectory() as tmp:
             docs_dir = Path(tmp)
@@ -262,6 +280,28 @@ class CommercialEndpointsTests(unittest.TestCase):
         self.assertEqual(email_res.status_code, 200)
         self.assertIn("EXECUTIVE BRIEFING: Energy Committee Oral Evidence", email_res.text)
         self.assertIn("HM Treasury Budget (https://www.gov.uk/budget-2026)", email_res.text)
+
+    def test_briefing_export_rejects_non_http_source_links(self):
+        from despatch.live.briefing_export import render_briefing_docx, render_briefing_html
+
+        report = {
+            "briefing": {"headline": "Test"},
+            "claims": [
+                {
+                    "speaker": "Alex Rivera",
+                    "verdict": "context",
+                    "argument": "Test claim",
+                    "sources": [{"label": "Bad <Source>", "url": "javascript:alert(1)"}],
+                }
+            ],
+        }
+        html_out = render_briefing_html(report, self.cfg)
+        self.assertNotIn("javascript:", html_out.lower())
+        self.assertIn("Bad &lt;Source&gt;", html_out)
+        docx_bytes = render_briefing_docx(report, self.cfg)
+        with zipfile.ZipFile(io.BytesIO(docx_bytes)) as zf:
+            rels_xml = zf.read("word/_rels/document.xml.rels").decode("utf-8")
+            self.assertNotIn("javascript:", rels_xml.lower())
 
     def test_on_demand_verify_endpoint_publishes_verify_request(self):
         res = self.client.post(f"/live/claims/c_0001_1/verify?session={self.cfg.id}")

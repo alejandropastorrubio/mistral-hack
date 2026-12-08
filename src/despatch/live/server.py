@@ -74,6 +74,7 @@ from mistralai.client.models import AudioFormat  # noqa: E402
 from despatch.analysis import TurnAnalyzer  # noqa: E402
 from despatch.factcheck import grounding  # noqa: E402
 from despatch.factcheck.messages import check_message  # noqa: E402
+from despatch.factcheck.prechecked import fingerprint as full_claim_fingerprint  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState, validate as validate_event  # noqa: E402
@@ -221,6 +222,9 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
             kid = content_id(ev)
             if not kid:
                 continue
+            cid = ev.get("claim_id")
+            if cid in retracted and cid not in st["claims"]:
+                continue  # a check POSTed before the worker saw the retract must not resurrect the claim's card
             prev = st["checks"].get(kid)
             k_rev = ev.get("revision")
             if prev is not None and isinstance(prev.get("revision"), int) and isinstance(k_rev, int) and k_rev < prev["revision"]:
@@ -1413,6 +1417,23 @@ async def reset(session: str = DEFAULT):
     return {"reset": session}
 
 
+def _with_claim_fps(events: list[dict]) -> list[dict]:
+    """Stamp legacy snapshot checks with `claim_fp` from their claim, so the fact-check worker recognises the
+    restored final verdicts and does not overwrite them with "checking" when the claims replay."""
+    claims: dict[str, dict] = {}
+    for ev in events:
+        if ev.get("type") == "claim" and ev.get("id"):
+            prev = claims.get(ev["id"])
+            if not (prev and isinstance(prev.get("revision"), int) and isinstance(ev.get("revision"), int)
+                    and ev["revision"] < prev["revision"]):
+                claims[ev["id"]] = ev
+    out = []
+    for ev in events:
+        claim = claims.get(ev.get("claim_id")) if ev.get("type") == "check" and not ev.get("claim_fp") else None
+        out.append({**ev, "claim_fp": full_claim_fingerprint(claim)[:16]} if claim is not None else ev)
+    return out
+
+
 @api.post("/live/restore")
 async def restore(session: str = DEFAULT):
     """Put a sitting back exactly as it was prepared for the pitch (from _local/live/pitch-snapshot-<port>.jsonl):
@@ -1426,6 +1447,7 @@ async def restore(session: str = DEFAULT):
     mine = [e for e in mine[last + 1:] if e["type"] != "session.reset"]
     if not mine:
         return JSONResponse({"error": "the snapshot has nothing for this sitting"}, status_code=404)
+    mine = _with_claim_fps(mine)
     _reset_session_state(session)
     hub.publish(mine)
     revisions.seed_from_events(mine, session=session)
@@ -2763,7 +2785,9 @@ async def upload_reference_doc(session_id: str, request: Request):
             raw = await upload.read(grounding.MAX_UPLOAD_BYTES + 1)
             if len(raw) > grounding.MAX_UPLOAD_BYTES:
                 return JSONResponse({"error": "Reference document exceeds 15 MB limit."}, status_code=413)
-            text = grounding.extract_text(raw, filename=filename, content_type=getattr(upload, "content_type", "") or "")
+            text = await asyncio.to_thread(
+                grounding.extract_text, raw, filename=filename, content_type=getattr(upload, "content_type", "") or ""
+            )
             label = str(form.get("label") or "").strip() or Path(filename).stem or "Reference document"
             publisher = str(form.get("publisher") or "").strip() or "Reference document"
             doc_date = str(form.get("date") or "").strip() or None
@@ -2781,8 +2805,15 @@ async def upload_reference_doc(session_id: str, request: Request):
             doc_date = str(body.get("date") or "").strip() or None
             url = str(body.get("url") or "").strip() or None
             filename = str(body.get("filename") or "").strip()
-        record = grounding.add_document(
-            session_id, label=label, text=text, filename=filename, publisher=publisher, date=doc_date, url=url
+        record = await asyncio.to_thread(
+            grounding.add_document,
+            session_id,
+            label=label,
+            text=text,
+            filename=filename,
+            publisher=publisher,
+            date=doc_date,
+            url=url,
         )
     except ValueError as error:
         return JSONResponse({"error": str(error)}, status_code=400)

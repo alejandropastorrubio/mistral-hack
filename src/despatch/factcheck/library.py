@@ -1,17 +1,20 @@
 """Primary documents known before each sitting, and Commons divisions, as fast evidence.
 
-The library is keyed by the sitting date (the session id's prefix). Every document was public
-on or before that date, so a check never relies on hindsight.
+The library is keyed by the sitting date (`asof.effective_as_of`, not the session id's prefix). Every
+document was public on or before that date, so a check never relies on hindsight.
 """
 
 import asyncio
+import inspect
 import logging
 import re
 from datetime import date
 
 import httpx
 
-from .retrieval import STOPWORDS, relevant_excerpt, scoring_tokens, session_date
+from .asof import AsOf, coerce_as_of
+from .cache import ByteLRU
+from .retrieval import STOPWORDS, relevant_excerpt, scoring_tokens
 
 logger = logging.getLogger("despatch.factcheck")
 GOV_ASSETS = "https://assets.publishing.service.gov.uk"
@@ -40,12 +43,25 @@ LIBRARY = {
     ],
 }
 
-_documents: dict[str, dict] = {}
+# Bounded: a document evicted here is simply fetched again through `document()` on its next use.
+_documents: ByteLRU = ByteLRU(max_bytes=16 * 2**20)
 _loading: dict[str, asyncio.Task] = {}
+# Treaties and white papers run past the 400k-character cap on ordinary web pages; a sitting's primary text is kept whole.
+MAX_DOCUMENT_CHARS = 2_000_000
 
 
-def library_for(session: str) -> list[dict]:
-    return LIBRARY.get(str(session or "")[:10], [])
+def _accepts_max_chars(fetch) -> bool:
+    try:
+        parameters = inspect.signature(fetch).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.name == "max_chars" or p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters)
+
+
+def library_for(session: str | dict | None, as_of: AsOf | str | None = None) -> list[dict]:
+    """The sitting's documents, by cutoff date. `session` may be a session id (legacy) or the claim itself."""
+    claim = session if isinstance(session, dict) else {"session": session}
+    return LIBRARY.get(coerce_as_of(as_of, claim).date or "", [])
 
 
 async def preload(client: httpx.AsyncClient, fetch) -> None:
@@ -57,20 +73,26 @@ async def preload(client: httpx.AsyncClient, fetch) -> None:
 
 async def document(client: httpx.AsyncClient, fetch, entry: dict) -> dict | None:
     url = entry["url"]
-    if url in _documents:
-        return _documents[url]
+    cached = _documents.get(url)
+    if cached is not None:
+        return cached
     task = _loading.get(url)
     if task is None:
-        task = _loading[url] = asyncio.create_task(fetch(client, {"url": url, "label": entry["label"]}))
+        candidate = {"url": url, "label": entry["label"]}
+        # A plain `fetch(client, candidate)` (as test doubles are) keeps its own cap.
+        pending = fetch(client, candidate, max_chars=MAX_DOCUMENT_CHARS) if _accepts_max_chars(fetch) else fetch(client, candidate)
+        task = _loading[url] = asyncio.create_task(pending)
     try:
         source = await asyncio.shield(task)
     except Exception:
         source = None
     if source:
-        _documents[url] = {**entry, "text": source["text"], "primary": True}
-    else:
-        _loading.pop(url, None)  # allow a retry on the next claim
-    return _documents.get(url)
+        loaded = {**entry, "text": source["text"], "primary": True}
+        _documents[url] = loaded
+        _loading.pop(url, None)  # the document now lives (bounded) in _documents; a later miss refetches
+        return loaded
+    _loading.pop(url, None)  # allow a retry on the next claim
+    return None
 
 
 def _score(text: str, claim: dict) -> int:
@@ -80,9 +102,10 @@ def _score(text: str, claim: dict) -> int:
     return sum(3 if token[0].isdigit() else 1 for token in terms & chunk_tokens)
 
 
-async def library_evidence(client: httpx.AsyncClient, fetch, claim: dict, limit: int = 3) -> list[dict]:
+async def library_evidence(client: httpx.AsyncClient, fetch, claim: dict, limit: int = 3,
+                           as_of: AsOf | str | None = None) -> list[dict]:
     """The most relevant passages of this sitting's primary documents."""
-    loaded = await asyncio.gather(*(document(client, fetch, entry) for entry in library_for(claim.get("session"))))
+    loaded = await asyncio.gather(*(document(client, fetch, entry) for entry in library_for(claim, as_of)))
     ranked = []
     for doc in filter(None, loaded):
         excerpt = relevant_excerpt(doc["text"], claim, width=1400, maximum=3)
@@ -107,12 +130,13 @@ def division_terms(claim: dict) -> list[str]:
     return list(dict.fromkeys(term for term in terms if len(term) > 4))[:3]
 
 
-async def divisions(client: httpx.AsyncClient, claim: dict) -> list[dict]:
+async def divisions(client: httpx.AsyncClient, claim: dict, as_of: AsOf | str | None = None) -> list[dict]:
     """Commons divisions named by a claim about a vote, held on or before the sitting."""
     text = " ".join(str(claim.get(key) or "") for key in ("argument", "quote"))
     if not VOTE_WORDS.search(text):
         return []
-    as_of = session_date(str(claim.get("session") or ""))
+    found_date = coerce_as_of(as_of, claim).date
+    as_of = date.fromisoformat(found_date) if found_date else None
     terms = division_terms(claim)
     if not terms:
         return []

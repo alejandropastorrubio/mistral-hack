@@ -75,6 +75,11 @@ def check_message(key: str, lang: str = "en") -> str:
     return messages.get(lang, messages["en"])
 
 
+def is_check_message(text, key: str) -> bool:
+    """True when `text` is the fixed `key` message in any language."""
+    return isinstance(text, str) and text in _MESSAGES[key].values()
+
+
 def fixed_check_translation(text: str, source_lang: str, target_lang: str) -> str | None:
     for messages in _MESSAGES.values():
         if text in (messages.get(source_lang), messages["en"]):
