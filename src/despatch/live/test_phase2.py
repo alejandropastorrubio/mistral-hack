@@ -1699,5 +1699,12 @@ class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
         self.assertTrue(job["fallback_hint"])
 
 
+class StaticAssetCacheTests(unittest.TestCase):
+    def test_dashboard_assets_are_revalidated_after_a_deploy(self):
+        res = TestClient(server.api).get("/app.js")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers.get("cache-control"), "no-cache")
+
+
 if __name__ == "__main__":
     unittest.main()

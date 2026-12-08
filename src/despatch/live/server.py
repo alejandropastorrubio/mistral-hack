@@ -1965,7 +1965,16 @@ async def audio(ws: WebSocket):
 
 api.mount("/media", StaticFiles(directory=VIDEO_DIR, check_dir=False), name="media")
 api.mount("/faces", StaticFiles(directory=FACES_DIR), name="faces")
-api.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
+class _NoCacheStaticFiles(StaticFiles):
+    """The dashboard's own files: browsers revalidate them, so a deploy is never hidden behind a stale app.js."""
+
+    async def get_response(self, path: str, scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
+
+api.mount("/", _NoCacheStaticFiles(directory=ROOT / "web", html=True), name="web")
 
 
 def main():

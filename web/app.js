@@ -91,6 +91,8 @@
   // side-by-side transcript translation: off by default, so nothing is translated until someone asks
   let trSideBySide = false, trTargetLang = null, trRequest = 0, trDownloading = false;
   const trUnavailable = new Set();
+  // where the transcript was last left, so a scroll event can tell the reader moving up from new rows arriving
+  let trLastScrollTop = 0;
   function blank() {
     Object.assign(S, {
       speakers: new Map(), turns: new Map(), claims: new Map(), checks: new Map(), points: new Map(), pointIds: new Map(),
@@ -810,7 +812,8 @@
   }
   function renderTranscript() {
     const view = $("view-transcript");
-    const atBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 80;
+    const savedTop = view.scrollTop || 0;
+    const atBottom = Math.max(0, (view.scrollHeight || 0) - (view.clientHeight || 0)) - savedTop <= 80;
     const sideBySide = trSideBySide && trTargetLang && trTargetLang !== I18N.sourceLang;
     const rows = [...S.turns.values()].filter((e) => e.turn).sort((a, b) => a.turn.t_start - b.turn.t_start).map((e) => {
       const t = e.turn, p = profileFor(t.speaker_key, t);
@@ -840,8 +843,28 @@
     box.classList?.toggle("side-by-side", Boolean(sideBySide));
     box.innerHTML = rows.join("") || `<p class="empty center">${ui("transcript.empty")}</p>`;
     syncExportButton();
-    if (!tour && $("follow").checked && (atBottom || capturing)) view.scrollTop = view.scrollHeight;
+    // live captions never pull a reader back down: only a pinned view at the bottom follows new rows
+    if (!tour && $("follow").checked && atBottom) { view.scrollTop = view.scrollHeight; trLastScrollTop = view.scrollTop || 0; }
+    else if (!tour) { view.scrollTop = savedTop; trLastScrollTop = view.scrollTop || 0; }
   }
+  // the first upward scroll unpins "Follow live"; scrolling back to the bottom pins it again.
+  // Rows added or removed below never count as the reader moving up: they leave scrollTop where it was,
+  // or clamp it down to the very bottom (dist 0), and every programmatic move records trLastScrollTop first.
+  $("view-transcript").addEventListener("scroll", () => {
+    const view = $("view-transcript");
+    if (view.hidden || tour) return;
+    const top = view.scrollTop || 0;
+    const dist = Math.max(0, (view.scrollHeight || 0) - top - (view.clientHeight || 0));
+    if (top < trLastScrollTop - 2 && dist > 8) $("follow").checked = false;
+    else if (top > trLastScrollTop + 2 && dist <= 16) $("follow").checked = true;
+    trLastScrollTop = top;
+  }, { passive: true });
+  $("follow").onchange = () => {
+    if (!$("follow").checked) return;
+    const view = $("view-transcript");
+    view.scrollTop = view.scrollHeight;
+    trLastScrollTop = view.scrollTop || 0;
+  };
   $("transcript").addEventListener("click", (ev) => { const s = ev.target.closest("[data-seek]"); if (s) playFrom(Number(s.dataset.seek)); });
 
   const transcriptUrl = (endpoint, lang) => `/live/transcript/${endpoint}?${new URLSearchParams({ session: SESSION, lang })}`;
@@ -1069,7 +1092,12 @@
     }
     if (name === "topics") renderTopics();
     if (name === "checks") renderChecks();
-    if (name === "transcript") { renderTranscript(); $("view-transcript").scrollTop = tour ? 0 : $("view-transcript").scrollHeight; }
+    if (name === "transcript") {
+      renderTranscript();
+      const view = $("view-transcript");
+      view.scrollTop = tour ? 0 : ($("follow").checked ? view.scrollHeight : (view.scrollTop || 0));
+      trLastScrollTop = view.scrollTop || 0;
+    }
     if (name === "timeline") scheduleLinks();
   }
   document.querySelector(".tabs").addEventListener("click", (ev) => { const t = ev.target.closest("[role=tab]"); if (t) showView(t.dataset.view); });
@@ -2833,8 +2861,13 @@
     const res = await (await fetch("/live/sessions")).json();
     SESSIONS = res.sessions;
     SESSION = params.get("session") || "2026-11-18-pmqs";
-    if (!params.has("session") && !params.has("t")) params.set("t", "end");
     CFG = SESSIONS.find((s) => s.id === SESSION);
+    if (!params.has("session") && !CFG?.available) {
+      // a bare / without the Parliament demo opens the first recorded sitting that can play
+      const fallback = SESSIONS.find((s) => s.available && !s.mic && !s.tab_audio) || SESSIONS.find((s) => s.available);
+      if (fallback) { SESSION = fallback.id; CFG = fallback; }
+    }
+    if (!params.has("session") && !params.has("t") && SESSION === "2026-11-18-pmqs") params.set("t", "end");
     if (!CFG) {
       setLabel("s-title", "top.choose_sitting");
       renderSession();

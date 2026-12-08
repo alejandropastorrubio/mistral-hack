@@ -135,10 +135,15 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null, resp
       contains: (name) => set.has(name),
     };
   };
-  const element = () => ({
+  const element = () => {
+    const listeners = {};
+    return {
     hidden: true, children: [], dataset: {}, options: [{}, {}], textContent: "", style: { setProperty: noOp },
     classList: classList(),
-    addEventListener: noOp, removeAttribute: noOp, setAttribute: noOp, focus: noOp, remove: noOp, prepend: noOp,
+    // handlers are kept so a test can fire an event: el.dispatch("scroll")
+    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+    dispatch(type, ev = {}) { for (const fn of listeners[type] || []) fn(ev); },
+    removeAttribute: noOp, setAttribute: noOp, focus: noOp, remove: noOp, prepend: noOp,
     insertAdjacentHTML(position, html) { this.children.push(html); }, insertBefore: noOp,
     pause: noOp, load: noOp, play: async () => {}, scrollIntoView: noOp, getBoundingClientRect: () => ({ top: 0 }),
     contains: () => false, matches: () => false, closest: () => null, click: noOp,
@@ -147,7 +152,8 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null, resp
     // a canvas: records what is drawn and encodes its size as the JPEG
     getContext() { const el = this; return { drawImage: (...args) => (el.draws ||= []).push(args) }; },
     toDataURL(type) { return `data:${type};base64,${Buffer.from(`${this.width}x${this.height}`).toString("base64")}`; },
-  });
+    };
+  };
   const getElementById = (id) => {
     if (!elements.has(id)) elements.set(id, element());
     return elements.get(id);
@@ -1433,4 +1439,134 @@ test("the drawer creates a tab sitting, uploads a file and imports a URL, with f
   assert.ok(zhBox.includes(STRINGS.zh["url_import.blocked_fallback"]), zhBox);
   assert.ok(zhBox.includes(STRINGS.zh["url_import.use_tab"]) && zhBox.includes(STRINGS.zh["url_import.use_upload"]));
   assert.ok(!zhBox.includes("Use Listen to a browser tab instead"));
+});
+
+// A scroll box like the browser's: scrollTop is clamped to the content, the content grows by `grow` when the
+// transcript is rebuilt (so scrollHeight before the rebuild is the old height), and a programmatic move queues a scroll event.
+function scrollBox(view, transcript, { height = 1000, client = 200 } = {}) {
+  let top = 0, html = "";
+  const box = { height, client, grow: 0, moved: false };
+  Object.defineProperty(transcript, "innerHTML", {
+    get: () => html,
+    set: (value) => { html = value; box.height += box.grow; box.grow = 0; },
+    configurable: true,
+  });
+  Object.defineProperty(view, "scrollHeight", { get: () => box.height, configurable: true });
+  Object.defineProperty(view, "clientHeight", { get: () => box.client, configurable: true });
+  Object.defineProperty(view, "scrollTop", {
+    get: () => Math.max(0, Math.min(top, box.height - box.client)),
+    set: (value) => { top = Math.max(0, Math.min(Number(value) || 0, box.height - box.client)); box.moved = true; },
+    configurable: true,
+  });
+  box.bottom = () => box.height - box.client;
+  box.user = (value) => { view.scrollTop = value; view.dispatch("scroll"); };   // the reader scrolls
+  box.settle = () => { if (box.moved) { box.moved = false; view.dispatch("scroll"); } };   // the async event of a programmatic move
+  return box;
+}
+
+test("live captions never pull a reader who scrolled up back to the bottom, and Follow live resumes at the bottom", async () => {
+  const browser = captureBrowser();
+  const state = emptyState();
+  state.turns = [0, 10, 20, 30].map((t, i) => ({ ...layoutTurn(`t_000${i + 1}`, "unknown", t), session: TAB_CFG.id }));
+  const { context, getElementById, sources } = loadDashboard({ search: `?session=${TAB_CFG.id}&lang=en`, cfg: TAB_CFG, state: emptyState(), globals: browser.globals });
+  const follow = getElementById("follow");
+  follow.checked = true;                         // index.html starts with Follow live on
+  await flush(5);
+  const send = (ev) => sources.at(-1).onmessage({ data: JSON.stringify({ session: TAB_CFG.id, ...ev }) });
+  for (const turn of state.turns) send(turn);
+
+  // live capture is on: the shared tab is streaming and captions keep arriving
+  getElementById("mic-btn").onclick();
+  await flush(4);
+  const [sock] = browser.log.sockets;
+  sock.onopen();
+  sock.onmessage({ data: JSON.stringify({ type: "ready" }) });
+  assert.equal(getElementById("mode-word").textContent, "Live from browser tab");
+  context.setTimeout = (fn, ms) => { if (ms === 250) fn(); return 0; };   // refreshViews renders at once
+  let n = 0;
+  const caption = () => send({ type: "caption", t: 40 + n++, text: `word ${n}`, speaker: "Voice", speaker_key: "cluster:speaker_1", side: "unknown", turn_id: null });
+
+  const view = getElementById("view-transcript");
+  const box = scrollBox(view, getElementById("transcript"));
+  getElementById("strip").onclick();             // open the transcript
+  assert.equal(view.hidden, false);
+  assert.equal(view.scrollTop, box.bottom(), "opening the transcript pins it to the bottom");
+  box.settle();
+  assert.equal(follow.checked, true, "the programmatic move is not read as the reader scrolling up");
+
+  caption();
+  assert.equal(view.scrollTop, box.bottom());
+  box.grow = 300;                                // the caption row makes the transcript taller
+  caption();
+  assert.equal(view.scrollTop, box.bottom(), "pinned: follows new rows");
+  box.settle();
+  assert.equal(follow.checked, true);
+
+  // one upward wheel tick unpins Follow live at once
+  box.user(view.scrollTop - 40);
+  assert.equal(follow.checked, false);
+  const reading = view.scrollTop;
+  for (let i = 0; i < 4; i++) {
+    box.grow = 120;
+    caption();
+    box.settle();
+    assert.equal(view.scrollTop, reading, "a live caption never yanks the reader back down");
+    assert.equal(follow.checked, false);
+  }
+  box.user(400);                                 // further up, still free
+  for (let i = 0; i < 2; i++) { caption(); box.settle(); }
+  assert.equal(view.scrollTop, 400);
+  assert.equal(follow.checked, false);
+
+  // back at the bottom: Follow live turns itself on and keeps up again
+  box.user(box.bottom());
+  assert.equal(follow.checked, true);
+  box.grow = 150;
+  caption();
+  assert.equal(view.scrollTop, box.bottom());
+  box.settle();
+  assert.equal(follow.checked, true);
+
+  // rows shrinking below the reader clamp scrollTop down to the bottom: never an unpin
+  box.height -= 100;
+  view.dispatch("scroll");
+  assert.equal(follow.checked, true);
+
+  // ticking the box back on jumps to the newest line
+  box.user(100);
+  assert.equal(follow.checked, false);
+  follow.checked = true;
+  follow.onchange();
+  assert.equal(view.scrollTop, box.bottom());
+  box.settle();
+  assert.equal(follow.checked, true);
+  caption();
+  assert.equal(view.scrollTop, box.bottom());
+});
+
+test("bare / opens the first available recording when the Parliament demo is missing, and ?session= still wins", async () => {
+  const pmqs = sitting({ id: "2026-11-18-pmqs", title: "PMQs", available: false, video: "/media/pmqs.mp4" });
+  const live = sitting({ id: "2026-12-05-mic", title: "Mic debate", mic: true, available: true });
+  const zakharova = { ...ZAKHAROVA_CFG, title: "Zakharova", available: true, video: "/media/z.mp4" };
+  const list = [live, pmqs, zakharova];
+  const respond = (pathname) => (pathname === "/live/sessions" ? { body: { sessions: list } } : null);
+
+  const bare = loadDashboard({ search: "", cfg: pmqs, state: emptyState(), respond });
+  await flush(5);
+  assert.equal(bare.getElementById("s-title").textContent, "Zakharova");
+  assert.equal(bare.getElementById("video").src, "/media/z.mp4");
+  assert.ok(!bare.calls.some((c) => c.params.get("t") === "end"), "no ?t=end forced on another sitting");
+  assert.ok(bare.calls.some((c) => c.params.get("session") === zakharova.id));
+  assert.ok(!bare.calls.some((c) => c.params.get("session") === pmqs.id));
+
+  const asked = loadDashboard({ search: `?session=${pmqs.id}`, cfg: pmqs, state: emptyState(), respond });
+  await flush(5);
+  assert.equal(asked.getElementById("s-title").textContent, "PMQs");
+  assert.ok(asked.calls.some((c) => c.params.get("session") === pmqs.id));
+  assert.ok(!asked.calls.some((c) => c.params.get("session") === zakharova.id));
+
+  const demo = loadDashboard({ search: "", cfg: { ...pmqs, available: true }, state: emptyState(),
+    respond: (pathname) => (pathname === "/live/sessions" ? { body: { sessions: [zakharova, { ...pmqs, available: true }] } } : null) });
+  await flush(5);
+  assert.equal(demo.getElementById("s-title").textContent, "PMQs", "the demo stays the default when it can play");
 });
