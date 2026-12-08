@@ -865,6 +865,7 @@ class Runtime:
         builder = await self.resume_builder(offset)
         end_reason = "stream stopped"
         await self.reveal(position)
+        log.info("%s: stream offset=%.1f voices=%s", self.cfg.id, offset, sorted(self.voices))
         async with await client.audio.realtime.connect(
                 model="voxtral-mini-transcribe-realtime-3", diarize=True, language=self.cfg.source_language,
                 speaker_references=self.voices or None, context_bias=list(self.cfg.context_bias) or None,
@@ -1889,9 +1890,11 @@ async def video_locate(request: Request):
         cleaned = camera.clean_chyron(found["chyron"])
         if (cleaned and cleaned["confidence"] >= camera.CHYRON_MIN_CONFIDENCE
                 and name_key(cleaned["name"]) in rt._known_name_keys()):
-            found = {**found, "speaking_visible": False, "seat": None}
+            found = {**found, "speaking_visible": False, "seat": None, "best_frame": None}
     applied = rt._maybe_publish_chyron(speaker_id, found["chyron"]) if found.get("chyron") else None
-    log.info("video: %s -> %s chyron=%s (%.1f s)", speaker_id, found["seat"], bool(applied), found["seconds"])
+    log.info("video: %s -> %s excl=%d match=%s mouth=%s q=%.2f chyron=%s (%.1f s)", speaker_id, found["seat"],
+             len(exclude), found.get("matches_excluded"), found.get("mouth_moving"),
+             found.get("photo_quality") or 0.0, bool(applied), found["seconds"])
     return {**found, "speaker": speaker_id, "chyron_applied": bool(applied)}
 
 

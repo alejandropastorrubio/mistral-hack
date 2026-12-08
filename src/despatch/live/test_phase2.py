@@ -1153,7 +1153,7 @@ OWN_JPEG = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0own").
 
 
 def _vision_reply(**out):
-    payload = {"reasoning": "r", "speaking_visible": True,
+    payload = {"reasoning": "r", "matches_excluded": False, "mouth_moving": True, "speaking_visible": True,
                "speaker": {"x": 500, "y": 300, "face_height": 200, "photo_quality": 0.8}, **out}
     message = MagicMock(content=json.dumps(payload))
     return MagicMock(choices=[MagicMock(message=message)])
@@ -1163,8 +1163,8 @@ class VideoVisionTests(unittest.IsolatedAsyncioTestCase):
     def test_video_model_default_and_override(self):
         with patch.dict("os.environ", {}, clear=False):
             os.environ.pop("DESPATCH_VIDEO_VISION_MODEL", None)
-            self.assertEqual(camera.video_model(), "mistral-small-latest")
-            self.assertEqual(camera.DEFAULT_VIDEO_MODEL, "mistral-small-latest")
+            self.assertEqual(camera.video_model(), "mistral-medium-latest")
+            self.assertEqual(camera.DEFAULT_VIDEO_MODEL, "mistral-medium-latest")
         with patch.dict("os.environ", {"DESPATCH_VIDEO_VISION_MODEL": "pixtral-large-latest"}):
             self.assertEqual(camera.video_model(), "pixtral-large-latest")
         self.assertEqual(camera.MODEL, os.getenv("DESPATCH_VISION_MODEL", "mistral-medium-latest"))
@@ -1240,6 +1240,28 @@ class VideoVisionTests(unittest.IsolatedAsyncioTestCase):
                                                                         "photo_quality": 0.9}))
         self.assertIsNone(out["best_frame"], "a face under 5% of the frame")
 
+    async def test_an_excluded_face_or_a_still_mouth_is_never_photographed(self):
+        # the model says speaking_visible with a big face, but its own flags contradict it: Python has the last word
+        for label, flags in (("matches an excluded speaker", {"matches_excluded": True}),
+                             ("lips still while an off-camera voice speaks", {"mouth_moving": False})):
+            with self.subTest(label):
+                out, _ = await self.locate(_vision_reply(best_frame=2, **flags))
+                self.assertFalse(out["speaking_visible"])
+                self.assertIsNone(out["seat"])
+                self.assertIsNone(out["best_frame"])
+                self.assertEqual(out["matches_excluded"], flags.get("matches_excluded", False))
+                self.assertEqual(out["mouth_moving"], flags.get("mouth_moving", True))
+        out, call = await self.locate(_vision_reply(best_frame=2))
+        self.assertTrue(out["speaking_visible"])
+        self.assertEqual((out["matches_excluded"], out["mouth_moving"]), (False, True))
+        prompt = call["messages"][0]["content"][0]["text"]
+        self.assertIn("matches_excluded", prompt)
+        self.assertIn("mouth_moving", prompt)
+        schema = camera.VideoLocated.model_json_schema()
+        self.assertTrue({"matches_excluded", "mouth_moving"} <= set(schema["required"]))
+        fields = list(camera.VideoLocated.model_fields)
+        self.assertEqual(fields[:4], ["reasoning", "matches_excluded", "mouth_moving", "speaking_visible"])
+
     def test_clean_chyron_rejects_junk(self):
         for name in ("LIVE", "Breaking", "BREAKING NEWS", "DIRECTO", "ПРЯМОЙ ЭФИР", "直播", "REPLAY", "Archive",
                      "https://example.com", "www.bbc.co.uk", "news.example.org", "@reuters", "A", "王", "12345",
@@ -1283,8 +1305,8 @@ class VideoVisionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("off-camera journalist", prompt)
 
     async def test_content_chunks_are_unwrapped(self):
-        payload = json.dumps({"reasoning": "r", "speaking_visible": True,
-                              "speaker": {"x": 500, "y": 300, "face_height": 200, "photo_quality": 0.8}})
+        payload = json.dumps({"reasoning": "r", "matches_excluded": False, "mouth_moving": True,
+                              "speaking_visible": True, "speaker": {"x": 500, "y": 300, "face_height": 200, "photo_quality": 0.8}})
         chunks = [{"type": "thinking", "thinking": [{"type": "text", "text": "hmm"}]},
                   MagicMock(type="text", text=payload[:20]), {"type": "text", "text": payload[20:]}]
         self.assertEqual(camera._extract_text(chunks), payload)
@@ -1394,7 +1416,7 @@ class VideoEndpointTests(unittest.IsolatedAsyncioTestCase):
     def found(name="Anna Smith", confidence=0.92, role="Correspondent", org="Reuters"):
         return {"speaking_visible": True, "seat": {"x": 0.5, "y": 0.3, "h": 0.2}, "photo_quality": 0.8,
                 "chyron": {"name": name, "role": role, "org": org, "confidence": confidence}, "reasoning": "r",
-                "model": "mistral-small-latest", "seconds": 0.1}
+                "model": "mistral-medium-latest", "seconds": 0.1}
 
     def test_a_confident_chyron_names_an_anonymous_voice(self):
         rt = self.sitting()
@@ -1516,12 +1538,13 @@ class VideoEndpointTests(unittest.IsolatedAsyncioTestCase):
         rt = self.sitting()
         self.assertEqual(self.photo(ZAKHAROVA, jpeg=ZAKHAROVA_JPEG).status_code, 200)
         rt.speaker_profiles["мариязахарова"]["name"] = ZAKHAROVA
-        res, _ = self.locate("cluster:speaker_2", self.found(name=ZAKHAROVA, role="Официальный представитель",
-                                                             org="МИД России"))
+        res, _ = self.locate("cluster:speaker_2", {**self.found(name=ZAKHAROVA, role="Официальный представитель",
+                                                                org="МИД России"), "best_frame": 1})
         self.assertEqual(res.status_code, 200, res.text)
         body = res.json()
         self.assertFalse(body["speaking_visible"])
         self.assertIsNone(body["seat"])
+        self.assertIsNone(body["best_frame"], "no frame of the known speaker is cropped for the anonymous voice")
         self.assertFalse(body["chyron_applied"])
         self.assertNotIn("cluster:speaker_2", rt.speaker_profiles)
         # an unsure chyron or a new name leaves the seat alone

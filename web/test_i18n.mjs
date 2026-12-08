@@ -1305,6 +1305,117 @@ test("video vision turned off on the server stops every later request", async ()
   assert.equal(calls, 1);
 });
 
+// ------------------------------------------------------------------ duplicate faces: one person, one card
+// Two synthetic 320x320 "faces" with clearly different colours and shapes; `shift` moves the head sideways and
+// `gain` brightens the picture, like two slightly different crops of the same person.
+const FACES = {
+  host: { bg: [40, 60, 95], skin: [205, 155, 125], hair: [60, 40, 30], cx: 160, cy: 175, rx: 82, ry: 105 },
+  journalist: { bg: [190, 175, 70], skin: [110, 75, 55], hair: [230, 220, 210], cx: 150, cy: 190, rx: 70, ry: 90 },
+};
+function paintFace(name, w, h, { shift = 0, gain = 1 } = {}) {
+  const f = FACES[name];
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const px = x - shift;
+      const dx = (px - f.cx) / f.rx, dy = (y - f.cy) / f.ry;
+      const eye = Math.hypot(px - (f.cx - 30), y - (f.cy - 20)) < 9 || Math.hypot(px - (f.cx + 30), y - (f.cy - 20)) < 9;
+      let rgb = dx * dx + dy * dy <= 1 ? (dy < -0.6 ? f.hair : f.skin) : f.bg.map((c) => c + y / 8);
+      if (eye) rgb = [20, 20, 20];
+      const i = (y * w + x) * 4;
+      data[i] = rgb[0] * gain; data[i + 1] = rgb[1] * gain; data[i + 2] = rgb[2] * gain; data[i + 3] = 255;
+    }
+  }
+  return data;
+}
+// Gives every canvas pixels: the 320x320 portrait crop paints `shown.face`, so the duplicate guard can compare.
+function withPixels(v) {
+  const shown = { face: "host", shift: 0, gain: 1 };
+  const make = v.context.document.createElement;
+  v.context.document.createElement = (tag) => {
+    const el = make(tag);
+    const base = el.getContext.bind(el);
+    el.getContext = () => ({ ...base(), getImageData: (x, y, w, h) => ({ data: paintFace(shown.face, w, h, shown) }) });
+    return el;
+  };
+  return shown;
+}
+
+test("a slightly different crop of a face already saved for another speaker is never uploaded", async () => {
+  const seat = { x: 0.5, y: 0.3, h: 0.2 };
+  const v = await videoSitting({
+    replies: {
+      "cluster:speaker_1": [{ speaking_visible: true, seat, photo_quality: 0.8, chyron: null }],
+      "cluster:speaker_2": [{ speaking_visible: true, seat: { x: 0.53, y: 0.31, h: 0.21 }, photo_quality: 0.8, chyron: null }],
+    },
+  });
+  const shown = withPixels(v);
+  await v.speak("cluster:speaker_1");
+  assert.deepEqual(v.photos.map((p) => p.speaker), ["cluster:speaker_1"]);
+
+  // the podium host again, shifted and a little brighter, for the off-camera journalist's voice cluster
+  Object.assign(shown, { face: "host", shift: 6, gain: 1.07 });
+  await v.speak("cluster:speaker_2");
+  assert.equal(v.locate.filter((r) => r.speaker === "cluster:speaker_2").length, 1);
+  assert.deepEqual(v.photos.map((p) => p.speaker), ["cluster:speaker_1"], "the duplicate face is skipped before upload");
+
+  // the journalist really comes on screen later: a genuinely different face is saved
+  Object.assign(shown, { face: "journalist", shift: 0, gain: 1 });
+  v.later(5000);
+  await v.speak("cluster:speaker_2");
+  assert.deepEqual(v.photos.map((p) => p.speaker), ["cluster:speaker_1", "cluster:speaker_2"]);
+});
+
+test("a different person's portrait at the same spot is uploaded", async () => {
+  const seat = { x: 0.5, y: 0.3, h: 0.2 };
+  const v = await videoSitting({
+    replies: {
+      "cluster:speaker_1": [{ speaking_visible: true, seat, photo_quality: 0.8, chyron: null }],
+      "cluster:speaker_2": [{ speaking_visible: true, seat, photo_quality: 0.8, chyron: null }],
+    },
+  });
+  const shown = withPixels(v);
+  await v.speak("cluster:speaker_1");
+  Object.assign(shown, { face: "journalist" });
+  await v.speak("cluster:speaker_2");
+  assert.deepEqual(v.photos.map((p) => p.speaker), ["cluster:speaker_1", "cluster:speaker_2"]);
+});
+
+test("a speaker may still upgrade their own portrait with a shifted, better crop of the same face", async () => {
+  const seat = { x: 0.5, y: 0.3, h: 0.2 };
+  const v = await videoSitting({
+    replies: {
+      "cluster:speaker_1": [
+        { speaking_visible: true, seat, photo_quality: 0.4, chyron: null },
+        { speaking_visible: true, seat: { x: 0.52, y: 0.3, h: 0.2 }, photo_quality: 0.9, chyron: null },
+      ],
+    },
+  });
+  const shown = withPixels(v);
+  await v.speak("cluster:speaker_1");
+  Object.assign(shown, { shift: 5, gain: 1.05 });
+  v.later(5000);
+  await v.speak("cluster:speaker_1");
+  assert.deepEqual(v.photos.map((p) => p.speaker), ["cluster:speaker_1", "cluster:speaker_1"]);
+});
+
+test("a session reset forgets the saved faces", async () => {
+  const seat = { x: 0.5, y: 0.3, h: 0.2 };
+  const v = await videoSitting({
+    replies: {
+      "cluster:speaker_1": [{ speaking_visible: true, seat, photo_quality: 0.8, chyron: null }],
+      "cluster:speaker_2": [{ speaking_visible: true, seat, photo_quality: 0.8, chyron: null }],
+    },
+  });
+  withPixels(v);
+  await v.speak("cluster:speaker_1");
+  push(v.sources, { type: "session.reset" });
+  await flush(5);
+  await v.speak("cluster:speaker_2");
+  assert.deepEqual(v.photos.map((p) => p.speaker), ["cluster:speaker_1", "cluster:speaker_2"],
+    "after a reset the same face may belong to a new speaker");
+});
+
 // ------------------------------------------------------------------ PR 5: browser tab audio, file upload, media URL import
 const PR5_KEYS = Object.keys(STRINGS.en).filter((key) => /^(tab|upload|url_import|media)\./.test(key)
   || ["setup.country_intl", "mode.live_tab"].includes(key));

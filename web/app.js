@@ -106,7 +106,7 @@
   blank();
   let CHAPTERS = [];
   // recorded video: speakers whose face was looked for (see videoSpeaking)
-  const VID = { busy: new Set(), done: new Set(), tries: new Map(), lastTry: new Map(), quality: new Map(), disabled: false };
+  const VID = { busy: new Set(), done: new Set(), tries: new Map(), lastTry: new Map(), quality: new Map(), fingerprints: new Map(), disabled: false };
 
   // ------------------------------------------------------------------ helpers
   const PARTY = { conservative: "#0063ba", labour: "#d50032", "liberal democrat": "#faa61a", "scottish national": "#e8c400",
@@ -1395,7 +1395,7 @@
     S.handoffs.forEach((h) => clearTimeout(h.timer));
     briefingRequest++;
     blank();
-    VID.busy.clear(); VID.done.clear(); VID.tries.clear(); VID.lastTry.clear(); VID.quality.clear(); VID.disabled = false;
+    VID.busy.clear(); VID.done.clear(); VID.tries.clear(); VID.lastTry.clear(); VID.quality.clear(); VID.fingerprints.clear(); VID.disabled = false;
     floor.querySelectorAll(":scope > .row:not(.live-row)").forEach((r) => r.remove());
     liveRow.hidden = true;
     links.innerHTML = "";
@@ -2751,6 +2751,51 @@
       return { canvas, dataUrl: canvas.toDataURL("image/jpeg", 0.8) };
     } catch { return null; }     // e.g. a cross-origin video taints the canvas
   }
+  // A coarse fingerprint of a 320x320 portrait: a 16x16 RGB grid (0-1) and a 4x4x4 colour histogram (sums to 1).
+  // Null when the canvas gives no pixels (tainted, or a test mock): the duplicate guard then stays out of the way.
+  const FP_GRID = 16;
+  function faceFingerprint(canvas) {
+    let data;
+    try { data = canvas.getContext("2d").getImageData?.(0, 0, canvas.width, canvas.height)?.data; } catch { return null; }
+    const w = canvas.width, h = canvas.height;
+    if (!data || !data.length || data.length < w * h * 4) return null;
+    const vec = new Float32Array(FP_GRID * FP_GRID * 3), hist = new Float32Array(64);
+    for (let gy = 0; gy < FP_GRID; gy++) {
+      for (let gx = 0; gx < FP_GRID; gx++) {
+        const x0 = Math.floor(gx * w / FP_GRID), x1 = Math.max(x0 + 1, Math.floor((gx + 1) * w / FP_GRID));
+        const y0 = Math.floor(gy * h / FP_GRID), y1 = Math.max(y0 + 1, Math.floor((gy + 1) * h / FP_GRID));
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) {
+            const i = (y * w + x) * 4;
+            r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+            hist[(data[i] >> 6) * 16 + (data[i + 1] >> 6) * 4 + (data[i + 2] >> 6)]++;
+          }
+        }
+        const o = (gy * FP_GRID + gx) * 3;
+        vec[o] = r / n / 255; vec[o + 1] = g / n / 255; vec[o + 2] = b / n / 255;
+      }
+    }
+    const total = hist.reduce((a, v) => a + v, 0) || 1;
+    for (let i = 0; i < hist.length; i++) hist[i] /= total;
+    return { vec, hist };
+  }
+  // Does this crop show a face already saved for ANOTHER speaker (the podium host photographed again for an
+  // off-camera voice)? The same speaker's own key is skipped, so their portrait can still be upgraded.
+  function sameFaceAsOther(key, fp, seat) {
+    if (!fp) return false;
+    for (const [otherKey, other] of VID.fingerprints) {
+      if (otherKey === key) continue;
+      let diff = 0, histInter = 0;
+      for (let i = 0; i < fp.vec.length; i++) diff += Math.abs(fp.vec[i] - other.vec[i]);
+      for (let i = 0; i < fp.hist.length; i++) histInter += Math.min(fp.hist[i], other.hist[i]);
+      const mad = diff / fp.vec.length;
+      const sameSpot = Boolean(seat && other.seat && Math.abs(seat.x - other.seat.x) < 0.14
+        && Math.abs(seat.y - other.seat.y) < 0.14);
+      if (mad <= 0.10 || (histInter >= 0.78 && mad <= 0.16) || (sameSpot && histInter >= 0.72 && mad <= 0.18)) return true;
+    }
+    return false;
+  }
   async function videoPhoto(key, frame, seat) {
     const w = frame.width, h = frame.height;
     const side = Math.min(w, h, seat.h * h * 2.1);
@@ -2758,8 +2803,11 @@
     const sy = Math.min(h - side, Math.max(0, seat.y * h - side * 0.55));
     const c = document.createElement("canvas"); c.width = c.height = 320;
     c.getContext("2d").drawImage(frame, sx, sy, side, side, 0, 0, 320, 320);
+    const fp = faceFingerprint(c);
+    if (sameFaceAsOther(key, fp, seat)) return false;    // someone else's face: never a second card's photo
     const res = await fetch("/live/camera/photo", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session: SESSION, speaker: key, jpeg: c.toDataURL("image/jpeg", 0.85) }) });
+    if (res.ok && fp) VID.fingerprints.set(key, { ...fp, seat });
     return res.ok;
   }
   const videoPlaying = () => !video.paused && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
