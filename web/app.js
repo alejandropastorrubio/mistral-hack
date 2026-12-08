@@ -48,8 +48,16 @@
     if (s === "no") return "no";
     return "absent";
   }
+  // "split": two sides either side of an aisle. "single": one column, for a briefing or a lone speaker.
+  function effectiveLayout(cfg) {
+    if (cfg?.layout === "single" || cfg?.layout === "split") return cfg.layout;
+    if (cfg?.uk_commons || cfg?.mic) return "split";
+    if (["briefing", "monologue", "panel"].includes(cfg?.format)) return "single";
+    return "split";
+  }
   function benchLabels(cfg) {
     if (!cfg) return [t("benches.gov"), t("benches.opp")];
+    if (Array.isArray(cfg?.lane_labels) && cfg.lane_labels.length === 2) return [cfg.lane_labels[0], cfg.lane_labels[1]];
     if (cfg.mic) {
       return stanceLabels();
     }
@@ -215,7 +223,16 @@
     floor.insertBefore(row, after || null);
     $("floor-empty").hidden = true;
   }
-  const lane = (side) => (side === "government" ? "gov" : "opp");
+  const lane = (side) => (side === "government" ? "gov" : side === "opposition" ? "opp" : "neutral");
+  // What goes before and after a card in its row: one column in the single layout; in split, either side of the
+  // aisle, with unidentified voices centred across it.
+  function rowParts(side, when) {
+    if (effectiveLayout(CFG) === "single") return { neutral: false, before: when, after: "" };
+    const l = lane(side);
+    if (l === "gov") return { neutral: false, before: "", after: when + "<span></span>" };
+    if (l === "opp") return { neutral: false, before: "<span></span>" + when, after: "" };
+    return { neutral: true, before: when, after: "" };
+  }
   function whenBtn(t) { return `<button class="when" type="button" data-seek="${t}" title="${ui("timeline.play_from_here")}">${hhmm(t)}</button>`; }
   function whoHtml(p, key, turn) {
     return `<div class="who">${avatar(p)}<div class="who-text"><span class="who-name">${native(displayName(p, key))}</span><span class="who-role">${esc(roleLine(p, turn))}</span></div></div>`;
@@ -240,8 +257,11 @@
       card.className = `card ${lane(turn.side)}${waited ? "" : " enter"}`;
       card.dataset.turn = turn.id;
       if (!waited) card.addEventListener("animationend", () => card.classList.remove("enter"), { once: true });
-      if (turn.side === "government") { row.append(card); row.insertAdjacentHTML("beforeend", whenBtn(turn.t_start) + "<span></span>"); }
-      else { row.insertAdjacentHTML("beforeend", "<span></span>" + whenBtn(turn.t_start)); row.append(card); }
+      const parts = rowParts(turn.side, whenBtn(turn.t_start));
+      if (parts.neutral) row.className = "row neutral-row";
+      if (parts.before) row.insertAdjacentHTML("beforeend", parts.before);
+      row.append(card);
+      if (parts.after) row.insertAdjacentHTML("beforeend", parts.after);
       e.card = card;
     }
     e.row = row;
@@ -368,16 +388,18 @@
   let liveTimer = null;
   function renderLiveRow() {
     const c = S.caption;
-    if (!c.key || c.side === "chair") { liveRow.hidden = true; return; }
+    if (!c.key || c.side === "chair") { liveRow.hidden = true; liveRow.classList.toggle("neutral-row", false); return; }
     const p = profileFor(c.key, { speaker: c.name, side: c.side });
     const secs = Math.max(0, Math.round(c.t - c.started));
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-    const sig = `${c.key}|${c.side}|${p?.photo || ""}|${p?.name || ""}|${roleLine(p, { side: c.side })}|${I18N.lang}|${I18N.uiLang}`;
+    const sig = `${c.key}|${c.side}|${p?.photo || ""}|${p?.name || ""}|${roleLine(p, { side: c.side })}|${I18N.lang}|${I18N.uiLang}|${effectiveLayout(CFG)}`;
     if (liveRow.dataset.sig !== sig) {
       const card = `<article class="card ${lane(c.side)} speaking" style="--ring:${partyColour(p)}">
         ${whoHtml(p, c.key, { side: c.side })}
         <p class="status"><span class="wave"><i></i><i></i><i></i><i></i></span><span>${ui("timeline.speaking_for", { clock: "{clock}" }).replace("{clock}", `<span class="live-clock">${clock}</span>`)}</span></p></article>`;
-      liveRow.innerHTML = c.side === "government" ? card + `<span class="when">${ui("timeline.now")}</span><span></span>` : `<span></span><span class="when">${ui("timeline.now")}</span>` + card;
+      const parts = rowParts(c.side, `<span class="when">${ui("timeline.now")}</span>`);
+      liveRow.innerHTML = parts.before + card + parts.after;
+      liveRow.classList.toggle("neutral-row", parts.neutral);
       liveRow.dataset.sig = sig;
     } else {
       const el = liveRow.querySelector(".live-clock");
@@ -397,13 +419,15 @@
       const p = profileFor(c.key, { speaker: c.name, side: c.side });
       const card = `<article class="card ${lane(c.side)}" style="--ring:${partyColour(p)}">${whoHtml(p, c.key, { side: c.side })}${working()}</article>`;
       const row = document.createElement("div");
-      row.className = "row";
-      row.innerHTML = c.side === "government" ? card + whenBtn(c.started) + "<span></span>" : "<span></span>" + whenBtn(c.started) + card;
+      const parts = rowParts(c.side, whenBtn(c.started));
+      row.className = parts.neutral ? "row neutral-row" : "row";
+      row.innerHTML = parts.before + card + parts.after;
       insertRow(row, c.started);
       // a paused stream closes the turn after 45 s; past two minutes the turn is not coming: give up
       S.handoffs.set(id, { row, timer: setTimeout(() => dropHandoff(id), 120000) });
     }
     liveRow.hidden = true;
+    liveRow.classList.toggle("neutral-row", false);
   }
   function dropHandoff(id) {
     const h = S.handoffs.get(id);
@@ -418,6 +442,7 @@
   function scheduleLinks() { if (!linksQueued) { linksQueued = true; requestAnimationFrame(() => { linksQueued = false; drawLinks(); }); } }
   function drawLinks() {
     if (timelineView.hidden) return;
+    if (effectiveLayout(CFG) === "single") { links.innerHTML = ""; return; }
     const box = floor.getBoundingClientRect(), mid = box.width / 2, paths = [];
     links.setAttribute("viewBox", `0 0 ${box.width} ${floor.scrollHeight}`);
     for (const e of S.turns.values()) {
@@ -425,8 +450,8 @@
       if (!e.card || !target?.card || e.card.classList.contains("dim")) continue;
       const a = e.card.getBoundingClientRect(), b = target.card.getBoundingClientRect();
       if (!a.height || !b.height) continue;
-      const ax = e.card.classList.contains("gov") ? a.right - box.left : a.left - box.left;
-      const bx = target.card.classList.contains("gov") ? b.right - box.left : b.left - box.left;
+      const anchor = (card, r) => (card.classList.contains("gov") ? r.right : card.classList.contains("opp") ? r.left : (r.left + r.right) / 2) - box.left;
+      const ax = anchor(e.card, a), bx = anchor(target.card, b);
       const ay = a.top - box.top + 26, by = b.top - box.top + 26;
       paths.push(`<path d="M${ax},${ay} C${mid},${ay} ${mid},${by} ${bx},${by}"/>`);
     }
@@ -2324,6 +2349,9 @@
     const benches = document.querySelector(".benches");
     benches.children[0].textContent = leftBench;
     benches.children[1].textContent = rightBench;
+    const single = effectiveLayout(CFG) === "single";
+    floor.classList.toggle("single", single);
+    benches.hidden = single;   // .hidden, not a class: the benches are a plain element
     if (!CFG) return;
 
     const date = fmtDate(CFG.date, {

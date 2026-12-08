@@ -122,11 +122,24 @@ test("Latin-script evidence in Russian and Chinese debates keeps English punctua
 function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
   const elements = new Map();
   const noOp = () => {};
+  const classList = () => {
+    const set = new Set();
+    return {
+      add: (...names) => names.forEach((n) => set.add(n)),
+      remove: (...names) => names.forEach((n) => set.delete(n)),
+      toggle(name, force) {
+        const on = force === undefined ? !set.has(name) : !!force;
+        on ? set.add(name) : set.delete(name);
+        return on;
+      },
+      contains: (name) => set.has(name),
+    };
+  };
   const element = () => ({
     hidden: true, children: [], dataset: {}, options: [{}, {}], textContent: "", style: { setProperty: noOp },
-    classList: { add: noOp, remove: noOp, toggle: noOp },
+    classList: classList(),
     addEventListener: noOp, removeAttribute: noOp, setAttribute: noOp, focus: noOp, remove: noOp, prepend: noOp,
-    insertAdjacentHTML: noOp, insertBefore: noOp,
+    insertAdjacentHTML(position, html) { this.children.push(html); }, insertBefore: noOp,
     pause: noOp, load: noOp, play: async () => {}, scrollIntoView: noOp, getBoundingClientRect: () => ({ top: 0 }),
     contains: () => false, matches: () => false, closest: () => null,
     append(child) { this.children.push(child); },
@@ -136,7 +149,8 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
     if (!elements.has(id)) elements.set(id, element());
     return elements.get(id);
   };
-  const benches = { children: [element(), element()] };
+  // no classList on purpose: renderSession must hide the benches with .hidden
+  const benches = { hidden: false, children: [element(), element()] };
   const created = [];
   const requests = [];
   const counts = { subscriptions: 0 };
@@ -165,7 +179,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
   for (const file of ["i18n.js", "app.js"]) {
     vm.runInContext(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context, { filename: file });
   }
-  return { context, getElementById, requests, counts, created };
+  return { context, getElementById, requests, counts, created, benches };
 }
 const flush = async (turns = 1) => { for (let i = 0; i < turns; i++) await new Promise(setImmediate); };
 const emptyState = () => ({
@@ -527,4 +541,99 @@ test("unidentified voice clusters stay out of the scorecard and briefing tallies
   assert.match(html("t_0002"), /Unidentified member/);
   assert.match(html("t_0003"), /Unidentified member/);
   assert.doesNotMatch(html("t_0002"), /cluster:/);
+});
+
+// ------------------------------------------------------------------ adaptive timeline layout
+const sitting = (extra) => ({
+  id: "s", title: "Sitting", source_language: "en", output_languages: ["en"], available: true,
+  date: "2026-12-01", clip_start_utc: "2026-12-01T12:00:00Z", start_at: 0, ...extra,
+});
+const layoutTurn = (id, side, t, speaker_key = `key_${id}`) => ({
+  type: "turn", id, session: "s", speaker: side === "unknown" ? "Unidentified member" : `Speaker ${id}`, speaker_key, side,
+  party: null, name_source: side === "unknown" ? "unknown" : "voice_reference", t_start: t, t_end: t + 5,
+  text: "one two three", continues: false,
+});
+async function layoutOf(cfg, turns = []) {
+  const state = emptyState();
+  state.turns = turns;
+  const loaded = loadDashboard({ search: `?session=${encodeURIComponent(cfg.id)}&lang=en`, cfg, state });
+  await flush(5);
+  assert.equal(loaded.getElementById("screen-note").textContent, "", "boot failed");
+  const rows = loaded.created.filter((el) => el.dataset.turn && /\brow\b/.test(el.className || ""));
+  return { ...loaded, floor: loaded.getElementById("floor"), rows };
+}
+const DUMA_CFG = sitting({
+  id: "2022-01-25-duma", source_language: "ru", output_languages: ["en", "ru"], uk_commons: false,
+  format: "briefing", layout: "single", government_parties: ["Единая Россия"],
+});
+const ZAKHAROVA_CFG = sitting({
+  id: "2026-12-02-zakharova-qa", source_language: "ru", output_languages: ["en", "ru"], uk_commons: false,
+  format: "press_conference", layout: "single", government_parties: ["МИД России"],
+  stance_labels: ["МИД России", "Журналисты"], voice_policy: "open",
+});
+
+test("briefings and the Zakharova press conference use a single column without benches", async () => {
+  for (const cfg of [DUMA_CFG, ZAKHAROVA_CFG]) {
+    const turns = [layoutTurn("t_0001", "government", 0), layoutTurn("t_0002", "opposition", 10),
+      layoutTurn("t_0003", "unknown", 20, "cluster:speaker_1")];
+    const { floor, benches, rows } = await layoutOf(cfg, turns);
+    assert.ok(floor.classList.contains("single"), cfg.id);
+    assert.equal(benches.hidden, true, cfg.id);
+    assert.equal(rows.length, 3, cfg.id);
+    for (const row of rows) {
+      assert.equal(row.className, "row", `${cfg.id} ${row.dataset.turn}: no neutral-row in single`);
+      assert.equal(row.children.length, 2);
+      assert.match(row.children[0], /class="when"/);
+      assert.match(row.children[1].className, /^card /);
+      assert.doesNotMatch(row.children[0], /<span><\/span>/, "no spacer in single");
+    }
+  }
+});
+
+test("the NPC press conference stays split, with its own lane labels", async () => {
+  const cfg = sitting({
+    id: "2026-03-06-npc", source_language: "zh", output_languages: ["en", "zh"], uk_commons: false,
+    format: "press_conference", layout: "split", lane_labels: ["发布方", "提问方"], government_parties: ["中国共产党"],
+  });
+  const { floor, benches, rows } = await layoutOf(cfg, [layoutTurn("t_0001", "opposition", 0), layoutTurn("t_0002", "government", 16)]);
+  assert.ok(!floor.classList.contains("single"));
+  assert.equal(benches.hidden, false);
+  assert.equal(benches.children[0].textContent, "发布方");
+  assert.equal(benches.children[1].textContent, "提问方");
+  const [opp, gov] = rows;
+  assert.equal(opp.children.length, 2);
+  assert.match(opp.children[0], /^<span><\/span><button class="when"/);
+  assert.match(opp.children[1].className, /^card opp\b/);
+  assert.equal(gov.children.length, 2);
+  assert.match(gov.children[0].className, /^card gov\b/);
+  assert.match(gov.children[1], /^<button class="when".*<span><\/span>$/);
+});
+
+test("Commons, the Spanish debate and mic debates keep the split floor", async () => {
+  const cfgs = [
+    sitting({ id: "2016-02-22-european-council", uk_commons: true, government_parties: ["Conservative"] }),
+    sitting({ id: "2026-11-19-sanchez-feijoo", source_language: "es", output_languages: ["en", "es"], uk_commons: false,
+      government_parties: ["PSOE"], participant_parties: { "Pedro Sánchez": "PSOE", "Alberto Núñez Feijóo": "PP" } }),
+    sitting({ id: "mic", uk_commons: false, mic: true, format: "debate", stance_labels: ["Yes", "No"] }),
+    sitting({ id: "panel-split", uk_commons: true, format: "panel" }),
+  ];
+  for (const cfg of cfgs) {
+    const { floor, benches } = await layoutOf(cfg);
+    assert.ok(!floor.classList.contains("single"), cfg.id);
+    assert.equal(benches.hidden, false, cfg.id);
+  }
+  const { floor } = await layoutOf(sitting({ id: "monologue", uk_commons: false, format: "monologue" }));
+  assert.ok(floor.classList.contains("single"), "monologue defaults to single");
+});
+
+test("an unidentified voice sits centred across the aisle in split", async () => {
+  const cfg = sitting({ id: "2026-11-19-sanchez-feijoo", uk_commons: false, government_parties: ["PSOE"] });
+  const { rows } = await layoutOf(cfg, [layoutTurn("t_0001", "unknown", 0, "cluster:speaker_1")]);
+  assert.equal(rows.length, 1);
+  const [row] = rows;
+  assert.equal(row.className, "row neutral-row");
+  assert.match(row.children[0], /class="when"/);
+  assert.match(row.children[1].className, /^card neutral\b/);
+  assert.equal(row.children.length, 2);
+  assert.doesNotMatch(row.children[0], /<span><\/span>/);
 });

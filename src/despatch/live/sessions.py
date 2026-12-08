@@ -43,6 +43,10 @@ def _normalize_participant(entry: dict) -> dict:
     return out
 
 
+FORMATS = (None, "parliament", "debate", "briefing", "press_conference", "interview", "panel", "monologue")
+LAYOUTS = (None, "split", "single")
+
+
 @dataclass(frozen=True)
 class SessionConfig:
     id: str
@@ -85,10 +89,23 @@ class SessionConfig:
     # with an enrolled participant. "open": strangers speak too (journalists, MPs), so it stays unknown.
     # None: closed for our own mic debates, open otherwise (see effective_voice_policy).
     voice_policy: str | None = None
+    # What kind of event this is, and how the timeline draws it: "split" puts two sides either side of an
+    # aisle, "single" is one column (a briefing, one side speaking). None: the dashboard decides from format.
+    format: str | None = None
+    layout: str | None = None
+    lane_labels: tuple[str, str] | None = None   # headings for the two lanes, overriding the bench names
 
     def __post_init__(self):
         if self.voice_policy not in (None, "open", "closed"):
             raise ValueError(f"voice_policy must be 'open', 'closed' or None, not {self.voice_policy!r}")
+        if self.format not in FORMATS:
+            raise ValueError(f"format must be one of {sorted(f for f in FORMATS if f)} or None, not {self.format!r}")
+        if self.layout not in LAYOUTS:
+            raise ValueError(f"layout must be 'split', 'single' or None, not {self.layout!r}")
+        if self.lane_labels is not None and not (
+                isinstance(self.lane_labels, tuple) and len(self.lane_labels) == 2
+                and all(isinstance(label, str) and label.strip() for label in self.lane_labels)):
+            raise ValueError(f"lane_labels must be two non-empty strings or None, not {self.lane_labels!r}")
         langs = self.output_languages or ("en", self.source_language)
         object.__setattr__(self, "output_languages", tuple(dict.fromkeys(langs)))
         object.__setattr__(self, "participants", tuple(_normalize_participant(p) for p in self.participants))
@@ -115,7 +132,9 @@ class SessionConfig:
                 "output_languages": list(self.output_languages),
                 "country": self.country, "timezone": self.timezone,
                 "feed": "parliamentlive" if self.parliamentlive_event else "voice-only",
-                "voice_policy": self.effective_voice_policy}
+                "voice_policy": self.effective_voice_policy,
+                "format": self.format, "layout": self.layout,
+                "lane_labels": list(self.lane_labels) if self.lane_labels is not None else None}
 
     def participant(self, name: str) -> dict | None:
         from despatch.text import name_key
@@ -288,7 +307,7 @@ DUMA = SessionConfig(
     house="Государственная Дума", date="2022-01-25", clip_start_utc="2022-01-25T00:00:00Z",
     video="2022-01-25-duma.mp4", parliamentlive_event=None, chair="",
     government_parties=("Единая Россия",), source_language="ru", country="ru",
-    timezone="Europe/Moscow", uk_commons=False,
+    timezone="Europe/Moscow", uk_commons=False, format="briefing", layout="single",
     question="Как законопроект изменит местное самоуправление?",
     stance_labels=("За законопроект", "Против законопроекта"),
     participant_parties={"Николай Коломейцев": DUMA_OPPOSITION, "Михаил Матвеев": DUMA_OPPOSITION},
@@ -321,6 +340,7 @@ NPC = SessionConfig(
     video="2026-03-06-npc.mp4", parliamentlive_event=None, chair="",
     government_parties=("中国共产党",), source_language="zh", country="cn",
     timezone="Asia/Shanghai", uk_commons=False,
+    format="press_conference", layout="split", lane_labels=("发布方", "提问方"),
     question="中国将如何实现2026年经济增长预期目标？",
     stance_labels=("发布方", "提问方"),
     participant_parties={NPC_NDRC: "中国共产党"},
@@ -373,6 +393,10 @@ def load_imported() -> dict[str, SessionConfig]:
                         data[name] = tuple(tuple(t) for t in data[name])
             if "participants" in data:
                 data["participants"] = tuple(data["participants"] or ())
+            if "lane_labels" in data and data["lane_labels"] is not None:
+                if not isinstance(data["lane_labels"], (list, tuple)):
+                    raise ValueError(f"lane_labels must be a list, not {data['lane_labels']!r}")
+                data["lane_labels"] = tuple(data["lane_labels"])
             cfg = SessionConfig(**data)
             out[cfg.id] = cfg
         except (ValueError, TypeError, KeyError):
