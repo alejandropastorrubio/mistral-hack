@@ -27,7 +27,7 @@ def _feed(entries: list[FloorEntry]) -> ParliamentLiveLog:
     return log
 
 
-def _builder(feed=None, voices=(), participant_parties=None, moderator=None):
+def _builder(feed=None, voices=(), participant_parties=None, moderator=None, voice_policy="open"):
     opened, closed = [], []
 
     async def on_open(turn):
@@ -46,6 +46,7 @@ def _builder(feed=None, voices=(), participant_parties=None, moderator=None):
         on_close=on_close,
         participant_parties=participant_parties,
         moderator=moderator,
+        voice_policy=voice_policy,
     )
     return tb, opened, closed
 
@@ -129,6 +130,7 @@ class TurnBuilderResolutionTests(unittest.TestCase):
             feed=None,
             voices={"Alice", "Bob"},
             participant_parties={"Alice": "For", "Bob": "Against"},
+            voice_policy="closed",
         )
         first = tb.resolve(Segment(t=1.0, voice="Alice", text=" opening"), now=4.0)
         self.assertEqual(first.name, "Alice")

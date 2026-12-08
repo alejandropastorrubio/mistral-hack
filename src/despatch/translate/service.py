@@ -825,12 +825,12 @@ class TranslatorService:
             schema, payload = req
             prompt = _turn_system_prompt if kind == "turn" else _system_prompt
             system = prompt(src_lang, target, self.glossary_for(session), payload)
-            max_tokens = 4096 if kind == "turn" else 2048
+            call_kwargs = {"max_tokens": 4096} if kind == "turn" else {}
             for chosen_model in (self.primary_model, self.fallback_model):
                 try:
                     async with self._sem:
                         parsed = await self._call_model(
-                            chosen_model, schema, system, payload, retry_hint, max_tokens=max_tokens
+                            chosen_model, schema, system, payload, retry_hint, **call_kwargs
                         )
                     candidate = _normalize_output(event, parsed, target)
                     problems = _translation_problems(event, candidate, src_lang, target)
