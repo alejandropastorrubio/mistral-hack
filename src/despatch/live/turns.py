@@ -4,7 +4,9 @@ Identity rules, per word, decided SETTLE seconds after it is heard (so the feed 
 1. A voice from the voice library is trusted, unless the feed says someone else holds the floor and
    has not shown that voice's owner anywhere near: then it is a diarization slip and the feed wins.
 2. An unknown voice takes the name of whoever holds the floor in the official feed.
-3. With no feed, an unknown voice stays "Unidentified member".
+3. With no feed, an unknown voice stays "Unidentified member", keyed by Voxtral's anonymous label
+   ("cluster:speaker_2") so two strangers never merge into one turn. Only a closed sitting (everyone
+   who speaks is enrolled, e.g. our own mic debates) pairs an anonymous label with an enrolled voice.
 
 A handover needs MIN_WORDS words from the new person, or the feed confirming it, so a stray
 word does not split a turn. Long speeches are cut into passages (~70 s, at a sentence end)
@@ -17,7 +19,7 @@ import math
 import os
 import re
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from despatch.text import cjk_char_count, ends_sentence, is_cjk, name_key, token_count
 
@@ -35,6 +37,11 @@ CJK_SILENCE_GAP = float(os.getenv("DESPATCH_CJK_SILENCE_GAP", "3.0"))
 CJK_FLUSH_CHARS = int(os.getenv("DESPATCH_CJK_FLUSH_CHARS", "180"))
 
 
+def is_unknown_speaker_key(key: str | None) -> bool:
+    """An unidentified speaker: no one to credit with a position, a history or a side."""
+    return not key or key == "unknown" or key.startswith("cluster:")
+
+
 @dataclass
 class Segment:
     t: float
@@ -47,15 +54,18 @@ class Segment:
 class Identity:
     name: str
     kind: str                    # member | chair | unknown
-    source: str                  # annunciator | voice | none
+    source: str                  # annunciator | voice | voice_paired | broadcast_cue | script | none
     role: str | None = None
     constituency: str | None = None
     party: str | None = None
     member_id: int | None = None
+    cluster_id: str | None = None   # unknown speakers: Voxtral's anonymous voice label, if any
 
     @property
     def key(self) -> str:
-        return name_key(self.name) if self.kind != "unknown" else "unknown"
+        if self.kind != "unknown":
+            return name_key(self.name)
+        return f"cluster:{self.cluster_id}" if self.cluster_id else "unknown"
 
     @classmethod
     def from_entry(cls, e: FloorEntry) -> "Identity":
@@ -84,8 +94,12 @@ class Turn:
 class TurnBuilder:
     def __init__(self, session, feed: ParliamentLiveLog | None, voices: set[str], next_id, side_of,
                  on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=(),
-                 cjk_silence_gap: float | None = None, cjk_flush_chars: int | None = None):
+                 cjk_silence_gap: float | None = None, cjk_flush_chars: int | None = None,
+                 voice_policy: str = "open"):
+        if voice_policy not in ("open", "closed"):
+            raise ValueError(f"voice_policy must be 'open' or 'closed', not {voice_policy!r}")
         self.session = session
+        self.voice_policy = voice_policy
         self.participant_parties = participant_parties or {}
         self.moderator = moderator
         self.speaker_cues = speaker_cues
@@ -128,6 +142,10 @@ class TurnBuilder:
                                     constituency=e.constituency, party=e.party)
         return Identity(name=name, kind="chair" if "speaker" in voice_key else "member", source="voice")
 
+    @staticmethod
+    def unidentified(seg: Segment) -> Identity:
+        return Identity(name="Unidentified member", kind="unknown", source="none", cluster_id=seg.voice)
+
     def chair(self) -> Identity:
         return Identity(name="Mr Speaker", kind="chair", source="annunciator")
 
@@ -157,31 +175,37 @@ class TurnBuilder:
             if official and name_key(official.name) != vk and not self.feed.mentioned_near(vk, seg.t, now, FEED_WINDOW):
                 return Identity.from_entry(official)
             if self.feed and not official and not self.feed.mentioned_near(vk, seg.t, now, 900):
-                return Identity(name="Unidentified member", kind="unknown", source="none")
+                return self.unidentified(seg)
             return self.voice_identity(vk)
         if official:
             return Identity.from_entry(official)
-        if not self.feed and self.voices and seg.voice:
+        if not self.feed and self.voice_policy == "closed" and self.voices and seg.voice:
             return self.debate_identity(seg, commit)
-        return Identity(name="Unidentified member", kind="unknown", source="none")
+        return self.unidentified(seg)
 
     def debate_identity(self, seg: Segment, commit: bool = True) -> Identity:
-        """Our own debate (no official log). Voxtral names a voice when it matches an enrolled sample;
-        otherwise it gives an anonymous label. A new label means Voxtral heard a *different* voice, so it is
-        paired with the participant heard least recently (never the one speaking now). The pairing sticks."""
+        """A closed sitting (no official log, everyone who speaks is enrolled). Voxtral names a voice when it
+        matches an enrolled sample; otherwise it gives an anonymous label. A new label means Voxtral heard a
+        *different* voice, so it is paired with the participant heard least recently (never the one speaking
+        now). The pairing sticks. With fewer than two non-chair participants there is no real choice to make,
+        so the voice stays unidentified rather than collapsing onto the only enrolled person."""
+        non_chair = [k for k, name in self.voices.items()
+                     if k != "speaker" and "speaker" not in k and name != self.moderator]
+        if len(non_chair) < 2:
+            return self.unidentified(seg)
         if seg.voice not in self.voice_map:
             current = self.active.who.key if self.active and self.active.who.kind != "unknown" else self.last_key
             taken = set(self.voice_map.values())
-            options = [k for k in self.voices if k != current and k != "speaker"] or [k for k in self.voices]
+            options = [k for k in non_chair if k != current] or list(non_chair)
             # prefer people Voxtral has not already paired with another label, then the least recently heard
             options.sort(key=lambda k: (k in taken, self.heard.get(k, -1)))
             if not options:
-                return Identity(name="Unidentified member", kind="unknown", source="none")
+                return self.unidentified(seg)
             choice = options[0]
             if not commit:
-                return self.voice_identity(choice)
+                return replace(self.voice_identity(choice), source="voice_paired")
             self.voice_map[seg.voice] = choice
-        return self.voice_identity(self.voice_map[seg.voice])
+        return replace(self.voice_identity(self.voice_map[seg.voice]), source="voice_paired")
 
     def guess(self, voice: str | None, t: float) -> Identity:
         """Immediate best guess for captions (before SETTLE)."""
@@ -297,7 +321,8 @@ class TurnBuilder:
                 self.active.add(s)
 
     async def _open(self, who: Identity, t: float, continues: bool = False):
-        continues = continues or (self.last_key == who.key and who.kind != "chair")
+        # an unidentified voice never "continues": two strangers in a row are not one speech
+        continues = who.kind != "unknown" and (continues or (self.last_key == who.key and who.kind != "chair"))
         self.active = Turn(id=self.next_id(), who=who, t_start=t, t_end=t, continues=continues)
         await self.on_open(self.active)
 
@@ -320,7 +345,10 @@ class TurnBuilder:
         for part in parts:
             if not part.text.strip():
                 continue
-            part.continues = part.continues or (self.last_key == part.who.key and part.who.kind != "chair")
+            if part.who.kind == "unknown":
+                part.continues = False
+            else:
+                part.continues = part.continues or (self.last_key == part.who.key and part.who.kind != "chair")
             self.last_key = part.who.key
             await self.on_close(self.event(part, reason), part)
         return carried
@@ -372,7 +400,13 @@ class TurnBuilder:
         who = turn.who
         return {"type": "turn", "id": turn.id, "session": self.session, "speaker": who.name,
                 "party": "Speaker" if who.kind == "chair" and not self.moderator else who.party, "member_id": who.member_id,
-                "name_source": {"annunciator": "annunciator", "voice": "voice_reference", "broadcast_cue": "broadcast_cue"}.get(who.source, "unknown"),
+                "name_source": {
+                    "annunciator": "annunciator",
+                    "voice": "voice_reference",
+                    "voice_paired": "voice_paired",
+                    "broadcast_cue": "broadcast_cue",
+                    "script": "script",
+                }.get(who.source, "unknown"),
                 "t_start": round(turn.t_start, 1), "t_end": round(turn.t_end, 1), "text": turn.text.strip(),
                 "pass": 1, "role": who.role, "constituency": who.constituency, "side": self.side_of(who),
                 "speaker_key": who.key, "continues": turn.continues, "closed_by": reason}
