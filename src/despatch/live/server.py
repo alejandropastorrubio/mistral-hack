@@ -43,14 +43,25 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import httpx
 from dotenv import load_dotenv
 
-from .sessions import COUNTRY_TIMEZONES, DEFAULT, LANGUAGE_COUNTRIES, ROOT, VIDEO_DIR, SessionConfig, all_sessions
+from .sessions import (
+    COUNTRY_SOURCE_LABELS,  # noqa: F401  (re-exported: server.COUNTRY_SOURCE_LABELS)
+    COUNTRY_TIMEZONES,
+    DEFAULT,
+    FORMATS,
+    LANGUAGE_COUNTRIES,
+    ROOT,
+    VIDEO_DIR,
+    SessionConfig,
+    all_sessions,
+    fact_check_sources,
+)
 
 load_dotenv(ROOT / ".env")
 PORT = int(os.getenv("DESPATCH_PORT", "8080"))
 os.environ.setdefault("DESPATCH_HUB", f"http://127.0.0.1:{PORT}/hub")   # before importing the worker
 
 import uvicorn  # noqa: E402
-from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect  # noqa: E402
+from fastapi import FastAPI, File, Form, Query, Request, UploadFile, WebSocket, WebSocketDisconnect  # noqa: E402
 from fastapi.responses import JSONResponse, Response, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from mistralai.client import Mistral  # noqa: E402
@@ -1496,9 +1507,6 @@ async def transcript_export(session: str = DEFAULT, fmt: str = Query("txt", alia
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
-COUNTRY_SOURCE_LABELS = {"uk": "UK", "es": "Spanish", "ru": "Russian", "cn": "Chinese"}
-
-
 @api.post("/live/mic")
 async def create_mic_debate(request: Request):
     """Set up our own debate: motion, two sides, participants with a short voice sample each."""
@@ -1539,7 +1547,6 @@ async def create_mic_debate(request: Request):
     who = "; ".join(f"{p['name']} argues {labels[0] if p['side'] == 'for' else labels[1] if p['side'] == 'against' else 'neither side (moderator)'}"
                     for p in participants)
     script = tuple(n.strip() for n in body.get("script") or [] if n.strip() in {p["name"] for p in participants})
-    source_label = COUNTRY_SOURCE_LABELS.get(country, country.upper())
     cfg = SessionConfig(
         script=script,
         id=sid, title=(body.get("title") or question or "Live debate").strip()[:80], house="Live debate",
@@ -1548,11 +1555,167 @@ async def create_mic_debate(request: Request):
         source_language=source_language, output_languages=output_languages, country=country, timezone=tz,
         uk_commons=False, preset=preset,
         briefing=f"A live debate recorded on {now:%d %B %Y}. Motion: {question or 'not set'}. Participants: {who}. "
-                 f"Facts should be checked against {source_label} and international official sources as of today.",
+                 f"Facts should be checked against {fact_check_sources(country)} as of today.",
         question=question, stance_labels=labels, mic=True, participants=tuple(participants), imported=True)
     cfg.save()
     return {"session": sid, "voices": sum(1 for p in people if p.get("wav")),
             "source_language": source_language, "country": country, "timezone": tz}
+
+
+def _language_and_country(language: str | None, country: str | None) -> tuple[str, str] | JSONResponse:
+    source_language = (language or "en").strip().lower()
+    if source_language not in LANGUAGE_COUNTRIES:
+        return JSONResponse({"error": f"Unsupported language: {source_language}"}, status_code=400)
+    country = (country or LANGUAGE_COUNTRIES[source_language]).strip().lower()
+    if country not in COUNTRY_TIMEZONES:
+        return JSONResponse({"error": f"Unsupported country: {country}"}, status_code=400)
+    return source_language, country
+
+
+@api.post("/live/tab")
+async def create_tab_session(request: Request):
+    """A sitting fed live from a browser tab: the page captures the tab's audio (getDisplayMedia) and streams
+    it to /live/audio like the microphone. Nobody is enrolled, so every voice stays open-set."""
+    from datetime import datetime, timezone
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "Send a JSON object."}, status_code=400)
+    picked = _language_and_country(body.get("source_language") or body.get("language"), body.get("country"))
+    if isinstance(picked, JSONResponse):
+        return picked
+    source_language, country = picked
+    layout = str(body.get("layout") or "single").strip().lower()
+    if layout not in ("single", "split"):
+        return JSONResponse({"error": f"Unsupported layout: {layout}"}, status_code=400)
+    fmt = str(body.get("format") or ("briefing" if layout == "single" else "debate")).strip().lower()
+    if not fmt or fmt not in FORMATS:
+        return JSONResponse({"error": f"Unsupported format: {fmt}"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    sid = catalog.unique_session_id(f"{now:%Y-%m-%d}-tab-{now:%H%M%S}")
+    title = (str(body.get("title") or "").strip() or "Live browser tab")[:80]
+    question = str(body.get("question") or "").strip() or None
+    cfg = SessionConfig(
+        id=sid, title=title, house="Browser tab", date=now.date().isoformat(),
+        clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video="", parliamentlive_event=None, chair="",
+        government_parties=(), source_language=source_language, country=country, timezone=COUNTRY_TIMEZONES[country],
+        uk_commons=False, mic=False, tab_audio=True, imported=True, voice_policy="open", format=fmt, layout=layout,
+        question=question,
+        briefing=f"Live audio from a browser tab, recorded on {now:%d %B %Y}: {title}. Nothing is known about the "
+                 f"speakers in advance: they are identified from what they say. Facts should be checked against "
+                 f"{fact_check_sources(country)} as of today.")
+    cfg.save()
+    return {"session": cfg.id, "title": cfg.title, "source_language": source_language, "country": country,
+            "timezone": cfg.timezone, "voice_policy": "open"}
+
+
+# -- uploading a local audio or video file -----------------------------------------------------
+NATIVE_MEDIA_EXTS = {".mp4", ".webm", ".mp3", ".wav", ".m4a", ".ogg", ".opus"}     # the browser plays these as they are
+CONVERT_MEDIA_EXTS = {".mkv", ".mov", ".m4v", ".flac", ".aac"}                    # remuxed or re-encoded to .mp4
+AUDIO_ONLY_EXTS = {".flac", ".aac"}
+UPLOAD_CHUNK = 1024 * 1024
+MULTIPART_SLACK = 1024 * 1024        # form fields and boundaries around the file in the request body
+
+
+def max_upload_bytes() -> int:
+    """DESPATCH_MAX_UPLOAD_MB (default 250), read on every call."""
+    return catalog.max_upload_mb() * 1024 * 1024
+
+
+async def _ffmpeg_to_mp4(source: Path, target: Path, audio_only: bool) -> bool:
+    """Make `source` playable in the browser as .mp4: a stream copy when the codecs allow it, else a light re-encode."""
+    base = [ffmpeg(), "-nostdin", "-loglevel", "error", "-y", "-i", str(source)]
+    attempts = ([["-vn", "-c:a", "aac", "-b:a", "128k"]] if audio_only else
+                [["-c", "copy"], ["-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-threads", "2",
+                                  "-c:a", "aac", "-b:a", "128k"]])
+    for options in attempts:
+        proc = await asyncio.create_subprocess_exec(*base, *options, "-movflags", "+faststart", str(target),
+                                                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+        _, err = await proc.communicate()
+        if proc.returncode == 0 and target.exists() and target.stat().st_size > 0:
+            return True
+        log.info("ffmpeg could not convert %s with %s: %s", source.name, options, err.decode(errors="ignore")[-300:])
+        with contextlib.suppress(OSError):
+            target.unlink()
+    return False
+
+
+@api.post("/live/upload")
+async def upload_media(request: Request, file: UploadFile = File(...), title: str = Form(""),
+                       source_language: str = Form("en"), country: str = Form(""), layout: str = Form("single")):
+    """A local audio or video file becomes a sitting. Streamed to disk in 1 MB chunks, never held in memory."""
+    from datetime import datetime, timezone
+    picked = _language_and_country(source_language, country)
+    if isinstance(picked, JSONResponse):
+        return picked
+    source_language, country = picked
+    layout = (layout or "single").strip().lower()
+    if layout not in ("single", "split"):
+        return JSONResponse({"error": f"Unsupported layout: {layout}"}, status_code=400)
+    original = Path(file.filename or "")
+    ext = original.suffix.lower()
+    if ext not in NATIVE_MEDIA_EXTS | CONVERT_MEDIA_EXTS:
+        allowed = ", ".join(sorted(NATIVE_MEDIA_EXTS | CONVERT_MEDIA_EXTS))
+        return JSONResponse({"error": f"Unsupported file type {ext or '(none)'}. Use one of: {allowed}."}, status_code=400)
+    limit = max_upload_bytes()
+    with contextlib.suppress(TypeError, ValueError):
+        if int(request.headers.get("content-length") or 0) > limit + MULTIPART_SLACK:
+            return JSONResponse({"error": "File is too large."}, status_code=413)
+
+    now = datetime.now(timezone.utc)
+    clean_title = re.sub(r"\s+", " ", (title or "").strip()) or re.sub(r"[_\s]+", " ", original.stem).strip() or "Uploaded media"
+    clean_title = clean_title[:80]
+    sid = catalog.unique_session_id(f"{now:%Y-%m-%d}-upload-{catalog.slug(clean_title) or 'media'}-{now:%H%M%S}")
+    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    temp = VIDEO_DIR / f".upload-{sid}{ext}.part"
+    written = 0
+    try:
+        with temp.open("wb") as out:
+            while chunk := await file.read(UPLOAD_CHUNK):
+                written += len(chunk)
+                if written > limit:
+                    break
+                await asyncio.to_thread(out.write, chunk)
+    except Exception:
+        temp.unlink(missing_ok=True)
+        raise
+    finally:
+        await file.close()
+    if written > limit:
+        temp.unlink(missing_ok=True)
+        return JSONResponse({"error": "File is too large."}, status_code=413)
+    if written == 0:
+        temp.unlink(missing_ok=True)
+        return JSONResponse({"error": "Uploaded file is empty."}, status_code=400)
+
+    if ext in CONVERT_MEDIA_EXTS:
+        final = f"upload_{sid}.mp4"
+        try:
+            converted = await _ffmpeg_to_mp4(temp, VIDEO_DIR / final, audio_only=ext in AUDIO_ONLY_EXTS)
+        finally:
+            temp.unlink(missing_ok=True)
+        if not converted:
+            (VIDEO_DIR / final).unlink(missing_ok=True)
+            return JSONResponse({"error": f"Could not convert the {ext} file into a playable format. "
+                                          "Try an .mp4, .webm, .mp3 or .wav file."}, status_code=400)
+    else:
+        final = f"upload_{sid}{ext}"
+        os.replace(temp, VIDEO_DIR / final)
+
+    cfg = SessionConfig(
+        id=sid, title=clean_title, house="Uploaded media", date=now.date().isoformat(),
+        clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=final, parliamentlive_event=None, chair="",
+        government_parties=(), source_language=source_language, country=country, timezone=COUNTRY_TIMEZONES[country],
+        uk_commons=False, mic=False, tab_audio=False, imported=True, voice_policy="open",
+        format="debate" if layout == "split" else "briefing", layout=layout,
+        briefing=f"An uploaded recording, {clean_title}, added on {now:%d %B %Y}. Nothing is known about the "
+                 f"speakers in advance: they are identified from what they say. Facts should be checked against "
+                 f"{fact_check_sources(country)} as of that date.")
+    cfg.save()
+    return {"session": cfg.id, "title": cfg.title, "video": f"/media/{final}", "bytes": written,
+            "source_language": source_language, "country": country, "timezone": cfg.timezone, "voice_policy": "open"}
 
 
 # -- camera: where each speaker sits, zoom and profile photo (see camera.py) ---------------------------
@@ -1721,6 +1884,26 @@ async def catalog_import(request: Request):
                              body["video_start"], float(body["from_t"]), min(float(body.get("minutes", 20)), 60))
     except (KeyError, ValueError) as error:
         return JSONResponse({"error": f"Missing or invalid field: {error}"}, status_code=400)
+    return job
+
+
+@api.post("/live/catalog/import-url")
+async def catalog_import_url(request: Request):
+    """Any public video or audio page yt-dlp understands (polled through /live/catalog/job). A site that blocks
+    server downloads fails with error_code "blocked" and a hint pointing to tab capture or a file upload."""
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "Send a JSON object."}, status_code=400)
+    try:
+        job = importer.start_url(str(body.get("url") or ""), title=str(body.get("title") or ""),
+                                 source_language=str(body.get("source_language") or "en"),
+                                 country=str(body.get("country") or ""), layout=str(body.get("layout") or "single"),
+                                 minutes=body.get("minutes", 30.0))
+    except (KeyError, ValueError) as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
     return job
 
 

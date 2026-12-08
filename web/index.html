@@ -203,6 +203,86 @@
       <h3 data-i18n="drawer.ready">Ready to analyse</h3>
       <ul class="sittings" id="sittings"></ul>
     </section>
+    <section class="setup tab-setup" id="tab-setup">
+      <h3 data-i18n="tab.setup_title">Listen to a browser tab</h3>
+      <p class="hint" data-i18n="tab.setup_hint">Analyse any tab live: a YouTube video, a stream, a call or a briefing. Your browser shares the tab’s sound as it plays, so nothing is downloaded on the server.</p>
+      <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="tab-title" placeholder="Live press briefing" data-i18n-placeholder="tab.title_placeholder" maxlength="80"></label>
+      <div class="field-row">
+        <label class="field"><span data-i18n="setup.language">Language</span>
+          <select id="tab-lang">
+            <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
+            <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
+            <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
+            <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
+          <select id="tab-country">
+            <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
+            <option value="es" data-i18n="setup.country_es">Spain (es)</option>
+            <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
+            <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
+            <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
+          </select>
+        </label>
+      </div>
+      <div class="finder"><button type="button" class="primary" id="tab-create" data-i18n="tab.create">Create and open</button></div>
+      <p class="hint" id="tab-status" aria-live="polite"></p>
+    </section>
+    <section class="setup upload-setup" id="upload-setup">
+      <h3 data-i18n="upload.setup_title">Upload an audio or video file</h3>
+      <p class="hint" data-i18n="upload.setup_hint">MP4, WebM, MP3, WAV, M4A, OGG and Opus files play as they are. MKV, MOV, M4V, FLAC and AAC files are converted first.</p>
+      <label class="field"><span data-i18n="upload.file">File</span> <input type="file" id="up-file" accept="video/*,audio/*,.mp4,.webm,.mkv,.mov,.mp3,.wav,.m4a,.ogg,.opus,.flac,.aac"></label>
+      <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="up-title" maxlength="80"></label>
+      <div class="field-row">
+        <label class="field"><span data-i18n="setup.language">Language</span>
+          <select id="up-lang">
+            <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
+            <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
+            <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
+            <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
+          <select id="up-country">
+            <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
+            <option value="es" data-i18n="setup.country_es">Spain (es)</option>
+            <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
+            <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
+            <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
+          </select>
+        </label>
+      </div>
+      <div class="finder"><button type="button" class="primary" id="up-btn" data-i18n="upload.btn">Upload and open</button></div>
+      <p class="hint" id="up-status" aria-live="polite"></p>
+    </section>
+    <section class="setup url-setup" id="url-setup">
+      <h3 data-i18n="url_import.setup_title">Import from a media URL</h3>
+      <p class="hint" data-i18n="url_import.setup_hint">Paste the address of a public video or audio page. Some sites block downloads from servers: if that happens, listen to the tab or upload the file instead.</p>
+      <label class="field"><span data-i18n="url_import.url">Page address</span> <input type="url" id="url-input" placeholder="https://" inputmode="url" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span data-i18n="media.title_optional">Title (optional)</span> <input id="url-title" maxlength="80"></label>
+      <div class="field-row">
+        <label class="field"><span data-i18n="setup.language">Language</span>
+          <select id="url-lang">
+            <option value="en" selected data-i18n="setup.lang_en">English (en)</option>
+            <option value="es" data-i18n="setup.lang_es">Spanish (es)</option>
+            <option value="ru" data-i18n="setup.lang_ru">Russian (ru)</option>
+            <option value="zh" data-i18n="setup.lang_zh">Chinese (zh)</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="media.fact_sources">Fact-check sources</span>
+          <select id="url-country">
+            <option value="uk" selected data-i18n="setup.country_uk">United Kingdom (uk)</option>
+            <option value="es" data-i18n="setup.country_es">Spain (es)</option>
+            <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
+            <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
+            <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
+          </select>
+        </label>
+      </div>
+      <div class="finder"><button type="button" class="primary" id="url-import-btn" data-i18n="url_import.btn">Import</button></div>
+      <div class="job" id="url-job" aria-live="polite"></div>
+    </section>
     <section lang="en">
       <h3>Find a sitting on parliamentlive.tv</h3>
       <div class="finder">
@@ -237,6 +317,7 @@
             <option value="es" data-i18n="setup.country_es">Spain (es)</option>
             <option value="ru" data-i18n="setup.country_ru">Russia (ru)</option>
             <option value="cn" data-i18n="setup.country_cn">China (cn)</option>
+            <option value="intl" data-i18n="setup.country_intl">International (intl)</option>
           </select>
         </label>
       </div>

@@ -608,6 +608,18 @@ button { cursor: pointer; }
 .people button { border: 1px solid var(--line-2); background: var(--sunk); border-radius: 6px; padding: 6px 10px; font-weight: 600; font-size: 14px; white-space: nowrap; }
 .people button.rec { color: var(--live); border-color: var(--live); }
 .people button.done { color: var(--true); border-color: var(--true); }
+/* drawer: a browser tab, a local file or a media URL */
+.upload-setup, .url-setup { margin-top: 6px; border-top: 1px solid var(--line); }
+:is(.tab-setup, .upload-setup, .url-setup) > .hint:first-of-type { margin-bottom: 2px; }
+.setup input[type="file"] { padding: 6px; background: var(--sunk); cursor: pointer; }
+.setup input[type="file"]::file-selector-button { border: 1px solid var(--line-2); background: #fff; border-radius: 5px; padding: 4px 10px; margin-right: 10px; font: 600 14px var(--sans); color: var(--ink-2); cursor: pointer; }
+.tab-setup .finder, .upload-setup .finder, .url-setup .finder { margin-top: 12px; }
+.url-fallback { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line-2); border-left: 3px solid var(--mislead); border-radius: 6px; background: var(--sunk); }
+.url-fallback.blocked { border-left-color: var(--live); }
+.url-fallback .url-error { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.fallback-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fallback-actions button { border: 1px solid var(--line-2); background: var(--surface); border-radius: 6px; padding: 6px 12px; font-weight: 600; font-size: 14px; color: var(--ink-2); }
+.fallback-actions button:hover { border-color: var(--green); color: var(--green); }
 
 /* briefing: one calm page */
 .b-page { max-width: 860px; margin: 8px auto 40px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 34px 40px; }

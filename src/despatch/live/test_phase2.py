@@ -14,7 +14,7 @@ import httpx
 from pydantic import ValidationError
 from starlette.testclient import TestClient
 
-from despatch.live import camera, server, sessions
+from despatch.live import camera, catalog, server, sessions
 from despatch.live.members import Members
 from despatch.hub.store import Hub
 from despatch.live.feeds import FloorEntry, FloorFeed
@@ -1371,6 +1371,332 @@ class VideoEndpointTests(unittest.IsolatedAsyncioTestCase):
         res, mock = self.locate("alice")
         self.assertEqual(res.status_code, 400)
         mock.assert_not_called()
+
+
+# ------------------------------------------------------------------ PR 5: browser tab audio, file upload, URL import
+class _MediaDirs:
+    """A temporary _local: imported sittings and media files, patched wherever each module reads them."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.imported = self.root / "_local/sessions"
+        self.video_dir = self.root / "_local/video"
+        self.video_dir.mkdir(parents=True)
+        for p in (patch.object(sessions, "IMPORTED", self.imported),
+                  patch.object(sessions, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "VIDEO_DIR", self.video_dir),
+                  patch.object(server, "ROOT", self.root),
+                  patch.object(catalog, "VIDEO_DIR", self.video_dir),
+                  patch.dict("os.environ", {"DESPATCH_FACTCHECK": "0", "DESPATCH_TRANSLATE": "0"})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.client = TestClient(server.api)
+
+    def files(self):
+        return sorted(p.name for p in self.video_dir.iterdir())
+
+
+class TabAudioSessionTests(_MediaDirs, unittest.TestCase):
+    def test_creates_an_open_tab_audio_sitting(self):
+        res = self.client.post("/live/tab", json={"title": "  Press briefing on YouTube  ", "source_language": "ru",
+                                                  "country": "intl", "question": " What next? "})
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertEqual({k: body[k] for k in ("title", "source_language", "country", "timezone", "voice_policy")},
+                         {"title": "Press briefing on YouTube", "source_language": "ru", "country": "intl",
+                          "timezone": "UTC", "voice_policy": "open"})
+        self.assertRegex(body["session"], r"^\d{4}-\d{2}-\d{2}-tab-\d{6}$")
+        cfg = sessions.all_sessions()[body["session"]]
+        self.assertTrue(cfg.tab_audio)
+        self.assertFalse(cfg.mic)
+        self.assertFalse(cfg.uk_commons)
+        self.assertTrue(cfg.imported)
+        self.assertEqual((cfg.video, cfg.house, cfg.format, cfg.layout), ("", "Browser tab", "briefing", "single"))
+        self.assertEqual(cfg.question, "What next?")
+        self.assertEqual(cfg.effective_voice_policy, "open")
+        self.assertIn("international official sources", cfg.briefing)
+        self.assertNotIn("International and international", cfg.briefing)
+        pub = cfg.public()
+        self.assertTrue(pub["tab_audio"])
+        self.assertTrue(pub["available"])
+        self.assertEqual(pub["voice_policy"], "open")
+        self.assertEqual(pub["feed"], "voice-only")
+
+        second = self.client.post("/live/tab", json={"layout": "split"})
+        self.assertEqual(second.status_code, 200, second.text)
+        cfg2 = sessions.all_sessions()[second.json()["session"]]
+        self.assertNotEqual(cfg2.id, cfg.id)      # same second: a suffix keeps both
+        self.assertEqual((cfg2.title, cfg2.source_language, cfg2.country, cfg2.timezone, cfg2.format, cfg2.layout),
+                         ("Live browser tab", "en", "uk", "Europe/London", "debate", "split"))
+
+    def test_rejects_bad_settings(self):
+        for body in ({"source_language": "fr"}, {"country": "fr"}, {"layout": "triple"}, {"format": "rally"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.client.post("/live/tab", json=body).status_code, 400)
+        self.assertFalse(self.imported.exists() and any(self.imported.iterdir()))
+
+    def test_tab_audio_defaults_open_but_mic_stays_closed(self):
+        self.assertEqual(SessionConfig(**_base_kwargs(tab_audio=True)).effective_voice_policy, "open")
+        self.assertEqual(SessionConfig(**_base_kwargs(mic=True)).effective_voice_policy, "closed")
+        self.assertEqual(SessionConfig(**_base_kwargs(mic=True, tab_audio=True)).effective_voice_policy, "open")
+        self.assertFalse(CAMERON.public()["tab_audio"])
+        # a sitting without a video file is not available, and an empty name never counts as one
+        self.assertFalse(SessionConfig(**_base_kwargs(video="")).public()["available"])
+
+    def test_mic_debate_accepts_intl(self):
+        res = self.client.post("/live/mic", json={"question": "Q", "country": "intl",
+                                                  "participants": [{"name": "Ada", "side": "for"}]})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["timezone"], "UTC")
+        cfg = sessions.load_imported()[res.json()["session"]]
+        self.assertIn("checked against international official sources", cfg.briefing)
+        self.assertEqual(server.COUNTRY_SOURCE_LABELS["intl"], "International")
+
+
+class UploadTests(_MediaDirs, unittest.TestCase):
+    def upload(self, name, data, **form):
+        return self.client.post("/live/upload", files={"file": (name, data, "application/octet-stream")}, data=form)
+
+    def test_uploads_video_and_audio_files(self):
+        for name, data, form, ext in (("Debate night.MP4", b"\x00\x00\x00\x18ftypmp42" + b"v" * 3000, {}, ".mp4"),
+                                      ("radio_call.wav", b"RIFF" + b"a" * 500, {"title": "Radio call", "source_language": "es",
+                                                                               "country": "intl", "layout": "split"}, ".wav")):
+            with self.subTest(name=name):
+                res = self.upload(name, data, **form)
+                self.assertEqual(res.status_code, 200, res.text)
+                body = res.json()
+                self.assertEqual(body["bytes"], len(data))
+                self.assertEqual(body["voice_policy"], "open")
+                self.assertTrue(body["video"].startswith("/media/upload_") and body["video"].endswith(ext), body["video"])
+                saved = self.video_dir / body["video"].removeprefix("/media/")
+                self.assertEqual(saved.read_bytes(), data)
+                cfg = sessions.all_sessions()[body["session"]]
+                self.assertIn("-upload-", cfg.id)
+                self.assertEqual(cfg.video, saved.name)
+                self.assertEqual(cfg.house, "Uploaded media")
+                self.assertFalse(cfg.uk_commons or cfg.mic or cfg.tab_audio)
+                self.assertTrue(cfg.imported)
+                pub = cfg.public()
+                self.assertTrue(pub["available"])
+                self.assertEqual(pub["voice_policy"], "open")
+        cfgs = {c.title: c for c in sessions.load_imported().values()}
+        self.assertEqual(set(cfgs), {"Debate night", "Radio call"})
+        self.assertEqual((cfgs["Debate night"].format, cfgs["Debate night"].layout, cfgs["Debate night"].country), ("briefing", "single", "uk"))
+        self.assertEqual((cfgs["Radio call"].format, cfgs["Radio call"].layout, cfgs["Radio call"].country,
+                          cfgs["Radio call"].timezone, cfgs["Radio call"].source_language), ("debate", "split", "intl", "UTC", "es"))
+        self.assertFalse([n for n in self.files() if n.startswith(".")], "no temporary file is left behind")
+
+    def test_rejects_bad_uploads_without_leaving_files(self):
+        self.assertEqual(self.upload("notes.txt", b"hello").status_code, 400)
+        self.assertEqual(self.upload("noext", b"hello").status_code, 400)
+        empty = self.upload("empty.mp3", b"")
+        self.assertEqual(empty.status_code, 400)
+        self.assertEqual(empty.json()["error"], "Uploaded file is empty.")
+        self.assertEqual(self.upload("a.mp3", b"x", source_language="fr").status_code, 400)
+        self.assertEqual(self.upload("a.mp3", b"x", country="fr").status_code, 400)
+        self.assertEqual(self.upload("a.mp3", b"x", layout="triple").status_code, 400)
+        with patch.dict("os.environ", {"DESPATCH_MAX_UPLOAD_MB": "1"}):
+            self.assertEqual(server.max_upload_bytes(), 1024 * 1024)
+            big = self.upload("big.webm", b"z" * (3 * 1024 * 1024))
+            self.assertEqual(big.status_code, 413)
+            self.assertEqual(big.json()["error"], "File is too large.")
+        self.assertEqual(self.files(), [])
+        self.assertEqual(sessions.load_imported(), {})
+
+    def test_oversized_stream_is_cut_even_without_content_length(self):
+        with patch.object(server, "max_upload_bytes", lambda: 10), patch.object(server, "UPLOAD_CHUNK", 4):
+            res = self.upload("clip.ogg", b"o" * 11)
+            self.assertEqual(res.status_code, 413)
+            self.assertEqual(self.files(), [])
+            res = self.upload("clip.ogg", b"o" * 10)
+            self.assertEqual(res.status_code, 200, res.text)
+
+    def test_other_containers_are_converted_to_mp4(self):
+        calls = []
+
+        async def convert(source, target, audio_only):
+            calls.append((source.read_bytes(), target.name, audio_only))
+            target.write_bytes(b"mp4")
+            return True
+        with patch.object(server, "_ffmpeg_to_mp4", convert):
+            res = self.upload("Talk.mkv", b"matroska")
+            self.assertEqual(res.status_code, 200, res.text)
+            self.assertTrue(res.json()["video"].endswith(".mp4"))
+            res2 = self.upload("song.FLAC", b"flac")
+            self.assertEqual(res2.status_code, 200, res2.text)
+        self.assertEqual([(c[0], c[2]) for c in calls], [(b"matroska", False), (b"flac", True)])
+        self.assertEqual(len(self.files()), 2)
+        self.assertTrue(all(n.startswith("upload_") and n.endswith(".mp4") for n in self.files()))
+
+        async def fail(source, target, audio_only):
+            target.write_bytes(b"half")
+            return False
+        with patch.object(server, "_ffmpeg_to_mp4", fail):
+            res = self.upload("broken.mov", b"moov")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("convert", res.json()["error"])
+        self.assertEqual(len(self.files()), 2, "the failed conversion leaves nothing behind")
+
+
+class ImportUrlValidationTests(unittest.TestCase):
+    def test_accepts_public_urls(self):
+        for url in ("https://www.youtube.com/watch?v=abc", "  http://example.com/video.mp4  ", "https://8.8.8.8/live"):
+            self.assertEqual(catalog.validate_import_url(url), url.strip())
+
+    def test_rejects_unsafe_urls(self):
+        for url in ("", "file:///etc/passwd", "ftp://example.com/x", "-o/tmp/x", "--exec=rm", "https://localhost/",
+                    "http://LOCALHOST.:8080/", "http://api.localhost/", "http://printer.local/", "http://db.internal/",
+                    "http://metadata.google.internal/computeMetadata/v1/", "http://127.0.0.1/", "http://127.1.2.3:9/",
+                    "http://169.254.169.254/latest/meta-data/", "http://10.0.0.1/", "http://172.16.5.4/",
+                    "http://172.31.255.255/", "http://192.168.1.1/", "http://0.0.0.0/", "http://[::1]/", "http://[fc00::1]/",
+                    "http://[fd12:3456::1]/", "http://[fe80::1]/", "http://[::ffff:127.0.0.1]/", "http://2130706433/",
+                    "http://0x7f.0.0.1/", "http://224.0.0.1/", "http://intranet/", "https://"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                catalog.validate_import_url(url)
+
+    def test_classifies_blocked_downloads(self):
+        for output in ("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser",
+                       "ERROR: [youtube] abc: Sign in to confirm you're not a bot",
+                       "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+                       "ERROR: HTTP Error 429: Too Many Requests",
+                       "ERROR: [instagram] x: Requested content is not available, rate-limit reached or login required. Use --cookies",
+                       "ERROR: [vimeo] 1: This video is DRM protected",
+                       "ERROR: The uploader has not made this video available in your country"):
+            with self.subTest(output=output[:40]):
+                code, message, hint = catalog.classify_import_error(output)
+                self.assertEqual(code, "blocked")
+                self.assertIn("blocked", message)
+                self.assertIn("Listen to a browser tab", hint)
+                self.assertIn("Upload an audio or video file", hint)
+        code, message, hint = catalog.classify_import_error("[generic] x: Downloading webpage\nERROR: Unsupported URL: https://example.com/x\n")
+        self.assertEqual(code, "failed")
+        self.assertEqual(message, "The download failed: Unsupported URL: https://example.com/x")
+        self.assertIn("Listen to a browser tab", hint)
+        self.assertIn("Upload an audio or video file", hint)
+        self.assertEqual(catalog.classify_import_error("")[0:2], ("failed", "The download failed."))
+
+    def test_yt_dlp_binary_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(catalog, "ROOT", Path(tmp)):
+            with patch.object(catalog.shutil, "which", lambda name: "/usr/bin/yt-dlp"):
+                self.assertEqual(catalog._yt_dlp_bin(), "/usr/bin/yt-dlp")
+            with patch.object(catalog.shutil, "which", lambda name: None), self.assertRaises(RuntimeError):
+                catalog._yt_dlp_bin()
+            (Path(tmp) / ".venv/bin").mkdir(parents=True)
+            (Path(tmp) / ".venv/bin/yt-dlp").write_text("")
+            self.assertEqual(catalog._yt_dlp_bin(), str(Path(tmp) / ".venv/bin/yt-dlp"))
+
+
+class _FakeYtDlp:
+    """Stands in for the yt-dlp process: prints `lines`, writes the -o file (or a partial one) and exits."""
+
+    def __init__(self, lines, code=0, write=True, partial=False):
+        self.lines, self.code, self.write, self.partial = lines, code, write, partial
+        self.cmds = []
+
+    async def __call__(self, *cmd, **kwargs):
+        self.cmds.append(cmd)
+        out = Path(cmd[cmd.index("-o") + 1])
+        if self.write:
+            out.write_bytes(b"merged-mp4")
+            (out.parent / (out.stem + ".f137.mp4")).write_bytes(b"leftover")
+        if self.partial:
+            (out.parent / (out.name + ".part")).write_bytes(b"half")
+        lines = [(line + "\n").encode() for line in self.lines]
+
+        class Proc:
+            returncode = self.code
+
+            def __init__(self):
+                async def gen():
+                    for line in lines:
+                        yield line
+                self.stdout = gen()
+
+            async def wait(self):
+                return self.returncode
+        return Proc()
+
+
+class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        for p in (patch.object(catalog, "_yt_dlp_bin", lambda: "yt-dlp"),
+                  patch.object(catalog, "_ffmpeg_on_path", lambda: None),
+                  patch.object(server, "importer", catalog.Importer())):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def run_import(self, fake, **body):
+        import time as _time
+        with patch.object(catalog.asyncio, "create_subprocess_exec", fake), TestClient(server.api) as client:
+            res = client.post("/live/catalog/import-url", json=body)
+            self.assertEqual(res.status_code, 200, res.text)
+            job = res.json()
+            self.assertEqual((job["state"], job["error_code"], job["fallback_hint"]), ("downloading", None, None))
+            for _ in range(100):
+                polled = client.get("/live/catalog/job", params={"id": job["id"]}).json()
+                if polled["state"] != "downloading":
+                    return polled
+                _time.sleep(0.02)
+        self.fail("the import never finished")
+
+    def test_rejects_unsafe_or_invalid_requests(self):
+        for body in ({"url": "http://169.254.169.254/latest"}, {"url": "file:///etc/passwd"}, {"url": "-x"}, {},
+                     {"url": "https://example.com/v", "source_language": "fr"},
+                     {"url": "https://example.com/v", "country": "fr"},
+                     {"url": "https://example.com/v", "layout": "triple"},
+                     {"url": "https://example.com/v", "minutes": "lots"}):
+            with self.subTest(body=body):
+                res = self.client.post("/live/catalog/import-url", json=body)
+                self.assertEqual(res.status_code, 400)
+                self.assertTrue(res.json()["error"])
+        self.assertEqual(server.importer.jobs, {})
+
+    def test_success_saves_an_open_sitting(self):
+        fake = _FakeYtDlp(["[youtube] abc: Downloading webpage", "[download]  42.0% of 10MiB",
+                           "DESPATCH_TITLE:Minister answers questions"])
+        job = self.run_import(fake, url="https://www.youtube.com/watch?v=abc", source_language="es", country="intl",
+                              minutes=500)
+        self.assertEqual(job["state"], "ready", job)
+        self.assertEqual(job["progress"], 1.0)
+        cmd = fake.cmds[0]
+        self.assertEqual(cmd[-2:], ("--", "https://www.youtube.com/watch?v=abc"))
+        self.assertIn("--no-playlist", cmd)
+        self.assertEqual(cmd[cmd.index("--download-sections") + 1], "*00:00:00-01:00:00")
+        self.assertEqual(cmd[cmd.index("--max-filesize") + 1], "250M")
+        cfg = sessions.all_sessions()[job["session"]]
+        self.assertEqual(cfg.title, "Minister answers questions")
+        self.assertEqual(cfg.house, "www.youtube.com")
+        self.assertEqual((cfg.source_language, cfg.country, cfg.timezone, cfg.layout, cfg.format),
+                         ("es", "intl", "UTC", "single", "briefing"))
+        self.assertFalse(cfg.uk_commons or cfg.mic or cfg.tab_audio)
+        self.assertTrue(cfg.imported)
+        self.assertEqual(cfg.voice_policy, "open")
+        self.assertEqual(cfg.public()["voice_policy"], "open")
+        self.assertTrue(cfg.public()["available"])
+        self.assertEqual(self.files(), [cfg.video])
+
+    def test_blocked_download_fails_with_fallback_and_cleans_up(self):
+        fake = _FakeYtDlp(["[youtube] abc: Downloading webpage",
+                           "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser"],
+                          code=1, write=False, partial=True)
+        job = self.run_import(fake, url="https://youtu.be/abc", title="My clip", layout="split")
+        self.assertEqual(job["state"], "failed")
+        self.assertEqual(job["error_code"], "blocked")
+        self.assertIn("blocked", job["message"])
+        self.assertIn("Listen to a browser tab", job["fallback_hint"])
+        self.assertIsNone(job["session"])
+        self.assertEqual(self.files(), [], "the partial download is removed")
+        self.assertEqual(sessions.load_imported(), {})
+
+    def test_other_failure_is_reported_with_its_reason(self):
+        fake = _FakeYtDlp(["ERROR: Unsupported URL: https://example.com/page"], code=1, write=False)
+        job = self.run_import(fake, url="https://example.com/page")
+        self.assertEqual((job["state"], job["error_code"]), ("failed", "failed"))
+        self.assertIn("Unsupported URL", job["message"])
+        self.assertTrue(job["fallback_hint"])
 
 
 if __name__ == "__main__":
