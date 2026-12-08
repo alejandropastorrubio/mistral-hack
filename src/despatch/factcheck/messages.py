@@ -43,6 +43,12 @@ _MESSAGES = {
         "en": "No accessible international or Chinese primary source could be retrieved for this claim.",
         "zh": "未能找到可访问的国际或中国一手来源来核查这项说法。",
     },
+    "no_evidence_intl": {
+        "en": "No accessible international, official or independent source could be retrieved for this claim.",
+        "es": "No se encontró ninguna fuente internacional, oficial o independiente accesible para esta afirmación.",
+        "ru": "Не удалось найти доступных международных, официальных или независимых источников по этому утверждению.",
+        "zh": "未能找到可访问的国际、官方或独立来源来核查这项说法。",
+    },
     "unavailable": {
         "en": "Fact-check unavailable; no verdict was reached.",
         "es": "Verificación no disponible. No se llegó a un veredicto.",
