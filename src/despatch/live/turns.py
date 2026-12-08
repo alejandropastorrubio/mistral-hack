@@ -95,12 +95,15 @@ class TurnBuilder:
     def __init__(self, session, feed: ParliamentLiveLog | None, voices: set[str], next_id, side_of,
                  on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=(),
                  cjk_silence_gap: float | None = None, cjk_flush_chars: int | None = None,
-                 voice_policy: str = "open"):
+                 voice_policy: str = "open", participant_roles: dict[str, str] | None = None,
+                 unknown_label: str = "Unidentified member"):
         if voice_policy not in ("open", "closed"):
             raise ValueError(f"voice_policy must be 'open' or 'closed', not {voice_policy!r}")
         self.session = session
         self.voice_policy = voice_policy
         self.participant_parties = participant_parties or {}
+        self.participant_roles = participant_roles or {}
+        self.unknown_label = unknown_label
         self.moderator = moderator
         self.speaker_cues = speaker_cues
         self.feed = feed
@@ -132,9 +135,10 @@ class TurnBuilder:
     def voice_identity(self, voice_key: str) -> Identity:
         name = self.voices[voice_key]
         if name == self.moderator:
-            return Identity(name=name, kind="chair", source="voice", role="Moderator")
-        if name in self.participant_parties:
-            return Identity(name=name, kind="member", source="voice", role="Candidate", party=self.participant_parties[name])
+            return Identity(name=name, kind="chair", source="voice", role="moderator")
+        if name in self.participant_parties or name in self.participant_roles:
+            return Identity(name=name, kind="member", source="voice", role=self.participant_roles.get(name),
+                            party=self.participant_parties.get(name))
         if self.feed:   # borrow role/constituency/party from the feed's last entry for that person
             for e in reversed(self.feed.entries):
                 if e.kind in ("member", "chair") and name_key(e.name) == voice_key:
@@ -142,9 +146,8 @@ class TurnBuilder:
                                     constituency=e.constituency, party=e.party)
         return Identity(name=name, kind="chair" if "speaker" in voice_key else "member", source="voice")
 
-    @staticmethod
-    def unidentified(seg: Segment) -> Identity:
-        return Identity(name="Unidentified member", kind="unknown", source="none", cluster_id=seg.voice)
+    def unidentified(self, seg: Segment) -> Identity:
+        return Identity(name=self.unknown_label, kind="unknown", source="none", cluster_id=seg.voice)
 
     def chair(self) -> Identity:
         return Identity(name="Mr Speaker", kind="chair", source="annunciator")
@@ -156,7 +159,8 @@ class TurnBuilder:
             if start <= seg.t < end:
                 moderator = name == self.moderator
                 return Identity(name=name, kind="chair" if moderator else "member", source="broadcast_cue",
-                                role="Moderator" if moderator else "Candidate", party=self.participant_parties.get(name))
+                                role="moderator" if moderator else self.participant_roles.get(name),
+                                party=self.participant_parties.get(name))
         official = self.feed.holder_at(seg.t, now) if self.feed else None
         vk = name_key(seg.voice) if seg.voice else ""
         if self.feed and official is None:

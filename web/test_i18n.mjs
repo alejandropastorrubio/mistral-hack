@@ -252,6 +252,9 @@ test("English keeps the existing dashboard copy, including punctuation and plura
     "player.note_rejected": "The transcription service rejected the API key. Check MISTRAL_API_KEY and restart the server.",
     "player.note_stopped": "The live connection stopped. Press play to reconnect.",
     "mic.note_stopped": "The live connection stopped. Press Resume to reconnect.",
+    "speaker.unidentified_speaker": "Unidentified speaker",
+    "role.candidate": "Candidate",
+    "role.moderator": "Moderator",
   };
   for (const [key, text] of Object.entries(added)) assert.equal(STRINGS.en[key], text, key);
   const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key)));
@@ -494,7 +497,7 @@ test("the language setting survives blocked localStorage", () => {
   }
 });
 
-test("unidentified voice clusters stay out of the scorecard and briefing tallies and read as Unidentified member", async () => {
+test("unidentified voice clusters stay out of the scorecard and briefing tallies and read as Unidentified speaker", async () => {
   const cfg = {
     id: "z", title: "Брифинг", source_language: "ru", output_languages: ["en", "ru"], uk_commons: false,
     available: true, date: "2026-12-02", clip_start_utc: "2026-12-02T00:00:00Z", start_at: 0, question: null,
@@ -528,7 +531,7 @@ test("unidentified voice clusters stay out of the scorecard and briefing tallies
   const scorecard = getElementById("groups").innerHTML;
   assert.equal((scorecard.match(/<li>/g) || []).length, 1, scorecard);
   assert.match(scorecard, /Мария Захарова/);
-  assert.doesNotMatch(scorecard, /Unidentified member/);
+  assert.doesNotMatch(scorecard, /Unidentified (member|speaker)/);
 
   const briefing = getElementById("briefing").innerHTML;
   const tallies = briefing.match(/<div class="b-tally">.*?<\/div>/g) || [];
@@ -538,8 +541,9 @@ test("unidentified voice clusters stay out of the scorecard and briefing tallies
 
   const cards = created.filter((el) => el.dataset.turn && /card/.test(el.className || ""));
   const html = (id) => cards.find((el) => el.dataset.turn === id).innerHTML;
-  assert.match(html("t_0002"), /Unidentified member/);
-  assert.match(html("t_0003"), /Unidentified member/);
+  assert.match(html("t_0002"), /Unidentified speaker/);
+  assert.match(html("t_0003"), /Unidentified speaker/);
+  assert.doesNotMatch(html("t_0002"), /Unidentified member/);
   assert.doesNotMatch(html("t_0002"), /cluster:/);
 });
 
@@ -636,4 +640,91 @@ test("an unidentified voice sits centred across the aisle in split", async () =>
   assert.match(row.children[1].className, /^card neutral\b/);
   assert.equal(row.children.length, 2);
   assert.doesNotMatch(row.children[0], /<span><\/span>/);
+});
+
+// ------------------------------------------------------------------ localized roles and unidentified speakers
+async function renderSitting(cfg, turns, { lang = "en", speakers = [] } = {}) {
+  const state = emptyState();
+  state.turns = turns;
+  state.speakers = speakers;
+  const loaded = loadDashboard({ search: `?session=${encodeURIComponent(cfg.id)}&lang=${lang}`, cfg, state });
+  await flush(5);
+  assert.equal(loaded.getElementById("screen-note").textContent, "", "boot failed");
+  const cards = loaded.created.filter((el) => el.dataset.turn && /\bcard\b/.test(el.className || ""));
+  const card = (id) => cards.find((el) => el.dataset.turn === id).innerHTML;
+  loaded.getElementById("strip").onclick();
+  return { ...loaded, card, cards: cards.map((el) => el.innerHTML).join("\n"),
+    transcript: loaded.getElementById("transcript").innerHTML };
+}
+const roleTurn = (id, speaker, speaker_key, side, t, extra = {}) => ({
+  type: "turn", id, session: "x", speaker, speaker_key, side, party: null, t_start: t, t_end: t + 5,
+  text: "one two three", continues: false, name_source: side === "unknown" ? "unknown" : "voice_reference", ...extra,
+});
+
+test("Russian and Chinese sittings never show English candidate or unidentified member labels", async () => {
+  const cases = [
+    [DUMA_CFG, "ru", "Николай Коломейцев", "Неопознанный выступающий"],
+    [ZAKHAROVA_CFG, "ru", "Мария Захарова", "Неопознанный выступающий"],
+    [sitting({ id: "2026-03-06-npc", source_language: "zh", output_languages: ["en", "zh"], uk_commons: false,
+      format: "press_conference", layout: "split", lane_labels: ["发布方", "提问方"], government_parties: ["中国共产党"] }),
+     "zh", "郑栅洁", "未识别发言人"],
+  ];
+  for (const [cfg, lang, name, unknown] of cases) {
+    const turns = [roleTurn("t_0001", name, `k_${cfg.id}`, "government", 0, { party: cfg.government_parties[0] }),
+      roleTurn("t_0002", "Unidentified speaker", "cluster:speaker_1", "unknown", 10)];
+    const { card, cards, transcript } = await renderSitting(cfg, turns, { lang });
+    for (const html of [cards, transcript]) {
+      assert.doesNotMatch(html, /Candidate|Unidentified member|Unidentified speaker/, `${cfg.id}: ${html}`);
+    }
+    assert.match(card("t_0002"), new RegExp(unknown), cfg.id);
+    assert.match(transcript, new RegExp(unknown), cfg.id);
+    assert.match(card("t_0001"), new RegExp(name), cfg.id);
+  }
+});
+
+const SPAIN_CFG = sitting({
+  id: "2026-11-19-sanchez-feijoo", source_language: "es", output_languages: ["en", "es"], uk_commons: false,
+  government_parties: ["PSOE"], chair: "María Casado",
+  participant_parties: { "Pedro Sánchez": "PSOE", "Alberto Núñez Feijóo": "PP" },
+  participants: [
+    { name: "Pedro Sánchez", display_name: "Pedro Sánchez", surname: "Sánchez", party: "PSOE", side: "for", role: "candidate" },
+    { name: "Alberto Núñez Feijóo", display_name: "Alberto Núñez Feijóo", surname: "Feijóo", party: "PP", side: "against", role: "candidate" },
+    { name: "María Casado", display_name: "María Casado", surname: "Casado", side: "neutral", role: "moderator" },
+  ],
+});
+const spainTurns = () => [
+  roleTurn("t_0001", "María Casado", "maríacasado", "chair", 0, { role: "moderator" }),
+  roleTurn("t_0002", "Alberto Núñez Feijóo", "albertonúñezfeijóo", "opposition", 10, { role: "candidate", party: "PP" }),
+  // no role on the event: the participant config supplies it
+  roleTurn("t_0003", "Pedro Sánchez", "pedrosánchez", "government", 20, { party: "PSOE" }),
+];
+
+test("the Spanish debate localizes candidate and moderator roles", async () => {
+  for (const [lang, candidate, moderator] of [["es", "Candidato", "Moderador"], ["en", "Candidate", "Moderator"]]) {
+    const { card, transcript } = await renderSitting(SPAIN_CFG, spainTurns(), { lang });
+    // chair turns have no card; the transcript shows the moderator
+    assert.match(card("t_0002"), new RegExp(`who-role">PP, ${candidate}<`), lang);
+    assert.match(card("t_0003"), new RegExp(`who-role">PSOE, ${candidate}<`), lang);
+    assert.equal((transcript.match(new RegExp(candidate, "g")) || []).length, 2, `${lang}: ${transcript}`);
+    assert.match(transcript, new RegExp(`tr-role">${moderator}<`), lang);
+    assert.doesNotMatch(transcript, /\bcandidate\b|\bmoderator\b/, lang);
+    if (lang === "es") assert.doesNotMatch(card("t_0002") + transcript, /Candidate|Moderator/);
+  }
+});
+
+test("Commons English speaker labels stay byte-identical", async () => {
+  const cfg = sitting({ id: "2016-02-22-european-council", uk_commons: true, government_parties: ["Conservative"] });
+  const speakers = [{ type: "speaker", id: "janedoe", name: "Jane Doe", member_id: 7 }];
+  const turns = [
+    roleTurn("t_0001", "Mr Speaker", "speaker", "chair", 0),
+    roleTurn("t_0002", "Jane Doe", "janedoe", "opposition", 10),
+    roleTurn("t_0003", "Unidentified member", "unknown", "unknown", 20),
+  ];
+  const { card, transcript } = await renderSitting(cfg, turns, { speakers });
+  assert.match(card("t_0002"), /who-role">Backbench MP</);
+  assert.match(card("t_0003"), /who-name"><span class="content-text" lang="en">Unidentified member<\/span>/);
+  assert.match(transcript, />Unidentified member<\/span> <span class="tr-role">/);
+  assert.match(transcript, /tr-role">Speaker of the House</);
+  assert.match(transcript, /tr-role">Backbench MP</);
+  assert.doesNotMatch(card("t_0002") + card("t_0003") + transcript, /Unidentified speaker|Moderator|Candidate/);
 });
