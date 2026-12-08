@@ -196,6 +196,13 @@
     if (!CFG.uk_commons && !CFG.mic && !CFG.tab_audio) return new Date(Math.max(0, t) * 1000).toISOString().slice(11, 19);
     return fmtTime(Date.parse(CFG.clip_start_utc) + Math.max(0, t) * 1000);
   }
+  // Recording length on the player: MM:SS, or H:MM:SS once the recording reaches an hour.
+  function fmtDuration(sec, total = sec) {
+    const whole = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(whole / 3600), m = Math.floor((whole % 3600) / 60), s = whole % 60;
+    const mmss = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    return total >= 3600 || h > 0 ? `${h}:${mmss}` : mmss;
+  }
   const hhmm = (t) => CFG && !CFG.uk_commons && !CFG.mic && !CFG.tab_audio ? ukTime(t).replace(/^00:/, "") : ukTime(t).slice(0, 5);
   function pointText(c) {
     const point = S.points.get(c.id);
@@ -1503,7 +1510,7 @@
     const pct = d ? (position / d) * 100 : 0;
     $("played").style.width = `${pct}%`;
     $("thumb").style.left = `${pct}%`;
-    $("ptime").textContent = d ? ukTime(position) : "";
+    $("ptime").textContent = d ? `${fmtDuration(position, d)} / ${fmtDuration(d, d)}` : `${fmtDuration(position, 0)} / --:--`;
     $("clock").textContent = ukTime(position);
     scrub.setAttribute("aria-valuemax", String(Math.round(d)));
     scrub.setAttribute("aria-valuenow", String(Math.round(position)));
@@ -1518,6 +1525,7 @@
   }
   function drawChapters() {
     const d = duration();
+    $("p-next").hidden = !CHAPTERS.some((c) => c.kind === "member");
     if (!d) return;
     $("chapters").innerHTML = CHAPTERS.filter((c) => (c.kind === "member" || c.kind === "procedure") && c.t >= 0 && c.t <= d)
       .map((c) => `<i style="left:${(c.t / d) * 100}%;--c:${c.kind === "procedure" ? "#7a3e00" : partyColour({ party: c.party })}"></i>`).join("");
@@ -1532,22 +1540,26 @@
     return Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
   }
   let dragging = false;
-  scrub.addEventListener("pointerdown", (ev) => { dragging = true; scrub.setPointerCapture(ev.pointerId); seekTo(fractionAt(ev) * duration()); });
+  scrub.addEventListener("pointerdown", (ev) => { dragging = true; scrub.classList.toggle("dragging", true); scrub.setPointerCapture(ev.pointerId); seekTo(fractionAt(ev) * duration()); });
   scrub.addEventListener("pointermove", (ev) => {
     const t = fractionAt(ev) * duration();
     const tip = $("tip"), ch = chapterAt(t);
-    tip.textContent = `${ukTime(t)}${ch ? `  ${ch.name}` : ""}`;
+    tip.textContent = `${CFG?.uk_commons ? ukTime(t) : fmtDuration(t, duration())}${ch ? `  ${ch.name}` : ""}`;
     const f = fractionAt(ev);
     tip.style.left = `${f * 100}%`;
     tip.style.transform = `translateX(${f > 0.6 ? -100 : f < 0.4 ? 0 : -50}%)`;
     tip.hidden = false;
     if (dragging) seekTo(t);
   });
-  scrub.addEventListener("pointerup", () => { dragging = false; });
+  const endDrag = () => { dragging = false; scrub.classList.toggle("dragging", false); };
+  scrub.addEventListener("pointerup", endDrag);
+  scrub.addEventListener("pointercancel", endDrag);
   scrub.addEventListener("pointerleave", () => { $("tip").hidden = true; });
   scrub.addEventListener("keydown", (ev) => {
     if (ev.key === "ArrowLeft") { ev.preventDefault(); seekTo(video.currentTime - 10); }
     if (ev.key === "ArrowRight") { ev.preventDefault(); seekTo(video.currentTime + 10); }
+    if (ev.key === "Home") { ev.preventDefault(); seekTo(0); }
+    if (ev.key === "End") { ev.preventDefault(); if (duration()) seekTo(duration()); }
   });
   function seekTo(t) {
     const d = duration();
@@ -1570,7 +1582,7 @@
   $("bigplay").onclick = () => togglePlay();
   video.addEventListener("click", () => togglePlay());
   video.addEventListener("timeupdate", () => { drawPlayhead(); tick(); markHere(); });
-  video.addEventListener("loadedmetadata", () => { drawPlayhead(); drawCoverage(); drawChapters(); });
+  for (const name of ["loadedmetadata", "durationchange"]) video.addEventListener(name, () => { drawPlayhead(); drawCoverage(); drawChapters(); });
   video.addEventListener("play", () => { drawPlayhead(); tick(); });
   video.addEventListener("pause", () => { drawPlayhead(); if (capturing) stop(); updateMode(); });
   video.addEventListener("seeking", () => { if (capturing) stop(); });
@@ -2971,6 +2983,7 @@
       updateMode();
       return;
     }
+    $("p-next").hidden = true;   // shown once /live/chapters lists a member to jump to
     if (CFG.available) video.src = CFG.video;
     else {
       note(null, "player.note_no_video");
