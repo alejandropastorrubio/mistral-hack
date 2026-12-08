@@ -55,6 +55,18 @@ _MESSAGES = {
         "ru": "Проверка недоступна. Вердикт не вынесен.",
         "zh": "事实核查暂不可用，未得出判定。",
     },
+    "budget_capped": {
+        "en": "Automatic verification budget reached for this sitting; verify on demand.",
+        "es": "Se alcanzó el límite de verificación automática para esta sesión; verifícalo bajo demanda.",
+        "ru": "Достигнут лимит автоматической проверки для этого заседания; запустите проверку вручную.",
+        "zh": "本场会议的自动核查额度已满；请按需手动核查。",
+    },
+    "on_demand": {
+        "en": "Ready to verify on demand against reference documents and official sources.",
+        "es": "Listo para verificar bajo demanda frente a documentos de referencia y fuentes oficiales.",
+        "ru": "Готово к проверке по запросу по справочным документам и официальным источникам.",
+        "zh": "已就绪，可按需对照参考文件与官方来源进行核查。",
+    },
 }
 
 

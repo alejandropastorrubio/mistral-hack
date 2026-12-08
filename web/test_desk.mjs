@@ -1498,3 +1498,39 @@ test("⌘K and the sitting button open the palette, which filters actions and si
   assert.equal(page.$("intake-panel-url").hidden, false);
   assert.equal(page.doc.activeElement, page.$("url-input"));
 });
+
+test("staged reference documents upload on sitting creation and briefing sheets expose Word and PDF links", async () => {
+  const uploaded = [];
+  const page = await boot({
+    sessions: ARCHIVE(),
+    routes: {
+      "POST /live/tab": () => ({ body: { session: "2026-12-08-tab-new" } }),
+      "POST /live/sessions/2026-12-08-tab-new/docs": (req) => { uploaded.push(req); return { status: 201, body: { ok: true, doc: { id: "doc_1" } } }; },
+      "POST /live/briefing": () => ({ body: { headline: "Budget brief", summary: "Summary text.", sides: [], flagged: [], quotes: [] } }),
+    },
+  });
+
+  // Stage a reference doc in intake
+  const refInput = page.$("ref-docs-file");
+  refInput.files = [new File(["Clause 8 funds £12bn grid upgrades."], "energy-bill.txt", { type: "text/plain" })];
+  page.change(refInput);
+  assert.equal(page.$("ref-docs-count").hidden, false);
+  assert.equal(page.$("ref-docs-count").textContent, "1");
+  assert.ok(page.$("ref-docs-list").textContent.includes("energy-bill.txt"));
+
+  // Briefing sheet exposes Word (.docx) and Print/PDF memo export links
+  page.click(page.$("archive-content").querySelector('[data-briefing="2026-11-18-pmqs"]'));
+  await flush(6);
+  assert.equal(page.$("sheet-docx").hidden, false);
+  assert.ok(page.$("sheet-docx").getAttribute("href").includes("/live/briefing/export?session=2026-11-18-pmqs&format=docx"));
+  assert.equal(page.$("sheet-memo").hidden, false);
+  assert.ok(page.$("sheet-memo").getAttribute("href").includes("/live/briefing/export?session=2026-11-18-pmqs&format=html"));
+  page.click(page.$("sheet-backdrop").querySelector("[data-sheet-close]"));
+
+  // Creating a tab sitting uploads staged reference docs automatically
+  page.click(page.$("intake-tab-tab"));
+  page.click(page.$("tab-create"));
+  await flush(8);
+  assert.equal(uploaded.length, 1);
+  assert.equal(page.$("ref-docs-count").hidden, true);
+});

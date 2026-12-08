@@ -18,3 +18,13 @@ services:
         sync: false            # asked for when the Blueprint is created
       - key: DESPATCH_ACCESS_KEY
         generateValue: true    # the shared password; read it in the dashboard (Environment)
+      - key: DESPATCH_VERIFY_MODE
+        value: budgeted        # cap automatic web searches per sitting; allow on-demand verify
+      - key: DESPATCH_MAX_CHECKS_PER_SESSION
+        value: "15"
+      - key: DESPATCH_MAX_SEARCHES_PER_CLAIM
+        value: "2"
+      - key: DESPATCH_VERIFY_CORPUS_FIRST
+        value: "1"             # check uploaded reference documents before paying for web search
+      - key: DESPATCH_DEEP_FALLBACK
+        value: "0"             # disable speculative second-stage web searches by default

@@ -150,9 +150,25 @@
 
     exportDossierUrl: (sessionId, format = "json") =>
       `/live/sessions/${enc(sessionId)}/export?format=${enc(format)}`,
+    exportBriefingUrl: (sessionId, format = "docx", { preparedFor = "", preparedBy = "" } = {}) =>
+      `/live/briefing/export${qs({ session: sessionId, format, prepared_for: preparedFor, prepared_by: preparedBy })}`,
     exportTranscriptUrl: (sessionId, format, mode, lang) =>
       `/live/transcript/export${qs({ session: sessionId, format, mode, lang })}`,
     importDossier,
+    verifyClaim: (sessionId, claimId) => postJson(`/live/claims/${enc(claimId)}/verify${qs({ session: sessionId })}`, {}),
+    listReferenceDocs: (sessionId) => get(`/live/sessions/${enc(sessionId)}/docs`),
+    uploadReferenceDoc: (sessionId, payloadOrFile) => {
+      if (isMultipart(payloadOrFile)) {
+        let body = payloadOrFile;
+        if (!(typeof FormData !== "undefined" && payloadOrFile instanceof FormData)) {
+          body = new FormData();
+          body.append("file", payloadOrFile, payloadOrFile.name || "reference.txt");
+        }
+        return call(`/live/sessions/${enc(sessionId)}/docs`, { method: "POST", body });
+      }
+      return postJson(`/live/sessions/${enc(sessionId)}/docs`, payloadOrFile);
+    },
+    deleteReferenceDoc: (sessionId, docId) => call(`/live/sessions/${enc(sessionId)}/docs/${enc(docId)}`, { method: "DELETE" }),
 
     listJobs: () => get("/live/jobs"),
     cancelJob: (jobId) => call(`/live/jobs/${enc(jobId)}/cancel`, { method: "POST" }),

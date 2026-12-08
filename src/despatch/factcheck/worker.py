@@ -25,7 +25,7 @@ try:
 except ImportError:  # pragma: no cover - optional fallback
     _detect_charset = None
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
-from . import exa, library
+from . import exa, grounding, library
 from .messages import check_message, fixed_check_translation
 from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, is_trusted_url, lookup_domain, pack_for
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
@@ -41,12 +41,52 @@ REVIEW_MODEL = os.getenv("DESPATCH_REVIEW_MODEL", "mistral-large-4")
 RETRIEVER = os.getenv("DESPATCH_RETRIEVER", "official")
 DEEP_FALLBACK = os.getenv("DESPATCH_DEEP_FALLBACK", "1") == "1"
 SPECULATIVE_SEARCH = os.getenv("DESPATCH_SPECULATIVE_SEARCH", "1") == "1"
+VERIFY_MODE = os.getenv("DESPATCH_VERIFY_MODE", "auto").strip().lower()
+MAX_CHECKS_PER_SESSION = max(0, int(os.getenv("DESPATCH_MAX_CHECKS_PER_SESSION", "0") or "0"))
+MAX_SEARCHES_PER_CLAIM = max(1, int(os.getenv("DESPATCH_MAX_SEARCHES_PER_CLAIM", "2") or "2"))
+CORPUS_FIRST = os.getenv("DESPATCH_VERIFY_CORPUS_FIRST", "1") == "1"
 TRUSTED_DOMAINS = UK.trusted_domains
 logger = logging.getLogger("despatch.factcheck")
 source_cache = {}
 source_inflight = {}
 prechecked = {}
 check_revisions = RevisionTracker()
+
+
+class SessionVerifyBudget:
+    """Per-session automatic verification guardrail to prevent unbounded search API spend."""
+
+    def __init__(self) -> None:
+        self._checked: dict[str, set[str]] = {}
+
+    def allow_auto(
+        self,
+        session_id: str,
+        claim_id: str,
+        *,
+        mode: str | None = None,
+        limit: int | None = None,
+    ) -> tuple[bool, str | None]:
+        active_mode = (VERIFY_MODE if mode is None else mode).strip().lower()
+        if active_mode == "on_demand":
+            return False, "on_demand"
+        cap = MAX_CHECKS_PER_SESSION if limit is None else max(0, int(limit))
+        if cap > 0:
+            seen = self._checked.setdefault(session_id, set())
+            if claim_id not in seen:
+                if len(seen) >= cap:
+                    return False, "budget_capped"
+                seen.add(claim_id)
+        return True, None
+
+    def clear_session(self, session_id: str) -> None:
+        self._checked.pop(session_id, None)
+
+    def count(self, session_id: str) -> int:
+        return len(self._checked.get(session_id, ()))
+
+
+verify_budget = SessionVerifyBudget()
 
 
 class Source(BaseModel):
@@ -686,14 +726,15 @@ def payload_for(claim: dict, turn: dict | None, evidence: list[dict]) -> str:
 async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dict | None, retriever: str | None = None, prefetched: list[dict] | None = None, on_sources=None, quick: bool = False, extra: list[dict] | None = None) -> Verdict:
     started = time.perf_counter()
     retriever = retriever or RETRIEVER
+    ref_evidence = grounding.session_evidence(claim["session"], claim) if claim.get("session") else []
     if retriever == "web":
         candidates = prefetched if prefetched is not None else await (exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim))
-        primary = []
+        primary = list(ref_evidence)
     else:
         candidates, primary, votes, divisions = await asyncio.gather(
             gov_search(client, claim), library.library_evidence(client, fetch_cached, claim),
             parliament_votes(client, claim), library.divisions(client, claim))
-        primary = divisions + ([votes] if votes else []) + primary
+        primary = list(ref_evidence) + divisions + ([votes] if votes else []) + primary
     discovery_done = time.perf_counter()
     if retriever != "web":
         candidates = (extra or [])[:5] + candidates[:3]
@@ -803,6 +844,20 @@ QUOTE_REPAIR_NOTE = (
 async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack: Pack, session=None):
     started = time.perf_counter()
     cutoff = pack.cutoff_for(claim, session)
+    editor_language = normalize_lang(getattr(session, "source_language", None) or claim.get("source_lang") or pack.language)
+
+    # Corpus-first BYO ground truth: evaluate uploaded reference documents before paying for web searches.
+    ref_evidence = grounding.session_evidence(claim["session"], claim) if claim.get("session") else []
+    if ref_evidence and CORPUS_FIRST:
+        await report_sources(ref_evidence)
+        ref_payload = payload_for(claim, turn, ref_evidence)
+        ref_proposed = await run_fast_editor(mistral, ref_payload, pack.editor_rules, language=editor_language)
+        ref_result = guard_verdict(ref_proposed, ref_evidence, pack=pack, language=editor_language)
+        if ref_result.status != "unverified" and ref_result.sources:
+            logger.info("%s resolved from %d reference doc(s) without web search (%s)",
+                        claim.get("id"), len(ref_evidence), ref_result.status)
+            return ref_result
+
     candidates = list(pack.documents(claim, cutoff))
 
     async def one_search(query: str) -> list[dict]:
@@ -825,7 +880,8 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         else:
             logger.info("%s: Exa found no %s sources; falling back to web_search", claim.get("id"), pack.code.upper())
     if retriever == "mistral":
-        groups = await asyncio.gather(*(one_search(query) for query in pack.search_prompts(claim, cutoff)))
+        prompts = list(pack.search_prompts(claim, cutoff))[:MAX_SEARCHES_PER_CLAIM]
+        groups = await asyncio.gather(*(one_search(query) for query in prompts))
     for group in groups:
         candidates.extend(group)
     discovery_done = time.perf_counter()
@@ -851,10 +907,12 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         asyncio.sleep(0, result=item) if item.get("text") else fetch_cached(client, {**item, "country": pack.code})
         for item in docs
     ))
-    evidence = []
+    evidence = list(ref_evidence)
+    seen_urls = {entry["url"] for entry in evidence}
     for item, doc in zip(docs, fetched):
-        if not doc:
+        if not doc or doc["url"] in seen_urls:
             continue
+        seen_urls.add(doc["url"])
         source_type = pack.source_type_for(doc["url"])
         entry = {
             **item,
@@ -870,7 +928,6 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
     logger.info("%s timings pack=%s retriever=%s discovery=%.2fs fetch=%.2fs candidates=%d evidence=%d",
                 claim.get("id"), pack.code, retriever, discovery_done - started, time.perf_counter() - discovery_done,
                 len(docs), len(evidence))
-    editor_language = normalize_lang(getattr(session, "source_language", None) or claim.get("source_lang") or pack.language)
     if not evidence:
         summary = fixed_check_translation(pack.no_evidence_summary, pack.language, editor_language) or pack.no_evidence_summary
         return Verdict(status="unverified", summary=summary)
@@ -893,8 +950,8 @@ async def check_spanish_claim(client, mistral, claim, turn, report_sources):
     return await check_pack_claim(client, mistral, claim, turn, report_sources, pack=pack_for("es"))
 
 
-async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: asyncio.Semaphore, session=None):
-    if claim.get("checkable") is not True:
+async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: asyncio.Semaphore, session=None, *, manual: bool = False):
+    if claim.get("checkable") is not True and not manual:
         return
     check = initial_check(claim, session)
     lang = normalize_lang(check["source_lang"])
@@ -907,6 +964,21 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         for existing_check in state_data.get("checks", []):
             if existing_check.get("claim_id") == claim["id"] and isinstance(existing_check.get("revision"), int):
                 check_revisions.seed_revision(claim["session"], "check", claim["id"], existing_check["revision"])
+        if not manual:
+            allowed, block_reason = verify_budget.allow_auto(claim["session"], claim["id"])
+            if not allowed and block_reason:
+                check.update(
+                    status="unverified",
+                    summary=check_message(block_reason, lang),
+                    conclusion="",
+                    sources=[],
+                    final=True,
+                    on_demand_ready=True,
+                    budget_capped=(block_reason == "budget_capped"),
+                )
+                await publish(client, check.copy())
+                logger.info("%s skipped auto-verification (%s)", claim["id"], block_reason)
+                return
         await publish(client, check.copy())
         ready = prechecked.get(fingerprint(claim))
         if ready is not None:
@@ -991,16 +1063,16 @@ async def main():
         raise SystemExit("MISTRAL_API_KEY is missing")
     mistral = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
     semaphore = asyncio.Semaphore(int(os.getenv("DESPATCH_FACTCHECK_CONCURRENCY", "6")))
-    tasks, seen = {}, {}
+    tasks, seen, claims_by_key = {}, {}, {}
     last_seq = None
     async with httpx.AsyncClient(headers={"User-Agent": "DespatchFactCheck/0.1"}) as client:
         asyncio.create_task(library.preload(client, fetch_cached))
         while True:
             try:
-                params = {"types": "claim,session.reset"} | ({"since": str(last_seq)} if last_seq is not None else {})
+                params = {"types": "claim,verify.request,session.reset"} | ({"since": str(last_seq)} if last_seq is not None else {})
                 async with client.stream("GET", f"{HUB}/stream", params=params, timeout=None) as response:
                     response.raise_for_status()
-                    logger.info("Listening for claims at %s", HUB)
+                    logger.info("Listening for claims at %s (mode=%s, cap=%d)", HUB, VERIFY_MODE, MAX_CHECKS_PER_SESSION)
                     async for line in response.aiter_lines():
                         if line.startswith("id:"):
                             last_seq = int(line[3:].strip()) if line[3:].strip().isdigit() else last_seq
@@ -1013,19 +1085,48 @@ async def main():
                         try:
                             event = json.loads(line[5:].strip())
                             session = event["session"]
-                            if event.get("type") == "session.reset":
+                            etype = event.get("type")
+                            if etype == "session.reset":
                                 check_revisions.clear_session(session)
+                                verify_budget.clear_session(session)
                                 for key in [key for key in seen if key[0] == session]:
-                                    seen.pop(key)
+                                    seen.pop(key, None)
+                                    claims_by_key.pop(key, None)
                                     pending = tasks.pop(key, None)
                                     if pending is not None:
                                         pending.cancel()
                                 continue
-                            if event.get("type") != "claim" or event.get("checkable") is not True:
+                            if etype == "verify.request":
+                                claim_id = event.get("claim_id")
+                                if not claim_id or not session_supported(session):
+                                    continue
+                                key = (session, claim_id)
+                                target_claim = claims_by_key.get(key)
+                                if target_claim is None:
+                                    try:
+                                        st = await client.get(f"{HUB}/state", params={"session": session}, timeout=10)
+                                        st.raise_for_status()
+                                        target_claim = next(
+                                            (c for c in st.json().get("claims", []) if c.get("id") == claim_id), None
+                                        )
+                                    except httpx.HTTPError:
+                                        target_claim = None
+                                if target_claim is None:
+                                    continue
+                                if key in tasks and not tasks[key].done():
+                                    tasks[key].cancel()
+                                task = asyncio.create_task(process(client, mistral, target_claim, semaphore, manual=True))
+                                tasks[key] = task
+                                task.add_done_callback(lambda finished, key=key: tasks.pop(key, None) if tasks.get(key) is finished else None)
+                                continue
+                            if etype != "claim":
+                                continue
+                            key = (session, event["id"])
+                            claims_by_key[key] = event
+                            if event.get("checkable") is not True:
                                 continue
                             if not session_supported(session):
                                 continue
-                            key = (session, event["id"])
                             digest = fingerprint(event)
                             if seen.get(key) == digest:
                                 continue  # same claim replayed after a reconnect

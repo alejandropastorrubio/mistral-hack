@@ -269,7 +269,7 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.Future()
 
         def handle(request):
-            self.assertEqual(request.url.params["types"], "claim,session.reset")
+            self.assertEqual(request.url.params["types"], "claim,verify.request,session.reset")
             return httpx.Response(200, stream=EventStream())
 
         client = httpx.AsyncClient(transport=httpx.MockTransport(handle))

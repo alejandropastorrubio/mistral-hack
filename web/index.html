@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Marx</title>
-<link rel="icon" type="image/svg+xml" id="brand-icon" href="brand/marx-icon.svg">
+<title>Arco</title>
+<link rel="icon" type="image/svg+xml" id="brand-icon" href="brand/arco-icon.svg">
 <script src="brand.js"></script>
 <script src="i18n.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,8 +15,8 @@
 </head>
 <body>
 <header class="top">
-  <button type="button" class="mark" id="brand-home" aria-label="Go to the Desk" data-i18n-aria="desk.home_aria"><img id="brand-logo" src="brand/marx-logo.svg" alt="marx" width="96" height="24"></button>
-  <span class="brand-switch" id="brand-switch" role="group" aria-label="Product name" data-i18n-aria="brand.group_aria" title="Show the dashboard as Marx or Arco" data-i18n-title="brand.group_title"><button type="button" data-brand="marx" aria-pressed="true">Marx</button><button type="button" data-brand="arco" aria-pressed="false">Arco</button></span>
+  <button type="button" class="mark" id="brand-home" aria-label="Go to the Desk" data-i18n-aria="desk.home_aria"><img id="brand-logo" src="brand/arco-logo.svg" alt="arco" width="96" height="24"></button>
+  <span class="brand-switch" id="brand-switch" role="group" aria-label="Product name" data-i18n-aria="brand.group_aria" title="Show the dashboard as Marx or Arco" data-i18n-title="brand.group_title" hidden><button type="button" data-brand="marx" aria-pressed="false">Marx</button><button type="button" data-brand="arco" aria-pressed="true">Arco</button></span>
   <button type="button" class="desk-nav-btn" id="desk-btn" aria-pressed="false" aria-label="Open the Desk: bring in, track and find sittings" data-i18n-aria="desk.nav_aria"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="5" height="5" rx="1"/><rect x="9" y="2.5" width="5" height="5" rx="1"/><rect x="2" y="9.5" width="5" height="5" rx="1"/><rect x="9" y="9.5" width="5" height="5" rx="1"/></svg><span data-i18n="desk.nav_btn">Desk</span><span class="job-dot" id="desk-job-badge" hidden></span></button>
   <div class="settings" id="settings">
     <button type="button" class="settings-btn" id="settings-btn" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings" data-i18n-aria="settings.button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="settings-chip" aria-hidden="true"></span></button>
@@ -266,6 +266,17 @@
                 <label class="field"><span data-i18n="desk.brief_hint">Tell the analyst what matters: the motion, who is who and which claims to watch.</span> <textarea id="brief-notes" rows="3" placeholder="For example: a second-reading debate on the housing bill. Watch claims about the number of new homes." data-i18n-placeholder="desk.brief_placeholder"></textarea></label>
                 <label class="field"><span data-i18n="setup.question">Motion or question</span> <input id="brief-question" placeholder="Should the UK rejoin the EU single market?" data-i18n-placeholder="setup.question_placeholder"></label>
                 <label class="field"><span data-i18n="desk.brief_speakers">Expected speakers</span> <textarea id="brief-terms" rows="3" placeholder="One name per line, with a role if you know it" data-i18n-placeholder="desk.brief_speakers_placeholder"></textarea></label>
+              </div>
+            </details>
+            <details class="analyst-brief" id="ref-docs-box">
+              <summary><span data-i18n="desk.ref_docs_title">Reference documents (ground truth)</span><b class="ref-docs-count" id="ref-docs-count" hidden></b></summary>
+              <div>
+                <p class="seg-hint" data-i18n="desk.ref_docs_hint">Attach bills, amendments, filings or briefing books (PDF, TXT, MD, HTML). Claims are checked against these first before external search.</p>
+                <div class="ref-docs-bar">
+                  <label class="desk-btn" for="ref-docs-file" data-i18n="desk.ref_docs_add">Attach documents</label>
+                  <input type="file" id="ref-docs-file" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm" hidden>
+                </div>
+                <ul class="ref-docs-list" id="ref-docs-list"></ul>
               </div>
             </details>
           </div>

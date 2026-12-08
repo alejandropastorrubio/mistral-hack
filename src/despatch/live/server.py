@@ -72,6 +72,7 @@ from mistralai.client import Mistral  # noqa: E402
 from mistralai.client.models import AudioFormat  # noqa: E402
 
 from despatch.analysis import TurnAnalyzer  # noqa: E402
+from despatch.factcheck import grounding  # noqa: E402
 from despatch.factcheck.messages import check_message  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
@@ -95,6 +96,7 @@ from despatch.translate.service import LANG_NAMES  # noqa: E402
 
 from . import catalog  # noqa: E402
 from .batch import build_briefing_event, run_batch_analysis  # noqa: E402
+from .briefing_export import render_briefing_docx, render_briefing_email, render_briefing_html  # noqa: E402
 from .jobs import ACTIVE_STATES, JobManager  # noqa: E402
 from .storage import THUMBS_DIR, ArchiveIndex, MediaStore  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
@@ -2659,24 +2661,144 @@ def _html_report(dossier: dict, cfg: SessionConfig) -> str:
 
 
 @api.get("/live/sessions/{session_id}/export")
-async def export_session(session_id: str, fmt: str = Query("json", alias="format")):
-    """The whole sitting as a portable dossier (json, re-importable), or a readable report (md, html)."""
+async def export_session(
+    session_id: str,
+    fmt: str = Query("json", alias="format"),
+    prepared_for: str = Query(""),
+    prepared_by: str = Query("Arco Intelligence"),
+):
+    """Export a sitting as a portable dossier (json), full report (md, html), or client briefing (docx, briefing_html, email)."""
     cfg = all_sessions().get(session_id)
     if cfg is None:
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     fmt = (fmt or "json").strip().lower()
-    if fmt not in ("json", "md", "html"):
-        return JSONResponse({"error": f"Unsupported format: {fmt}. Use json, md or html."}, status_code=400)
+    if fmt not in ("json", "md", "html", "docx", "briefing_html", "email"):
+        return JSONResponse(
+            {"error": f"Unsupported format: {fmt}. Use json, md, html, docx, briefing_html or email."},
+            status_code=400,
+        )
     dossier = _dossier(cfg)
     if fmt == "json":
-        body = json.dumps(dossier, ensure_ascii=False, indent=2, default=str)
-        media_type = "application/json"
+        raw = json.dumps(dossier, ensure_ascii=False, indent=2, default=str).encode("utf-8")
+        media_type, ext = "application/json", "json"
     elif fmt == "md":
-        body, media_type = _markdown_report(dossier, cfg), "text/markdown; charset=utf-8"
+        raw, media_type, ext = _markdown_report(dossier, cfg).encode("utf-8"), "text/markdown; charset=utf-8", "md"
+    elif fmt == "html":
+        raw, media_type, ext = _html_report(dossier, cfg).encode("utf-8"), "text/html; charset=utf-8", "html"
+    elif fmt == "docx":
+        raw = render_briefing_docx(_report(dossier, cfg), cfg, prepared_for=prepared_for, prepared_by=prepared_by)
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ext = "docx"
+    elif fmt == "briefing_html":
+        raw = render_briefing_html(_report(dossier, cfg), cfg, prepared_for=prepared_for, prepared_by=prepared_by).encode("utf-8")
+        media_type, ext = "text/html; charset=utf-8", "html"
     else:
-        body, media_type = _html_report(dossier, cfg), "text/html; charset=utf-8"
-    return Response(content=body.encode("utf-8"), media_type=media_type,
-                    headers={"Content-Disposition": f'attachment; filename="{_safe_filename(cfg, fmt)}"'})
+        raw = render_briefing_email(_report(dossier, cfg), cfg, prepared_for=prepared_for, prepared_by=prepared_by).encode("utf-8")
+        media_type, ext = "text/plain; charset=utf-8", "txt"
+    disposition = "inline" if fmt == "briefing_html" else "attachment"
+    return Response(
+        content=raw,
+        media_type=media_type,
+        headers={"Content-Disposition": f'{disposition}; filename="{_safe_filename(cfg, ext)}"'},
+    )
+
+
+@api.get("/live/briefing/export")
+async def export_briefing(
+    session: str = DEFAULT,
+    fmt: str = Query("docx", alias="format"),
+    prepared_for: str = Query(""),
+    prepared_by: str = Query("Arco Intelligence"),
+):
+    """Download or open a standalone executive briefing memo (docx, html, email)."""
+    mapped = {"docx": "docx", "html": "briefing_html", "briefing_html": "briefing_html", "email": "email", "txt": "email"}.get(
+        (fmt or "docx").strip().lower()
+    )
+    if not mapped:
+        return JSONResponse({"error": f"Unsupported briefing format: {fmt}. Use docx, html or email."}, status_code=400)
+    return await export_session(session, fmt=mapped, prepared_for=prepared_for, prepared_by=prepared_by)
+
+
+@api.post("/live/claims/{claim_id}/verify")
+async def verify_claim_on_demand(claim_id: str, session: str = DEFAULT):
+    """Trigger immediate verification for a specific claim, bypassing automatic search caps."""
+    cfg = all_sessions().get(session)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    state = hub.state(session)
+    claim = next((c for c in state.get("claims", []) if c.get("id") == claim_id), None)
+    if claim is None:
+        return JSONResponse({"error": "unknown claim"}, status_code=404)
+    hub.publish([{"type": "verify.request", "session": session, "claim_id": claim_id}])
+    return {"ok": True, "session": session, "claim_id": claim_id, "status": "queued"}
+
+
+@api.get("/live/sessions/{session_id}/docs")
+async def list_reference_docs(session_id: str):
+    """List uploaded BYO ground-truth reference documents for a sitting."""
+    if all_sessions().get(session_id) is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    return {"session": session_id, "docs": grounding.list_documents(session_id)}
+
+
+@api.post("/live/sessions/{session_id}/docs")
+async def upload_reference_doc(session_id: str, request: Request):
+    """Attach a ground-truth reference document (PDF, TXT, MD, HTML upload or JSON `{label, text}`) to a sitting."""
+    if all_sessions().get(session_id) is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    ctype = (request.headers.get("content-type") or "").lower()
+    try:
+        if ctype.startswith("multipart/form-data"):
+            form = await request.form()
+            upload = form.get("file")
+            if upload is None or not hasattr(upload, "read"):
+                return JSONResponse({"error": "Upload a file in the 'file' field."}, status_code=400)
+            filename = getattr(upload, "filename", "") or ""
+            ext = Path(filename).suffix.lower()
+            if ext and ext not in grounding.ALLOWED_EXTENSIONS:
+                return JSONResponse(
+                    {"error": f"Unsupported document type {ext}. Use PDF, TXT, MD or HTML."},
+                    status_code=415,
+                )
+            raw = await upload.read(grounding.MAX_UPLOAD_BYTES + 1)
+            if len(raw) > grounding.MAX_UPLOAD_BYTES:
+                return JSONResponse({"error": "Reference document exceeds 15 MB limit."}, status_code=413)
+            text = grounding.extract_text(raw, filename=filename, content_type=getattr(upload, "content_type", "") or "")
+            label = str(form.get("label") or "").strip() or Path(filename).stem or "Reference document"
+            publisher = str(form.get("publisher") or "").strip() or "Reference document"
+            doc_date = str(form.get("date") or "").strip() or None
+            url = str(form.get("url") or "").strip() or None
+        else:
+            try:
+                body = await request.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict):
+                return JSONResponse({"error": "JSON object expected."}, status_code=400)
+            text = str(body.get("text") or "")
+            label = str(body.get("label") or "Reference document").strip()
+            publisher = str(body.get("publisher") or "Reference document").strip()
+            doc_date = str(body.get("date") or "").strip() or None
+            url = str(body.get("url") or "").strip() or None
+            filename = str(body.get("filename") or "").strip()
+        record = grounding.add_document(
+            session_id, label=label, text=text, filename=filename, publisher=publisher, date=doc_date, url=url
+        )
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
+    except Exception as error:
+        return JSONResponse({"error": f"Could not read document: {type(error).__name__}"}, status_code=400)
+    return JSONResponse({"ok": True, "doc": record}, status_code=201)
+
+
+@api.delete("/live/sessions/{session_id}/docs/{doc_id}")
+async def remove_reference_doc(session_id: str, doc_id: str):
+    """Remove an uploaded reference document from a sitting."""
+    if all_sessions().get(session_id) is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    if not grounding.delete_document(session_id, doc_id):
+        return JSONResponse({"error": "unknown document"}, status_code=404)
+    return {"ok": True, "id": doc_id}
 
 
 MAX_DOSSIER_BYTES = 25 * 1024 * 1024

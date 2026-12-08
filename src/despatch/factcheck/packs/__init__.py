@@ -8,9 +8,10 @@ from datetime import date
 from typing import Callable, Literal
 from urllib.parse import urlparse
 
-SourceType = Literal["international", "independent", "official", "state"]
+SourceType = Literal["reference", "international", "independent", "official", "state"]
 
 SOURCE_PRIORITY: dict[str, int] = {
+    "reference": -1,
     "international": 0,
     "independent": 1,
     "official": 2,

@@ -62,7 +62,7 @@
     mounted: false, open: false, loaded: false,
     sessions: [], activeId: null, live: null,
     mode: "upload", layout: "single", processing: "batch",
-    file: null, upload: null,
+    file: null, upload: null, refDocs: [],
     jobs: new Map(), dismissed: new Set(), jobsSub: null, refreshTimer: null,
     filters: { status: "all", source: "any", lang: "any", flagged: false, sort: "newest" },
     view: "grid",
@@ -365,6 +365,8 @@
     if (canAnalyse) items.push(`<li role="none"><button type="button" role="menuitem" data-action="analyse" data-id="${esc(id)}">${ui("archive.action_analyse")}</button></li>`);
     if (api) {
       items.push('<li role="none"><hr></li>');
+      items.push(`<li role="none"><a role="menuitem" href="${esc(api.exportBriefingUrl(id, "docx"))}" download>${ui("brief.docx_btn")}</a></li>`);
+      items.push(`<li role="none"><a role="menuitem" href="${esc(api.exportBriefingUrl(id, "html"))}" target="_blank" rel="noopener">${ui("brief.memo_btn")}</a></li>`);
       for (const fmt of ["json", "md", "html"]) {
         items.push(`<li role="none"><a role="menuitem" href="${esc(api.exportDossierUrl(id, fmt))}" download>${ui("archive.action_export_dossier")} (.${fmt})</a></li>`);
       }
@@ -513,6 +515,8 @@
       sub: `<span lang="${esc(s.source_language || "en")}">${esc(s.title)}</span>`,
       body: `<p class="status-line">${ui("archive.briefing_loading")}</p>`,
       foot: `<p class="status-line" id="sheet-status" aria-live="polite"></p>
+        <a class="desk-btn" id="sheet-docx" href="${esc(api.exportBriefingUrl(id, "docx"))}" download hidden>${ui("brief.docx_btn")}</a>
+        <a class="desk-btn" id="sheet-memo" href="${esc(api.exportBriefingUrl(id, "html"))}" target="_blank" rel="noopener" hidden>${ui("brief.memo_btn")}</a>
         <button type="button" class="desk-btn" id="sheet-copy" hidden>${ui("brief.copy_btn")}</button>
         <button type="button" class="desk-btn" id="sheet-again" hidden>${ui("archive.briefing_regenerate")}</button>
         <a class="desk-btn primary" href="${esc(sittingHref(id))}" data-open="${esc(id)}" data-sheet-open>${ui("archive.briefing_open")}</a>`,
@@ -523,6 +527,8 @@
     const show = (b) => {
       current = b;
       body.innerHTML = briefingHtml(b, s);
+      $("sheet-docx").hidden = false;
+      $("sheet-memo").hidden = false;
       $("sheet-copy").hidden = false;
       $("sheet-again").hidden = false;
     };
@@ -568,6 +574,15 @@
         <label class="field"><span>${ui("desk.brief_hint")}</span><textarea id="edit-briefing" rows="3">${esc(s.briefing || "")}</textarea></label>
         <label class="field"><span>${ui("setup.question")}</span><input id="edit-question" value="${esc(s.question || "")}"></label>
         <label class="field"><span>${ui("desk.brief_speakers")}</span><textarea id="edit-terms" rows="3" placeholder="${ui("desk.brief_speakers_placeholder")}">${esc(terms)}</textarea></label>
+        <div class="field">
+          <span>${ui("desk.ref_docs_title")}</span>
+          <small class="seg-hint">${ui("desk.ref_docs_hint")}</small>
+          <div class="ref-docs-bar">
+            <label class="desk-btn" for="edit-ref-docs-file">${ui("desk.ref_docs_add")}</label>
+            <input type="file" id="edit-ref-docs-file" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm" hidden>
+          </div>
+          <ul class="ref-docs-list" id="edit-ref-docs-list"></ul>
+        </div>
         <div class="danger-zone"><p><b>${ui("archive.danger_zone")}</b></p>
           <button type="button" class="desk-btn danger" data-action="reset" data-id="${esc(id)}">${ui("archive.action_reset")}</button>
           ${s.imported ? `<button type="button" class="desk-btn danger" data-action="delete" data-id="${esc(id)}">${ui("archive.action_delete")}</button>` : ""}</div>`,
@@ -582,6 +597,42 @@
       layout = b.dataset.value;
       segBox.innerHTML = seg();
     };
+    const renderEditDocs = (docs) => {
+      const list = $("edit-ref-docs-list");
+      if (!list) return;
+      if (!docs?.length) {
+        list.innerHTML = `<li class="seg-hint">${ui("desk.ref_docs_empty")}</li>`;
+        return;
+      }
+      list.innerHTML = docs.map((d) => `<li><span class="ref-doc-meta"><b>${esc(d.label || d.filename || d.id)}</b><span>${fmtNum(d.chars || 0)} chars</span></span><button type="button" data-del-doc="${esc(d.id)}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`).join("");
+    };
+    const loadEditDocs = async () => {
+      const res = await api.listReferenceDocs?.(id)?.catch?.(() => null);
+      if (!$("edit-ref-docs-list")) return;
+      renderEditDocs(res?.ok ? res.data?.docs : []);
+    };
+    loadEditDocs();
+    $("edit-ref-docs-file")?.addEventListener("change", async (ev) => {
+      const files = [...(ev.target.files || [])];
+      try { ev.target.value = ""; } catch { /* ignore */ }
+      if (!files.length) return;
+      setStatus("sheet-status", T("desk.ref_docs_uploading"));
+      for (const file of files) {
+        const res = await api.uploadReferenceDoc?.(id, file)?.catch?.(() => null);
+        if (!res?.ok) setStatus("sheet-status", T("desk.ref_docs_failed", { name: file.name }), "error");
+      }
+      if ($("edit-ref-docs-list")) {
+        setStatus("sheet-status", "");
+        await loadEditDocs();
+      }
+    });
+    $("edit-ref-docs-list")?.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("[data-del-doc]");
+      if (!btn) return;
+      btn.disabled = true;
+      await api.deleteReferenceDoc?.(id, btn.dataset.delDoc)?.catch?.(() => null);
+      await loadEditDocs();
+    });
     $("edit-save").onclick = async () => {
       const btn = $("edit-save");
       btn.disabled = true;
@@ -989,8 +1040,43 @@
     await afterCreated(session, mode, res.data, "up-status");
   }
 
-  // A recording is on the server: open it (live), or make sure its batch analysis runs and stay here (batch).
+  // ------------------------------------------------------------------ staged reference documents (BYO ground truth)
+  function renderStagedRefDocs() {
+    const list = $("ref-docs-list");
+    const count = $("ref-docs-count");
+    if (count) {
+      count.hidden = !state.refDocs.length;
+      count.textContent = state.refDocs.length ? String(state.refDocs.length) : "";
+    }
+    if (!list) return;
+    if (!state.refDocs.length) {
+      list.innerHTML = "";
+      return;
+    }
+    list.innerHTML = state.refDocs.map((f, idx) => `<li><span class="ref-doc-meta"><b>${esc(f.name)}</b><span>${fmtBytes(f.size || 0)}</span></span><button type="button" data-remove-ref="${idx}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`).join("");
+  }
+  function addStagedRefDocs(files) {
+    for (const file of [...(files || [])]) {
+      if (!file) continue;
+      if (!state.refDocs.some((f) => f.name === file.name && f.size === file.size)) state.refDocs.push(file);
+    }
+    renderStagedRefDocs();
+  }
+  async function uploadStagedRefDocs(sessionId, statusId) {
+    const api = API();
+    if (!api?.uploadReferenceDoc || !state.refDocs.length) return;
+    const queued = state.refDocs.splice(0, state.refDocs.length);
+    renderStagedRefDocs();
+    if (statusId) setStatus(statusId, T("desk.ref_docs_uploading"));
+    for (const file of queued) {
+      const res = await api.uploadReferenceDoc(sessionId, file).catch(() => null);
+      if (!res?.ok) toast(T("desk.ref_docs_failed", { name: file.name }), "alert");
+    }
+  }
+
+  // A recording is on the server: upload any staged ground-truth docs, then open (live) or run batch analysis.
   async function afterCreated(session, mode, data, statusId) {
+    await uploadStagedRefDocs(session, statusId);
     if (mode !== "batch") { openSitting(session); return; }
     const api = API();
     await refreshJobs();
@@ -1187,7 +1273,7 @@
     const res = await api.catalogImport(pick).catch(() => null);
     if (!res?.ok || !res.data?.id) { box.innerHTML = `<p class="hint">${esc(errorText(res, "url_import.failed"))}</p>`; btn.disabled = false; return; }
     await pollCatalogJob(res.data.id, box, btn, {
-      onReady: (j) => openSitting(j.session),
+      onReady: async (j) => { await uploadStagedRefDocs(j.session, "parl-status"); openSitting(j.session); },
       onFailed: (j) => { box.innerHTML = `<p class="hint">${esc(j.message || T("url_import.failed"))}</p>`; },
     });
   }
@@ -1205,6 +1291,7 @@
     }).catch(() => null);
     btn.disabled = false;
     if (!res?.ok || !res.data?.session) { setStatus("tab-status", `${T("tab.create_failed")}${res?.data?.error ? ` ${res.data.error}` : ""}`, "error"); return; }
+    await uploadStagedRefDocs(res.data.session, "tab-status");
     setStatus("tab-status", "");
     openSitting(res.data.session);
   }
@@ -1441,6 +1528,22 @@
 
     // browser tab
     if ($("tab-create")) $("tab-create").onclick = submitTab;
+
+    // reference documents (BYO ground truth)
+    $("ref-docs-file")?.addEventListener("change", (ev) => {
+      addStagedRefDocs(ev.target.files);
+      try { ev.target.value = ""; } catch { /* ignore */ }
+    });
+    $("ref-docs-list")?.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-remove-ref]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.removeRef);
+      if (Number.isInteger(idx) && idx >= 0) {
+        state.refDocs.splice(idx, 1);
+        renderStagedRefDocs();
+      }
+    });
+    renderStagedRefDocs();
 
     // jobs
     $("jobs-strip")?.addEventListener("click", (ev) => {
