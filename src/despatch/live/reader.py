@@ -272,7 +272,7 @@ _INTRO_CUES = [
     ("soy", 3), ("me llamo", 2), ("mi nombre", 2),
     # press conferences: the journalist's role or outlet just before their name ("Корреспондент РИА Новости Иван
     # Петров"); only the bare nominative counts, so "слова корреспондента ТАСС" stays a third-party mention
-    ("это", 2), ("корреспондент", 3), ("журналист", 3), ("агентство", 3), ("информагентство", 3), ("телеканал", 3),
+    ("корреспондент", 3), ("журналист", 3), ("агентство", 3), ("информагентство", 3), ("телеканал", 3),
     ("газета", 3), ("издание", 3), ("радио", 3), ("correspondent", 3), ("reporter", 3), ("corresponsal", 3),
     ("periodista", 3),
     ("我是", 12), ("我叫", 6), ("我来自", 12),

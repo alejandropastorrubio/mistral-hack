@@ -943,6 +943,8 @@ class SelfIntroductionTests(unittest.IsolatedAsyncioTestCase):
              greeting + "У меня вопрос о телеканале Дождь и его лицензии."),
             ("слова корреспондента", _intro("ТАСС", None, "слова корреспондента ТАСС"),
              greeting + "Как вы прокомментируете слова корреспондента ТАСС о переговорах?"),
+            ("это third party", _intro("Путин", None, "это Путин"),
+             "У меня вопрос о том, что это Путин сказал на встрече вчера."),
         ]:
             with self.subTest(label):
                 self.assertEqual(self.check(reading, text), (None, None))
