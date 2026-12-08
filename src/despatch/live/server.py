@@ -1807,6 +1807,59 @@ async def camera_photo(request: Request):
     return {"photo": photo, "speaker": speaker_id}
 
 
+def _read_face(path: Path) -> bytes | None:
+    try:
+        data = path.read_bytes() if path.is_file() else b""
+    except OSError:
+        return None
+    return data if 0 < len(data) <= MAX_FACE_BYTES else None
+
+
+def _local_portrait(url: str | None) -> Path | None:
+    """A configured portrait served from web/ ("/portraits/x.jpg"), never a path outside it."""
+    if not isinstance(url, str) or not url.startswith("/") or url.startswith("//"):
+        return None
+    web = (ROOT / "web").resolve()
+    path = (web / urlsplit(url).path.lstrip("/")).resolve()
+    return path if path.is_relative_to(web) else None
+
+
+def _other_speaker_faces(rt: Runtime, speaker_id: str, limit: int = 4) -> list[tuple[str, bytes]]:
+    """Photos of up to `limit` OTHER speakers of this sitting, as (name, JPEG bytes): the vision model is shown
+    who is NOT speaking now, so a host listening at the podium is not photographed as the off-camera journalist.
+    Named speakers come first (an enrolled host is always shown), then anonymous voice clusters."""
+    sid = "".join(c for c in rt.cfg.id if c.isalnum() or c == "-")
+    folder = FACES_DIR / sid
+    own = _face_filename(speaker_id) if speaker_id else ""
+    candidates: dict[str, str] = {}                  # speaker id -> label
+    for other_id, profile in rt.speaker_profiles.items():
+        candidates.setdefault(other_id, (profile or {}).get("name") or other_id)
+    for name in rt.cfg.portraits:
+        candidates.setdefault(name_key(name), name)
+    known_files = {_face_filename(k) for k in candidates}
+    with contextlib.suppress(OSError):
+        for path in sorted(folder.glob("*.jpg")) if folder.is_dir() else []:
+            if path.stem not in known_files:
+                other_id = "cluster:" + path.stem[len("cluster_"):] if path.stem.startswith("cluster_") else path.stem
+                candidates.setdefault(other_id, other_id)
+    ordered = sorted((k for k in candidates if k and k != "unknown" and k != speaker_id and _face_filename(k) != own),
+                     key=lambda k: is_unknown_speaker_key(k))       # stable: named speakers first
+    out: list[tuple[str, bytes]] = []
+    for other_id in ordered:
+        if len(out) >= limit:
+            break
+        label = candidates[other_id]
+        data = _read_face(folder / f"{_face_filename(other_id)}.jpg")
+        if data is None:
+            names = {label, (rt.speaker_profiles.get(other_id) or {}).get("name")}
+            url = next((u for n, u in rt.cfg.portraits.items() if n in names or name_key(n) == other_id), None)
+            path = _local_portrait(url)
+            data = _read_face(path) if path else None
+        if data is not None and all(data != seen for _, seen in out):     # one person under two keys: once
+            out.append((label, data))
+    return out
+
+
 @api.post("/live/video/locate")
 async def video_locate(request: Request):
     """Recorded sittings: 1-3 frames of the video while someone without a photo speaks -> whether they are on
@@ -1825,11 +1878,18 @@ async def video_locate(request: Request):
         return JSONResponse({"error": "video vision is off"}, status_code=503)
     name = body.get("name")
     who = None if is_unknown_speaker_key(speaker_id) or not isinstance(name, str) else name.strip()[:120] or None
+    exclude = _other_speaker_faces(rt, speaker_id)
     try:
-        found = await camera.locate_video(frames, who=who)
+        found = await camera.locate_video(frames, who=who, **({"exclude": exclude} if exclude else {}))
     except Exception as error:
         log.warning("video locate failed: %s", error)
         return JSONResponse({"error": f"{type(error).__name__}: {error}"}, status_code=502)
+    if is_unknown_speaker_key(speaker_id) and found.get("chyron"):
+        # a chyron naming someone already known proves the camera shows them, not this anonymous voice
+        cleaned = camera.clean_chyron(found["chyron"])
+        if (cleaned and cleaned["confidence"] >= camera.CHYRON_MIN_CONFIDENCE
+                and name_key(cleaned["name"]) in rt._known_name_keys()):
+            found = {**found, "speaking_visible": False, "seat": None}
     applied = rt._maybe_publish_chyron(speaker_id, found["chyron"]) if found.get("chyron") else None
     log.info("video: %s -> %s chyron=%s (%.1f s)", speaker_id, found["seat"], bool(applied), found["seconds"])
     return {**found, "speaker": speaker_id, "chyron_applied": bool(applied)}

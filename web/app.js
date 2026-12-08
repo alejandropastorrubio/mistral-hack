@@ -2764,7 +2764,9 @@
   async function videoSpeaking(key, name) {
     if (!CFG || CFG.mic || CFG.tab_audio || !CFG.available || observer || VID.disabled) return;
     if (!key || key === "unknown" || !videoPlaying()) return;
-    if (VID.done.has(key) || VID.busy.has(key) || S.speakers.get(key)?.photo) return;
+    // one request at a time: speaker 2 waits until speaker 1's face is identified and saved, so the next
+    // request can show the model that photo as someone who is NOT speaking
+    if (VID.done.has(key) || VID.busy.size > 0 || S.speakers.get(key)?.photo) return;
     if ((VID.tries.get(key) || 0) >= VID_MAX_TRIES || Date.now() - (VID.lastTry.get(key) || 0) < VID_RETRY_COOLDOWN_MS) return;
     VID.busy.add(key);
     try {

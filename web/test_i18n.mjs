@@ -1169,6 +1169,43 @@ test("an off-screen speaker is looked for again at most twice, and a chyron name
   assert.equal(v.photos.length, 1);
 });
 
+test("one video locate at a time: speaker 2 waits until speaker 1's face is identified and saved", async () => {
+  const seat = { x: 0.5, y: 0.3, h: 0.2 };
+  const v = await videoSitting({
+    replies: {
+      "cluster:speaker_1": [{ speaking_visible: true, seat, photo_quality: 0.8, chyron: null }],
+      "cluster:speaker_2": [{ speaking_visible: true, seat, photo_quality: 0.8, chyron: null }],
+    },
+  });
+  const original = v.context.fetch;
+  const order = [];
+  let release = null;
+  v.context.fetch = async (path, options) => {
+    const pathname = String(path).split("?")[0];
+    if (pathname === "/live/video/locate" || pathname === "/live/camera/photo") {
+      order.push(`${pathname}:${JSON.parse(options.body).speaker}`);
+    }
+    if (pathname === "/live/video/locate" && JSON.parse(options.body).speaker === "cluster:speaker_1" && !release) {
+      await new Promise((resolve) => { release = resolve; });      // speaker 1 is still being identified
+    }
+    return original(path, options);
+  };
+  await v.speak("cluster:speaker_1");
+  assert.equal(typeof release, "function", "speaker 1's request is in flight");
+  await v.speak("cluster:speaker_2");
+  v.later(5000);
+  await v.speak("cluster:speaker_2");
+  assert.deepEqual(order, ["/live/video/locate:cluster:speaker_1"], "no concurrent request for speaker 2");
+
+  release();
+  await flush(8);
+  assert.deepEqual(order, ["/live/video/locate:cluster:speaker_1", "/live/camera/photo:cluster:speaker_1"]);
+  await v.speak("cluster:speaker_2");
+  assert.deepEqual(order, ["/live/video/locate:cluster:speaker_1", "/live/camera/photo:cluster:speaker_1",
+    "/live/video/locate:cluster:speaker_2", "/live/camera/photo:cluster:speaker_2"]);
+  assert.deepEqual(v.photos.map((p) => p.speaker), ["cluster:speaker_1", "cluster:speaker_2"]);
+});
+
 test("video vision turned off on the server stops every later request", async () => {
   const v = await videoSitting();
   const original = v.context.fetch;
