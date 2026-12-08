@@ -34,7 +34,7 @@ from mistralai.extra.utils.response_format import response_format_from_pydantic_
 from pydantic import BaseModel, Field
 
 MODEL = os.getenv("DESPATCH_VISION_MODEL", "mistral-medium-latest")
-DEFAULT_VIDEO_MODEL = "mistral-small-latest"
+DEFAULT_VIDEO_MODEL = "mistral-medium-latest"
 CHYRON_MIN_CONFIDENCE = 0.8
 
 
@@ -74,12 +74,18 @@ During press conferences and Q&As the camera often stays on the host or official
 while an off-camera journalist asks a question. Being on screen, at a podium, lectern or microphone, or in a solo
 close-up does NOT make someone the active speaker.
 
-1. Decide whether the person CURRENTLY SPEAKING is clearly visible on screen. Set speaking_visible to true ONLY when
+1. Fill matches_excluded and mouth_moving first. matches_excluded is true when the person on screen is the same
+   person as ANY excluded reference photo (if any), even with a different expression, head tilt, lighting or crop.
+   mouth_moving is true only when that person's mouth visibly opens or moves from frame to frame as they speak; it
+   is false when their lips stay closed or still (listening, reading quietly, sitting still during an off-camera
+   voice).
+   Then decide whether the person CURRENTLY SPEAKING is clearly visible on screen. Set speaking_visible to true ONLY when
    the person visible on screen is ACTIVELY SPEAKING ACROSS THE CONSECUTIVE FRAMES (mouth / lips visibly open and
    moving in speech from frame to frame, NOT silently listening, nodding, reading notes, blinking or waiting at a
    podium) AND is NOT one of the excluded speakers shown in the reference photos (if any). Set speaking_visible to
    false for an off-camera voice (voiceover, an off-camera journalist), a shot of listeners or the audience reacting,
-   a host or official listening, a wide room shot where faces are tiny, or slides, graphics and title cards.
+   a host or official listening, a wide room shot where faces are tiny, or slides, graphics and title cards. It must
+   be false whenever matches_excluded is true or mouth_moving is false.
 2. When speaking_visible is true, pick best_frame: the 1-based index (1 to {n}) of the live video frame where the
    active speaker's face makes the best portrait, LOOKING FORWARD toward the camera or audience with eyes open.
    Strongly prefer a frame where they look up or ahead over one where they look down at notes or papers, are turned
@@ -99,8 +105,10 @@ First describe briefly what you see (who is speaking, the shot, any caption), th
 
 EXCLUDED_NOTE = """
 The first images are REFERENCE PHOTOS of excluded speakers: other people from this sitting who are NOT speaking right
-now. After them come the {n} live video frames. If the person on screen in the live frames is one of the excluded
-speakers, the active speaker is someone else (off camera): set speaking_visible to false."""
+now. After them come the {n} live video frames. Compare the face on screen with EVERY reference photo: the same
+person may look different (another expression, head tilt, lighting or crop). If the person on screen in the live
+frames is one of the excluded speakers, set matches_excluded to true: the active speaker is someone else (off
+camera), so set speaking_visible to false."""
 MAX_EXCLUDED = 4
 
 
@@ -113,6 +121,11 @@ class Chyron(BaseModel):
 
 class VideoLocated(BaseModel):
     reasoning: str
+    matches_excluded: bool = Field(description="true if the person on screen matches ANY excluded reference photo, "
+                                   "even with a different expression, head tilt, lighting or crop; false otherwise")
+    mouth_moving: bool = Field(description="true if that person's mouth actually opens or moves between the frames as "
+                               "they speak; false if their lips stay closed or still (listening, reading quietly, "
+                               "sitting still during an off-camera voice)")
     speaking_visible: bool
     speaker: Speaker
     best_frame: int = Field(default=3, ge=1, le=3, description="1-based index of the live video frame (1 to N) where "
@@ -234,8 +247,9 @@ async def locate_video(frames: list[str | bytes], who: str | None = None, model:
     """Recorded video: is the person speaking on screen, where is their face, and does a chyron name them?
     `exclude`: (label, photo) of other speakers from this sitting who are not speaking now (up to MAX_EXCLUDED are
     shown before the live frames), so a host listening at the podium is not taken for an off-camera journalist.
-    Returns {"speaking_visible", "seat": {"x", "y", "h"} in 0-1 or None, "photo_quality", "best_frame" (0-based index
-    into `frames` of the frame the seat is in, or None), "chyron" (clean_chyron), "reasoning", "model", "seconds"}."""
+    Returns {"speaking_visible", "matches_excluded", "mouth_moving", "seat": {"x", "y", "h"} in 0-1 or None,
+    "photo_quality", "best_frame" (0-based index into `frames` of the frame the seat is in, or None), "chyron"
+    (clean_chyron), "reasoning", "model", "seconds"}."""
     started = time.perf_counter()
     chosen = model or video_model()
     excluded = list(exclude or [])[:MAX_EXCLUDED]
@@ -253,16 +267,21 @@ async def locate_video(frames: list[str | bytes], who: str | None = None, model:
         response_format=response_format_from_pydantic_model(VideoLocated), temperature=0, max_tokens=900)
     out = VideoLocated.model_validate_json(_extract_text(res.choices[0].message.content))
     s = out.speaker
+    # The model's own flags are enforced here: a listening face or an excluded speaker never yields a photo,
+    # and a face under 5% of the frame makes no usable one.
+    visible = out.speaking_visible and out.mouth_moving and not out.matches_excluded and s.face_height >= 50
     seat = None
-    if out.speaking_visible and s.face_height >= 50:     # a face under 5% of the frame makes no usable photo
+    if visible:
         seat = {"x": round(min(1.0, max(0.0, s.x / 1000)), 4), "y": round(min(1.0, max(0.0, s.y / 1000)), 4),
                 "h": round(min(0.65, max(0.04, s.face_height / 1000)), 4)}
     best_idx = max(0, min(len(frames) - 1, out.best_frame - 1))
     return {
-        "speaking_visible": seat is not None,
+        "speaking_visible": visible,
+        "matches_excluded": out.matches_excluded,
+        "mouth_moving": out.mouth_moving,
         "seat": seat,
         "photo_quality": round(s.photo_quality, 2),
-        "best_frame": best_idx if seat is not None else None,
+        "best_frame": best_idx if visible else None,
         "chyron": clean_chyron(out.chyron),
         "reasoning": out.reasoning,
         "model": chosen,
