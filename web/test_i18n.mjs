@@ -154,6 +154,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
   const created = [];
   const requests = [];
   const counts = { subscriptions: 0 };
+  const sources = [];
   const context = vm.createContext({
     URLSearchParams, location: { search }, CSS: { escape: (value) => value },
     ...(storage ? { localStorage: storage } : {}),
@@ -167,7 +168,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
     matchMedia: () => ({ matches: false }), scrollTo: noOp, scrollY: 0,
     ResizeObserver: class { observe() {} },
     MutationObserver: class { observe() {} },
-    EventSource: class { constructor() { counts.subscriptions++; } close() {} },
+    EventSource: class { constructor() { counts.subscriptions++; sources.push(this); } close() {} },
     fetch: async (path, options) => {
       const { pathname, searchParams } = new URL(path, "http://test");
       if (pathname === "/live/briefing") requests.push({ method: options.method, params: searchParams });
@@ -179,7 +180,7 @@ function loadDashboard({ search = "?session=s", cfg, state, storage = null }) {
   for (const file of ["i18n.js", "app.js"]) {
     vm.runInContext(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context, { filename: file });
   }
-  return { context, getElementById, requests, counts, created, benches };
+  return { context, getElementById, requests, counts, created, benches, sources };
 }
 const flush = async (turns = 1) => { for (let i = 0; i < turns; i++) await new Promise(setImmediate); };
 const emptyState = () => ({
@@ -727,4 +728,94 @@ test("Commons English speaker labels stay byte-identical", async () => {
   assert.match(transcript, /tr-role">Speaker of the House</);
   assert.match(transcript, /tr-role">Backbench MP</);
   assert.doesNotMatch(card("t_0002") + card("t_0003") + transcript, /Unidentified speaker|Moderator|Candidate/);
+});
+
+// ------------------------------------------------------------------ voices that introduce themselves
+const RU_UNKNOWN = "Неопознанный выступающий";
+const introTurns = () => [
+  roleTurn("t_0001", "Мария Захарова", "мариязахарова", "government", 0, { party: "МИД России" }),
+  roleTurn("t_0002", "Unidentified speaker", "cluster:speaker_1", "unknown", 10),
+  roleTurn("t_0003", "Unidentified speaker", "cluster:speaker_2", "unknown", 20),
+  roleTurn("t_0004", "Unidentified speaker", "cluster:speaker_1", "unknown", 30),
+];
+const whoName = (html) => html.match(/who-name">(.*?)<\/span><\/span>/)[1];
+const whoRole = (html) => html.match(/who-role">(.*?)<\/span>/)[1];
+const push = (sources, ev) => sources.at(-1).onmessage({ data: JSON.stringify({ session: "2026-12-02-zakharova-qa", ...ev }) });
+
+test("a voice cluster that introduces itself is named live on its cards and transcript rows", async () => {
+  for (const [lang, unknown] of [["ru", RU_UNKNOWN], ["en", "Unidentified speaker"]]) {
+    const { card, getElementById, sources } = await renderSitting(ZAKHAROVA_CFG, introTurns(), { lang });
+    for (const id of ["t_0002", "t_0003", "t_0004"]) assert.match(whoName(card(id)), new RegExp(unknown), `${lang} ${id}`);
+    assert.doesNotMatch(card("t_0002"), /Иван Петров/);
+
+    push(sources, { type: "speaker", id: "cluster:speaker_1", name: "Иван Петров", kind: "member", source: "self_intro", party: "РИА Новости" });
+    for (const id of ["t_0002", "t_0004"]) {
+      assert.match(whoName(card(id)), /Иван Петров/, `${lang} ${id}`);
+      assert.equal(whoRole(card(id)), "РИА Новости", `${lang} ${id}`);
+      assert.doesNotMatch(card(id), new RegExp(unknown));
+    }
+    assert.match(whoName(card("t_0003")), new RegExp(unknown), "another voice stays unidentified");
+    const transcript = getElementById("transcript").innerHTML;
+    assert.equal((transcript.match(/Иван Петров<\/span> <span class="tr-role">РИА Новости</g) || []).length, 2, transcript);
+    assert.equal((transcript.match(new RegExp(unknown, "g")) || []).length, 1, transcript);
+
+    // an outlet alone is its name, never repeated as the role line
+    push(sources, { type: "speaker", id: "cluster:speaker_2", name: "BBC News", kind: "member", source: "self_intro" });
+    assert.match(whoName(card("t_0003")), /BBC News/);
+    assert.equal(whoRole(card("t_0003")), "");
+    assert.equal((card("t_0003").match(/BBC News/g) || []).length, 1);
+    push(sources, { type: "speaker", id: "cluster:speaker_2", party: "BBC News" });
+    assert.equal(whoRole(card("t_0003")), "", "party equal to the name is not a role");
+    assert.equal((getElementById("transcript").innerHTML.match(/BBC News/g) || []).length, 1);
+  }
+});
+
+test("a self-introduced voice hydrates with its name but stays out of the scorecard and briefing tallies", async () => {
+  const state = emptyState();
+  state.turns = introTurns();
+  state.speakers = [
+    { type: "speaker", id: "мариязахарова", name: "Мария Захарова", party: "МИД России" },
+    { type: "speaker", id: "cluster:speaker_1", name: "Иван Петров", kind: "member", source: "self_intro", party: "РИА Новости" },
+  ];
+  const claim = (id, turn_id, speaker_key, side) => ({
+    type: "claim", id, turn_id, speaker_key, side, speaker: "x", topic: "T", topic_id: "t", argument: "A", quote: "q",
+    checkable: true, t_audio: 1,
+  });
+  state.claims = [claim("c_1", "t_0001", "мариязахарова", "government"), claim("c_2", "t_0002", "cluster:speaker_1", "opposition")];
+  state.checks = state.claims.map((c) => ({ type: "check", id: `k_${c.id}`, claim_id: c.id, status: "contradicted", final: true }));
+  state.briefing = { headline: "Брифинг", until: 40, turns: 4 };
+  const loaded = loadDashboard({ search: `?session=${ZAKHAROVA_CFG.id}&lang=ru`, cfg: ZAKHAROVA_CFG, state });
+  await flush(5);
+  assert.equal(loaded.getElementById("screen-note").textContent, "", "boot failed");
+  const cards = loaded.created.filter((el) => el.dataset.turn && /\bcard\b/.test(el.className || ""));
+  const card = (id) => cards.find((el) => el.dataset.turn === id).innerHTML;
+  assert.match(whoName(card("t_0002")), /Иван Петров/);
+  assert.equal(whoRole(card("t_0002")), "РИА Новости");
+  assert.match(whoName(card("t_0003")), new RegExp(RU_UNKNOWN));
+  loaded.getElementById("strip").onclick();
+  assert.match(loaded.getElementById("transcript").innerHTML, /Иван Петров<\/span> <span class="tr-role">РИА Новости</);
+
+  const scorecard = loaded.getElementById("groups").innerHTML;
+  assert.equal((scorecard.match(/<li>/g) || []).length, 1, scorecard);
+  assert.doesNotMatch(scorecard, /Иван Петров|РИА Новости/);
+  const tallies = loaded.getElementById("briefing").innerHTML.match(/<div class="b-tally">.*?<\/div>/g) || [];
+  assert.equal(tallies.length, 1, tallies.join("\n"));
+  assert.match(tallies[0], /МИД России/);
+});
+
+test("a photo-only cluster profile and the bare unknown key keep the unidentified label", async () => {
+  const turns = [
+    roleTurn("t_0001", "Unidentified speaker", "cluster:speaker_1", "unknown", 0),
+    roleTurn("t_0002", "Unidentified speaker", "unknown", "unknown", 10),
+  ];
+  const speakers = [
+    { type: "speaker", id: "cluster:speaker_1", photo: "/faces/z/a.jpg", photo_source: "camera" },
+    { type: "speaker", id: "unknown", name: "Ghost Writer", source: "self_intro" },
+  ];
+  const { card, transcript } = await renderSitting(ZAKHAROVA_CFG, turns, { lang: "ru", speakers });
+  assert.match(whoName(card("t_0001")), new RegExp(RU_UNKNOWN));
+  assert.match(card("t_0001"), /<img src="\/faces\/z\/a.jpg"/);
+  assert.match(whoName(card("t_0002")), new RegExp(RU_UNKNOWN));
+  assert.doesNotMatch(card("t_0001") + card("t_0002") + transcript, /Ghost Writer|Unidentified/);
+  assert.equal((transcript.match(new RegExp(RU_UNKNOWN, "g")) || []).length, 2, transcript);
 });

@@ -35,6 +35,9 @@ CHAIR_MAX_WORDS = 12  # the chair speaks in short bursts; longer runs in "its vo
 # (default 3.0 s) or once the active turn reaches this many CJK characters (default 180, ~40-50 s).
 CJK_SILENCE_GAP = float(os.getenv("DESPATCH_CJK_SILENCE_GAP", "3.0"))
 CJK_FLUSH_CHARS = int(os.getenv("DESPATCH_CJK_FLUSH_CHARS", "180"))
+# Voxtral's anonymous diarization labels ("speaker_1", "SPEAKER_02", "speaker-0"). Their name_key is
+# "speaker", the same as "Mr Speaker": they must never be read as the chair's enrolled voice.
+_ANON_VOICE_RE = re.compile(r"^speaker[_-]?\d+$", re.IGNORECASE)
 
 
 def is_unknown_speaker_key(key: str | None) -> bool:
@@ -111,6 +114,7 @@ class TurnBuilder:
         self.cjk_flush_chars = CJK_FLUSH_CHARS if cjk_flush_chars is None else cjk_flush_chars
 
         self.voices = {name_key(v): v for v in voices}
+        self._voice_names = set(voices)
         self.next_id = next_id
         self.side_of = side_of
         self.on_open = on_open
@@ -132,6 +136,15 @@ class TurnBuilder:
         self.last_add_t = float("-inf")
 
     # -- identity ----------------------------------------------------------------
+    def _voice_key(self, voice: str | None) -> str:
+        """The voice-library key for a Voxtral voice label; "" for no voice or an anonymous label
+        ("speaker_1"), unless someone was actually enrolled under that exact label."""
+        if not voice:
+            return ""
+        if _ANON_VOICE_RE.fullmatch(voice.strip()) and voice not in self._voice_names:
+            return ""
+        return name_key(voice)
+
     def voice_identity(self, voice_key: str) -> Identity:
         name = self.voices[voice_key]
         if name == self.moderator:
@@ -162,7 +175,7 @@ class TurnBuilder:
                                 role="moderator" if moderator else self.participant_roles.get(name),
                                 party=self.participant_parties.get(name))
         official = self.feed.holder_at(seg.t, now) if self.feed else None
-        vk = name_key(seg.voice) if seg.voice else ""
+        vk = self._voice_key(seg.voice)
         if self.feed and official is None:
             # Nobody holds the floor: a division, its result or a point of order. The chair speaks.
             last = next((e for e in reversed(self.feed.revealed(min(seg.t, now))) if e.kind != "item"), None)
@@ -257,7 +270,7 @@ class TurnBuilder:
     def add(self, voice: str | None, text: str, t: float):
         if self.script:
             self.follow_script(voice, text, t)
-        self.chair_run = self.chair_run + token_count(text) if name_key(voice or "") == "speaker" else 0
+        self.chair_run = self.chair_run + token_count(text) if self._voice_key(voice) == "speaker" else 0
         self.buffer.append(Segment(t, voice, text, self.chair_run))
 
     def _should_silence_flush(self, t_ref: float) -> bool:

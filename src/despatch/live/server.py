@@ -76,7 +76,7 @@ from despatch.translate import (  # noqa: E402
 from . import catalog  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
 from .members import Members  # noqa: E402
-from .reader import Reader  # noqa: E402
+from .reader import Reader, TurnReading, verify_self_introduction  # noqa: E402
 from .turns import Identity, Turn, TurnBuilder, is_unknown_speaker_key  # noqa: E402
 
 log = logging.getLogger("despatch.live")
@@ -357,6 +357,7 @@ class Runtime:
         self.count = 0
         self.revealed_until = float("-inf")
         self.profiled: set[str] = set()
+        self.speaker_profiles: dict[str, dict] = {}     # speaker key -> profile as published (for naming)
         self.divisions_done: set[str] = set()
         self.jobs: set[asyncio.Task] = set()
         self.voices = voice_library(cfg)
@@ -403,6 +404,7 @@ class Runtime:
         self.count = max((int(t["id"].split("_")[-1]) for t in turns if t["id"].split("_")[-1].isdigit()), default=0)
         self.coverage = coverage_of(turns)
         self.profiled = set(st["speakers"])
+        self.speaker_profiles = {k: dict(v) for k, v in st["speakers"].items()}
         for profile in st["speakers"].values():
             photo = self.cfg.portraits.get(profile.get("name"))
             if photo and profile.get("photo") != photo:
@@ -540,10 +542,12 @@ class Runtime:
             person = self.cfg.participant(who.name) or {}
             side = person.get("side", "neutral")
             label = {"for": self.cfg.stance_labels[0], "against": self.cfg.stance_labels[1]}.get(side, "Chair")
-            self.publish({"type": "speaker", "id": who.key, "name": who.name, "kind": "member", "party": label,
-                          "party_colour": {"for": "#2160a8", "against": "#c0531c"}.get(side, "#646d76"),
-                          "role": f"Arguing {label}" if side in ("for", "against") else "Moderator",
-                          "constituency": None, "source": "voice"})
+            event = {"type": "speaker", "id": who.key, "name": who.name, "kind": "member", "party": label,
+                     "party_colour": {"for": "#2160a8", "against": "#c0531c"}.get(side, "#646d76"),
+                     "role": f"Arguing {label}" if side in ("for", "against") else "Moderator",
+                     "constituency": None, "source": "voice"}
+            self.publish(event)
+            self._remember_profile(who.key, event)
             return
         started = time.perf_counter()
         name = self.cfg.chair if who.kind == "chair" else who.name
@@ -561,13 +565,57 @@ class Runtime:
                 base["holder"] = self.cfg.chair
         self.stats["profile_s"] = round(time.perf_counter() - started, 1)
         self.publish(base)
+        self._remember_profile(who.key, base)
         if profile and who.kind != "chair" and self.cfg.vote_keywords:
             try:
                 votes = await self.members.recent_votes(profile["member_id"], self.cfg.vote_keywords,
                                                         self.cfg.vote_window_days)
                 self.publish({"type": "speaker", "id": who.key, "recent_votes": votes})
+                self._remember_profile(who.key, {"recent_votes": votes})
             except httpx.HTTPError:
                 pass
+
+    def _remember_profile(self, key: str, fields: dict):
+        self.speaker_profiles[key] = {**self.speaker_profiles.get(key, {}), **fields}
+
+    def _known_name_keys(self) -> set[str]:
+        """Everyone already known in this sitting: an unidentified voice may not take one of their names."""
+        names = [*self.voices, self.cfg.chair, "Mr Speaker"]
+        for p in self.cfg.participants:
+            names += [p.get("name"), p.get("display_name")]
+        keys = {name_key(n) for n in names if n}
+        for key, profile in self.speaker_profiles.items():
+            if not is_unknown_speaker_key(key):
+                keys |= {key, name_key(profile.get("name"))}
+        return keys - {""}
+
+    def _maybe_publish_self_intro(self, speaker_key: str | None, reading: TurnReading, turn: dict,
+                                  previous: list[dict]) -> dict | None:
+        """An unidentified voice that introduced itself (or was called on by name) gets a name on its card.
+        Only an anonymous voice cluster, only once, never over a known identity and never as someone known."""
+        def drop():
+            reading.introduced_name = reading.introduced_org = reading.introduced_quote = None
+
+        if not (isinstance(speaker_key, str) and speaker_key.startswith("cluster:")):
+            drop()
+            return None
+        name, org = verify_self_introduction(reading, turn, previous)
+        if not name:
+            drop()
+            return None
+        existing = self.speaker_profiles.get(speaker_key) or {}
+        if existing.get("name") or existing.get("source") in ("annunciator", "voice", "voice_paired", "broadcast_cue", "script"):
+            return None
+        if name_key(name) in self._known_name_keys():
+            drop()
+            return None
+        event = {"type": "speaker", "id": speaker_key, "name": name, "kind": "member", "source": "self_intro",
+                 **({"party": org} if org else {})}
+        self.publish(event)
+        self._remember_profile(speaker_key, event)
+        self.profiled.add(speaker_key)
+        reading.introduced_name, reading.introduced_org = name, org
+        return event
 
     async def division(self, entry: FloorEntry):
         if entry.label == "Division":
@@ -697,15 +745,30 @@ class Runtime:
             return
         async with self.reader_lock:     # in order, so the rolling summary stays coherent
             started = time.perf_counter()
-            previous = [t for t in self.turns if t["id"] != turn["id"]][-4:]
-            own = [t for t in self.turns if t["speaker_key"] == turn["speaker_key"] and t["id"] != turn["id"]]
-            if is_unknown_speaker_key(turn.get("speaker_key")):
-                own = []        # unidentified voices are not one person: never borrow their history
+            # only what was said before this turn: a later turn may have closed while this one waited for the lock
+            idx = next((i for i, t in enumerate(self.turns) if t["id"] == turn["id"]), None)
+            prior = self.turns[:idx] if idx is not None else [t for t in self.turns if t["id"] != turn["id"]]
+            previous = prior[-4:]
+            speaker_key = turn.get("speaker_key")
+            unknown = is_unknown_speaker_key(speaker_key)
+            # unidentified voices are not one person: never borrow their history
+            own = [] if unknown else [t for t in prior if t["speaker_key"] == speaker_key]
+            existing = self.speaker_profiles.get(speaker_key or "")
+            already_named = bool(existing and existing.get("name"))
             try:
-                reading = await self.reader.read(turn, previous, own)
+                if unknown and already_named:
+                    # a voice that introduced itself earlier: its name in the headline, its key left as it is
+                    named = {**turn, "speaker": existing["name"], "party": existing.get("party") or turn.get("party")}
+                    reading = await self.reader.read(named, previous, own, extract_intro=False)
+                else:
+                    reading = await self.reader.read(turn, previous, own, extract_intro=unknown)
             except Exception as error:
                 log.warning("reading failed for %s: %s", turn["id"], error)
                 return
+            if unknown and not already_named:
+                self._maybe_publish_self_intro(speaker_key, reading, turn, previous)
+            elif unknown:
+                reading.introduced_name = reading.introduced_org = reading.introduced_quote = None
             self.stats["insight_s"] = round(time.perf_counter() - started, 1)
             self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"],
                           "speaker_key": turn["speaker_key"], **reading.model_dump()})
@@ -1217,7 +1280,11 @@ async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool 
             ins = st["insights"].get(t["id"], {})
             pts = st["points"].get(t["id"], {})
             claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
-            lines.append(f"[{hhmm(t['t_start'])}] {t['speaker']}{' (' + t['role'] + ')' if t.get('role') else ''}, {t.get('party') or ''}")
+            speaker, party = t["speaker"], t.get("party") or ""
+            named = st["speakers"].get(t.get("speaker_key") or "") if is_unknown_speaker_key(t.get("speaker_key")) else None
+            if named and named.get("name"):      # an unidentified voice that introduced itself
+                speaker, party = named["name"], named.get("party") or ""
+            lines.append(f"[{hhmm(t['t_start'])}] {speaker}{' (' + t['role'] + ')' if t.get('role') else ''}, {party}")
             if ins.get("headline"):
                 lines.append(f"  headline: {ins['headline']}")
             if ins.get("answer") in ("partial", "not_addressed"):

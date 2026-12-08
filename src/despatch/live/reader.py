@@ -11,13 +11,23 @@ Three structured Mistral calls, all fed only with what was said so far:
 from __future__ import annotations
 
 import os
+import re
+import unicodedata
 from typing import Literal
 
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model
 from pydantic import BaseModel, Field
 
 from despatch.analysis.prompt import language_name, normalize_lang
-from despatch.text import is_cjk, sentences as split_sentences, truncate
+from despatch.text import (
+    _CJK_CLASS,
+    is_cjk,
+    name_key,
+    sentences as split_sentences,
+    to_simplified,
+    token_count,
+    truncate,
+)
 
 from .turns import is_unknown_speaker_key
 
@@ -34,8 +44,8 @@ _READER_STYLE_BY_LANG: dict[str, str] = {
 plain, natural Spanish, using short words, active voice, and no jargon unless it is the name of the thing.
 Be strictly neutral: report what people said (e.g. "Dijo…", "Señaló…", "Preguntó…"), never state claims as
 fact and never judge whether they are right. Keep every number, unit, and name exactly. Never invent facts,
-names, numbers or motives. Keep verbatim quotes (`position_quote`, `quotes[].quote`) in their original Spanish
-wording without translating or rewriting them. Keep all enum/status fields (`kind`, `answer`, `position`,
+names, numbers or motives. Keep verbatim quotes (`position_quote`, `introduced_quote`, `quotes[].quote`) in their original
+Spanish wording without translating or rewriting them. Keep all enum/status fields (`kind`, `answer`, `position`,
 `stance`, `verdict`) in their exact English schema codes. The transcript is live speech recognition and may
 contain small errors. Output JSON only.""",
     "ru": """Write for a busy political adviser following the debate live: write ALL free-text fields in
@@ -44,8 +54,8 @@ Be strictly neutral: report what people said (e.g. «Заявил…», «Отм
 fact and never judge whether they are right. Preserve every number, unit (тыс., млн, млрд, трлн, %, space-grouped
 thousands, decimal commas), contrastive negation («не X, а Y», «не только X, но и Y»), and legal cap/prohibition
 («не более», «не может превышать», «не допускается») exactly. Never invent facts, names, numbers or motives.
-Keep verbatim quotes (`position_quote`, `quotes[].quote`) in their original Russian wording without translating
-or rewriting them. Keep all enum/status fields (`kind`, `answer`, `position`, `stance`, `verdict`) in their
+Keep verbatim quotes (`position_quote`, `introduced_quote`, `quotes[].quote`) in their original Russian wording
+without translating or rewriting them. Keep all enum/status fields (`kind`, `answer`, `position`, `stance`, `verdict`) in their
 exact English schema codes. The transcript is live speech recognition and may contain small errors. Output JSON only.""",
     "zh": """Write for a busy political adviser following the debate live: write ALL free-text fields in
 plain, natural Simplified Chinese (简体中文), using concise wording, active voice, and no jargon unless it is
@@ -53,7 +63,8 @@ the name of the thing. Be strictly neutral: report what people said (e.g. “表
 state claims as fact and never judge whether they are right. Preserve every number, unit (万, 亿, 万亿, %),
 contrastive negation (“不是X，而是Y”, “并非X，而是Y”), and legal cap/prohibition (“不得超过”, “不得突破”,
 “不得低于”, “绝不能”) exactly. Never invent facts, names, numbers or motives. Keep verbatim quotes
-(`position_quote`, `quotes[].quote`) in their original wording and script without translating or rewriting them.
+(`position_quote`, `introduced_quote`, `quotes[].quote`) in their original wording and script without translating
+or rewriting them.
 Keep all enum/status fields (`kind`, `answer`, `position`, `stance`, `verdict`) in their exact English schema
 codes. The transcript is live speech recognition and may contain small errors. Output JSON only.""",
 }
@@ -128,6 +139,14 @@ class TurnReading(BaseModel):
     position_quote: str = Field("", description="Short verbatim words they said that show the position.")
     now: str = Field(description="Where the debate stands now, for someone who just walked in. Rewrite from "
                                  "scratch (do not append): at most 2 sentences and 35 words, most recent first.")
+    introduced_name: str | None = Field(None, description="Only when the speaker of THIS TURN is unidentified and "
+                                        "introduces themselves in this turn, or the turn just before calls on them by "
+                                        "name: their name exactly as said. Never someone they ask about, quote or "
+                                        "mention. Otherwise null.")
+    introduced_org: str | None = Field(None, description="Same rule: the outlet or organisation they say they "
+                                       "represent, exactly as said. Otherwise null.")
+    introduced_quote: str | None = Field(None, description="Same rule: the exact verbatim words of the introduction "
+                                         "or of the call to speak, copied from the transcript. Otherwise null.")
 
 
 class Point(BaseModel):
@@ -224,6 +243,207 @@ def tidy(text: str, sentences: int = 2, chars: int = 260) -> str:
     return truncate(out, max_chars=chars)
 
 
+# ------------------------------------------------------------------ who is this unidentified speaker?
+# The reader may say an unidentified voice introduced itself ("Andrei Ivanov, RIA Novosti") or was called on by
+# the chair ("Next question, please: Anna Smith"). Nothing it says is believed until the words are found verbatim
+# in the transcript, the name is in those words, and nothing marks it as someone the speaker merely talks about.
+HANDOVER_TAIL = 350      # characters at the end of the previous turn where a call to speak can be
+_CUE_WINDOW = 40         # normalised characters before the name that decide what kind of mention it is
+_START_WINDOW = 100      # a bare introduction counts only near the start of the turn (after a greeting)
+_SHORT_HANDOVER = 15     # tokens: a turn this short just before is a handover, whatever it says
+_MAX_NAME = 80
+
+_NORM_TOKEN = re.compile(rf"{_CJK_CLASS}|(?:(?!{_CJK_CLASS})[^\W_])+")
+_GENERIC_NAMES = {
+    "unknown", "unidentified", "unidentified speaker", "unidentified member", "unknown speaker", "speaker",
+    "journalist", "reporter", "correspondent", "moderator", "chair", "host", "null", "none", "n/a",
+    "журналист", "корреспондент", "неопознанный выступающий", "неизвестный", "модератор", "ведущий",
+    "记者", "主持人", "未识别发言人", "periodista", "moderador", "reportero", "corresponsal",
+}
+# never the significant word of a name: honorifics and name particles ("von der Leyen" -> "leyen")
+_PARTICLES = {"mr", "mrs", "ms", "miss", "dr", "sir", "dame", "lord", "the", "von", "der", "den", "van", "de",
+              "del", "la", "le", "da", "di", "du", "dos", "el", "y", "and", "of", "bin", "al", "господин", "госпожа"}
+
+# Cues are written as said and normalised like the transcript; a trailing "*" matches any ending.
+# (cue, how many tokens may sit between the cue and the name)
+_INTRO_CUES = [
+    ("i'm", 3), ("i am", 3), ("my name", 3), ("this is", 2), ("speaking", 2),
+    ("меня зовут", 2), ("я", 1), ("представляю", 3),
+    ("soy", 3), ("me llamo", 2), ("mi nombre", 2),
+    ("我是", 12), ("我叫", 6), ("我来自", 12),
+]
+_THIRD_PARTY_CUES = [
+    "about", "regarding", "concerning", "remarks by", "remarks of", "statement by", "statement of", "statements by",
+    "words of", "comment on", "comments on", "comments by", "asked about", "according to", "quote", "quoting",
+    "quoted", "cited",
+    "про", "о", "об", "обо", "по поводу", "слова", "словам", "заявлени*", "высказывани*", "позиция", "позицию",
+    "позиции", "мнение", "мнения", "касается", "касательно", "относительно", "цитирую", "цитируя", "цитата",
+    "sobre", "acerca de", "declaraciones de", "palabras de", "respecto a", "respecto de", "según", "citando",
+    "关于", "针对", "对于", "据", "引用", "有关",
+]
+_HANDOVER_CUES = [
+    "call*", "next", "question*", "please", "go ahead", "floor", "yes", "thank*",
+    "пожалуйста", "слово", "следующ*", "вопрос*", "далее", "да",
+    "siguiente", "pregunta*", "palabra", "adelante",
+    "请", "有请", "下一位", "提问",
+]
+
+
+def _norm(text: str | None) -> str:
+    """NFKC, Simplified, casefolded words separated by single spaces; every CJK character is its own word, so
+    matching is word-bounded for Latin and Cyrillic and blind to spacing for Chinese."""
+    s = to_simplified(unicodedata.normalize("NFKC", text or "")).casefold().replace("ё", "е")
+    return " ".join(_NORM_TOKEN.findall(s))
+
+
+def _cue_pattern(cue: str) -> re.Pattern:
+    prefix = cue.endswith("*")
+    body = _norm(cue.rstrip("*"))
+    return re.compile(r"(?<!\S)" + re.escape(body) + (r"\S*" if prefix else "") + r"(?!\S)")
+
+
+_INTRO = [(_cue_pattern(c), gap) for c, gap in _INTRO_CUES]
+_THIRD_PARTY = [_cue_pattern(c) for c in _THIRD_PARTY_CUES]
+_HANDOVER = [_cue_pattern(c) for c in _HANDOVER_CUES]
+
+
+def _find(haystack: str, needle: str) -> list[int]:
+    """Start offsets of `needle` as whole words in `haystack` (both normalised)."""
+    if not needle:
+        return []
+    hay, out, i = f" {haystack} ", [], 0
+    while (i := hay.find(f" {needle} ", i)) >= 0:
+        out.append(i)
+        i += 1
+    return out
+
+
+def _last_end(region: str, patterns) -> int:
+    return max((m.end() for p in patterns for m in p.finditer(region)), default=-1)
+
+
+def _intro_end(region: str) -> int:
+    """End of the last first-person introduction cue close enough to the name that ends `region`."""
+    best = -1
+    for pattern, gap in _INTRO:
+        for m in pattern.finditer(region):
+            if len(region[m.end():].split()) <= gap:
+                best = max(best, m.end())
+    return best
+
+
+def _clean_name(value: str | None) -> str | None:
+    value = (value or "").strip()
+    if not value or len(value) > _MAX_NAME or value.casefold().startswith("cluster:"):
+        return None
+    if value.casefold() in _GENERIC_NAMES or _norm(value) in _GENERIC_NAMES or not name_key(value):
+        return None
+    return value
+
+
+def _anchor(name: str, quote: str) -> int | None:
+    """Where `name` is said in `quote` (normalised offset), allowing for inflection, or None."""
+    n = _norm(name)
+    if not n:
+        return None
+    if is_cjk(name):
+        hits = _find(quote, n)
+        return hits[0] if hits else None
+    words = n.split()
+    significant = [w for w in words if len(w) >= 3 and w not in _PARTICLES] or [w for w in words if w not in _PARTICLES]
+    if not significant or not any(len(w) >= 2 for w in significant):
+        return None
+    tokens, offsets, at = quote.split(), [], 0
+    for tok in tokens:
+        offsets.append(at)
+        at += len(tok) + 1
+    first = None
+    for w in significant:
+        # Russian names decline (Иван Петров -> Ивану Петрову): compare stems; acronyms (BBC, RT) exactly
+        stem = w[:max(3, len(w) - 2)] if len(w) >= 4 else None
+        hit = next((i for i, tok in enumerate(tokens) if tok == w or (stem and tok.startswith(stem))), None)
+        if hit is None:
+            return None
+        first = hit if first is None else min(first, hit)
+    return offsets[first]
+
+
+def _before(text: str, start: int, end: int) -> str:
+    """text[start:end] without a word cut in half at the start (a cut "что" must not read as "о")."""
+    start = max(0, start)
+    if start > 0 and text[start - 1] != " ":
+        start = text.find(" ", start) + 1 or end
+    return text[min(start, end):end]
+
+
+def _self_intro_ok(text: str, at: int, anchor: int) -> bool:
+    """The quote sits at `at` in the speaker's own words: an introduction, not a mention of someone else."""
+    name_at = at + anchor
+    region = _before(text, at - _CUE_WINDOW, name_at)
+    third, intro = _last_end(region, _THIRD_PARTY), _intro_end(region)
+    if third > intro:
+        return False            # "a question about Ursula von der Leyen"
+    # without "I'm"/"меня зовут"/"我是" just before the name, only the opening words of a turn introduce anyone
+    return intro >= 0 or at <= _START_WINDOW
+
+
+def _handover_ok(tail: str, at: int, anchor: int, short: bool) -> bool:
+    """The quote sits at `at` in the end of the previous turn: a call on this speaker, not a mention."""
+    name_at = at + anchor
+    before = _before(tail, name_at - _CUE_WINDOW, name_at)
+    third, handover = _last_end(before, _THIRD_PARTY), _last_end(before, _HANDOVER)
+    if third > handover:
+        return False
+    after = tail[name_at:name_at + _CUE_WINDOW]
+    return short or handover >= 0 or _last_end(after, _HANDOVER) >= 0
+
+
+def verify_self_introduction(reading: TurnReading, turn: dict,
+                             previous: list[dict] | None = None) -> tuple[str | None, str | None]:
+    """(name, organisation) the reader found for an unidentified speaker, only if the transcript bears it out:
+    the quote is verbatim in this turn (an introduction) or at the end of the previous one (a call to speak),
+    the name is in the quote, and the quote is not the speaker talking about someone else. (None, None) if not."""
+    if not is_unknown_speaker_key(turn.get("speaker_key")):
+        return None, None
+    quote_raw = (reading.introduced_quote or "").strip()
+    name, org = _clean_name(reading.introduced_name), _clean_name(reading.introduced_org)
+    if not quote_raw or not (name or org):
+        return None, None
+    if not name:                # outlet only: "BBC News", "РИА Новости"
+        name, org = org, None
+    elif org and (name_key(name) == name_key(org) or name.casefold() == org.casefold()):
+        org = None
+    quote = _norm(quote_raw)
+    anchor = _anchor(name, quote)
+    if not quote or anchor is None:
+        return None, None
+    if org and _anchor(org, quote) is None:
+        org = None
+
+    text = _norm(turn.get("text"))
+    if any(_self_intro_ok(text, at, anchor) for at in _find(text, quote)):
+        return name, org
+    last = (previous or [])[-1:]
+    if last and last[0].get("text"):
+        raw = last[0]["text"]
+        tail = _norm(raw[-HANDOVER_TAIL:])
+        short = token_count(raw) <= _SHORT_HANDOVER
+        if any(_handover_ok(tail, at, anchor, short) for at in _find(tail, quote)):
+            return name, org
+    return None, None
+
+
+INTRO_ASK = """WHO IS SPEAKING
+The speaker of THIS TURN is currently unidentified. Fill introduced_name, introduced_org and introduced_quote ONLY if
+(a) this speaker explicitly introduces themselves or their outlet in THIS TURN (e.g. "Anna Smith, Reuters", "меня
+зовут Иван Петров, РИА Новости", "我是新华社记者王明"), or (b) the turn just before explicitly calls on this speaker
+by name or outlet to speak next (e.g. "Next question, please: BBC", "Пожалуйста, Андрей, ТАСС").
+Copy the exact words of that introduction or call into introduced_quote, verbatim and in their original script.
+NEVER give a third party the speaker asks about, quotes or mentions (e.g. a journalist asking about Ursula von der
+Leyen is not Ursula von der Leyen). Otherwise leave all three null."""
+INTRO_SKIP = "Leave introduced_name, introduced_org and introduced_quote null."
+
+
 class Reader:
     def __init__(self, briefing: str, question: str | None,
                  stance_labels: tuple[str, str] = ("For", "Against"),
@@ -267,7 +487,9 @@ class Reader:
             lines.append("OFFICIAL RESULTS SO FAR\n" + "\n".join(self.events))
         return lines
 
-    async def read(self, turn: dict, previous: list[dict], own_turns: list[dict] | None = None) -> TurnReading:
+    async def read(self, turn: dict, previous: list[dict], own_turns: list[dict] | None = None, *,
+                   extract_intro: bool | None = None) -> TurnReading:
+        should_extract = is_unknown_speaker_key(turn.get("speaker_key")) if extract_intro is None else bool(extract_intro)
         lines = self._context()
         if self.positions:
             lines.append("POSITIONS READ SO FAR\n" + "\n".join(f"- {k}: {v}" for k, v in self.positions.items()))
@@ -279,9 +501,16 @@ class Reader:
         if own:
             lines.append(f"WHAT {turn['speaker'].upper()} SAID EARLIER\n" + "\n".join(p["text"][-600:] for p in own))
         lines.append(f"THIS TURN [{turn['id']}] {who(turn)}\n{turn['text']}")
+        lines.append(INTRO_ASK if should_extract else INTRO_SKIP)
         if note := self._lang_note():
             lines.append(note)
         reading = await self._ask("\n\n".join(lines), TurnReading)
+        name, org = verify_self_introduction(reading, turn, previous) if should_extract else (None, None)
+        if name:
+            reading.introduced_name, reading.introduced_org = name, org
+            reading.introduced_quote = reading.introduced_quote.strip()
+        else:
+            reading.introduced_name = reading.introduced_org = reading.introduced_quote = None
         reading.now = tidy(reading.now)
         if reading.now:
             self.summary = reading.now
