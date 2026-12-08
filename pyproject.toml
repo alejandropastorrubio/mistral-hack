@@ -16,6 +16,7 @@ dependencies = [
     "pypdf>=6.0",
     "opencc-python-reimplemented>=0.1.7",
     "charset-normalizer>=3.5.2",
+    "httpx>=0.28,<0.29",
 ]
 
 

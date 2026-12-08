@@ -14,6 +14,7 @@ import functools
 import json
 import re
 from dataclasses import asdict, dataclass, field, fields
+from datetime import date as _date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -53,6 +54,16 @@ def _normalize_participant(entry: dict) -> dict:
         out["display_name"] = name
     out.setdefault("surname", None)
     return out
+
+
+def _iso_date_or_none(value) -> str | None:
+    """A valid `YYYY-MM-DD` string, canonicalised, or None: a malformed date never drops the whole session."""
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip()):
+        return None
+    try:
+        return _date.fromisoformat(value.strip()).isoformat()
+    except ValueError:
+        return None
 
 
 FORMATS = (None, "parliament", "debate", "briefing", "press_conference", "interview", "panel", "monologue")
@@ -109,8 +120,12 @@ class SessionConfig:
     lane_labels: tuple[str, str] | None = None   # headings for the two lanes, overriding the bench names
     workspace_id: str = "default"  # the archive (team or person) this sitting belongs to
     owner_id: str | None = None    # who added it, when known
+    # The real sitting date of an old recording (ISO YYYY-MM-DD), when it differs from `date` (the import date).
+    # Fact-checks never use evidence published after it. Anything that is not a valid ISO date becomes None.
+    as_of: str | None = None
 
     def __post_init__(self):
+        object.__setattr__(self, "as_of", _iso_date_or_none(self.as_of))
         if self.voice_policy not in (None, "open", "closed"):
             raise ValueError(f"voice_policy must be 'open', 'closed' or None, not {self.voice_policy!r}")
         if self.format not in FORMATS:
@@ -167,7 +182,7 @@ class SessionConfig:
                 "voice_policy": self.effective_voice_policy,
                 "format": self.format, "layout": self.layout,
                 "lane_labels": list(self.lane_labels) if self.lane_labels is not None else None,
-                "workspace_id": self.workspace_id, "source_kind": self.source_kind,
+                "workspace_id": self.workspace_id, "source_kind": self.source_kind, "as_of": self.as_of,
                 "briefing": self.briefing, "context_bias": list(self.context_bias)}
 
     def participant(self, name: str) -> dict | None:
@@ -438,6 +453,8 @@ def load_imported() -> dict[str, SessionConfig]:
                 if not isinstance(data["lane_labels"], (list, tuple)):
                     raise ValueError(f"lane_labels must be a list, not {data['lane_labels']!r}")
                 data["lane_labels"] = tuple(data["lane_labels"])
+            if "as_of" in data:
+                data["as_of"] = _iso_date_or_none(data["as_of"])  # never let a bad cutoff drop the session
             cfg = SessionConfig(**data)
             out[cfg.id] = cfg
         except (ValueError, TypeError, KeyError):

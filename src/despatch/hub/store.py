@@ -62,6 +62,7 @@ class SessionState:
         self.turns: dict[str, dict] = {}    # id -> última pasada
         self.claims: dict[str, dict] = {}   # id -> claim activo
         self.checks: dict[str, dict] = {}   # claim_id -> último check
+        self.retracted: set[str] = set()    # claims retirados: un check tardío no los resucita
         self.topics: dict[str, dict] = {}   # id -> último topic
         self.insights: dict[str, dict] = {} # id -> último insight
         self.points: dict[str, dict] = {}   # turn_id -> último evento points
@@ -75,6 +76,7 @@ class SessionState:
             self.turns.clear()
             self.claims.clear()
             self.checks.clear()
+            self.retracted.clear()
             self.topics.clear()
             self.insights.clear()
             self.points.clear()
@@ -91,13 +93,18 @@ class SessionState:
             if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
                     and event["revision"] < prev["revision"]):
                 self.claims[event["id"]] = event
+                self.retracted.discard(event["id"])
         elif kind == "claim.retract":
             cid = event["id"]
+            self.retracted.add(cid)
             self.claims.pop(cid, None)
             self.checks.pop(cid, None)
             self.translations.get("claim", {}).pop(cid, None)
             self.translations.get("check", {}).pop(cid, None)
         elif kind == "check":
+            cid = event.get("claim_id")
+            if cid in self.retracted and cid not in self.claims:
+                return  # posted before the worker saw the retract: it must not attach to a re-emitted claim
             kid = content_id(event) or event["claim_id"]
             prev = self.checks.get(kid)
             if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)

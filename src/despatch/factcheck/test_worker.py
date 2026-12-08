@@ -10,6 +10,9 @@ import httpx
 from mistralai import agents
 
 from despatch.factcheck import worker
+from despatch.factcheck.asof import AsOf
+from despatch.factcheck.cache import ByteLRU, sizeof
+from despatch.factcheck.packs import UK
 from despatch.factcheck.worker import Source, Verdict, country_for_session, deep_search, fetch_cached, fetch_source, guard_verdict, investigate, process, run_editor, run_fast_editor, search_results, session_supported, trusted_url
 from despatch.factcheck.retrieval import gov_search, parliament_votes, query_terms, relevant_excerpt
 from despatch.factcheck.prechecked import fingerprint, load_prechecked
@@ -269,7 +272,7 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.Future()
 
         def handle(request):
-            self.assertEqual(request.url.params["types"], "claim,session.reset")
+            self.assertEqual(request.url.params["types"], "claim,claim.retract,session.reset")
             return httpx.Response(200, stream=EventStream())
 
         client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
@@ -399,6 +402,301 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("quick", investigate_mock.await_args_list[1].kwargs)
         # A final "unverified" does not erase the sourced quick assessment.
         self.assertEqual(publish.await_args_list[2].args[1]["status"], "context")
+
+
+class _DatedResponse:
+    """A web_search tool result whose entries carry search-engine dates."""
+
+    def __init__(self, entries: dict):
+        self.entries = entries
+
+    def model_dump(self, **kwargs):
+        return {"outputs": [{"type": "tool.execution", "name": "web_search", "info": {"result": json.dumps(self.entries)}}]}
+
+
+DATED_UK = {
+    "old": {"url": "https://www.gov.uk/government/news/old", "title": "Old", "date": "2019-01-10"},
+    "future": {"url": "https://www.gov.uk/government/news/future", "title": "Future", "date": "2019-02-01"},
+    "url_future": {"url": "https://www.gov.uk/2020/03/01/page", "title": "URL-dated future"},
+    "undated": {"url": "https://www.gov.uk/government/news/undated", "title": "Undated"},
+}
+
+
+class CutoffAndCacheTests(unittest.TestCase):
+    def test_query_terms_include_decree_but_never_explanation(self):
+        claim = {"argument": "The decree changed it", "context": [
+            {"kind": "decree", "term": "Real Decreto 1/2024", "explanation": "explains the decree in prose"},
+            {"kind": "person", "term": "Someone", "explanation": "a person"},
+        ]}
+        terms = query_terms(claim)
+        self.assertIn("Real Decreto 1/2024", terms)
+        self.assertNotIn("Someone", terms)
+        self.assertFalse(any("prose" in term for term in terms))
+
+    def test_merged_excerpt_lets_a_quote_cross_the_window_seam(self):
+        # Windows of 1000 characters step by 800: the windows at 800 and 1600 overlap in 1600..1800.
+        filler = "x " * 2500
+        body = ("welfare spending rose sharply " * 14)[:400]
+        text = filler[:1500] + body + filler[1900:]
+        claim = {"argument": "welfare spending rose sharply"}
+        excerpt = relevant_excerpt(text, claim, width=1000, maximum=2)
+        self.assertNotIn("[...]", excerpt)
+        self.assertEqual(excerpt, text[800:2600])
+        quote = text[1520:1880].strip()  # crosses the 1800 boundary and starts before the 1600 window
+        evidence = [{"url": "https://www.gov.uk/x", "label": "Official", "text": excerpt}]
+        verdict = Verdict(status="supported", summary="Yes", sources=[Source(label="x", url="https://www.gov.uk/x", quote=quote)])
+        guarded = guard_verdict(verdict, evidence)
+        self.assertEqual(guarded.status, "supported")
+        self.assertEqual(guarded.sources[0].quote, quote)
+
+    def test_separate_excerpt_windows_still_marked(self):
+        filler = "x " * 4000
+        text = filler[:200] + "welfare spending billion" + filler[224:6000] + "welfare spending billion" + filler[6024:]
+        excerpt = relevant_excerpt(text, {"argument": "welfare spending billion"}, width=1000, maximum=2)
+        self.assertEqual(excerpt.count(" [...] "), 1)
+
+    def test_uk_search_results_are_date_filtered_and_replays_drop_undated(self):
+        response = _DatedResponse(DATED_UK)
+        replay = search_results(response, pack=UK, as_of=AsOf("2019-01-15", False, "date"))
+        self.assertEqual([(item["url"], item.get("date")) for item in replay],
+                         [("https://www.gov.uk/government/news/old", "2019-01-10")])
+        live = search_results(response, pack=UK, as_of=AsOf("2019-01-15", True, "date"))
+        self.assertEqual([item["url"] for item in live],
+                         ["https://www.gov.uk/government/news/old", "https://www.gov.uk/government/news/undated"])
+        # Legacy string cutoff: dated items still filtered, undated kept; no cutoff: unchanged UK output.
+        legacy = search_results(response, pack=UK, as_of="2019-01-15")
+        self.assertNotIn("https://www.gov.uk/government/news/future", [item["url"] for item in legacy])
+        self.assertIn("https://www.gov.uk/government/news/undated", [item["url"] for item in legacy])
+        self.assertEqual(len(search_results(response, pack=UK)), 4)
+        self.assertNotIn("date", search_results(response, pack=UK)[0])
+
+    def test_byte_lru_charges_real_string_storage_and_evicts(self):
+        cyrillic = "ж" * 1_000_000
+        self.assertGreaterEqual(sizeof(cyrillic), 2_000_000)
+        self.assertGreaterEqual(sizeof({"text": cyrillic}), 2_000_000)
+        self.assertGreaterEqual(sizeof(("k", "😀" * 1000)), 4000)
+        cache = ByteLRU(max_bytes=5 * 2**20)
+        cache["a"] = {"text": cyrillic}
+        cache["b"] = {"text": cyrillic}
+        self.assertIn("a", cache)
+        cache["a"]  # touch: "b" is now least recently used
+        cache["c"] = {"text": cyrillic}
+        self.assertEqual(sorted(cache), ["a", "c"])
+        self.assertLessEqual(cache.total_bytes, cache.max_bytes)
+        cache["huge"] = "y" * (6 * 2**20)  # larger than the whole budget: never stored
+        self.assertNotIn("huge", cache)
+        self.assertEqual(sorted(cache), ["a", "c"])
+
+    def test_byte_lru_ttl_and_patch_dict(self):
+        now = [0.0]
+        cache = ByteLRU(max_bytes=2**20, ttl_s=300, clock=lambda: now[0])
+        cache["k"] = "value"
+        with patch.dict(cache, {"temp": "x"}, clear=True):
+            self.assertEqual(dict(cache), {"temp": "x"})
+        self.assertEqual(dict(cache), {"k": "value"})
+        now[0] = 301
+        self.assertIsNone(cache.get("k"))
+        self.assertEqual(len(cache), 0)
+        self.assertEqual(cache.total_bytes, 0)
+
+    def test_source_cache_is_a_byte_lru_mapping(self):
+        self.assertIsInstance(worker.source_cache, ByteLRU)
+        self.assertEqual(worker.source_cache.max_bytes, 24 * 2**20)
+        self.assertEqual(worker.source_cache.ttl_s, 300)
+        self.assertIsInstance(worker.source_inflight, dict)
+
+    def test_long_quotes_are_trimmed_to_a_verbatim_prefix_or_dropped(self):
+        url = "https://www.gov.uk/long"
+        words = " ".join(f"word{index}" for index in range(200))
+        evidence = [{"url": url, "label": "Official", "text": "Intro. " + words + " End."}]
+        verdict = Verdict(status="supported", summary="Yes", sources=[Source(label="x", url=url, quote=words)])
+        guarded = guard_verdict(verdict, evidence)
+        self.assertEqual(guarded.status, "supported")
+        trimmed = guarded.sources[0].quote
+        self.assertLessEqual(len(trimmed), worker.MAX_QUOTE_CHARS)
+        self.assertTrue(words.startswith(trimmed))
+        self.assertEqual(words[len(trimmed)], " ")  # ends on a word boundary
+        token = "a" * 700
+        unbroken = Verdict(status="supported", summary="Yes", sources=[Source(label="x", url=url, quote=token)])
+        self.assertEqual(guard_verdict(unbroken, [{"url": url, "label": "Official", "text": token}]).status, "unverified")
+        cjk = "国内生产总值增长百分之五" * 60
+        cjk_verdict = Verdict(status="supported", summary="Yes", sources=[Source(label="x", url=url, quote=cjk)])
+        cjk_guarded = guard_verdict(cjk_verdict, [{"url": url, "label": "Official", "text": cjk}])
+        self.assertEqual(cjk_guarded.status, "supported")
+        self.assertEqual(cjk_guarded.sources[0].quote, cjk[:worker.MAX_QUOTE_CHARS])
+        short = Verdict(status="supported", summary="Yes", sources=[Source(label="x", url=url, quote=words[:300])])
+        self.assertEqual(guard_verdict(short, evidence).sources[0].quote, words[:300])
+        # A Latin quote whose only space is near the start has no usable boundary: dropped, not cut to a stub.
+        early_space = "Intro " + "b" * 700
+        early = Verdict(status="supported", summary="Yes", sources=[Source(label="x", url=url, quote=early_space)])
+        self.assertEqual(guard_verdict(early, [{"url": url, "label": "Official", "text": early_space}]).status, "unverified")
+
+    def test_long_cjk_quote_with_an_early_ascii_space_is_sliced_not_dropped(self):
+        url = "https://www.gov.cn/long"
+        cjk = "2023 " + "国内生产总值增长百分之五" * 60
+        self.assertEqual(worker._trim_quote(cjk), cjk[:worker.MAX_QUOTE_CHARS])
+        verdict = Verdict(status="supported", summary="Yes", sources=[Source(label="x", url=url, quote=cjk)])
+        guarded = guard_verdict(verdict, [{"url": url, "label": "Official", "text": cjk}])
+        self.assertEqual(guarded.status, "supported")
+        self.assertEqual(len(guarded.sources[0].quote), worker.MAX_QUOTE_CHARS)
+        self.assertEqual(guarded.sources[0].quote, cjk[:worker.MAX_QUOTE_CHARS])
+
+    def test_byte_lru_rejects_invalid_ttl_and_overhead(self):
+        for kwargs in ({"ttl_s": 0}, {"ttl_s": -1}, {"overhead": -1}):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                ByteLRU(max_bytes=1024, **kwargs)
+        self.assertIsNone(ByteLRU(max_bytes=1024, ttl_s=None, overhead=0).ttl_s)
+
+
+class CutoffAsyncTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        patcher = patch("despatch.factcheck.exa.enabled", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    async def test_web_retriever_passes_as_of_to_deep_search(self):
+        as_of = AsOf("2019-01-15", False, "as_of")
+        with patch.object(worker, "deep_search", new_callable=AsyncMock, return_value=[]) as deep:
+            await investigate(None, None, {"id": "c_1", "session": "2026-12-08-upload"}, None, retriever="web", as_of=as_of)
+        self.assertIs(deep.await_args.kwargs["as_of"], as_of)
+        with patch.object(worker, "deep_search", new_callable=AsyncMock, return_value=[]) as deep, \
+             patch.object(worker, "all_sessions", return_value={}):
+            await investigate(None, None, {"id": "c_1", "session": "2019-01-15-x"}, None, retriever="web")
+        self.assertEqual(deep.await_args.kwargs["as_of"], AsOf("2019-01-15", False, "session_id"))
+
+    async def test_speculative_deep_search_and_investigate_receive_the_session_cutoff(self):
+        upload = SessionConfig(
+            id="2026-12-08-upload-old", title="Old recording", house="Commons", date="2026-12-08",
+            clip_start_utc="2026-12-08T00:00:00Z", video="", parliamentlive_event=None, chair="Speaker",
+            government_parties=(), briefing="", imported=True, as_of="2019-01-15",
+        )
+        claim = {"type": "claim", "id": "c_1", "session": upload.id, "checkable": True}
+        response = httpx.Response(200, json={"turns": []}, request=httpx.Request("GET", "http://test/state"))
+        client = AsyncMock()
+        client.get.return_value = response
+        expected = AsOf("2019-01-15", False, "as_of")
+        with patch.object(worker, "RETRIEVER", "official"), patch.object(worker, "DEEP_FALLBACK", True), \
+             patch.object(worker, "all_sessions", return_value={upload.id: upload}), \
+             patch.object(worker, "publish", new_callable=AsyncMock), \
+             patch.object(worker, "deep_search", new_callable=AsyncMock, return_value=[]) as deep, \
+             patch.object(worker, "investigate", new_callable=AsyncMock,
+                          return_value=Verdict(status="context", summary="Context")) as investigate_mock:
+            await process(client, None, claim, asyncio.Semaphore(1))
+        self.assertEqual(deep.await_args.kwargs["as_of"], expected)
+        self.assertEqual([call.kwargs["as_of"] for call in investigate_mock.await_args_list], [expected, expected])
+
+    async def test_payload_sitting_is_the_effective_cutoff(self):
+        payload = json.loads(worker.payload_for({"session": "2026-12-08-upload"}, None, [], AsOf("2019-01-15", False, "as_of")))
+        self.assertEqual(payload["sitting"], "2019-01-15")
+        self.assertEqual(json.loads(worker.payload_for({"session": "2016-02-22-x"}, None, []))["sitting"], "2016-02-22")
+
+    async def test_fetch_cache_stays_under_its_byte_cap(self):
+        async def big(client, candidate):
+            return {"url": candidate["url"], "label": "x", "text": "a" * 1_000_000}
+        with patch.dict(worker.source_cache, {}, clear=True), patch.dict(worker.source_inflight, {}, clear=True), \
+             patch.object(worker, "fetch_source", side_effect=big):
+            for index in range(300):
+                await fetch_cached(None, {"url": f"https://www.gov.uk/page-{index}", "label": "x"})
+                self.assertLessEqual(worker.source_cache.total_bytes, worker.source_cache.max_bytes)
+            self.assertLess(len(worker.source_cache), 30)
+            self.assertIn(("https://www.gov.uk/page-299", None), worker.source_cache)
+
+    async def test_fetch_cache_keys_replays_by_cutoff_and_shares_live(self):
+        candidate = {"url": "https://www.gov.uk/keyed", "label": "Official"}
+        with patch.dict(worker.source_cache, {}, clear=True), patch.dict(worker.source_inflight, {}, clear=True), \
+             patch.object(worker, "fetch_source", new_callable=AsyncMock, return_value={**candidate, "text": "Text"}) as fetch:
+            await fetch_cached(None, candidate, as_of=AsOf("2019-01-15", False, "date"))
+            await fetch_cached(None, candidate, as_of=AsOf("2016-02-22", False, "date"))
+            await fetch_cached(None, candidate, as_of=AsOf("2019-01-15", False, "date"))
+            await fetch_cached(None, candidate, as_of=AsOf("2026-12-08", True, "date"))
+            await fetch_cached(None, candidate)
+            keys = set(worker.source_cache)
+        self.assertEqual(fetch.await_count, 3)
+        self.assertEqual(keys, {("https://www.gov.uk/keyed", "2019-01-15"), ("https://www.gov.uk/keyed", "2016-02-22"),
+                                ("https://www.gov.uk/keyed", None)})
+        self.assertEqual(worker.source_key("https://u", AsOf("2019-01-15", True, "date")), ("https://u", None))
+
+    async def test_large_pages_are_parsed_off_the_event_loop(self):
+        page = "<html><body><p>" + ("Official statistics paragraph. " * 20000) + "</p></body></html>"
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, headers={"content-type": "text/html"}, text=page))
+        real_to_thread = asyncio.to_thread
+        with patch.object(worker.asyncio, "to_thread", side_effect=real_to_thread) as to_thread:
+            async with httpx.AsyncClient(transport=transport) as client:
+                doc = await fetch_source(client, {"url": "https://www.gov.uk/big", "label": "Big"})
+        to_thread.assert_called_once()
+        self.assertEqual(len(doc["text"]), worker.MAX_SOURCE_CHARS)
+        self.assertTrue(doc["text"].startswith("Official statistics paragraph."))
+
+    async def test_library_documents_keep_more_text_than_ordinary_web_pages(self):
+        paragraph = "Article 50 of the Withdrawal Agreement sets out the arrangements. "
+        page = paragraph * 15000  # about a million characters
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, headers={"content-type": "text/plain"}, text=page))
+        url = "https://assets.publishing.service.gov.uk/withdrawal-agreement.pdf"
+        entry = {"url": url, "label": "Withdrawal Agreement"}
+        with patch.dict(worker.source_cache, {}, clear=True), patch.dict(worker.source_inflight, {}, clear=True), \
+             patch.dict(worker.library._documents, {}, clear=True), patch.dict(worker.library._loading, {}, clear=True):
+            async with httpx.AsyncClient(transport=transport) as client:
+                web = await fetch_cached(client, {"url": url, "label": "Web"})
+                self.assertEqual(len(web["text"]), worker.MAX_SOURCE_CHARS)
+                self.assertEqual(len((await fetch_source(client, {"url": url, "label": "Web"}))["text"]), worker.MAX_SOURCE_CHARS)
+                document = await worker.library.document(client, fetch_cached, entry)
+                self.assertGreater(len(document["text"]), worker.MAX_SOURCE_CHARS)
+                self.assertEqual(len(document["text"]), len(" ".join(page.split())))
+                # The capped web entry and the long library entry are cached separately.
+                self.assertEqual(len((await fetch_cached(client, {"url": url, "label": "Web"}))["text"]), worker.MAX_SOURCE_CHARS)
+                capped = await fetch_cached(client, {"url": url, "label": "Huge"}, max_chars=worker.library.MAX_DOCUMENT_CHARS)
+                self.assertLessEqual(len(capped["text"]), worker.library.MAX_DOCUMENT_CHARS)
+            worker.library._documents.clear()
+
+            async def two_arg_fetch(client, candidate):  # test doubles take no max_chars
+                return {"url": candidate["url"], "label": candidate["label"], "text": "short text"}
+
+            document = await worker.library.document(None, two_arg_fetch, entry)
+            self.assertEqual(document["text"], "short text")
+
+
+
+class TransientFailureRetryTests(unittest.IsolatedAsyncioTestCase):
+    def _transport(self, hub: Hub, posted: list) -> httpx.MockTransport:
+        def handle(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET":
+                return httpx.Response(200, json=hub.state(request.url.params["session"]))
+            event = json.loads(request.content)
+            hub.publish([event])
+            posted.append(event)
+            return httpx.Response(200, json={"seq": [hub.seq]})
+        return httpx.MockTransport(handle)
+
+    async def test_unavailable_check_is_retried_but_a_real_unverified_verdict_is_not(self):
+        session = "2016-02-22-transient"
+        claim = {"type": "claim", "id": "c_1", "session": session, "checkable": True, "argument": "The deal gives a special status"}
+        claim_fp = fingerprint(claim)[:16]
+        base = {"type": "check", "claim_id": "c_1", "session": session, "status": "unverified", "final": True,
+                "claim_fp": claim_fp, "conclusion": "", "sources": []}
+        self.assertTrue(worker.transient_failure({**base, "summary": worker.check_message("unavailable", "es")}))
+        self.assertTrue(worker.transient_failure({**base, "summary": worker.QUICK_UNAVAILABLE}))
+        self.assertFalse(worker.transient_failure({**base, "summary": "No source backs this."}))
+        self.assertFalse(worker.transient_failure({**base, "status": "context", "summary": worker.check_message("unavailable")}))
+        for summary, retried in ((worker.check_message("unavailable", "en"), True), ("No source backs this.", False)):
+            with self.subTest(summary=summary):
+                hub = Hub()
+                hub.publish([claim, {**base, "summary": summary, "revision": 3}])
+                posted: list[dict] = []
+                with patch.object(worker, "check_revisions", RevisionTracker()), \
+                     patch.object(worker, "all_sessions", return_value={}), \
+                     patch.dict(worker.prechecked, {}, clear=True), \
+                     patch.object(worker, "DEEP_FALLBACK", False), patch.object(worker, "RETRIEVER", "official"), \
+                     patch.object(worker, "investigate", new_callable=AsyncMock,
+                                  return_value=Verdict(status="unverified", summary="Still nothing")) as investigate_mock:
+                    async with httpx.AsyncClient(transport=self._transport(hub, posted)) as client:
+                        await process(client, MagicMock(), claim, asyncio.Semaphore(1))
+                if retried:
+                    self.assertEqual(posted[0]["status"], "checking")
+                    self.assertTrue(investigate_mock.await_count >= 1)
+                    self.assertTrue(posted[-1]["final"])
+                else:
+                    self.assertEqual(posted, [])
+                    investigate_mock.assert_not_awaited()
 
 
 if __name__ == "__main__":

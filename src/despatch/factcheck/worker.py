@@ -24,9 +24,11 @@ try:
     from charset_normalizer import from_bytes as _detect_charset
 except ImportError:  # pragma: no cover - optional fallback
     _detect_charset = None
+from .asof import AsOf, cache_date, coerce_as_of, effective_as_of, iso_date
+from .cache import ByteLRU
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
 from . import exa, library
-from .messages import check_message, fixed_check_translation
+from .messages import check_message, fixed_check_translation, is_check_message
 from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, is_trusted_url, lookup_domain, pack_for
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
 from despatch.text import cjk_char_count, is_cjk, to_simplified, truncate
@@ -43,7 +45,11 @@ DEEP_FALLBACK = os.getenv("DESPATCH_DEEP_FALLBACK", "1") == "1"
 SPECULATIVE_SEARCH = os.getenv("DESPATCH_SPECULATIVE_SEARCH", "1") == "1"
 TRUSTED_DOMAINS = UK.trusted_domains
 logger = logging.getLogger("despatch.factcheck")
-source_cache = {}
+SOURCE_CACHE_MB = float(os.getenv("DESPATCH_SOURCE_CACHE_MB", "24"))
+MAX_SOURCE_CHARS = 400_000  # stored text per fetched page
+OFFLOAD_BYTES = 256 * 1024  # bodies above this are decoded and parsed off the event loop
+# Both keyed by (url, cutoff date for a replay | None live): one sitting's fetch never serves another's replay.
+source_cache = ByteLRU(max_bytes=int(SOURCE_CACHE_MB * 2**20), ttl_s=300)
 source_inflight = {}
 prechecked = {}
 check_revisions = RevisionTracker()
@@ -151,8 +157,24 @@ def verdict_format_for(language: str | None = None) -> str:
 
 MIN_QUOTE_CHARS = 20
 MIN_CJK_QUOTE_CHARS = 8
+MAX_QUOTE_CHARS = 600  # keeps every hub check small; a longer quote is trimmed to a verbatim prefix or dropped
 MIN_PAGE_CHARS = 200
 MIN_CJK_PAGE_CHARS = 80
+
+
+def _trim_quote(quote: str) -> str | None:
+    """The longest prefix of at most MAX_QUOTE_CHARS: a plain slice for CJK (an early ASCII space is no boundary
+    there), otherwise ending on a word boundary in the prefix's second half; None when no such prefix exists."""
+    if len(quote) <= MAX_QUOTE_CHARS:
+        return quote
+    head = quote[:MAX_QUOTE_CHARS]
+    if not is_cjk(head) and not quote[MAX_QUOTE_CHARS].isspace():
+        cut = max(head.rfind(" "), head.rfind("\n"), head.rfind("\t"))
+        if cut < MAX_QUOTE_CHARS // 2:
+            return None  # one unbroken token (or nearly): no word boundary to end on
+        head = head[:cut]
+    head = head.rstrip()
+    return head if _quote_long_enough(head) else None
 
 
 def _quote_long_enough(quote: str) -> bool:
@@ -239,11 +261,20 @@ def _entry_snippet(entry: dict) -> str:
     return " [...] ".join(passages)[:4000]
 
 
-def search_results(response, *, spanish_as_of=None, pack: Pack | None = None, as_of: str | None = None) -> list[dict]:
+def search_results(response, *, spanish_as_of=None, pack: Pack | None = None, as_of: AsOf | str | None = None) -> list[dict]:
+    """Trusted web_search results, dated against the cutoff.
+
+    With an `AsOf`, every pack (UK included) drops items dated after it, and a replay (`live` False) also drops
+    undated items, which cannot be shown to predate the sitting. A legacy date string keeps undated items.
+    """
     if spanish_as_of is not None:
         pack = pack or pack_for("es")
         as_of = as_of or spanish_as_of
     active = pack or UK
+    if isinstance(as_of, AsOf):
+        cutoff, live = as_of.date, as_of.live
+    else:
+        cutoff, live = iso_date(as_of, prefix=True) if as_of else None, True
     found = []
     for output in response.model_dump(mode="json").get("outputs", []):
         if output.get("type") != "tool.execution" or output.get("name") not in {"web_search", "web_search_premium"}:
@@ -263,14 +294,16 @@ def search_results(response, *, spanish_as_of=None, pack: Pack | None = None, as
             if any(excluded in url for excluded in active.excluded_url_substrings):
                 continue
             item = {"url": url, "label": str(entry.get("title") or url)[:300]}
-            if active.require_dated_search_results and as_of:
+            if active.require_dated_search_results and cutoff:
                 published = active.publication_date(url, entry.get("date"))
-                if not published or published > as_of:
+                if not published or published > cutoff:
                     continue
                 item["date"] = published
-            elif active.code != "uk":
+            elif cutoff or active.code != "uk":
                 published = active.publication_date(url, entry.get("date"))
-                if as_of and published and published > as_of:
+                if cutoff and published and published > cutoff:
+                    continue
+                if cutoff and not published and not live:
                     continue
                 if published:
                     item["date"] = published
@@ -292,8 +325,9 @@ async def search(mistral, claim: dict, pack: Pack | None = None) -> list[dict]:
     return search_results(response, pack=active)
 
 
-async def deep_search(mistral, claim: dict) -> list[dict]:
-    """Independently search for primary evidence, opposing evidence and historical context."""
+async def deep_search(mistral, claim: dict, *, as_of: AsOf | str | None = None) -> list[dict]:
+    """Independently search for primary evidence, opposing evidence and historical context, up to the cutoff."""
+    as_of = coerce_as_of(as_of, claim)
     angles = (
         "Find primary official documents and the exact legal text or statistical series that could verify this claim.",
         "Find reliable evidence that contradicts or qualifies the claim; search independent parliamentary or expert analysis.",
@@ -306,7 +340,7 @@ async def deep_search(mistral, claim: dict) -> list[dict]:
                 model=SEARCH_MODEL, inputs=angle + " Search for: " + json.dumps(claim, ensure_ascii=False),
                 tools=[{"type": "web_search"}], completion_args={"temperature": 0.0}, timeout_ms=90000,
             )
-            return search_results(response)
+            return search_results(response, as_of=as_of)
         except Exception as error:
             logger.warning("Deep-search angle unavailable: %s", type(error).__name__)
             return []
@@ -456,7 +490,33 @@ def _snippet_fallback(candidate: dict, reason: str, pack: Pack | None = None) ->
     return None
 
 
-async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | None:
+def _pdf_content(raw: bytes) -> str:
+    return " ".join(pdf_text(raw).split())
+
+
+def _json_content(raw: bytes, encoding: str | None) -> str:
+    return json.dumps(json.loads(decode_bytes(raw, encoding)), ensure_ascii=False)
+
+
+def _page_content(raw: bytes, encoding: str | None, is_html: bool) -> tuple[str, bool]:
+    """Readable text of an HTML or plain-text body, and whether it is only a JavaScript challenge page."""
+    decoded = decode_bytes(raw, encoding)
+    if not is_html:
+        return " ".join(decoded.split()), False
+    parser = TextExtractor()
+    parser.feed(decoded)
+    content = " ".join(" ".join(parser.parts).split())
+    return content, _is_js_only(decoded, content)
+
+
+async def _maybe_offload(raw: bytes, fn, *args):
+    """Run CPU-bound decoding/parsing in a thread when the body is large, so the event loop keeps serving."""
+    if len(raw) > OFFLOAD_BYTES:
+        return await asyncio.to_thread(fn, *args)
+    return fn(*args)
+
+
+async def fetch_source(client: httpx.AsyncClient, candidate: dict, *, max_chars: int = MAX_SOURCE_CHARS) -> dict | None:
     url = candidate["url"]
     pack = pack_for(candidate.get("country"))
     try:
@@ -484,36 +544,29 @@ async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | Non
                         return _snippet_fallback(candidate, "too_large", pack=pack)
                     chunks.append(chunk)
                 raw = b"".join(chunks)
+                del chunks
                 if is_pdf:
-                    content = await asyncio.wait_for(asyncio.to_thread(pdf_text, raw), timeout=35)
-                    content = " ".join(content.split())
+                    content = await asyncio.wait_for(asyncio.to_thread(_pdf_content, raw), timeout=35)
                     if not _page_long_enough(content):
                         logger.info("Source unreachable (empty_pdf): %s", url)
                         return _snippet_fallback(candidate, "empty_pdf", pack=pack)
                 elif is_worldbank_json:
                     try:
-                        parsed = json.loads(decode_bytes(raw, response.encoding))
+                        content = await _maybe_offload(raw, _json_content, raw, response.encoding)
                     except ValueError:
                         logger.info("Source unreachable (invalid_json): %s", url)
                         return _snippet_fallback(candidate, "invalid_json", pack=pack)
-                    content = json.dumps(parsed, ensure_ascii=False)
                     if len(content) < 20:
                         return _snippet_fallback(candidate, "empty_json", pack=pack)
                 else:
-                    decoded = decode_bytes(raw, response.encoding)
-                    if "text/html" in content_type:
-                        parser = TextExtractor()
-                        parser.feed(decoded)
-                        content = " ".join(" ".join(parser.parts).split())
-                        if _is_js_only(decoded, content):
-                            logger.info("Source unreachable (js_only): %s", url)
-                            return _snippet_fallback(candidate, "js_only", pack=pack)
-                    else:
-                        content = " ".join(decoded.split())
+                    content, js_only = await _maybe_offload(raw, _page_content, raw, response.encoding, "text/html" in content_type)
+                    if js_only:
+                        logger.info("Source unreachable (js_only): %s", url)
+                        return _snippet_fallback(candidate, "js_only", pack=pack)
                     if not _page_long_enough(content):
                         logger.info("Source unreachable (too_short): %s", url)
                         return _snippet_fallback(candidate, "too_short", pack=pack)
-                return {"url": candidate["url"], "label": candidate["label"], "text": content[:2_000_000]}
+                return {"url": candidate["url"], "label": candidate["label"], "text": content[:max_chars]}
     except Exception as error:
         reason = _classify_fetch_error(error)
         logger.info("Source unreachable (%s): %s (%s)", reason, url, type(error).__name__)
@@ -521,25 +574,34 @@ async def fetch_source(client: httpx.AsyncClient, candidate: dict) -> dict | Non
     return _snippet_fallback(candidate, "too_many_redirects", pack=pack)
 
 
-async def fetch_cached(client: httpx.AsyncClient, candidate: dict) -> dict | None:
+def source_key(url: str, as_of: AsOf | str | None = None) -> tuple[str, str | None]:
+    """`(url, as_of.date)` for a replay, `(url, None)` live or without a cutoff (a legacy date string pins it)."""
+    if isinstance(as_of, AsOf):
+        return url, cache_date(as_of)
+    return url, iso_date(as_of, prefix=True) if as_of else None
+
+
+async def fetch_cached(client: httpx.AsyncClient, candidate: dict, as_of: AsOf | str | None = None, *,
+                       max_chars: int = MAX_SOURCE_CHARS) -> dict | None:
     url = candidate["url"]
+    key = source_key(url, as_of)
+    if max_chars != MAX_SOURCE_CHARS:
+        key = (*key, max_chars)  # a longer read never shares an entry with the capped web fetch of the same URL
     pack = pack_for(candidate.get("country"))
-    cached = source_cache.get(url)
-    if cached and cached[0] > time.monotonic():
-        return {**cached[1], "label": candidate["label"]}
-    task = source_inflight.get(url)
+    cached = source_cache.get(key)
+    if cached is not None:
+        return {**cached, "label": candidate["label"]}
+    task = source_inflight.get(key)
     if task is None:
-        task = asyncio.create_task(fetch_source(client, candidate))
-        source_inflight[url] = task
+        longer = {"max_chars": max_chars} if max_chars != MAX_SOURCE_CHARS else {}
+        task = asyncio.create_task(fetch_source(client, candidate, **longer))
+        source_inflight[key] = task
 
         def finished(done):
-            if source_inflight.get(url) is done:
-                source_inflight.pop(url, None)
+            if source_inflight.get(key) is done:
+                source_inflight.pop(key, None)
             if not done.cancelled() and done.exception() is None and done.result() is not None and not done.result().get("unreachable"):
-                source_cache[url] = (time.monotonic() + 300, done.result())
-                if len(source_cache) > 256:
-                    oldest = min(source_cache, key=lambda key: source_cache[key][0])
-                    source_cache.pop(oldest, None)
+                source_cache[key] = done.result()  # ByteLRU: 300 s TTL, evicts least recently used past its byte cap
 
         task.add_done_callback(finished)
     result = await asyncio.shield(task)
@@ -586,6 +648,14 @@ def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = No
             reason = "no_match"
         else:
             reason = None
+        quote = _strip_html(source.quote)
+        if not reason and len(quote) > MAX_QUOTE_CHARS:
+            trimmed = _trim_quote(quote)
+            if trimmed is None or not _quote_matches(trimmed, valid[source.url]["text"]):
+                reason = "too_long"
+            else:
+                logger.info("Trimmed citation quote from %d to %d characters: %s", len(quote), len(trimmed), source.url)
+                quote = trimmed
         if reason:
             logger.info("Dropped citation (%s): %s quote=%r", reason, source.url, source.quote[:120])
             continue
@@ -593,7 +663,7 @@ def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = No
         sources.append(Source(
             url=source.url,
             label=item["label"],
-            quote=_strip_html(source.quote),
+            quote=quote,
             publisher=item.get("publisher") or publisher_for(source.url, pack=pack),
             date=item.get("date"),
             source_type=item.get("source_type") or source_type_for(source.url, pack=pack),
@@ -670,7 +740,7 @@ async def run_deep_editor(mistral, payload: str) -> Verdict:
     return Verdict.model_validate_json(response_text(response.choices[0].message.content))
 
 
-def payload_for(claim: dict, turn: dict | None, evidence: list[dict]) -> str:
+def payload_for(claim: dict, turn: dict | None, evidence: list[dict], as_of: AsOf | str | None = None) -> str:
     sources = [
         {
             key: source.get(key)
@@ -679,26 +749,29 @@ def payload_for(claim: dict, turn: dict | None, evidence: list[dict]) -> str:
         }
         for source in evidence
     ]
-    return json.dumps({"sitting": str(claim.get("session") or "")[:10], "claim": {key: claim.get(key) for key in ("speaker", "party", "argument", "quote", "numbers", "topic")},
+    sitting = coerce_as_of(as_of, claim).date or ""
+    return json.dumps({"sitting": sitting, "claim": {key: claim.get(key) for key in ("speaker", "party", "argument", "quote", "numbers", "topic")},
                        "turn_text": (turn or {}).get("text", "")[:3000], "sources": sources}, ensure_ascii=False)
 
 
-async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dict | None, retriever: str | None = None, prefetched: list[dict] | None = None, on_sources=None, quick: bool = False, extra: list[dict] | None = None) -> Verdict:
+async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dict | None, retriever: str | None = None, prefetched: list[dict] | None = None, on_sources=None, quick: bool = False, extra: list[dict] | None = None, as_of: AsOf | None = None) -> Verdict:
     started = time.perf_counter()
     retriever = retriever or RETRIEVER
+    if not isinstance(as_of, AsOf):
+        as_of = effective_as_of(claim, session_config(claim.get("session"))) if as_of is None else coerce_as_of(as_of, claim)
     if retriever == "web":
-        candidates = prefetched if prefetched is not None else await (exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim))
+        candidates = prefetched if prefetched is not None else await (exa.deep_search(client, claim, as_of=as_of) if exa.enabled() else deep_search(mistral, claim, as_of=as_of))
         primary = []
     else:
         candidates, primary, votes, divisions = await asyncio.gather(
-            gov_search(client, claim), library.library_evidence(client, fetch_cached, claim),
-            parliament_votes(client, claim), library.divisions(client, claim))
+            gov_search(client, claim, as_of), library.library_evidence(client, fetch_cached, claim, as_of=as_of),
+            parliament_votes(client, claim, as_of), library.divisions(client, claim, as_of))
         primary = divisions + ([votes] if votes else []) + primary
     discovery_done = time.perf_counter()
     if retriever != "web":
         candidates = (extra or [])[:5] + candidates[:3]
     unique = list({candidate["url"]: candidate for candidate in candidates if candidate["url"] not in {doc["url"] for doc in primary}}.values())[:12 if retriever == "web" else 8]
-    fetched = await asyncio.gather(*(asyncio.sleep(0, result=candidate) if candidate.get("text") else fetch_cached(client, candidate) for candidate in unique))
+    fetched = await asyncio.gather(*(asyncio.sleep(0, result=candidate) if candidate.get("text") else fetch_cached(client, candidate, as_of=as_of) for candidate in unique))
     found = [{**candidate, **source} for candidate, source in zip(unique, fetched) if source is not None]
     fetched_done = time.perf_counter()
     logger.info("%s timings path=%s discovery=%.2fs fetch=%.2fs primary=%d other=%d", claim.get("id"), retriever, discovery_done - started, fetched_done - discovery_done, len(primary), len(found))
@@ -708,18 +781,18 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
         await on_sources(primary + found)
     if retriever == "web":
         evidence = [{**source, "text": relevant_excerpt(source["text"], claim, width=1800, maximum=5)} for source in found[:8]]
-        result = guard_verdict(await run_deep_editor(mistral, payload_for(claim, turn, evidence)), evidence)
+        result = guard_verdict(await run_deep_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
     else:
         evidence = primary[:6] + [{**source, "text": relevant_excerpt(source["text"], claim, width=1000, maximum=2)} for source in found[:6 if extra else 2]]
         if quick:
-            result = guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence)), evidence)
+            result = guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
             logger.info("%s timings quick editor=%.2fs status=%s", claim.get("id"), time.perf_counter() - fetched_done, result.status)
             return result
         try:
-            result = guard_verdict(await run_primary_editor(mistral, payload_for(claim, turn, evidence)), evidence)
+            result = guard_verdict(await run_primary_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
         except Exception as error:
             logger.warning("%s: primary editor failed (%s); using fast editor", claim.get("id"), type(error).__name__)
-            result = guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence)), evidence)
+            result = guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
             if result.status in {"supported", "contradicted", "misleading"}:
                 # The small fallback model may hint, but never publishes a firm verdict on its own.
                 result = Verdict(status="context", summary=result.summary, conclusion=result.conclusion, sources=result.sources)
@@ -741,6 +814,11 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
 
 
 SUPPORTED_COUNTRIES = {"uk", "es", "ru", "cn", "intl"}
+
+
+def session_config(session_id: str | None):
+    """The sitting's SessionConfig (built-in or imported), or None."""
+    return all_sessions().get(session_id) if session_id else None
 
 
 def country_for_session(session_id: str | None) -> str:
@@ -767,7 +845,12 @@ def initial_check(claim: dict, session=None) -> dict:
     lang = claim.get("source_lang") or getattr(session, "source_language", None) or source_language_for_session(claim.get("session"))
     return {"type": "check", "id": "k_" + suffix, "claim_id": claim["id"], "session": claim["session"], "status": "checking",
             "summary": check_message("checking", normalize_lang(lang)), "conclusion": "", "sources": [], "final": False,
-            "t_audio": claim.get("t_audio", 0), "source_lang": lang}
+            "t_audio": claim.get("t_audio", 0), "source_lang": lang, "claim_fp": claim_fingerprint(claim)}
+
+
+def claim_fingerprint(claim: dict) -> str:
+    """Short digest of the claim a check answers: a final check with the same one needs no re-run."""
+    return fingerprint(claim)[:16]
 
 
 def apply_verdict(check: dict, verdict: Verdict, final: bool) -> None:
@@ -791,6 +874,15 @@ async def publish(client: httpx.AsyncClient, check: dict):
 
 
 quick_slots = asyncio.Semaphore(int(os.getenv("DESPATCH_QUICK_CONCURRENCY", "8")))
+QUICK_UNAVAILABLE = "Quick assessment unavailable."
+
+
+def transient_failure(check: dict) -> bool:
+    """An `unverified` check left by a failed run (network, API), not a verdict: a replay should try again."""
+    if check.get("status") != "unverified":
+        return False
+    summary = check.get("summary")
+    return summary == QUICK_UNAVAILABLE or is_check_message(summary, "unavailable")
 
 
 QUOTE_REPAIR_NOTE = (
@@ -803,6 +895,9 @@ QUOTE_REPAIR_NOTE = (
 async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack: Pack, session=None):
     started = time.perf_counter()
     cutoff = pack.cutoff_for(claim, session)
+    as_of = effective_as_of(claim, session)
+    # The pack's cutoff (which may be its default, e.g. ES) with the sitting's capture mode: replays drop undated results.
+    pack_as_of = AsOf(cutoff, as_of.live, as_of.source) if cutoff else as_of
     candidates = list(pack.documents(claim, cutoff))
 
     async def one_search(query: str) -> list[dict]:
@@ -810,7 +905,7 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
             response = await mistral.beta.conversations.start_async(
                 model=SEARCH_MODEL, inputs=query, tools=[{"type": "web_search"}],
                 completion_args={"temperature": 0}, timeout_ms=45000)
-            return search_results(response, pack=pack, as_of=cutoff)
+            return search_results(response, pack=pack, as_of=pack_as_of)
         except Exception as error:
             logger.warning("%s source search unavailable: %s", pack.code.upper(), type(error).__name__)
             return []
@@ -819,7 +914,7 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
     retriever = "mistral"
     groups = []
     if exa.enabled():
-        found = await exa.pack_search(client, claim, pack, cutoff)
+        found = await exa.pack_search(client, claim, pack, cutoff, live=as_of.live)
         if found:
             retriever, groups = "exa", [found]
         else:
@@ -848,7 +943,7 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         docs = ordered[:7]
 
     fetched = await asyncio.gather(*(
-        asyncio.sleep(0, result=item) if item.get("text") else fetch_cached(client, {**item, "country": pack.code})
+        asyncio.sleep(0, result=item) if item.get("text") else fetch_cached(client, {**item, "country": pack.code}, as_of=as_of)
         for item in docs
     ))
     evidence = []
@@ -875,7 +970,7 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         summary = fixed_check_translation(pack.no_evidence_summary, pack.language, editor_language) or pack.no_evidence_summary
         return Verdict(status="unverified", summary=summary)
     await report_sources(evidence)
-    payload = payload_for(claim, turn, evidence)
+    payload = payload_for(claim, turn, evidence, as_of)
     proposed = await run_fast_editor(mistral, payload, pack.editor_rules, language=editor_language)
     result = guard_verdict(proposed, evidence, pack=pack, language=editor_language)
     if (proposed.status in {"supported", "contradicted", "misleading"} and proposed.sources
@@ -896,7 +991,11 @@ async def check_spanish_claim(client, mistral, claim, turn, report_sources):
 async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: asyncio.Semaphore, session=None):
     if claim.get("checkable") is not True:
         return
+    if session is None:
+        session = session_config(claim.get("session"))  # read once per claim, not per helper
+    as_of = effective_as_of(claim, session)
     check = initial_check(claim, session)
+    claim_fp = check["claim_fp"]
     lang = normalize_lang(check["source_lang"])
     speculative = None
     started = time.perf_counter()
@@ -904,9 +1003,21 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
         state.raise_for_status()
         state_data = state.json()
+        existing = None
         for existing_check in state_data.get("checks", []):
-            if existing_check.get("claim_id") == claim["id"] and isinstance(existing_check.get("revision"), int):
-                check_revisions.seed_revision(claim["session"], "check", claim["id"], existing_check["revision"])
+            if existing_check.get("claim_id") == claim["id"]:
+                existing = existing_check
+                if isinstance(existing_check.get("revision"), int):
+                    check_revisions.seed_revision(claim["session"], "check", claim["id"], existing_check["revision"])
+        current = next((item for item in state_data.get("claims", []) if item.get("id") == claim["id"]), None)
+        if current is not None and claim_fingerprint(current) != claim_fp:
+            logger.info("%s: superseded by a newer version of the claim; not checking this one", claim["id"])
+            return
+        if (existing is not None and existing.get("final") is True and existing.get("status") != "checking"
+                and existing.get("claim_fp") == claim_fp and not transient_failure(existing)):
+            # Restored or replayed claim that already has its final check: never overwrite it with "checking".
+            logger.info("%s: final check already published for this claim; skipping", claim["id"])
+            return
         await publish(client, check.copy())
         ready = prechecked.get(fingerprint(claim))
         if ready is not None:
@@ -914,12 +1025,11 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
             await publish(client, check.copy())
             logger.info("%s: explicitly reviewed precomputed result", claim["id"])
             return
-        if session is None:
-            session = all_sessions().get(claim.get("session"))
         pack = pack_for(country_for(claim, session))
         use_uk_pipeline = pack.code == "uk"
         if DEEP_FALLBACK and use_uk_pipeline:
-            speculative = asyncio.create_task(exa.deep_search(client, claim) if exa.enabled() else deep_search(mistral, claim))
+            speculative = asyncio.create_task(
+                exa.deep_search(client, claim, as_of=as_of) if exa.enabled() else deep_search(mistral, claim, as_of=as_of))
         turn = next((item for item in state_data.get("turns", []) if item.get("id") == claim.get("turn_id")), None)
 
         async def report_sources(sources):
@@ -943,10 +1053,10 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         # Stage 1: quick assessment over primary documents, votes and GOV.UK (seconds). Provisional.
         async with quick_slots:
             try:
-                verdict = await investigate(client, mistral, claim, turn, retriever=RETRIEVER, on_sources=report_sources, quick=RETRIEVER != "web")
+                verdict = await investigate(client, mistral, claim, turn, retriever=RETRIEVER, on_sources=report_sources, quick=RETRIEVER != "web", as_of=as_of)
             except Exception as error:
                 logger.warning("%s: quick assessment failed: %s: %s", claim.get("id"), type(error).__name__, str(error)[:300])
-                verdict = Verdict(status="unverified", summary="Quick assessment unavailable.", conclusion="")
+                verdict = Verdict(status="unverified", summary=QUICK_UNAVAILABLE, conclusion="")
         apply_verdict(check, verdict, final=RETRIEVER == "web")
         await publish(client, check.copy())
         logger.info("%s: quick %s in %.1fs", claim["id"], verdict.status, time.perf_counter() - started)
@@ -956,7 +1066,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         async with semaphore:
             try:
                 extra = await speculative if speculative else []
-                final = await investigate(client, mistral, claim, turn, retriever="official", extra=extra)
+                final = await investigate(client, mistral, claim, turn, retriever="official", extra=extra, as_of=as_of)
                 # A final "unverified" never erases a sourced quick assessment that already reached context.
                 if final.status != "unverified" or verdict.status == "unverified":
                     verdict = final
@@ -997,7 +1107,7 @@ async def main():
         asyncio.create_task(library.preload(client, fetch_cached))
         while True:
             try:
-                params = {"types": "claim,session.reset"} | ({"since": str(last_seq)} if last_seq is not None else {})
+                params = {"types": "claim,claim.retract,session.reset"} | ({"since": str(last_seq)} if last_seq is not None else {})
                 async with client.stream("GET", f"{HUB}/stream", params=params, timeout=None) as response:
                     response.raise_for_status()
                     logger.info("Listening for claims at %s", HUB)
@@ -1020,6 +1130,14 @@ async def main():
                                     pending = tasks.pop(key, None)
                                     if pending is not None:
                                         pending.cancel()
+                                continue
+                            if event.get("type") == "claim.retract":
+                                # The claim is gone: stop its check and publish nothing (the live dashboard fold drops late checks).
+                                key = (session, event["id"])
+                                seen.pop(key, None)
+                                pending = tasks.pop(key, None)
+                                if pending is not None:
+                                    pending.cancel()
                                 continue
                             if event.get("type") != "claim" or event.get("checkable") is not True:
                                 continue

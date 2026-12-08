@@ -22,6 +22,8 @@ from despatch.contracts import (
 from despatch.graph.models import Claim as GraphClaim
 from despatch.graph.reducer import apply_patch, as_sorted, empty
 from despatch.hub.store import Hub
+from despatch.factcheck.prechecked import fingerprint
+from despatch.translate.schema import compute_source_hash
 from despatch.translate.service import TranslatorService
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,6 +98,26 @@ class TranslationContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parsed.status, "failed")
         self.assertEqual(parsed.fields, {})
         self.assertEqual(parsed.source_hash, success["source_hash"])
+
+
+class CheckClaimFingerprintTests(unittest.TestCase):
+    CHECK = {"type": "check", "claim_id": "c_1", "session": "2026-11-18-pmqs", "status": "context",
+             "summary": "Context.", "sources": [{"label": "GOV.UK", "url": "https://www.gov.uk/x", "quote": "A quote"}]}
+
+    def test_claim_fp_is_optional_and_validated(self):
+        claim = {"type": "claim", "id": "c_1", "session": "2026-11-18-pmqs", "argument": "x", "checkable": True}
+        stamped = {**self.CHECK, "claim_fp": fingerprint(claim)[:16]}
+        self.assertEqual(CheckEvent.model_validate(stamped).claim_fp, fingerprint(claim)[:16])
+        self.assertIsNone(CheckEvent.model_validate(self.CHECK).claim_fp)  # legacy checks still validate
+        self.assertIsNone(validate_event(self.CHECK).claim_fp)
+        for bad in ("short", "0123456789ABCDEF", "0123456789abcdef0", 123):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                CheckEvent.model_validate({**self.CHECK, "claim_fp": bad})
+
+    def test_claim_fp_does_not_change_source_hash(self):
+        stamped = {**self.CHECK, "claim_fp": "0123456789abcdef"}
+        self.assertEqual(compute_source_hash(stamped), compute_source_hash(self.CHECK))
+        self.assertNotEqual(compute_source_hash({**self.CHECK, "summary": "Other"}), compute_source_hash(self.CHECK))
 
 
 class ContractGuardrailTests(unittest.TestCase):
