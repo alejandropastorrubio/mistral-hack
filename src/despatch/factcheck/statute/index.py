@@ -828,6 +828,22 @@ def lookup(session: str, key: str, refs: list[str], as_of: AsOf, *, want_amendme
     return result
 
 
+def print_provision(print_id: str, ref: str) -> tuple[dict, dict] | None:
+    """(print row, provision row) for one provision of one already-selected print, read-only; None when the index,
+    the print or the provision is missing. Never selects a print: the caller already admitted `print_id`."""
+    def run(conn):
+        printed = conn.execute("SELECT * FROM print WHERE print_id=?", (print_id,)).fetchone()
+        if printed is None:
+            return None
+        provision = conn.execute("SELECT * FROM provision WHERE print_id=? AND ref=? ORDER BY ord LIMIT 1",
+                                 (print_id, ref)).fetchone()
+        return (dict(printed), dict(provision)) if provision is not None else None
+
+    if not print_id or not ref:
+        return None
+    return read(run, None)
+
+
 def _number_key(value) -> tuple:
     text = str(value or "")
     match = re.match(r"(\d+)", text)

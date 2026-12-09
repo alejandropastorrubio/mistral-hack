@@ -3,14 +3,21 @@
 Every request carries our own honest User-Agent and the right `Accept`, whatever client it is handed (the server
 client defaults to `Arco/0.1`), never auto-follows redirects (each hop must stay on the connector's own hosts), and
 streams the body against a byte cap. A per-host circuit breaker counts only host-health failures.
+
+Inside `local_budget()` (the second reader's optional neighbouring-context lookups), a request whose timeout was cut
+short by the caller's own sub-budget deadline, and which then times out, reports `budget` and leaves the breaker
+alone: our deadline expiring says nothing about the host. A timeout at the connector's full request timeout, a
+network error, a 5xx or a 429 still count there as everywhere else.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import contextvars
 import logging
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -100,6 +107,19 @@ class CircuitBreaker:
 
 BREAKERS: dict[str, CircuitBreaker] = {}
 
+# Set (per task context) while an optional lookup runs under a local sub-budget shorter than the connector timeout.
+_LOCAL_BUDGET: contextvars.ContextVar[bool] = contextvars.ContextVar("statute_local_budget", default=False)
+
+
+@contextlib.contextmanager
+def local_budget() -> Iterator[None]:
+    """Requests started in this context (and tasks created from it) treat a deadline-clamped timeout as `budget`."""
+    token = _LOCAL_BUDGET.set(True)
+    try:
+        yield
+    finally:
+        _LOCAL_BUDGET.reset(token)
+
 
 def breaker_for(host: str) -> CircuitBreaker:
     found = BREAKERS.get(host)
@@ -148,8 +168,11 @@ async def bounded_get(client: httpx.AsyncClient, url: str, *, accept: str, max_b
         ticket = breaker.acquire()
         if ticket is None:
             return FetchResult(0, url=current, reason="breaker_open")
+        # Our own (shorter) sub-budget, not the host, bounds this request: its timeout is not a host-health verdict.
+        clamped = _LOCAL_BUDGET.get() and remaining < timeout
         try:
-            outcome = await _one_hop(client, breaker, current, accept, max_bytes, hosts, remaining, params)
+            outcome = await _one_hop(client, breaker, current, accept, max_bytes, hosts, remaining, params,
+                                     clamped=clamped)
         finally:
             if ticket == "probe":
                 breaker.release()  # no-op once success/failure resolved it; frees it on cancellation or local error
@@ -163,7 +186,8 @@ _HOST_HEALTH_ERRORS = (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteP
 
 
 async def _one_hop(client: httpx.AsyncClient, breaker: CircuitBreaker, current: str, accept: str, max_bytes: int,
-                   hosts: tuple[str, ...], remaining: float, params: dict | None) -> FetchResult | str:
+                   hosts: tuple[str, ...], remaining: float, params: dict | None, *,
+                   clamped: bool = False) -> FetchResult | str:
     """One request: a final `FetchResult`, or the next (validated) URL of a redirect."""
     headers = {"User-Agent": USER_AGENT, "Accept": accept}
     try:
@@ -194,6 +218,9 @@ async def _one_hop(client: httpx.AsyncClient, breaker: CircuitBreaker, current: 
                 breaker.neutral()
             return FetchResult(status, b"".join(chunks), content_type, str(response.url))
     except httpx.TimeoutException:
+        if clamped:
+            logger.info("Statute fetch hit the local sub-budget (budget, breaker untouched): %s", current)
+            return FetchResult(0, url=current, reason="budget")
         breaker.failure()
         return FetchResult(0, url=current, reason="timeout")
     except (*_HOST_HEALTH_ERRORS, OSError) as error:

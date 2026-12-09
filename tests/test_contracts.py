@@ -155,6 +155,46 @@ class CheckSourceLegalFieldTests(unittest.TestCase):
         plain = {key: value for key, value in self.LEGAL.items() if key in {"label", "url", "quote"}}
         self.assertEqual(compute_source_hash(self.check(self.LEGAL)), compute_source_hash(self.check(plain)))
 
+
+class CheckReviewMarkerTests(unittest.TestCase):
+    """PR 4: optional second-reader markers on checks; additive, validated, and outside `source_hash`."""
+
+    def check(self, **extra):
+        legal = CheckSourceLegalFieldTests().check(CheckSourceLegalFieldTests.LEGAL)
+        return {**legal, "status": "contradicted", **extra}
+
+    def test_review_markers_validate(self):
+        for review, checks in (("second_read", [1, 7]), ("second_read_timeout", [])):
+            with self.subTest(review=review):
+                event = CheckEvent.model_validate(self.check(review=review, review_checks=checks))
+                self.assertEqual((event.review, event.review_checks), (review, checks))
+        for bad in ({"review": "reviewed"}, {"review_checks": ["two"]}, {"review_checks": "1"}):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                CheckEvent.model_validate(self.check(**bad))
+
+    def test_legacy_checks_without_markers_still_validate(self):
+        event = CheckEvent.model_validate(self.check())
+        self.assertIsNone(event.review)
+        self.assertEqual(event.review_checks, [])
+        self.assertIsNotNone(validate_event({**self.check(), "status": "checking", "review": None}))
+
+    def test_review_markers_and_provision_do_not_change_source_hash(self):
+        plain = self.check()
+        marked = self.check(review="second_read", review_checks=[2, 4])
+        self.assertEqual(compute_source_hash(marked), compute_source_hash(plain))
+        wire = {"label", "url", "quote"}
+        stripped = {**plain, "sources": [{key: value for key, value in source.items() if key in wire}
+                                         for source in plain["sources"]]}
+        self.assertEqual(compute_source_hash(stripped), compute_source_hash(marked))
+
+    def test_hub_keeps_review_markers(self):
+        hub = Hub()
+        event = {**self.check(review="second_read_timeout", review_checks=[]), "status": "context"}
+        hub.publish([event])
+        stored = hub.state(event["session"])["checks"][0]
+        self.assertEqual(stored["review"], "second_read_timeout")
+
+
 class ContractGuardrailTests(unittest.TestCase):
     def test_decisive_check_requires_valid_source_url(self):
         for status in ("supported", "contradicted", "misleading"):

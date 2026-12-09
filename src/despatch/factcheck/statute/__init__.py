@@ -44,17 +44,21 @@ _seed: dict[str, tuple[str, int, int]] | None = None
 # (type, year, number) -> the section number of the instrument's interpretation provision, verified by the seed
 # builder against its heading. A title-only claim about a definition is looked up only through this table.
 _interpretation: dict[tuple[str, int, int], str] | None = None
+# (type, year, number) -> the section on the Act's commencement (seed builder constant). Only ever read as optional
+# neighbouring context, and only when the section's heading on the sitting date still names commencement.
+_commencement: dict[tuple[str, int, int], str] | None = None
 _DEFINITION = re.compile(r"\b(?:defin(?:es|ed|ition|itions)|means|meaning\s+of|interpret(?:s|ed|ation))\b", re.IGNORECASE)
 _INTERPRETATION_HEADING = re.compile(r"\b(?:interpretation|definitions|meaning\s+of)\b", re.IGNORECASE)
 
-__all__ = ["CitationRef", "ENABLED", "LIVE_BUDGET_S", "cap_items", "drop_current_variants", "fetchable",
-           "legal_evidence", "refs_for_claim", "resolve_uk", "seed_table"]
+__all__ = ["CitationRef", "ENABLED", "LIVE_BUDGET_S", "cap_items", "commencement_table", "drop_current_variants",
+           "fetchable", "interpretation_table", "legal_evidence", "refs_for_claim", "resolve_ref", "resolve_uk", "seed_table"]
 
 
 def _load_seed() -> None:
-    global _seed, _interpretation
+    global _seed, _interpretation, _commencement
     table: dict[str, tuple[str, int, int]] = {}
     interpretation: dict[tuple[str, int, int], str] = {}
+    commencement: dict[tuple[str, int, int], str] = {}
     try:
         payload = json.loads(SEED_PATH.read_text(encoding="utf-8"))
         for title, doc_type, year, number in payload.get("entries", []):
@@ -62,12 +66,17 @@ def _load_seed() -> None:
         for key, section in (payload.get("interpretation") or {}).items():
             doc_type, year, number = str(key).split("/")
             interpretation[(doc_type, int(year), int(number))] = str(section)
+        for key, section in (payload.get("commencement") or {}).items():
+            doc_type, year, number = str(key).split("/")
+            commencement[(doc_type, int(year), int(number))] = str(section)
     except (OSError, ValueError, TypeError) as error:
         logger.warning("UK statute seed table unavailable: %s", type(error).__name__)
     if _seed is None:
         _seed = table
     if _interpretation is None:
         _interpretation = interpretation
+    if _commencement is None:
+        _commencement = commencement
 
 
 def seed_table() -> dict[str, tuple[str, int, int]]:
@@ -81,6 +90,12 @@ def interpretation_table() -> dict[tuple[str, int, int], str]:
     if _interpretation is None:
         _load_seed()
     return _interpretation
+
+
+def commencement_table() -> dict[tuple[str, int, int], str]:
+    if _commencement is None:
+        _load_seed()
+    return _commencement
 
 
 def resolve_uk(ref: CitationRef) -> tuple[str, int, int] | None:
@@ -247,6 +262,21 @@ async def _resolve(client: httpx.AsyncClient, ref: CitationRef, as_of: str, dead
         resolved.update(("admitted", *instrument) for instrument in instruments)
         return [outcome.item]
     return []
+
+
+async def resolve_ref(client: httpx.AsyncClient | None, ref: CitationRef, as_of: AsOf, *, deadline: float) -> list[dict]:
+    """One provision as it stood on `as_of` (hot cache, SQLite write-back, then the official API), for the second
+    reader's neighbouring context. The same point-in-time gates as `legal_evidence`; `[]` on anything uncertain.
+    Never raises except on cancellation."""
+    if client is None or not ENABLED or not as_of.date or not fetchable(ref, as_of):
+        return []
+    try:
+        return await _resolve(client, ref, as_of.date, deadline, set())
+    except asyncio.CancelledError:
+        raise
+    except Exception as error:  # noqa: BLE001 - neighbouring context is optional
+        logger.info("Neighbouring provision skipped (%s)", type(error).__name__)
+        return []
 
 
 def _slices(item: dict) -> list[dict]:

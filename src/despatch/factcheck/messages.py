@@ -64,6 +64,45 @@ _MESSAGES = {
         "ru": "Правовой текст приведён только как контекст; вердикта нет.",
         "zh": "法律文本仅作背景参考；不作判定。",
     },
+    "legal_review": {
+        "en": "Re-reading the cited provision…",
+        "es": "Releyendo la disposición citada…",
+        "ru": "Перечитываем процитированную норму…",
+        "zh": "正在重新核读所引法律条文……",
+    },
+    "legal_unconfirmed": {
+        "en": "A decisive reading of the cited legal text could not be confirmed, so the provision is shown as "
+              "context, not as a verdict.",
+        "es": "No se pudo confirmar una lectura concluyente del texto legal citado, por lo que la disposición se "
+              "muestra como contexto y no como veredicto.",
+        "ru": "Не удалось подтвердить однозначное прочтение процитированного правового текста, поэтому норма "
+              "приводится как контекст, а не как вердикт.",
+        "zh": "未能确认对所引法律文本的明确解读，因此该条文仅作为背景信息展示，而非判定。",
+    },
+    "legal_review_context": {
+        "en": "A sceptical re-read of the cited legal text did not sustain a firm verdict, so the provision is shown "
+              "as context.",
+        "es": "Una relectura crítica del texto legal citado no sostuvo un veredicto firme, por lo que la disposición "
+              "se muestra como contexto.",
+        "ru": "Критическое повторное прочтение процитированного правового текста не подтвердило твёрдый вердикт, "
+              "поэтому норма приводится как контекст.",
+        "zh": "对所引法律文本的审慎复核未能支持明确判定，因此该条文仅作为背景信息展示。",
+    },
+    "legal_softened": {
+        "en": "A sceptical re-read of the cited legal text supports only a qualified verdict: the provision shows "
+              "material context the claim leaves out.",
+        "es": "Una relectura crítica del texto legal citado solo respalda un veredicto matizado: la disposición "
+              "muestra un contexto relevante que la afirmación omite.",
+        "ru": "Критическое повторное прочтение процитированного правового текста подтверждает лишь оговорённый "
+              "вердикт: норма содержит существенный контекст, который в утверждении опущен.",
+        "zh": "对所引法律文本的审慎复核仅支持有保留的判定：该条文显示了该说法遗漏的重要背景。",
+    },
+    "legal_review_conclusion": {
+        "en": "Cited legal text re-read; no verdict.",
+        "es": "Texto legal citado releído; sin veredicto.",
+        "ru": "Процитированный правовой текст перечитан; вердикта нет.",
+        "zh": "已复核所引法律文本；不作判定。",
+    },
     "unavailable": {
         "en": "Fact-check unavailable; no verdict was reached.",
         "es": "Verificación no disponible. No se llegó a un veredicto.",

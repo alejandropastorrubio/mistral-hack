@@ -38,6 +38,10 @@ MAX_BYTES = 40 * 1024
 # General interpretation sections verified against the 2024-06-01 CLML headings.
 # The connector checks the heading again on the date requested by each claim.
 INTERPRETATION = {"ukpga/1998/42": "21", "ukpga/2000/36": "84", "ukpga/2010/15": "212"}
+# The section on commencement of each Act (HRA 1998 s. 22 "Short title, commencement, application and extent",
+# FOIA 2000 s. 87 "Commencement", Equality Act 2010 s. 216 "Commencement"). The second reader reads one only as
+# neighbouring context, and only when its heading on the sitting date still names commencement.
+COMMENCEMENT = {"ukpga/1998/42": "22", "ukpga/2000/36": "87", "ukpga/2010/15": "216"}
 
 
 def parse_titles(path: Path) -> list[tuple[str, str, int]]:
@@ -98,6 +102,7 @@ async def main(limit: int | None, only_missing: bool = False) -> int:
     included = {f"{kind}/{year}/{number}" for _, kind, year, number in entries}
     payload = {"version": date.today().isoformat(), "source": "legislation.gov.uk title feed, exact unique match",
                "interpretation": {key: section for key, section in INTERPRETATION.items() if key in included},
+               "commencement": {key: section for key, section in COMMENCEMENT.items() if key in included},
                "fields": ["title", "type", "year", "number"], "entries": entries}
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n[")
     if len(text.encode("utf-8")) > MAX_BYTES:

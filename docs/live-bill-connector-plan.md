@@ -572,6 +572,12 @@ Benchmark gates (PR 4, manual release gates run with a real `MISTRAL_API_KEY`, s
 - p95 Stage 1 time-to-verdict regression ≤ 4 s on triggered claims;
 - unchanged on untriggered claims.
 
+The deep reader requests low reasoning effort and a combined token budget of 600 for the answer plus 1,400 for reasoning by default. A truncated reply counts as invalid. The 45-second deadline covers retrieval and the model call.
+
+The benchmark records each second read’s outcome and failure cause. It reports the timeout rate and total failure rate separately. Operators can set an additional total failure limit with `--max-failure-rate`. A run in which every read fails cannot pass.
+
+Use repeated `--pair RUN BASELINE` arguments to combine saved UK and ES replays offline. The report matches claims by session and claim ID. Mark recorded legal claims with `recorded_legal` and use `expect_trigger` and `expect_legal` to check coverage. The default p95 regression tolerance for untriggered claims is zero seconds.
+
 ## Pillar 4: Stacked PR roadmap, contracts, fallbacks, tests
 
 ### 4.1 Roadmap

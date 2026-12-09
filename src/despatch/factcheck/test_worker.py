@@ -333,7 +333,7 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         client = AsyncMock()
         client.get.return_value = response
         expected = Verdict(status="context", summary="Spanish context")
-        async def fake_spanish(_client, _mistral, _claim, _turn, report_sources, *, pack, session=None):
+        async def fake_spanish(_client, _mistral, _claim, _turn, report_sources, *, pack, session=None, review=None):
             self.assertEqual(pack.code, "es")
             self.assertIs(session, imported)
             await report_sources([{"label": "BOE", "url": "https://www.boe.es/example",

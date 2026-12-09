@@ -118,6 +118,9 @@ class CheckEvent(BaseModel):
     t_audio: float | None = None
     # fingerprint(claim)[:16] of the claim this check answers: lets restore/replay skip claims already checked.
     claim_fp: str | None = Field(default=None, pattern=r"^[0-9a-f]{16}$")
+    # Sceptical second reader (PR 4): set only on a verdict a legal re-read produced; never part of `source_hash`.
+    review: Literal["second_read", "second_read_timeout"] | None = None
+    review_checks: list[int] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _decisive_verdict_requires_source_url(self) -> "CheckEvent":
