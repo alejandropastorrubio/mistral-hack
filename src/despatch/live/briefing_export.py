@@ -14,6 +14,8 @@ import zipfile
 from urllib.parse import urlparse
 from xml.sax.saxutils import escape as _xml_escape
 
+_REVIEW_NOTE = "AI-assisted briefing. Check quotations against the transcript and figures against cited sources before sharing."
+
 _VERDICT_LABELS = {
     "supported": "Supported by source",
     "contradicted": "Contradicted by source",
@@ -36,7 +38,7 @@ def _safe_http_url(url) -> str:
 def _xml_safe(value) -> str:
     """Strip XML 1.0 control characters and escape XML entities."""
     text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(value or ""))
-    return _xml_escape(text)
+    return _xml_escape(text, {'"': "&quot;"})
 
 
 def _briefing_data(report: dict, cfg) -> dict:
@@ -147,7 +149,7 @@ def render_briefing_email(
         lines.append("")
 
     lines.append("---")
-    lines.append(f"Prepared by {_clean(prepared_by) or 'Arco Intelligence'}. All quotes are verbatim-verified against transcript and cited primary sources.")
+    lines.append(f"Prepared by {_clean(prepared_by) or 'Arco Intelligence'}. {_REVIEW_NOTE}")
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -317,8 +319,7 @@ def render_briefing_html(
         parts.append("</ul>")
 
     parts.append(
-        f"<footer>Prepared by {esc(org)}. Quotations are verbatim-verified against the sitting transcript "
-        "and cited primary sources. Internal analytical support subject to human editorial review.</footer>"
+        f"<footer>Prepared by {esc(org)}. {_REVIEW_NOTE}</footer>"
     )
     parts.append("</article></body></html>")
     return "\n".join(parts) + "\n"
@@ -548,8 +549,7 @@ def render_briefing_docx(
 
     body.append(_w_p(
         _w_run(
-            f"Prepared by {org}. Quotations are verbatim-verified against the transcript and cited primary sources. "
-            "Internal analytical support subject to human editorial review.",
+            f"Prepared by {org}. {_REVIEW_NOTE}",
             italic=True,
             color="5E5A52",
             size=17,

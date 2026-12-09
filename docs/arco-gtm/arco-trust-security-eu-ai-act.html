@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arco Pilot Trust Sheet</title>
+<meta name="description" content="Arco pilot: hosting, who processes what, retention and ZDR, accuracy checks, and EU AI Act Article 50. One printable A4 page.">
+<style>
+  :root {
+    --ink: #15181c;
+    --ink-2: #384049;
+    --muted: #5f6872;
+    --line: #dfe3e6;
+    --paper: #ffffff;
+    --warn: #a4400a;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0;
+    background: #e9ebed;
+    color: var(--ink);
+    font: 10.5pt/1.42 var(--sans);
+  }
+  .page {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 16px auto;
+    padding: 13mm 14mm 11mm;
+    background: var(--paper);
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  }
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 3.5mm;
+    border-bottom: 1.5px solid var(--ink);
+  }
+  header svg { height: 10mm; width: auto; display: block; }
+  .title { text-align: right; }
+  .title h1 { margin: 0; font-size: 14pt; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+  .title p { margin: 1mm 0 0; color: var(--muted); font-size: 8.5pt; }
+  .lede { margin: 4mm 0 0; font-size: 11pt; color: var(--ink-2); }
+  .lede b { color: var(--ink); }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 8mm;
+  }
+  section { margin-top: 4.5mm; break-inside: avoid; }
+  h2 {
+    margin: 0 0 1.6mm;
+    padding-bottom: 1mm;
+    border-bottom: 1px solid var(--line);
+    font: 700 8.5pt/1.2 var(--mono);
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+  p { margin: 0 0 1.6mm; }
+  ul { margin: 0; padding-left: 4mm; }
+  li { margin: 0 0 1.4mm; }
+  li::marker { color: var(--muted); }
+  .gap {
+    margin: 1.6mm 0;
+    padding: 1.8mm 2.4mm;
+    border-left: 2px solid var(--warn);
+    background: #fbf6f2;
+  }
+  .gap b:first-child { color: var(--warn); }
+  footer {
+    margin-top: 5mm;
+    padding-top: 2mm;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 8pt;
+    line-height: 1.4;
+  }
+  footer p { margin: 0 0 1mm; }
+  a { color: inherit; text-decoration-color: #9aa3ab; text-underline-offset: 1.5px; }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) body { background: #1b1e22; }
+  }
+  :root[data-theme="dark"] body { background: #1b1e22; }
+
+  @page { size: A4; margin: 12mm 13mm; }
+  @media print {
+    body { background: #fff; }
+    .page { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  }
+  @media screen and (max-width: 820px) {
+    .page { width: auto; min-height: 0; margin: 0; padding: 20px 16px; box-shadow: none; }
+    header { flex-direction: column; align-items: flex-start; }
+    .title { text-align: left; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <!-- Arco wordmark: web/brand/arco-logo.svg (lettering based on Space Mono, SIL Open Font License 1.1) -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="437.77" height="108" viewBox="0 0 437.77 108" role="img" aria-label="Arco">
+      <g fill="#121820" transform="translate(-3.6336 101.3282) scale(0.1908397 -0.1908397)">
+        <path transform="translate(0 0)" d="M259 -14Q200 -14 150.0 16.0Q100 46 70.0 103.0Q40 160 40 240V256Q40 335 69.0 392.0Q98 449 146.5 479.5Q195 510 253 510Q306 510 338.5 492.0Q371 474 390 436H408V496H534V150Q534 120 561 120H580V0H494Q460 0 438.5 20.5Q417 41 417 72H399Q380 26 343.5 6.0Q307 -14 259 -14ZM287 106Q342 106 375.0 142.5Q408 179 408 242V254Q408 317 375.0 353.5Q342 390 287 390Q232 390 199.0 353.5Q166 317 166 254V242Q166 179 199.0 142.5Q232 106 287 106Z"/>
+        <path transform="translate(588 0)" d="M42 0V120H144V376H54V496H264V424H282Q296 465 330.0 487.5Q364 510 410 510Q484 510 529.0 463.5Q574 417 574 322V300L444 288V302Q444 343 423.0 367.5Q402 392 360 392Q318 392 294.0 363.0Q270 334 270 280V120H384V0Z"/>
+        <path transform="translate(1163 0)" d="M312 -14Q239 -14 180.0 15.5Q121 45 86.5 101.5Q52 158 52 238V250Q52 330 87.0 388.5Q122 447 181.0 478.5Q240 510 312 510Q416 510 481.0 456.0Q546 402 562 314L438 282Q432 326 400.0 358.0Q368 390 310 390Q256 390 217.0 352.0Q178 314 178 247V241Q178 174 217.0 140.0Q256 106 310 106Q368 106 398.5 135.0Q429 164 438 213L562 182Q546 94 482.0 40.0Q418 -14 312 -14Z"/>
+        <path transform="translate(1728 0)" d="M306 -14Q238 -14 179.0 16.0Q120 46 84.0 103.0Q48 160 48 242V254Q48 335 84.0 392.5Q120 450 179.0 480.0Q238 510 306 510Q374 510 433.0 480.0Q492 450 528.0 392.5Q564 335 564 254V242Q564 160 528.0 103.0Q492 46 433.0 16.0Q374 -14 306 -14ZM306 106Q361 106 399.5 141.5Q438 177 438 238V258Q438 320 399.5 355.0Q361 390 306 390Q251 390 212.5 355.0Q174 320 174 258V238Q174 177 212.5 141.5Q251 106 306 106Z"/>
+      </g>
+    </svg>
+    <div class="title">
+      <h1>Pilot trust sheet</h1>
+      <p>Data, accuracy &amp; EU AI Act Art.&nbsp;50 · pilot build, 9 December 2026 · not legal advice</p>
+    </div>
+  </header>
+
+  <p class="lede"><b>Arco</b> transcribes hearings and press conferences, drafts briefings and checks claims. Its output is a <b>draft for your team to review</b>. Arco never publishes.</p>
+
+  <div class="grid">
+    <div>
+      <section>
+        <h2>Hosting &amp; access</h2>
+        <p>A single-tenant instance per client: a paid Render service in <b>Frankfurt (EU)</b> with a persistent disk, or a dedicated VPS, with its own Mistral API key. Access is <b>one shared password</b> over HTTPS, with no named accounts or SSO.</p>
+      </section>
+
+      <section>
+        <h2>Who processes what</h2>
+        <ul>
+          <li><b>Render or the VPS host</b> stores recordings, transcripts, reference documents, briefings and the archive.</li>
+          <li><b>Mistral AI</b> receives audio for transcription, transcript text for analysis, a few video frames to identify speakers (optional), and claims with document excerpts for checking and web search.</li>
+        </ul>
+        <p>Model calls run under Mistral's terms, outside your instance.</p>
+      </section>
+
+      <section>
+        <h2>Retention &amp; offboarding</h2>
+        <ul>
+          <li>Deleting an imported sitting removes its recording and archive entry. Reference documents require separate deletion. The event log remains until offboarding.</li>
+          <li>Backups are manual snapshots on the same disk (last 7 kept), copied off the box only if agreed.</li>
+          <li>At the end we wipe the instance, disk and backups, off-box copies included, and confirm in writing. Provider snapshots expire on <a href="https://render.com/docs/disks">the provider's retention schedule</a>.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div>
+      <section>
+        <h2>Training &amp; ZDR</h2>
+        <p><b>Training:</b> Mistral offers an <a href="https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training">account-level opt-out</a>. We confirm Arco's status in writing before your pilot.</p>
+        <p><b><a href="https://docs.mistral.ai/admin/monitor-comply/zero-data-retention">Zero data retention</a></b> is separate and off by default. Mistral grants it case by case, for stateless endpoints only. The stateful Agents and Conversations APIs, used by Arco's web checks and review steps, aren't eligible.</p>
+      </section>
+
+      <section>
+        <h2>Accuracy checks</h2>
+        <ul>
+          <li><b>Documents first:</b> claims are checked against your uploads before the web.</li>
+          <li><b>Citations:</b> quoted passages must appear word for word in the source. A supported, contradicted or misleading verdict left without one becomes unverified.</li>
+          <li><b>Human review:</b> briefing quotes aren't machine-checked yet; check them against the transcript.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>EU AI Act · Article 50</h2>
+        <p><b>Arco, as provider (Art.&nbsp;50(2)),</b> must give AI-generated summaries, such as briefings, a machine-readable mark.</p>
+        <p class="gap"><b>Gap:</b> exports carry a visible AI-assisted note but no machine-readable mark, and the transition for existing systems ended on 2&nbsp;December&nbsp;2026. We don't claim Article&nbsp;50 compliance.</p>
+        <p><b>You, as deployer (Art.&nbsp;50(4)),</b> label AI-generated text you <b>publish</b> to inform the public; internal notes and client advice aren't published. No label is needed if a person substantively reviews it, fact-checking included, and your organisation holds editorial responsibility.</p>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <p><b>Sources:</b> <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:L_202401689">Regulation (EU) 2024/1689</a>, Art.&nbsp;50 · <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng">Regulation (EU) 2026/1744</a>, Art.&nbsp;111(4) · <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:C_202606005">Commission Guidelines C/2026/6005</a>. Checked 9&nbsp;December&nbsp;2026.</p>
+    <p>Differences from this standard setup (hosting, ZDR, extra providers) apply only if your order form says so.</p>
+  </footer>
+</main>
+</body>
+</html>
