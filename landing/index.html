@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marx: every claim, traced to its source</title>
+<meta name="description" content="Marx follows a political debate live, turns what is said into a clear map of who argued what, and checks the facts against official sources.">
+<meta property="og:title" content="Marx: every claim, traced to its source">
+<meta property="og:description" content="Live fact-checking and analysis for political debates.">
+<meta property="og:image" content="media/poster.jpg">
+<meta name="theme-color" content="#f4f6f7">
+<link rel="icon" type="image/svg+xml" href="media/marx-icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add("js");</script>
+</head>
+<body id="top">
+
+<!-- The wordmark, drawn once and reused. Lettering based on Space Mono (SIL OFL 1.1). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="marx" viewBox="0 0 438.73 108">
+    <g transform="translate(-2.8702 101.3282) scale(0.1908397 -0.1908397)">
+      <path d="M36 0V496H162V448H180Q186 475 208.0 492.5Q230 510 264 510Q297 510 320.5 492.5Q344 475 351 448H369Q377 475 403.0 492.5Q429 510 466 510Q516 510 546.0 476.5Q576 443 576 384V0H450V348Q450 369 439.5 379.5Q429 390 412 390Q393 390 381.0 378.0Q369 366 369 342V0H243V348Q243 369 231.5 379.5Q220 390 204 390Q186 390 174.0 378.0Q162 366 162 342V0Z"/>
+      <path transform="translate(599 0)" d="M259 -14Q200 -14 150.0 16.0Q100 46 70.0 103.0Q40 160 40 240V256Q40 335 69.0 392.0Q98 449 146.5 479.5Q195 510 253 510Q306 510 338.5 492.0Q371 474 390 436H408V496H534V150Q534 120 561 120H580V0H494Q460 0 438.5 20.5Q417 41 417 72H399Q380 26 343.5 6.0Q307 -14 259 -14ZM287 106Q342 106 375.0 142.5Q408 179 408 242V254Q408 317 375.0 353.5Q342 390 287 390Q232 390 199.0 353.5Q166 317 166 254V242Q166 179 199.0 142.5Q232 106 287 106Z"/>
+      <path transform="translate(1187 0)" d="M42 0V120H144V376H54V496H264V424H282Q296 465 330.0 487.5Q364 510 410 510Q484 510 529.0 463.5Q574 417 574 322V300L444 288V302Q444 343 423.0 367.5Q402 392 360 392Q318 392 294.0 363.0Q270 334 270 280V120H384V0Z"/>
+      <path transform="translate(1740 0)" d="M59 0 186 245V263L65 496H205L297 314H315L407 496H546L426 263V245L553 0H408L315 194H297L204 0Z"/>
+    </g>
+  </symbol>
+</svg>
+
+<main>
+
+<!-- One scene, driven by scrolling: speech (waves) becomes a transcript (lines), then a tree. -->
+<section class="scene" aria-label="What Marx does">
+  <div class="stage">
+    <canvas class="strands" aria-hidden="true"></canvas>
+
+    <nav class="nav" aria-label="Main">
+      <a class="logo" href="#top" aria-label="Marx, back to top"><svg viewBox="0 0 438.73 108" aria-hidden="true"><use href="#marx"/></svg></a>
+      <a class="btn btn-quiet" href="#watch" data-play="cut">Watch the demo</a>
+    </nav>
+
+    <div class="hero">
+      <h1>Every claim, traced to its source.</h1>
+      <p class="lede">Marx follows a political debate live, turns what is said into a clear map of who argued what, and checks the facts against official sources.</p>
+      <div class="hero-actions">
+        <a class="btn" href="#watch" data-play="cut">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L11 6z"/></svg>
+          Watch the demo
+        </a>
+        <a class="link-down" href="#how">
+          See how it works
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M2.2 6.8L6 10.5l3.8-3.7"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <ol class="steps" id="how">
+      <li class="step" data-step="1">
+        <h2>First, it listens.</h2>
+        <p>Marx writes down the debate as it is spoken, about half a second behind, and knows who is speaking.</p>
+      </li>
+      <li class="step" data-step="2">
+        <h2>Then it finds the structure.</h2>
+        <p>Each speech is split into its separate arguments and grouped by subject, so you can see who argued what.</p>
+      </li>
+      <li class="step" data-step="3">
+        <h2>Then it checks.</h2>
+        <p>Factual claims are checked against official sources. A verdict needs a source and an exact quote. Without both, the claim stays unverified.</p>
+      </li>
+    </ol>
+
+    <!-- Speaker names over the transcript lines. Decorative: the steps above say the same thing. -->
+    <div class="turns" aria-hidden="true">
+      <p class="turn" data-lines="9">Theresa May</p>
+      <p class="turn" data-lines="2">Mr Speaker</p>
+      <p class="turn" data-lines="9">Sir Edward Leigh</p>
+      <p class="turn" data-lines="8">Theresa May</p>
+    </div>
+
+    <!-- The tree the lines settle into. Real output from the Brexit meaningful vote. -->
+    <div class="tree">
+      <p class="sr-only">Example: part of the Brexit meaningful vote, as Marx organised it.</p>
+      <p class="node root"><b>Meaningful vote</b> 15 January 2019</p>
+
+      <p class="node topic" data-topic="0">Future relationship with the EU</p>
+      <div class="node leaf" data-topic="0">
+        <span class="who">Theresa May said</span>
+        <span class="point">We will work with Parliament to seek consensus.</span>
+        <span class="tag">Promise</span>
+      </div>
+
+      <p class="node topic" data-topic="1">Northern Ireland backstop</p>
+      <div class="node leaf" data-topic="1">
+        <span class="who">Theresa May said</span>
+        <span class="point">The withdrawal agreement delivers an implementation period.</span>
+        <span class="tag tag-true">Supported by Article 126</span>
+      </div>
+      <div class="node leaf" data-topic="1">
+        <span class="who">Sir Edward Leigh said</span>
+        <span class="point">Amendment B sets a deadline for the backstop.</span>
+        <span class="tag tag-mislead">Misleading, per the order paper</span>
+      </div>
+      <div class="node leaf" data-topic="1">
+        <span class="who">Sir Edward Leigh asked</span>
+        <span class="point">What is the government's attitude to amendment B?</span>
+        <span class="tag">Question to the Prime Minister</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band watch" id="watch" aria-labelledby="watch-title">
+  <div class="wrap">
+    <div class="split">
+      <h2 id="watch-title">Watch it check one claim</h2>
+      <div>
+        <p>15 January 2019, the night of the Brexit vote. Theresa May tells the Commons her deal brings <q>an implementation period, certainty for businesses</q>. Marx finds her exact words, separates the fact from the opinion, and shows the article that settles it.</p>
+        <p class="quiet">This is a 30-second cut of our one-minute demo. <button class="textlink" type="button" data-play="full">Watch the full minute</button></p>
+      </div>
+    </div>
+
+    <div class="player" data-state="idle">
+      <video playsinline preload="metadata" poster="media/poster.jpg" src="media/marx-demo.mp4" aria-label="Marx demo: a claim by Theresa May is checked against the draft Withdrawal Agreement"></video>
+      <button class="play" type="button" data-play="cut">
+        <span class="play-pill"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L11 6z"/></svg>Play the 30-second cut</span>
+      </button>
+      <div class="endcard">
+        <p>That was 30 seconds of the one-minute demo.</p>
+        <div class="endcard-actions">
+          <button class="btn btn-light" type="button" data-play="full">Watch the full minute</button>
+          <button class="btn btn-outline" type="button" data-play="cut">Play the cut again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band rules" id="rules" aria-labelledby="rules-title">
+  <div class="wrap">
+    <h2 id="rules-title">The rules it works by</h2>
+    <ul class="rule-list">
+      <li>
+        <h3>It reports, it does not assert</h3>
+        <p>Every argument is attributed to the person who made it: &ldquo;said&rdquo;, &ldquo;asked&rdquo;. Marx never states it as fact.</p>
+      </li>
+      <li>
+        <h3>No source, no verdict</h3>
+        <p>A verdict needs an official source and an exact quote. Without them, the claim stays unverified.</p>
+      </li>
+      <li>
+        <h3>The same rules for every party</h3>
+        <p>Government or opposition, left or right. The checks do not change.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="band debates" aria-labelledby="debates-title">
+  <div class="wrap split">
+    <div>
+      <h2 id="debates-title">Built for the people who follow debates closely</h2>
+      <p>Political teams, public affairs consultants, researchers, journalists and the public. Marx works in Parliament, in Congress, or on any debate with a microphone.</p>
+    </div>
+    <div>
+      <h3 class="list-title">Debates it has followed</h3>
+      <ul class="debate-list">
+        <li><span>Sánchez v Feijóo</span><time datetime="2026-11-19">19 Nov 2026</time></li>
+        <li><span>Prime Minister's Questions</span><time datetime="2026-11-18">18 Nov 2026</time></li>
+        <li><span>The Brexit meaningful vote</span><time datetime="2019-01-15">15 Jan 2019</time></li>
+        <li><span>Cameron's EU referendum statement</span><time datetime="2016-02-22">22 Feb 2016</time></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <a class="logo" href="#top" aria-label="Marx, back to top"><svg viewBox="0 0 438.73 108" aria-hidden="true"><use href="#marx"/></svg></a>
+    <p>Every claim, traced to its source.</p>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>

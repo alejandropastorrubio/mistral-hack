@@ -95,6 +95,7 @@ The full guide, with the other sessions, the demo script and the guided tour, is
 | `src/despatch/graph/` | Topic map (Topic → Subtopic → MP), with a salience filter |
 | `src/despatch/hub/` | Live event hub (one shared, ordered log) |
 | `web/` | The dashboard |
+| `landing/` | The landing page (static: open `landing/index.html`) |
 | `fixtures/` | Real PMQs turns and example events, for tests |
 | `demo/` | Demo videos and recorded analyses |
 | `beta/`, `hansard-uk/` | Earlier live demo and Hansard viewers |
