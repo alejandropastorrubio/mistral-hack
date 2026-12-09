@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a1" tipo="precepto" titulo="Artículo 1">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 1.</p>
+          <p class="parrafo">1. Las fuentes del ordenamiento jurídico son la ley, la costumbre y los principios generales del derecho.</p>
+          <p class="parrafo">2. Carecerán de validez las disposiciones que contradigan otra de rango superior, conforme al artículo 2.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

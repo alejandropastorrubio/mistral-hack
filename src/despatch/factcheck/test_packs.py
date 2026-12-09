@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 
 from despatch.factcheck import exa, spain
+from despatch.factcheck.asof import AsOf
 from despatch.factcheck.library import _score as library_score
 from despatch.factcheck.messages import check_message, fixed_check_translation
 from despatch.factcheck.packs import ALL_PUBLISHERS, CN, ES, INTL, RU, UK, claim_category, pack_for
@@ -60,6 +61,7 @@ SNAPSHOT_UK_PUBLISHERS = {
     "gov.uk": "GOV.UK",
     "legislation.gov.uk": "legislation.gov.uk",
     "parliament.uk": "UK Parliament",
+    "bills-api.parliament.uk": "UK Parliament Bills",  # PR 2: label only, no allowlist widening
     "ons.gov.uk": "Office for National Statistics",
     "obr.uk": "Office for Budget Responsibility",
     "ifs.org.uk": "Institute for Fiscal Studies",
@@ -84,6 +86,10 @@ SNAPSHOT_UK_EDITOR_RULES = (
     "a date, a vote count, who did what. Be decisive when such a fact is clearly settled by a source. "
     "Predictions ('no backstop means no deal'), intentions, motives, characterisations ('puts our Union first') and claims "
     "about what people want or feel are context at most, even if a source agrees with them. "
+    "Bill text states what is proposed, not the law. Check what the speaker says the Bill does against the printed "
+    "clause. Tabled amendments are proposals unless a recorded decision is supplied. 'May' confers a power; "
+    "'must'/'shall' imposes a duty. A fair political summary of a clause is context, not misleading. Misleading "
+    "requires the clause to state something materially different. "
 )
 
 SNAPSHOT_VERDICT_FORMAT = (
@@ -125,6 +131,10 @@ class _ToolSearchResponse:
                 }
             ]
         }
+
+
+# Tests about retrieval mechanics run as a live sitting, which may use undated results; replays drop them.
+LIVE_SITTING = SimpleNamespace(live=True)
 
 
 class PackRegistryAndSnapshotsTests(unittest.TestCase):
@@ -729,7 +739,7 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
 
         with patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=state_only_verdict) as editor_mock:
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-                verdict = await check_pack_claim(client, mistral, claim, None, report_sources, pack=CN)
+                verdict = await check_pack_claim(client, mistral, claim, None, report_sources, pack=CN, session=LIVE_SITTING)
 
         # Dual-language search fired both native Chinese and English queries
         self.assertEqual(mistral.beta.conversations.start_async.await_count, 2)
@@ -758,7 +768,7 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
         )
         with patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=corroborated_verdict):
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-                verdict2 = await check_pack_claim(client, mistral, claim, None, report_sources, pack=CN)
+                verdict2 = await check_pack_claim(client, mistral, claim, None, report_sources, pack=CN, session=LIVE_SITTING)
         self.assertEqual(verdict2.status, "context")
         self.assertEqual([s.source_type for s in verdict2.sources], ["state", "international"])
         self.assertEqual([s.snippet_only for s in verdict2.sources], [True, True])
@@ -776,7 +786,7 @@ class FetchingAndDualSearchAsyncTests(unittest.IsolatedAsyncioTestCase):
              patch.dict("despatch.factcheck.worker.source_inflight", {}, clear=True), \
              patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=corroborated_verdict):
             async with httpx.AsyncClient(transport=httpx.MockTransport(fetched_intl_handler)) as client:
-                verdict3 = await check_pack_claim(client, mistral, claim, None, report_sources, pack=CN)
+                verdict3 = await check_pack_claim(client, mistral, claim, None, report_sources, pack=CN, session=LIVE_SITTING)
         self.assertEqual(verdict3.status, "supported")
         self.assertEqual([s.source_type for s in verdict3.sources], ["state", "international"])
         self.assertEqual([s.snippet_only for s in verdict3.sources], [True, None])
@@ -1160,7 +1170,7 @@ class Phase5bMatchingAndNativeEditorTests(unittest.IsolatedAsyncioTestCase):
             id="2025-02-01-duma", title="Duma", house="State Duma", date="2025-02-01",
             clip_start_utc="2025-02-01T09:00:00Z", video="", parliamentlive_event=None,
             chair="Speaker", government_parties=("ER",), briefing="RU",
-            source_language="ru", country="ru", timezone="Europe/Moscow", uk_commons=False,
+            source_language="ru", country="ru", timezone="Europe/Moscow", uk_commons=False, live=True,
         )
         claim = {"id": "c_ru_lang", "session": ru_session.id, "argument": "Инфляция составила 9,52%", "quote": "инфляция составила 9,52 процента", "checkable": True}
         ru_url = "https://www.imf.org/en/Countries/RUS"
@@ -1597,7 +1607,7 @@ class ExaPackSearchTests(unittest.IsolatedAsyncioTestCase):
                                sources=[Source(label="x", url=url, quote=quote) for url, quote in cited])
             with patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock) as fetch, \
                  patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=proposed):
-                verdict = await self._run(_ExaStub(respond), lambda client: check_pack_claim(client, mistral, claim, None, report, pack=RU))
+                verdict = await self._run(_ExaStub(respond), lambda client: check_pack_claim(client, mistral, claim, None, report, pack=RU, session=LIVE_SITTING))
             fetch.assert_not_awaited()
             mistral.beta.conversations.start_async.assert_not_awaited()
             self.assertEqual(verdict.status, expected)
@@ -1612,7 +1622,7 @@ class ExaPackSearchTests(unittest.IsolatedAsyncioTestCase):
         proposed = Verdict(status="supported", summary="NATO states it.",
                            sources=[Source(label="NATO", url=nato_url, quote="NATO partnership with Switzerland since 1996.")])
         with patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=proposed):
-            verdict = await self._run(stub, lambda client: check_pack_claim(client, MagicMock(), claim, None, AsyncMock(), pack=INTL))
+            verdict = await self._run(stub, lambda client: check_pack_claim(client, MagicMock(), claim, None, AsyncMock(), pack=INTL, session=LIVE_SITTING))
         self.assertIn(nato_url, stub.gets)  # page download attempted, then the Exa excerpt used as snippet
         self.assertEqual(verdict.status, "context")
         self.assertTrue(verdict.sources[0].snippet_only)
@@ -1633,7 +1643,7 @@ class ExaPackSearchTests(unittest.IsolatedAsyncioTestCase):
             stub = _ExaStub(respond)
             with patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock,
                        return_value=Verdict(status="unverified", summary="不足。")):
-                verdict = await self._run(stub, lambda client: check_pack_claim(client, mistral, claim, None, AsyncMock(), pack=CN))
+                verdict = await self._run(stub, lambda client: check_pack_claim(client, mistral, claim, None, AsyncMock(), pack=CN, session=LIVE_SITTING))
             self.assertEqual(len(stub.bodies), 2)
             self.assertEqual(mistral.beta.conversations.start_async.await_count, 2)
             prompts = [call.kwargs["inputs"] for call in mistral.beta.conversations.start_async.await_args_list]
@@ -1641,6 +1651,95 @@ class ExaPackSearchTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("api.worldbank.org", prompts[1])
             self.assertIn(intl_url, stub.gets)
             self.assertEqual(verdict.status, "unverified")
+
+
+REPLAY_TEXT = ("The International Monetary Fund staff report projects growth of 1.5 percent for the economy. " * 4).strip()
+DATED_URL = "https://www.imf.org/en/News/dated-report"
+UNDATED_URL = "https://www.imf.org/en/News/undated-report"
+
+
+def _replay_session(live: bool) -> SimpleNamespace:
+    return SimpleNamespace(date="2025-06-01", as_of=None, live=live, mic=False, tab_audio=False, source_language=None)
+
+
+class ReplayDropsUndatedResultsTests(unittest.IsolatedAsyncioTestCase):
+    """Non-UK packs: a replay drops undated web results (they may postdate the sitting); a live sitting keeps them."""
+
+    PACKS = (RU, CN, INTL)
+
+    def _mistral(self):
+        mistral = MagicMock()
+        mistral.beta.conversations.start_async = AsyncMock(return_value=_ToolSearchResponse({
+            "1": {"url": DATED_URL, "title": "Dated", "date": "2025-01-01"},
+            "2": {"url": UNDATED_URL, "title": "Undated"},
+        }))
+        return mistral
+
+    def _exa_stub(self):
+        return _ExaStub(lambda body: httpx.Response(200, json={"results": [
+            _exa_result(DATED_URL, REPLAY_TEXT, "2025-01-01"),
+            _exa_result(UNDATED_URL, REPLAY_TEXT),
+        ]}))
+
+    def test_search_results_drop_undated_only_on_replay(self):
+        response = _ToolSearchResponse({"1": {"url": DATED_URL, "title": "Dated", "date": "2025-01-01"},
+                                         "2": {"url": UNDATED_URL, "title": "Undated"}})
+        for pack in self.PACKS:
+            with self.subTest(pack=pack.code):
+                replay = search_results(response, pack=pack, as_of=AsOf("2025-06-01", False, "date"))
+                self.assertEqual([item["url"] for item in replay], [DATED_URL])
+                live = search_results(response, pack=pack, as_of=AsOf("2025-06-01", True, "date"))
+                self.assertEqual({item["url"] for item in live}, {DATED_URL, UNDATED_URL})
+                legacy = search_results(response, pack=pack, as_of="2025-06-01")  # plain string: undated kept
+                self.assertEqual({item["url"] for item in legacy}, {DATED_URL, UNDATED_URL})
+
+    async def test_exa_pack_search_drops_undated_only_on_replay(self):
+        with patch.dict(os.environ, {"EXA_API_KEY": "test-key"}):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(self._exa_stub())) as client:
+                for pack in self.PACKS:
+                    with self.subTest(pack=pack.code):
+                        claim = {"argument": "Growth will be 1.5 percent", "argument_en": "Growth will be 1.5 percent"}
+                        replay = await exa.pack_search(client, claim, pack, "2025-06-01", live=False)
+                        self.assertEqual([item["url"] for item in replay], [DATED_URL])
+                        live = await exa.pack_search(client, claim, pack, "2025-06-01", live=True)
+                        self.assertEqual({item["url"] for item in live}, {DATED_URL, UNDATED_URL})
+                        default = await exa.pack_search(client, claim, pack, "2025-06-01")
+                        self.assertEqual({item["url"] for item in default}, {DATED_URL, UNDATED_URL})
+                        no_cutoff = await exa.pack_search(client, claim, pack, None, live=False)
+                        self.assertEqual({item["url"] for item in no_cutoff}, {DATED_URL, UNDATED_URL})
+
+    async def _evidence_urls(self, pack, live: bool, *, use_exa: bool) -> set[str]:
+        claim = {"id": f"c_{pack.code}", "session": "replay", "source_lang": pack.language, "argument": "Growth will be 1.5 percent"}
+        report = AsyncMock()
+        env = {"EXA_API_KEY": "test-key"} if use_exa else {}
+        with patch.dict(os.environ, env), patch.object(exa, "enabled", return_value=use_exa), \
+             patch.dict("despatch.factcheck.worker.source_cache", {}, clear=True), \
+             patch.dict("despatch.factcheck.worker.source_inflight", {}, clear=True), \
+             patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock,
+                   side_effect=lambda client, item, as_of=None: {"url": item["url"], "text": REPLAY_TEXT}), \
+             patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock,
+                   return_value=Verdict(status="unverified", summary="No verdict")):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(self._exa_stub())) as client:
+                await check_pack_claim(client, self._mistral(), claim, None, report, pack=pack, session=_replay_session(live))
+        report.assert_awaited_once()
+        return {item["url"] for item in report.await_args.args[0]}
+
+    async def test_check_pack_claim_propagates_capture_mode_to_both_retrievers(self):
+        for use_exa in (False, True):
+            for pack in self.PACKS:
+                with self.subTest(pack=pack.code, exa=use_exa):
+                    self.assertEqual(await self._evidence_urls(pack, False, use_exa=use_exa), {DATED_URL})
+                    self.assertEqual(await self._evidence_urls(pack, True, use_exa=use_exa), {DATED_URL, UNDATED_URL})
+
+    async def test_es_default_cutoff_survives_with_the_sitting_capture_mode(self):
+        mistral = MagicMock()
+        mistral.beta.conversations.start_async = AsyncMock(return_value=_ToolSearchResponse({}))
+        claim = {"id": "c_es", "session": "legacy", "source_lang": "es", "argument": "La ley de vivienda"}
+        with patch.object(exa, "enabled", return_value=False), \
+             patch("despatch.factcheck.worker.search_results", return_value=[]) as results:
+            await check_pack_claim(None, mistral, claim, None, AsyncMock(), pack=ES,
+                                   session=SimpleNamespace(live=True, source_language=None))
+        self.assertEqual(results.call_args.kwargs["as_of"], AsOf(ES.default_cutoff, True, "none"))
 
 
 if __name__ == "__main__":

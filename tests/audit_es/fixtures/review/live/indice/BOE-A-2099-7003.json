@@ -1,0 +1,17 @@
+{
+ "status": {
+  "code": "200"
+ },
+ "data": [
+  {
+   "bloque": [
+    {
+     "id": "a1",
+     "titulo": "Artículo 1",
+     "fecha_actualizacion": "20990101",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7003/texto/bloque/a1"
+    }
+   ]
+  }
+ ]
+}

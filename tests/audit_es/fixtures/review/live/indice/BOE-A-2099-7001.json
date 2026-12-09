@@ -1,0 +1,23 @@
+{
+ "status": {
+  "code": "200"
+ },
+ "data": [
+  {
+   "bloque": [
+    {
+     "id": "a5",
+     "titulo": "Artículo 5",
+     "fecha_actualizacion": "20990520",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7001/texto/bloque/a5"
+    },
+    {
+     "id": "a6",
+     "titulo": "Artículo 6",
+     "fecha_actualizacion": "20990101",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7001/texto/bloque/a6"
+    }
+   ]
+  }
+ ]
+}

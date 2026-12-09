@@ -585,6 +585,28 @@ async def write_batch_briefing(rt, hub_events_fn=None, briefing_builder=None) ->
 
 
 # ---------------------------------------------------------------------------------------------- the batch
+BILL_PRELOAD_WAIT_S = float(os.getenv("DESPATCH_BILL_PRELOAD_WAIT_S", "20"))
+
+
+async def wait_for_bills(rt, timeout: float | None = None) -> None:
+    """Wait (bounded) for `rt.bills_ready`. Its timeout, failure or cancellation never aborts the batch; only the
+    batch task's own cancellation propagates. The warm-up itself is shielded and keeps running."""
+    task = getattr(rt, "bills_ready", None)
+    if task is None:
+        return
+    try:
+        await asyncio.wait_for(asyncio.shield(task), BILL_PRELOAD_WAIT_S if timeout is None else timeout)
+    except TimeoutError:
+        log.info("%s: Bill preload still running; checking with what is indexed", rt.cfg.id)
+    except asyncio.CancelledError:
+        current = asyncio.current_task()
+        if current is not None and current.cancelling():
+            raise
+        log.info("%s: Bill preload was cancelled; checking with what is indexed", rt.cfg.id)
+    except Exception as error:  # noqa: BLE001
+        log.warning("%s: Bill preload failed (%s); checking with what is indexed", rt.cfg.id, type(error).__name__)
+
+
 async def run_batch_analysis(
     rt,
     *,
@@ -623,6 +645,8 @@ async def run_batch_analysis(
             client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
         segments = await transcribe_chunks(rt, chunks, client, on_progress)
         last_t = max((s["end"] for s in segments), default=0.0)
+        # The Bill warm-up ran alongside transcription: give it a bounded moment before claims are checked.
+        await wait_for_bills(rt)
 
         # 3. turns, claims and readings
         await _report(on_progress, "analysing", P_ANALYSE[0], "Building turns")

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+  <data>
+    <bloque id="a183ter" tipo="precepto" fecha_caducidad="20220907" titulo="Artículo 183 ter">
+      <version id_norma="BOE-A-2015-3439" fecha_publicacion="20150331" fecha_vigencia="20150701">
+        <p class="articulo">Artículo 183 ter.</p>
+        <p class="parrafo">1. El que a través de internet, del teléfono o de cualquier otra tecnología de la información y la comunicación contacte con un menor de dieciséis años y proponga concertar un encuentro con el mismo a fin de cometer cualquiera de los delitos descritos en los artículos 183 y 189, siempre que tal propuesta se acompañe de actos materiales encaminados al acercamiento, será castigado con la pena de uno a tres años de prisión o multa de doce a veinticuatro meses, sin perjuicio de las penas correspondientes a los delitos en su caso cometidos. Las penas se impondrán en su mitad superior cuando el acercamiento se obtenga mediante coacción, intimidación o engaño.</p>
+        <p class="parrafo">2. El que a través de internet, del teléfono o de cualquier otra tecnología de la información y la comunicación contacte con un menor de dieciséis años y realice actos dirigidos a embaucarle para que le facilite material pornográfico o le muestre imágenes pornográficas en las que se represente o aparezca un menor, será castigado con una pena de prisión de seis meses a dos años.</p>
+        <blockquote>
+          <p class="nota_pie">Se añade por el art. único.99 de la Ley Orgánica 1/2015, de 30 de marzo. <a class="refPost">Ref. BOE-A-2015-3439</a>.</p>
+        </blockquote>
+      </version>
+    </bloque>
+  </data>
+</response>

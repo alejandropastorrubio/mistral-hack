@@ -1,0 +1,92 @@
+{
+  "_provenance": "SYNTHETIC CONTROLS for F4 TEXT. Drafting slips planted in placeholder text written for the fixture; the ministry history in 'org_history' is a synthetic departamento_texto timeline (never-issued 9xxxx identificadores).",
+  "as_of": "20261208",
+  "base": {
+    "norms": [
+      {"identificador": "BOE-A-1994-26003", "rango": "Ley", "numero_oficial": "29/1994", "fecha_disposicion": "19941124",
+       "fecha_publicacion": "19941125", "fecha_vigencia": "19950101", "titulo": "Ley 29/1994 [sintética]",
+       "blocks": [{"id": "a1", "titulo": "Artículo 1", "structure": ["1", "2"]}]}
+    ]
+  },
+  "fragments": {
+    "org_history": {"norms": [
+      {"identificador": "BOE-A-2009-90501", "rango": "Orden", "fecha_disposicion": "20090301", "departamento": "Ministerio de Economía y Hacienda"},
+      {"identificador": "BOE-A-2010-90502", "rango": "Orden", "fecha_disposicion": "20100115", "departamento": "Ministerio de Economía y Hacienda"},
+      {"identificador": "BOE-A-2011-90503", "rango": "Orden", "fecha_disposicion": "20111201", "departamento": "Ministerio de Trabajo e Inmigración"},
+      {"identificador": "BOE-A-2026-90504", "rango": "Orden", "fecha_disposicion": "20261101", "departamento": "Ministerio de Hacienda"},
+      {"identificador": "BOE-A-2026-90505", "rango": "Orden", "fecha_disposicion": "20261115", "departamento": "Ministerio de Hacienda y Función Pública"},
+      {"identificador": "BOE-A-2026-90506", "rango": "Orden", "fecha_disposicion": "20261120", "departamento": "Ministerio de Trabajo y Economía Social"}
+    ]}
+  },
+  "cases": [
+    {"id": "dup-pos-de-de", "detector": "TEXT-DUP", "expect": 1, "match": {"evidence.word": "de"},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nSe considera arrendamiento de de vivienda aquel que recae sobre una edificación habitable."}]}]}},
+    {"id": "dup-pos-la-la", "detector": "TEXT-DUP", "expect": 1, "match": {"evidence.word": "la"},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl arrendatario podrá ceder la la vivienda con consentimiento escrito."}]}]}},
+    {"id": "dup-pos-paragraph", "detector": "TEXT-DUP", "expect": 1, "match": {"evidence.kind": "paragraph"},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl arrendador estará obligado a realizar las reparaciones necesarias.\nEl arrendador estará obligado a realizar las reparaciones necesarias."}]}]}},
+    {"id": "dup-neg-heading-break", "detector": "TEXT-DUP", "expect": 0, "why": "a word repeated across a line break (heading + text) is not a slip",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2. Fianza\nFianza en metálico equivalente a una mensualidad."}]}]}},
+    {"id": "dup-neg-expired", "detector": "TEXT-DUP", "expect": 0, "why": "expired block excluded",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "caducidad": "20200101", "text": "Artículo 2.\nSe considera arrendamiento de de vivienda."}]}]}},
+    {"id": "dup-neg-null-vigencia", "detector": "TEXT-DUP", "expect": 0, "why": "a never-in-force version is excluded",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "versions": [
+       {"fv": "19950101", "fp": "19941125", "text": "Artículo 2.\nTexto correcto en vigor."},
+       {"fv": null, "fp": "20261020", "id_norma": "BOE-A-2026-90202", "text": "Artículo 2.\nTexto con con errata."}]}]}]}},
+    {"id": "dup-neg-short-paragraph", "detector": "TEXT-DUP", "expect": 0, "why": "short repeated lines (< 40 chars) are formulaic",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\n1. (Sin contenido)\n2. (Sin contenido)\nTexto sintético."}]}]}},
+
+    {"id": "num-pos-gap", "detector": "TEXT-NUM", "expect": 1, "match": {"evidence.problem": "gap", "evidence.label": "4"},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "structure": ["1", "2", "4"]}]}]}},
+    {"id": "num-pos-duplicate", "detector": "TEXT-NUM", "expect": 1, "match": {"evidence.problem": "duplicate"},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "structure": ["1", "2", "2", "3"]}]}]}},
+    {"id": "num-pos-letter-gap", "detector": "TEXT-NUM", "expect": 1, "match": {"evidence.kind": "letra", "evidence.label": "d", "evidence.apartado": "1"},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "structure": ["1:a-b", ":d", "2"]}]}]}},
+    {"id": "num-neg-bis", "detector": "TEXT-NUM", "expect": 0, "why": "'2 bis' between 2 and 3 is legitimate (T11)",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "structure": ["1", "2", "2 bis", "3"]}]}]}},
+    {"id": "num-neg-skip-enye", "detector": "TEXT-NUM", "expect": 0, "why": "lists that go n) → o) without ñ) are a convention",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "structure": ["1:l-n", ":o-p"]}]}]}},
+    {"id": "num-neg-letters-restart", "detector": "TEXT-NUM", "expect": 0, "why": "letters restart inside each apartado",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "structure": ["1:a-c", "2:a-b", "3"]}]}]}},
+    {"id": "num-neg-suprimido", "detector": "TEXT-NUM", "expect": 0, "why": "a repealed apartado keeps its number",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\n1. Contenido sintético.\n2. (Suprimido)\n3. Contenido sintético."}]}]}},
+
+    {"id": "date-pos-april-31", "detector": "TEXT-DATE", "expect": 1, "match": {"evidence.day": 31, "evidence.month": 4},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nLos contratos celebrados antes del 31 de abril de 2020 se regirán por la normativa anterior."}]}]}},
+    {"id": "date-pos-feb-29-non-leap", "detector": "TEXT-DATE", "expect": 1, "match": {"evidence.year": 2023},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nCon efectos desde el 29 de febrero de 2023."}]}]}},
+    {"id": "date-pos-numeric", "detector": "TEXT-DATE", "expect": 1, "match": {"evidence.month": 2},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nLa solicitud presentada el 30/02/2021 se entenderá válida."}]}]}},
+    {"id": "date-neg-leap", "detector": "TEXT-DATE", "expect": 0, "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nCon efectos desde el 29 de febrero de 2024."}]}]}},
+    {"id": "date-neg-valid", "detector": "TEXT-DATE", "expect": 0, "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nHasta el 31 de diciembre de 2026 y desde el 30 de abril."}]}]}},
+    {"id": "date-neg-norm-number", "detector": "TEXT-DATE", "expect": 0, "why": "'1/2002' and '2006/112/CE' are not dates",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nSegún la Ley 1/2002 y la Directiva 2006/112/CE."}]}]}},
+    {"id": "date-neg-feb-29-no-year", "detector": "TEXT-DATE", "expect": 0, "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEn los años bisiestos, el plazo vencerá el 29 de febrero."}]}]}},
+
+    {"id": "pta-pos-digits", "detector": "TEXT-PTA", "expect": 1, "match": {"evidence.euros_nearby": false},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nLa fianza no podrá exceder de 1.000.000 de pesetas."}]}]}},
+    {"id": "pta-pos-words", "detector": "TEXT-PTA", "expect": 1, "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nSe impondrá una multa de cinco mil pesetas."}]}]}},
+    {"id": "pta-pos-abbrev", "detector": "TEXT-PTA", "expect": 1, "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl recargo será de 500 ptas. por mes."}]}]}},
+    {"id": "pta-neg-euros", "detector": "TEXT-PTA", "expect": 0, "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nLa fianza no podrá exceder de 6.000 euros."}]}]}},
+    {"id": "pta-neg-note", "detector": "TEXT-PTA", "expect": 0, "why": "amount only in an editorial nota",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "structure": ["1"], "notas": "La redacción original fijaba 1.000.000 de pesetas."}]}]}},
+    {"id": "pta-neg-expired", "detector": "TEXT-PTA", "expect": 0, "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "caducidad": "20011231", "text": "Artículo 2.\nLa fianza no podrá exceder de 1.000.000 de pesetas."}]}]}},
+    {"id": "pta-neg-no-amount", "detector": "TEXT-PTA", "expect": 0, "why": "mentions the currency without an amount",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nLas cantidades expresadas en pesetas se entenderán convertidas a euros."}]}]}},
+
+    {"id": "org-pos-economia-hacienda", "detector": "TEXT-ORG", "expect": 1, "with": ["org_history"], "match": {"evidence.history.last_seen": "20100115"},
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl Ministerio de Economía y Hacienda aprobará los modelos."}]}]}},
+    {"id": "org-pos-trabajo-inmigracion", "detector": "TEXT-ORG", "expect": 1, "with": ["org_history"],
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nCorresponde al Ministerio de Trabajo e Inmigración la inspección."}]}]}},
+    {"id": "org-pos-two-mentions", "detector": "TEXT-ORG", "expect": 2, "with": ["org_history"],
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl Ministerio de Economía y Hacienda y el Ministerio de Trabajo e Inmigración se coordinarán."}]}]}},
+    {"id": "org-neg-current-extension", "detector": "TEXT-ORG", "expect": 0, "with": ["org_history"], "why": "longest match: a current name is never read as a shorter defunct one",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl Ministerio de Hacienda y Función Pública aprobará los modelos."}]}]}},
+    {"id": "org-neg-current", "detector": "TEXT-ORG", "expect": 0, "with": ["org_history"],
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl Ministerio de Hacienda aprobará los modelos."}]}]}},
+    {"id": "org-neg-no-dictionary", "detector": "TEXT-ORG", "expect": 0, "why": "no departamento history: nothing to compare (and no coverage claimed)",
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl Ministerio de Economía y Hacienda aprobará los modelos."}]}]}},
+    {"id": "org-neg-expired", "detector": "TEXT-ORG", "expect": 0, "with": ["org_history"],
+     "corpus": {"norms": [{"identificador": "BOE-A-1994-26003", "blocks": [{"id": "a2", "titulo": "Artículo 2", "caducidad": "20120101", "text": "Artículo 2.\nEl Ministerio de Economía y Hacienda aprobará los modelos."}]}]}}
+  ]
+}

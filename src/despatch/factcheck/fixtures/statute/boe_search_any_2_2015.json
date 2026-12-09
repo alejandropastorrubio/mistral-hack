@@ -1,0 +1,128 @@
+{
+    "status": {
+        "code": "200",
+        "text": "ok"
+    },
+    "data": [
+        {
+            "fecha_actualizacion": "20261204T104227Z",
+            "identificador": "BOE-A-2015-11430",
+            "ambito": {
+                "codigo": "1",
+                "texto": "Estatal"
+            },
+            "departamento": {
+                "codigo": "9218",
+                "texto": "Ministerio de Empleo y Seguridad Social"
+            },
+            "rango": {
+                "codigo": "1310",
+                "texto": "Real Decreto Legislativo"
+            },
+            "fecha_disposicion": "20151023",
+            "numero_oficial": "2\/2015",
+            "titulo": "Real Decreto Legislativo 2\/2015, de 23 de octubre, por el que se aprueba el texto refundido de la Ley del Estatuto de los Trabajadores.",
+            "diario": "Bolet\u00edn Oficial del Estado",
+            "fecha_publicacion": "20151024",
+            "diario_numero": "255",
+            "fecha_vigencia": "20151113",
+            "vigencia_agotada": "N",
+            "estado_consolidacion": {
+                "codigo": "3",
+                "texto": "Finalizado"
+            },
+            "url_eli": "https:\/\/www.boe.es\/eli\/es\/rdlg\/2015\/10\/23\/2",
+            "url_html_consolidada": "https:\/\/www.boe.es\/buscar\/act.php?id=BOE-A-2015-11430"
+        },
+        {
+            "fecha_actualizacion": "20261124T110627Z",
+            "identificador": "BOE-A-2015-8800",
+            "ambito": {
+                "codigo": "1",
+                "texto": "Estatal"
+            },
+            "departamento": {
+                "codigo": "9534",
+                "texto": "Comisi\u00f3n Nacional de los Mercados y la Competencia"
+            },
+            "rango": {
+                "codigo": "1390",
+                "texto": "Circular"
+            },
+            "fecha_disposicion": "20150722",
+            "numero_oficial": "2\/2015",
+            "titulo": "Circular 2\/2015, de 22 de julio, de la Comisi\u00f3n Nacional de los Mercados y la Competencia, por la que se establecen las normas de balance en la red de transporte del sistema gasista.",
+            "diario": "Bolet\u00edn Oficial del Estado",
+            "fecha_publicacion": "20150804",
+            "diario_numero": "185",
+            "fecha_vigencia": "20150805",
+            "vigencia_agotada": "S",
+            "estado_consolidacion": {
+                "codigo": "3",
+                "texto": "Finalizado"
+            },
+            "url_eli": "https:\/\/www.boe.es\/eli\/es\/cir\/2015\/07\/22\/2",
+            "url_html_consolidada": "https:\/\/www.boe.es\/buscar\/act.php?id=BOE-A-2015-8800"
+        },
+        {
+            "fecha_actualizacion": "20261008T082856Z",
+            "identificador": "BOE-A-2015-3443",
+            "ambito": {
+                "codigo": "1",
+                "texto": "Estatal"
+            },
+            "departamento": {
+                "codigo": "7723",
+                "texto": "Jefatura del Estado"
+            },
+            "rango": {
+                "codigo": "1300",
+                "texto": "Ley"
+            },
+            "fecha_disposicion": "20150330",
+            "numero_oficial": "2\/2015",
+            "titulo": "Ley 2\/2015, de 30 de marzo, de desindexaci\u00f3n de la econom\u00eda espa\u00f1ola.",
+            "diario": "Bolet\u00edn Oficial del Estado",
+            "fecha_publicacion": "20150331",
+            "diario_numero": "77",
+            "fecha_vigencia": "20150401",
+            "vigencia_agotada": "N",
+            "estado_consolidacion": {
+                "codigo": "3",
+                "texto": "Finalizado"
+            },
+            "url_eli": "https:\/\/www.boe.es\/eli\/es\/l\/2015\/03\/30\/2",
+            "url_html_consolidada": "https:\/\/www.boe.es\/buscar\/act.php?id=BOE-A-2015-3443"
+        },
+        {
+            "fecha_actualizacion": "20251219T183741Z",
+            "identificador": "BOE-A-2015-4281",
+            "ambito": {
+                "codigo": "1",
+                "texto": "Estatal"
+            },
+            "departamento": {
+                "codigo": "1310",
+                "texto": "Junta Electoral Central"
+            },
+            "rango": {
+                "codigo": "1410",
+                "texto": "Instrucci\u00f3n"
+            },
+            "fecha_disposicion": "20150415",
+            "numero_oficial": "2\/2015",
+            "titulo": "Instrucci\u00f3n 2\/2015, de 15 de abril, de la Junta Electoral Central, sobre distribuci\u00f3n de espacios gratuitos de propaganda electoral en los medios de comunicaci\u00f3n de titularidad p\u00fablica y delegaci\u00f3n de competencias en las Juntas Electorales de Comunidad Aut\u00f3noma y Provinciales en relaci\u00f3n con las elecciones de 24 de mayo de 2015.",
+            "diario": "Bolet\u00edn Oficial del Estado",
+            "fecha_publicacion": "20150421",
+            "diario_numero": "95",
+            "fecha_vigencia": "20150422",
+            "vigencia_agotada": "N",
+            "estado_consolidacion": {
+                "codigo": "3",
+                "texto": "Finalizado"
+            },
+            "url_eli": "https:\/\/www.boe.es\/eli\/es\/ins\/2015\/04\/15\/2",
+            "url_html_consolidada": "https:\/\/www.boe.es\/buscar\/act.php?id=BOE-A-2015-4281"
+        }
+    ]
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="ti" tipo="encabezado" titulo="TÍTULO I">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="titulo_num">TÍTULO I</p>
+          <p class="titulo_tit">Sujeción al impuesto: aspectos materiales, personales y temporales</p>
+        </version>
+      </bloque>
+  </data>
+</response>

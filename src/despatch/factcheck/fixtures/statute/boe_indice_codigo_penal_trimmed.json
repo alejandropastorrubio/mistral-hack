@@ -1,0 +1,72 @@
+{
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "bloque": [
+    {
+     "id": "a1",
+     "titulo": "Artículo 1",
+     "fecha_actualizacion": "20150331",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a1"
+    },
+    {
+     "id": "a2",
+     "titulo": "Artículo 2",
+     "fecha_actualizacion": "20150331",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a2"
+    },
+    {
+     "id": "a181",
+     "titulo": "Artículo 181",
+     "fecha_actualizacion": "20230428",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a181"
+    },
+    {
+     "id": "a182",
+     "titulo": "Artículo 182",
+     "fecha_actualizacion": "20220907",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a182"
+    },
+    {
+     "id": "a183",
+     "titulo": "Artículo 183",
+     "fecha_actualizacion": "20220907",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a183"
+    },
+    {
+     "id": "a183bis",
+     "titulo": "Artículo 183 bis",
+     "fecha_actualizacion": "20220907",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a183bis"
+    },
+    {
+     "id": "a183ter",
+     "titulo": "Artículo 183 ter",
+     "fecha_actualizacion": "20150331",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a183ter"
+    },
+    {
+     "id": "a184",
+     "titulo": "Artículo 184",
+     "fecha_actualizacion": "20220907",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a184"
+    },
+    {
+     "id": "a274",
+     "titulo": "Artículo 274",
+     "fecha_actualizacion": "20150331",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a274"
+    },
+    {
+     "id": "a275",
+     "titulo": "Artículo 275",
+     "fecha_actualizacion": "19951124",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a275"
+    }
+   ]
+  }
+ ]
+}

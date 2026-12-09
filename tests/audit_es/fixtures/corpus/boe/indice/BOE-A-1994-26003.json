@@ -1,0 +1,41 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": {
+  "bloque": [
+   {
+    "id": "a10",
+    "titulo": "Artículo 10. Prórroga del contrato.",
+    "fecha_actualizacion": "20261119",
+    "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/texto/bloque/a10"
+   },
+   {
+    "id": "a2-2",
+    "titulo": "Artículo 21 bis. Solicitud de reparaciones.",
+    "fecha_actualizacion": "20190305",
+    "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/texto/bloque/a2-2"
+   },
+   {
+    "id": "a4-5",
+    "titulo": "Artículo 44. Ámbito de aplicación.",
+    "fecha_actualizacion": "19941125",
+    "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/texto/bloque/a4-5"
+   },
+   {
+    "id": "da",
+    "titulo": "Disposiciones adicionales",
+    "fecha_actualizacion": "19941125",
+    "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/texto/bloque/da"
+   },
+   {
+    "id": "da-2",
+    "titulo": "Disposición adicional duodécima. Registro de contratos.",
+    "fecha_actualizacion": "20230525",
+    "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/texto/bloque/da-2"
+   }
+  ]
+ }
+}

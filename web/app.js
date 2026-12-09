@@ -239,6 +239,7 @@
   }
   function sourceBadge(s) {
     let out = "";
+    if (s?.source_type === "reference") out += ` <span class="source-badge source-reference">${ui("source.reference")}</span>`;
     if (s?.source_type === "state") out += ` <span class="source-badge source-state">${ui("source.state")}</span>`;
     if (s?.snippet_only) out += ` <span class="source-badge source-snippet">${ui("source.snippet")}</span>`;
     return out;
@@ -761,10 +762,14 @@
       }).join("") : "";
       const concl = v === "checking" ? ui("checks.searching") : (content(k, "conclusion") || ui(`meaning.${v}`)) +
         (k?.summary && k.summary !== k.conclusion ? ` ${content(k, "summary")}` : "");
+      const canVerify = v === "unverified" || k?.on_demand_ready || k?.budget_capped;
+      const verifyBtn = canVerify
+        ? `<button class="fc-verify" type="button" data-verify-claim="${esc(c.id)}">${ui("checks.verify_now")}</button>`
+        : "";
       return `<article class="fc">${badge(v)}<div><p class="fc-who">${native(displayName(profileFor(c.speaker_key, c), c.speaker_key))}, ${hhmm(c.t_audio)}</p>
         <p class="fc-claim">${pointText(c)}</p><p class="fc-concl">${concl}</p>
         ${c.quote ? `<p class="fc-said">${quotation(c, "quote", 220)}</p>` : ""}${src}
-        <button class="fc-go" type="button" data-claim="${esc(c.id)}">${ui("checks.see_timeline")}</button></div></article>`;
+        <div class="fc-actions">${verifyBtn}<button class="fc-go" type="button" data-claim="${esc(c.id)}">${ui("checks.see_timeline")}</button></div></div></article>`;
     }).join("");
   }
   $("check-summary").addEventListener("click", (ev) => {
@@ -773,7 +778,23 @@
     S.checkFilter = S.checkFilter === b.dataset.filter ? null : b.dataset.filter;
     renderChecks();
   });
-  $("checks").addEventListener("click", (ev) => {
+  $("checks").addEventListener("click", async (ev) => {
+    const vBtn = ev.target.closest("[data-verify-claim]");
+    if (vBtn) {
+      const cid = vBtn.dataset.verifyClaim;
+      vBtn.disabled = true;
+      vBtn.textContent = t("checks.verify_queued");
+      const api = globalThis.DESPATCH_API;
+      const res = api?.verifyClaim
+        ? await api.verifyClaim(SESSION, cid).catch(() => null)
+        : await fetch(`/live/claims/${encodeURIComponent(cid)}/verify?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).then((r) => ({ ok: r.ok })).catch(() => null);
+      if (!res?.ok) {
+        vBtn.disabled = false;
+        vBtn.textContent = t("checks.verify_now");
+        toast(ui("checks.verify_failed"), "alert");
+      }
+      return;
+    }
     const b = ev.target.closest("[data-claim]");
     if (!b) return;
     const c = S.claims.get(b.dataset.claim);
@@ -1091,8 +1112,21 @@
           ${list("commitments", "brief.commitments_h", (c, i) => `${native(c.speaker)}: ${html("commitments", i, "commitment")}`)}
           ${list("watch_next", "brief.follow_up_h", (_, i) => html("watch_next", i))}
         </details>
-        <div class="b-actions"><button type="button" id="brief-copy">${ui("brief.copy_btn")}</button><button type="button" id="brief-again">${ui("brief.again_btn")}</button><span class="hint" id="brief-status">${ui("brief.written_meta", { s: b.seconds, n: b.turns })}</span></div>
+        <div class="b-actions"><button type="button" id="brief-docx">${ui("brief.docx_btn")}</button><button type="button" id="brief-memo">${ui("brief.memo_btn")}</button><button type="button" id="brief-copy">${ui("brief.copy_btn")}</button><button type="button" id="brief-again">${ui("brief.again_btn")}</button><span class="hint" id="brief-status">${ui("brief.written_meta", { s: b.seconds, n: b.turns })}</span></div>
       </article>`;
+    $("brief-docx").onclick = () => {
+      const url = `/live/briefing/export?session=${encodeURIComponent(SESSION)}&format=docx`;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+    $("brief-memo").onclick = () => {
+      const url = `/live/briefing/export?session=${encodeURIComponent(SESSION)}&format=html`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    };
     $("brief-again").onclick = () => writeBriefing({ force: true });
     $("brief-copy").onclick = async () => {
       try { await navigator.clipboard.writeText(briefingText(b)); $("brief-status").textContent = t("brief.copied"); }

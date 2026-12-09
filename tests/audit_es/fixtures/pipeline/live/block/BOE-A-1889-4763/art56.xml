@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="art56" tipo="precepto" titulo="Artículo 56">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 56.</p>
+          <p class="parrafo">Quienes deseen contraer matrimonio acreditarán previamente, en expediente tramitado conforme a la legislación del Registro Civil, que reúnen los requisitos de capacidad.</p>
+        </version>
+        <version id_norma="BOE-A-2015-7391" fecha_publicacion="20150703" fecha_vigencia="">
+          <p class="articulo">Artículo 56.</p>
+          <p class="parrafo">Quienes deseen contraer matrimonio acreditarán previamente, en acta o expediente tramitado conforme a la legislación del Registro Civil, que reúnen los requisitos de capacidad.</p>
+          <blockquote><p class="nota_pie">Esta redacción no llegó a entrar en vigor. <a class="refPost" href="/buscar/act.php?id=BOE-A-2015-7391">Ref. BOE-A-2015-7391</a></p></blockquote>
+        </version>
+        <version id_norma="BOE-A-2021-9233" fecha_publicacion="20210603" fecha_vigencia="20210903">
+          <p class="articulo">Artículo 56.</p>
+          <p class="parrafo">Quienes deseen contraer matrimonio acreditarán previamente, en expediente tramitado conforme a la legislación del Registro Civil, que reúnen los requisitos de capacidad, con las medidas de apoyo que procedan.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

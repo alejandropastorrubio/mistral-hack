@@ -48,6 +48,7 @@ from dotenv import load_dotenv
 
 from .sessions import (
     COUNTRY_SOURCE_LABELS,  # noqa: F401  (re-exported: server.COUNTRY_SOURCE_LABELS)
+    CONFIG_LOCK,
     COUNTRY_TIMEZONES,
     DEFAULT,
     FORMATS,
@@ -72,7 +73,11 @@ from mistralai.client import Mistral  # noqa: E402
 from mistralai.client.models import AudioFormat  # noqa: E402
 
 from despatch.analysis import TurnAnalyzer  # noqa: E402
+from despatch.factcheck import grounding  # noqa: E402
+from despatch.factcheck.statute import intake as bill_intake, preload as bill_preload  # noqa: E402
+from despatch.factcheck.statute.slots import run_parse  # noqa: E402
 from despatch.factcheck.messages import check_message  # noqa: E402
+from despatch.factcheck.prechecked import fingerprint as full_claim_fingerprint  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
 from despatch.hub.store import Hub, SessionState, validate as validate_event  # noqa: E402
@@ -95,6 +100,8 @@ from despatch.translate.service import LANG_NAMES  # noqa: E402
 
 from . import catalog  # noqa: E402
 from .batch import build_briefing_event, run_batch_analysis  # noqa: E402
+from . import provenance  # noqa: E402
+from .briefing_export import render_briefing_docx, render_briefing_email, render_briefing_html  # noqa: E402
 from .jobs import ACTIVE_STATES, JobManager  # noqa: E402
 from .storage import THUMBS_DIR, ArchiveIndex, MediaStore  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
@@ -219,6 +226,9 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
             kid = content_id(ev)
             if not kid:
                 continue
+            cid = ev.get("claim_id")
+            if cid in retracted and cid not in st["claims"]:
+                continue  # a check POSTed before the worker saw the retract must not resurrect the claim's card
             prev = st["checks"].get(kid)
             k_rev = ev.get("revision")
             if prev is not None and isinstance(prev.get("revision"), int) and isinstance(k_rev, int) and k_rev < prev["revision"]:
@@ -403,6 +413,7 @@ class Runtime:
         self.stats = {"asr_lag": None, "analysis_s": None, "insight_s": None, "profile_s": None,
                       "turns": 0, "claims": 0, "listening": False, "position": None}
         self.stream_task: asyncio.Task | None = None
+        self.bills_ready: asyncio.Task | None = None   # the pre-sitting Bill warm-up (never awaited on a claim)
 
     # -- plumbing ------------------------------------------------------------------
     def publish(self, event: dict):
@@ -475,6 +486,11 @@ class Runtime:
                 log.info("%s: official log with %d entries", self.cfg.id, len(self.feed.entries))
             except httpx.HTTPError as error:
                 log.warning("no official log (%s); identity from voices only", error)
+        if bill_preload.ENABLED:
+            # Non-blocking: live, replay, /live/prepare and batch all pass through here. Restart-safe (SQLite lease).
+            self.bills_ready = self.spawn(bill_preload.preload_session(self.cfg, self.feed, self.http))
+            if self.cfg.uk_commons and not self.cfg.mic and bill_preload.live_today(self.cfg):
+                self.spawn(self.bill_business())   # today's Annunciator business line, for a live sitting only
         if os.getenv("DESPATCH_GRAPH", "0") == "1":     # block 3's graph: on for the team hub, off for demos
             try:
                 from despatch.graph.engine import LiveGraph
@@ -554,6 +570,17 @@ class Runtime:
             elif entry.label.startswith("Division"):
                 self.spawn(self.division(entry))
 
+    async def bill_business(self):
+        """A live sitting: warm the Bill named by today's current Annunciator business (plan 2.1 source 4)."""
+        if self.bills_ready is not None:
+            with contextlib.suppress(Exception):
+                await asyncio.shield(self.bills_ready)   # never two warm-ups of one sitting at once
+        try:
+            info = ParliamentNowFeed.parse(await ParliamentNowFeed().message(self.http, "current"))
+        except (httpx.HTTPError, ValueError):
+            return
+        await bill_preload.follow_business(self.cfg, self.feed, self.http, info["business"])
+
     async def business(self, position: float):
         """Current business from the Annunciator screens (Parliament Now), when it has that moment."""
         when = (utc(self.cfg.clip_start_utc) + timedelta(seconds=position)).strftime("%Y-%m-%dT%H:%M:%S")
@@ -563,6 +590,9 @@ class Runtime:
             return
         if info["business"] and info["business"] != self.last_business:
             self.last_business = info["business"]
+            if self.cfg.live and bill_preload.ENABLED:
+                # A Bill announced mid-sitting is warmed too (live sittings happening today only: `follow_business`).
+                self.spawn(bill_preload.follow_business(self.cfg, self.feed, self.http, info["business"]))
             self.publish({"type": "floor", "kind": "business", "label": string.capwords(info["business"].lower()),
                           "t": position, "source": "parliament-now", "member": info["member"]})
 
@@ -1411,6 +1441,23 @@ async def reset(session: str = DEFAULT):
     return {"reset": session}
 
 
+def _with_claim_fps(events: list[dict]) -> list[dict]:
+    """Stamp legacy snapshot checks with `claim_fp` from their claim, so the fact-check worker recognises the
+    restored final verdicts and does not overwrite them with "checking" when the claims replay."""
+    claims: dict[str, dict] = {}
+    for ev in events:
+        if ev.get("type") == "claim" and ev.get("id"):
+            prev = claims.get(ev["id"])
+            if not (prev and isinstance(prev.get("revision"), int) and isinstance(ev.get("revision"), int)
+                    and ev["revision"] < prev["revision"]):
+                claims[ev["id"]] = ev
+    out = []
+    for ev in events:
+        claim = claims.get(ev.get("claim_id")) if ev.get("type") == "check" and not ev.get("claim_fp") else None
+        out.append({**ev, "claim_fp": full_claim_fingerprint(claim)[:16]} if claim is not None else ev)
+    return out
+
+
 @api.post("/live/restore")
 async def restore(session: str = DEFAULT):
     """Put a sitting back exactly as it was prepared for the pitch (from _local/live/pitch-snapshot-<port>.jsonl):
@@ -1424,6 +1471,7 @@ async def restore(session: str = DEFAULT):
     mine = [e for e in mine[last + 1:] if e["type"] != "session.reset"]
     if not mine:
         return JSONResponse({"error": "the snapshot has nothing for this sitting"}, status_code=404)
+    mine = _with_claim_fps(mine)
     _reset_session_state(session)
     hub.publish(mine)
     revisions.seed_from_events(mine, session=session)
@@ -1438,7 +1486,9 @@ async def prepare(session: str = DEFAULT):
     rt = await runtime(session)
     if not rt.cfg.live and not rt.cfg.mic and not getattr(rt, "warming", None):
         rt.warming = asyncio.create_task(rt.warm(until=3600))
-    return {"session": session, "voices": sorted(rt.voices), "feed": len(rt.feed.entries) if rt.feed else 0}
+    bills = await asyncio.to_thread(bill_preload.status, rt.cfg)   # read from SQLite; never awaits the warm-up
+    return {"session": session, "voices": sorted(rt.voices), "feed": len(rt.feed.entries) if rt.feed else 0,
+            "bills": bills}
 
 
 @api.post("/live/briefing")
@@ -2290,10 +2340,12 @@ async def update_session(session_id: str, request: Request):
     if not changes:
         return {**cfg.public(), "summary": _summary(cfg)}
     try:
-        new_cfg = dataclasses.replace(cfg, **changes)
+        with CONFIG_LOCK:   # applied to the config as saved now: a concurrent Bill binding is never lost
+            current = all_sessions().get(session_id) or cfg
+            new_cfg = dataclasses.replace(current, **changes)
+            new_cfg.save()
     except (ValueError, TypeError) as error:
         return bad(str(error))
-    new_cfg.save()
     rt = runtimes.get(session_id)
     if rt is not None:
         if new_cfg.source_language != cfg.source_language:
@@ -2330,6 +2382,8 @@ async def delete_session(session_id: str):
             shutil.rmtree(voices, ignore_errors=True)
     revisions.clear_session(session_id)
     translator.clear_session(session_id)
+    with contextlib.suppress(Exception):
+        await asyncio.to_thread(bill_intake.forget_session, session_id)   # its Bill prints, bindings and lease
     if any(e.get("session") == session_id for e in hub.events):
         hub.publish([{"type": "session.reset", "session": session_id}])
     hub.sessions.pop(session_id, None)
@@ -2357,6 +2411,7 @@ def _dossier(cfg: SessionConfig) -> dict:
     turns = sorted(st["turns"].values(), key=lambda t: (t.get("t_start") or 0, t["id"]))
     return {
         "schema": "despatch.dossier.v1",
+        "provenance": provenance.record(provenance.ANALYTICAL_DOSSIER),   # import ignores it; old dossiers lack it
         "exported_at": datetime.now(dt_timezone.utc).isoformat(),
         "session": asdict(cfg),
         "summary": _summary(cfg),
@@ -2564,6 +2619,7 @@ def _markdown_report(dossier: dict, cfg: SessionConfig) -> str:
         for t in r["transcript"]:
             who = _md_text(t["speaker"]) + (f" ({_md_text(t['party'])})" if t["party"] else "")
             out += [f"**[{t['when']}] {who}:** {_md_text(t['text'])}", ""]
+    out.append(provenance.markdown_comment(provenance.ANALYTICAL_DOSSIER))
     return "\n".join(out).rstrip() + "\n"
 
 
@@ -2601,6 +2657,7 @@ def _html_report(dossier: dict, cfg: SessionConfig) -> str:
     r = _report(dossier, cfg)
     parts = ["<!doctype html>", f'<html lang="{esc(cfg.source_language)}">', "<head>", '<meta charset="utf-8">',
              '<meta name="viewport" content="width=device-width, initial-scale=1">',
+             provenance.html_meta(provenance.ANALYTICAL_DOSSIER),
              f"<title>{esc(cfg.title)}</title>", f"<style>{_REPORT_CSS}</style>", "</head>", "<body><main>",
              f"<h1>{esc(cfg.title)}</h1>", '<ul class="meta">']
     meta = [("House", cfg.house), ("Date", cfg.date), ("Language", LANG_NAMES.get(cfg.source_language, cfg.source_language)),
@@ -2659,24 +2716,226 @@ def _html_report(dossier: dict, cfg: SessionConfig) -> str:
 
 
 @api.get("/live/sessions/{session_id}/export")
-async def export_session(session_id: str, fmt: str = Query("json", alias="format")):
-    """The whole sitting as a portable dossier (json, re-importable), or a readable report (md, html)."""
+async def export_session(
+    session_id: str,
+    fmt: str = Query("json", alias="format"),
+    prepared_for: str = Query(""),
+    prepared_by: str = Query("Arco Intelligence"),
+):
+    """Export a sitting as a portable dossier (json), full report (md, html), or client briefing (docx, briefing_html, email)."""
     cfg = all_sessions().get(session_id)
     if cfg is None:
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     fmt = (fmt or "json").strip().lower()
-    if fmt not in ("json", "md", "html"):
-        return JSONResponse({"error": f"Unsupported format: {fmt}. Use json, md or html."}, status_code=400)
+    if fmt not in ("json", "md", "html", "docx", "briefing_html", "email"):
+        return JSONResponse(
+            {"error": f"Unsupported format: {fmt}. Use json, md, html, docx, briefing_html or email."},
+            status_code=400,
+        )
     dossier = _dossier(cfg)
     if fmt == "json":
-        body = json.dumps(dossier, ensure_ascii=False, indent=2, default=str)
-        media_type = "application/json"
+        raw = json.dumps(dossier, ensure_ascii=False, indent=2, default=str).encode("utf-8")
+        media_type, ext = "application/json", "json"
     elif fmt == "md":
-        body, media_type = _markdown_report(dossier, cfg), "text/markdown; charset=utf-8"
+        raw, media_type, ext = _markdown_report(dossier, cfg).encode("utf-8"), "text/markdown; charset=utf-8", "md"
+    elif fmt == "html":
+        raw, media_type, ext = _html_report(dossier, cfg).encode("utf-8"), "text/html; charset=utf-8", "html"
+    elif fmt == "docx":
+        raw = render_briefing_docx(_report(dossier, cfg), cfg, prepared_for=prepared_for, prepared_by=prepared_by)
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ext = "docx"
+    elif fmt == "briefing_html":
+        raw = render_briefing_html(_report(dossier, cfg), cfg, prepared_for=prepared_for, prepared_by=prepared_by).encode("utf-8")
+        media_type, ext = "text/html; charset=utf-8", "html"
     else:
-        body, media_type = _html_report(dossier, cfg), "text/html; charset=utf-8"
-    return Response(content=body.encode("utf-8"), media_type=media_type,
-                    headers={"Content-Disposition": f'attachment; filename="{_safe_filename(cfg, fmt)}"'})
+        raw = render_briefing_email(_report(dossier, cfg), cfg, prepared_for=prepared_for, prepared_by=prepared_by).encode("utf-8")
+        media_type, ext = "text/plain; charset=utf-8", "txt"
+    disposition = "inline" if fmt == "briefing_html" else "attachment"
+    return Response(
+        content=raw,
+        media_type=media_type,
+        headers={"Content-Disposition": f'{disposition}; filename="{_safe_filename(cfg, ext)}"'},
+    )
+
+
+@api.get("/live/briefing/export")
+async def export_briefing(
+    session: str = DEFAULT,
+    fmt: str = Query("docx", alias="format"),
+    prepared_for: str = Query(""),
+    prepared_by: str = Query("Arco Intelligence"),
+):
+    """Download or open a standalone executive briefing memo (docx, html, email)."""
+    mapped = {"docx": "docx", "html": "briefing_html", "briefing_html": "briefing_html", "email": "email", "txt": "email"}.get(
+        (fmt or "docx").strip().lower()
+    )
+    if not mapped:
+        return JSONResponse({"error": f"Unsupported briefing format: {fmt}. Use docx, html or email."}, status_code=400)
+    return await export_session(session, fmt=mapped, prepared_for=prepared_for, prepared_by=prepared_by)
+
+
+@api.post("/live/claims/{claim_id}/verify")
+async def verify_claim_on_demand(claim_id: str, session: str = DEFAULT):
+    """Trigger immediate verification for a specific claim, bypassing automatic search caps."""
+    cfg = all_sessions().get(session)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    state = hub.state(session)
+    claim = next((c for c in state.get("claims", []) if c.get("id") == claim_id), None)
+    if claim is None:
+        return JSONResponse({"error": "unknown claim"}, status_code=404)
+    hub.publish([{"type": "verify.request", "session": session, "claim_id": claim_id}])
+    return {"ok": True, "session": session, "claim_id": claim_id, "status": "queued"}
+
+
+@api.get("/live/sessions/{session_id}/docs")
+async def list_reference_docs(session_id: str):
+    """List uploaded BYO ground-truth reference documents for a sitting."""
+    if all_sessions().get(session_id) is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    return {"session": session_id, "docs": grounding.list_documents(session_id)}
+
+
+def _apply_bill_config(session_id: str, new_cfg: SessionConfig | None) -> None:
+    rt = runtimes.get(session_id)
+    if rt is not None and new_cfg is not None:
+        rt.cfg = new_cfg
+
+
+async def _bill_upload(cfg: SessionConfig, form) -> JSONResponse:
+    """The one Bill intake behind `/bill-text` and a Reference Documents upload marked as a Bill."""
+    try:
+        record, new_cfg = await bill_intake.accept(cfg, bill_intake.form_fields(form), form.get("file"))
+    except bill_intake.IntakeError as error:
+        return JSONResponse({"error": error.message}, status_code=error.status)
+    _apply_bill_config(cfg.id, new_cfg)
+    bills = await asyncio.to_thread(bill_preload.status, new_cfg or cfg)
+    return JSONResponse({"ok": True, "doc": record, "bills": bills}, status_code=201)
+
+
+@api.get("/live/sessions/{session_id}/bills")
+async def session_bills(session_id: str):
+    """The sitting's Bills as the claim path sees them at its cutoff: resolved prints, the prints to upload (with the
+    observed publications the operator can bind an upload to) and the unresolved ones. Never Bill text."""
+    cfg = all_sessions().get(session_id)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    rt = runtimes.get(session_id)
+    return {"session": session_id, "bills": await asyncio.to_thread(bill_preload.status, rt.cfg if rt else cfg)}
+
+
+def _bill_body_too_large(request: Request) -> bool:
+    with contextlib.suppress(TypeError, ValueError):
+        return int(request.headers.get("content-length") or 0) > bill_intake.MAX_BYTES + MULTIPART_SLACK
+    return False
+
+
+@api.post("/live/sessions/{session_id}/bill-text")
+async def upload_bill_text(session_id: str, request: Request):
+    """Upload a Bill print (AKN XML, HTML, PDF or text; at most 10 MB and 300 pages) for a sitting: indexed clause by
+    clause and listed once in its Reference Documents."""
+    cfg = all_sessions().get(session_id)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    if not (request.headers.get("content-type") or "").lower().startswith("multipart/form-data"):
+        return JSONResponse({"error": "Upload the Bill print as multipart/form-data."}, status_code=415)
+    if _bill_body_too_large(request):
+        return JSONResponse({"error": f"The Bill print exceeds the {bill_intake.MAX_MB:g} MB limit."}, status_code=413)
+    form = await request.form(max_files=1, max_fields=20)
+    try:
+        return await _bill_upload(cfg, form)
+    finally:
+        await form.close()
+
+
+@api.post("/live/sessions/{session_id}/docs")
+async def upload_reference_doc(session_id: str, request: Request):
+    """Attach a ground-truth reference document (PDF, TXT, MD, HTML upload or JSON `{label, text}`) to a sitting.
+
+    A multipart upload with `kind=bill` is a Bill print: the same intake and validation as `/bill-text`."""
+    cfg = all_sessions().get(session_id)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    ctype = (request.headers.get("content-type") or "").lower()
+    try:
+        if ctype.startswith("multipart/form-data"):
+            form = await request.form()
+            if bill_intake.is_bill_upload(form):
+                try:
+                    if _bill_body_too_large(request):
+                        return JSONResponse({"error": f"The Bill print exceeds the {bill_intake.MAX_MB:g} MB limit."},
+                                            status_code=413)
+                    return await _bill_upload(cfg, form)
+                finally:
+                    await form.close()
+            upload = form.get("file")
+            if upload is None or not hasattr(upload, "read"):
+                return JSONResponse({"error": "Upload a file in the 'file' field."}, status_code=400)
+            filename = getattr(upload, "filename", "") or ""
+            ext = Path(filename).suffix.lower()
+            if ext and ext not in grounding.ALLOWED_EXTENSIONS:
+                return JSONResponse(
+                    {"error": f"Unsupported document type {ext}. Use PDF, TXT, MD or HTML."},
+                    status_code=415,
+                )
+            raw = await upload.read(grounding.MAX_UPLOAD_BYTES + 1)
+            if len(raw) > grounding.MAX_UPLOAD_BYTES:
+                return JSONResponse({"error": "Reference document exceeds 15 MB limit."}, status_code=413)
+            content_type = getattr(upload, "content_type", "") or ""
+            # Under the global parse slot, like Bill prints: one PDF/XML parse at a time across the server.
+            text = await run_parse(lambda data, _cancel: grounding.extract_text(
+                data, filename=filename, content_type=content_type), raw)
+            label = str(form.get("label") or "").strip() or Path(filename).stem or "Reference document"
+            publisher = str(form.get("publisher") or "").strip() or "Reference document"
+            doc_date = str(form.get("date") or "").strip() or None
+            url = str(form.get("url") or "").strip() or None
+        else:
+            try:
+                body = await request.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict):
+                return JSONResponse({"error": "JSON object expected."}, status_code=400)
+            if bill_intake.is_bill_upload(body):
+                return JSONResponse({"error": "Upload a Bill print as a file (multipart), not as JSON text."},
+                                    status_code=400)
+            text = str(body.get("text") or "")
+            label = str(body.get("label") or "Reference document").strip()
+            publisher = str(body.get("publisher") or "Reference document").strip()
+            doc_date = str(body.get("date") or "").strip() or None
+            url = str(body.get("url") or "").strip() or None
+            filename = str(body.get("filename") or "").strip()
+        record = await asyncio.to_thread(
+            grounding.add_document,
+            session_id,
+            label=label,
+            text=text,
+            filename=filename,
+            publisher=publisher,
+            date=doc_date,
+            url=url,
+        )
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
+    except Exception as error:
+        return JSONResponse({"error": f"Could not read document: {type(error).__name__}"}, status_code=400)
+    return JSONResponse({"ok": True, "doc": record}, status_code=201)
+
+
+@api.delete("/live/sessions/{session_id}/docs/{doc_id}")
+async def remove_reference_doc(session_id: str, doc_id: str):
+    """Remove an uploaded reference document from a sitting."""
+    cfg = all_sessions().get(session_id)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    # A Bill print: removed from the statute index (and every cache) as well as from the reference list.
+    handled, new_cfg = await bill_intake.delete(cfg, doc_id)
+    if handled:
+        _apply_bill_config(session_id, new_cfg)
+        return {"ok": True, "id": doc_id}
+    if not grounding.delete_document(session_id, doc_id):
+        return JSONResponse({"error": "unknown document"}, status_code=404)
+    return {"ok": True, "id": doc_id}
 
 
 MAX_DOSSIER_BYTES = 25 * 1024 * 1024

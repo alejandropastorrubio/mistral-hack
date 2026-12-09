@@ -1,0 +1,41 @@
+{
+ "_fixture": "SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law.",
+ "data": {
+  "materias": [
+   {
+    "codigo": "671",
+    "texto": "Arrendamientos urbanos"
+   }
+  ],
+  "referencias": {
+   "anteriores": [
+    {
+     "anterior": {
+      "id_norma": "BOE-A-1994-26003",
+      "relacion": {
+       "codigo": "270",
+       "texto": "MODIFICA"
+      },
+      "texto": "el art. 10 de la Ley 29/1994, de 24 de noviembre (Ref. BOE-A-1994-26003)."
+     }
+    }
+   ],
+   "posteriores": [
+    {
+     "posterior": {
+      "id_norma": "BOE-A-2026-20526",
+      "relacion": {
+       "codigo": "210",
+       "texto": "SE DEROGA"
+      },
+      "texto": ", por Resolución de 26 de noviembre de 2026, del Congreso de los Diputados (Ref. BOE-A-2026-20526)."
+     }
+    }
+   ]
+  }
+ },
+ "status": {
+  "code": "200",
+  "text": "ok"
+ }
+}

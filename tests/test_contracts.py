@@ -22,6 +22,8 @@ from despatch.contracts import (
 from despatch.graph.models import Claim as GraphClaim
 from despatch.graph.reducer import apply_patch, as_sorted, empty
 from despatch.hub.store import Hub
+from despatch.factcheck.prechecked import fingerprint
+from despatch.translate.schema import compute_source_hash
 from despatch.translate.service import TranslatorService
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,6 +98,101 @@ class TranslationContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parsed.status, "failed")
         self.assertEqual(parsed.fields, {})
         self.assertEqual(parsed.source_hash, success["source_hash"])
+
+
+class CheckClaimFingerprintTests(unittest.TestCase):
+    CHECK = {"type": "check", "claim_id": "c_1", "session": "2026-11-18-pmqs", "status": "context",
+             "summary": "Context.", "sources": [{"label": "GOV.UK", "url": "https://www.gov.uk/x", "quote": "A quote"}]}
+
+    def test_claim_fp_is_optional_and_validated(self):
+        claim = {"type": "claim", "id": "c_1", "session": "2026-11-18-pmqs", "argument": "x", "checkable": True}
+        stamped = {**self.CHECK, "claim_fp": fingerprint(claim)[:16]}
+        self.assertEqual(CheckEvent.model_validate(stamped).claim_fp, fingerprint(claim)[:16])
+        self.assertIsNone(CheckEvent.model_validate(self.CHECK).claim_fp)  # legacy checks still validate
+        self.assertIsNone(validate_event(self.CHECK).claim_fp)
+        for bad in ("short", "0123456789ABCDEF", "0123456789abcdef0", 123):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                CheckEvent.model_validate({**self.CHECK, "claim_fp": bad})
+
+    def test_claim_fp_does_not_change_source_hash(self):
+        stamped = {**self.CHECK, "claim_fp": "0123456789abcdef"}
+        self.assertEqual(compute_source_hash(stamped), compute_source_hash(self.CHECK))
+        self.assertNotEqual(compute_source_hash({**self.CHECK, "summary": "Other"}), compute_source_hash(self.CHECK))
+
+
+
+class CheckSourceLegalFieldTests(unittest.TestCase):
+    """PR 2: optional legal provenance on check sources (copied from evidence, never from model output)."""
+
+    LEGAL = {"label": "Online Safety Act 2023, s. 86 (as at 2024-06-01)",
+             "url": "https://www.legislation.gov.uk/ukpga/2023/50/section/86/2024-06-01#section-86",
+             "quote": "OFCOM must carry out a consultation", "provision": "s. 86(1)", "as_of": "2024-06-01",
+             "legal_kind": "statute", "legal_status": "in_force"}
+
+    def check(self, *sources):
+        return {**CheckClaimFingerprintTests.CHECK, "status": "supported", "sources": list(sources)}
+
+    def test_legal_fields_validate(self):
+        for kind, status in (("statute", "in_force"), ("statute", "prospective"), ("statute", "repealed"),
+                             ("statute_es", "vacatio"), ("bill", "printed"), ("amendment", "tabled")):
+            with self.subTest(kind=kind, status=status):
+                event = self.check({**self.LEGAL, "legal_kind": kind, "legal_status": status})
+                source = CheckEvent.model_validate(event).sources[0]
+                self.assertEqual((source.legal_kind, source.legal_status, source.provision, source.as_of),
+                                 (kind, status, "s. 86(1)", "2024-06-01"))
+        for bad in ({"legal_kind": "treaty"}, {"legal_status": "maybe"}):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                CheckEvent.model_validate(self.check({**self.LEGAL, **bad}))
+
+    def test_legacy_sources_still_validate(self):
+        legacy = self.check({"label": "GOV.UK", "url": "https://www.gov.uk/x", "quote": "q"})
+        source = CheckEvent.model_validate(legacy).sources[0]
+        self.assertIsNone(source.provision)
+        self.assertIsNone(source.legal_status)
+        self.assertIsNotNone(validate_event(self.check(self.LEGAL)))
+
+    def test_legal_fields_do_not_change_source_hash(self):
+        plain = {key: value for key, value in self.LEGAL.items() if key in {"label", "url", "quote"}}
+        self.assertEqual(compute_source_hash(self.check(self.LEGAL)), compute_source_hash(self.check(plain)))
+
+
+class CheckReviewMarkerTests(unittest.TestCase):
+    """PR 4: optional second-reader markers on checks; additive, validated, and outside `source_hash`."""
+
+    def check(self, **extra):
+        legal = CheckSourceLegalFieldTests().check(CheckSourceLegalFieldTests.LEGAL)
+        return {**legal, "status": "contradicted", **extra}
+
+    def test_review_markers_validate(self):
+        for review, checks in (("second_read", [1, 7]), ("second_read_timeout", [])):
+            with self.subTest(review=review):
+                event = CheckEvent.model_validate(self.check(review=review, review_checks=checks))
+                self.assertEqual((event.review, event.review_checks), (review, checks))
+        for bad in ({"review": "reviewed"}, {"review_checks": ["two"]}, {"review_checks": "1"}):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                CheckEvent.model_validate(self.check(**bad))
+
+    def test_legacy_checks_without_markers_still_validate(self):
+        event = CheckEvent.model_validate(self.check())
+        self.assertIsNone(event.review)
+        self.assertEqual(event.review_checks, [])
+        self.assertIsNotNone(validate_event({**self.check(), "status": "checking", "review": None}))
+
+    def test_review_markers_and_provision_do_not_change_source_hash(self):
+        plain = self.check()
+        marked = self.check(review="second_read", review_checks=[2, 4])
+        self.assertEqual(compute_source_hash(marked), compute_source_hash(plain))
+        wire = {"label", "url", "quote"}
+        stripped = {**plain, "sources": [{key: value for key, value in source.items() if key in wire}
+                                         for source in plain["sources"]]}
+        self.assertEqual(compute_source_hash(stripped), compute_source_hash(marked))
+
+    def test_hub_keeps_review_markers(self):
+        hub = Hub()
+        event = {**self.check(review="second_read_timeout", review_checks=[]), "status": "context"}
+        hub.publish([event])
+        stored = hub.state(event["session"])["checks"][0]
+        self.assertEqual(stored["review"], "second_read_timeout")
 
 
 class ContractGuardrailTests(unittest.TestCase):

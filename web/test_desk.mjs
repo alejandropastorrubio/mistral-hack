@@ -1498,3 +1498,198 @@ test("⌘K and the sitting button open the palette, which filters actions and si
   assert.equal(page.$("intake-panel-url").hidden, false);
   assert.equal(page.doc.activeElement, page.$("url-input"));
 });
+
+test("staged reference documents upload on sitting creation and briefing sheets expose Word and PDF links", async () => {
+  const uploaded = [];
+  const page = await boot({
+    sessions: ARCHIVE(),
+    routes: {
+      "POST /live/tab": () => ({ body: { session: "2026-12-08-tab-new" } }),
+      "POST /live/sessions/2026-12-08-tab-new/docs": (req) => { uploaded.push(req); return { status: 201, body: { ok: true, doc: { id: "doc_1" } } }; },
+      "POST /live/briefing": () => ({ body: { headline: "Budget brief", summary: "Summary text.", sides: [], flagged: [], quotes: [] } }),
+    },
+  });
+
+  // Stage a reference doc in intake
+  const refInput = page.$("ref-docs-file");
+  refInput.files = [new File(["Clause 8 funds £12bn grid upgrades."], "energy-bill.txt", { type: "text/plain" })];
+  page.change(refInput);
+  assert.equal(page.$("ref-docs-count").hidden, false);
+  assert.equal(page.$("ref-docs-count").textContent, "1");
+  assert.ok(page.$("ref-docs-list").textContent.includes("energy-bill.txt"));
+
+  // Briefing sheet exposes Word (.docx) and Print/PDF memo export links
+  page.click(page.$("archive-content").querySelector('[data-briefing="2026-11-18-pmqs"]'));
+  await flush(6);
+  assert.equal(page.$("sheet-docx").hidden, false);
+  assert.ok(page.$("sheet-docx").getAttribute("href").includes("/live/briefing/export?session=2026-11-18-pmqs&format=docx"));
+  assert.equal(page.$("sheet-memo").hidden, false);
+  assert.ok(page.$("sheet-memo").getAttribute("href").includes("/live/briefing/export?session=2026-11-18-pmqs&format=html"));
+  page.click(page.$("sheet-backdrop").querySelector("[data-sheet-close]"));
+
+  // Creating a tab sitting uploads staged reference docs automatically
+  page.click(page.$("intake-tab-tab"));
+  page.click(page.$("tab-create"));
+  await flush(8);
+  assert.equal(uploaded.length, 1);
+  assert.equal(page.$("ref-docs-count").hidden, true);
+});
+
+test("a reference document marked as a Bill print carries its metadata, in the intake panel and in the Edit sheet", async () => {
+  const uploaded = [];
+  const sid = "2026-12-01-upload-budget-120000";
+  const page = await boot({
+    sessions: ARCHIVE(),
+    routes: {
+      "POST /live/tab": () => ({ body: { session: "2026-12-08-tab-new" } }),
+      "POST /live/sessions/2026-12-08-tab-new/docs": (req) => { uploaded.push(req); return { status: 201, body: { ok: true, doc: { id: "doc_1" } } }; },
+      [`GET /live/sessions/${sid}/docs`]: () => ({ body: { docs: [
+        { id: "b1", label: "Civil Aviation Bill (HL Bill 40)", kind: "bill", bill: { clauses: 97 }, chars: 400000 },
+        { id: "g1", label: "Briefing book", chars: 1200 },
+      ] } }),
+      [`POST /live/sessions/${sid}/docs`]: (req) => {
+        uploaded.push(req);
+        return req.body.get("kind") === "bill" && !req.body.get("canonical_url")
+          ? { status: 400, body: { error: "Give the official URL." } }
+          : { status: 201, body: { ok: true, doc: { id: "b2", kind: "bill", bill: { clauses: 3 } } } };
+      },
+    },
+  });
+
+  // Intake panel: one checkbox turns the next upload into a Bill print; missing metadata is refused locally.
+  const box = page.$("ref-docs-bill");
+  assert.equal(page.$("ref-docs-bill-fields").hidden, true);
+  box.checked = true;
+  page.change(box);
+  assert.equal(page.$("ref-docs-bill-fields").hidden, false);
+  assert.ok(page.$("ref-docs-file").getAttribute("accept").includes(".xml"));
+  const print = new File(["<akomaNtoso/>"], "hl-bill-40.xml", { type: "application/xml" });
+  page.$("ref-docs-file").files = [print];
+  page.change(page.$("ref-docs-file"));
+  assert.equal(page.$("ref-docs-status").textContent, EN["desk.ref_docs_bill_missing"]);
+  assert.equal(page.$("ref-docs-count").hidden, true, "nothing staged without the Bill's metadata");
+  page.$("ref-docs-bill-title").value = "Civil Aviation (Consumer Protection and Regulatory Reform) Bill [HL]";
+  page.$("ref-docs-bill-id").value = "4125";
+  page.$("ref-docs-bill-print").value = "HL Bill 40";
+  page.$("ref-docs-bill-date").value = "2026-07-14";
+  page.$("ref-docs-bill-url").value = "https://bills.parliament.uk/publications/67252/documents/8626";
+  page.$("ref-docs-file").files = [print];
+  page.change(page.$("ref-docs-file"));
+  assert.equal(page.$("ref-docs-count").textContent, "1");
+  assert.ok(page.$("ref-docs-list").querySelector("[data-bill] .ref-doc-badge"));
+  assert.equal(box.checked, false, "the toggle resets, so the next document is generic");
+  // A generic document in the same panel stays generic.
+  page.$("ref-docs-file").files = [new File(["Notes"], "notes.txt", { type: "text/plain" })];
+  page.change(page.$("ref-docs-file"));
+  assert.equal(page.$("ref-docs-count").textContent, "2");
+
+  page.click(page.$("intake-tab-tab"));
+  page.click(page.$("tab-create"));
+  await flush(8);
+  assert.equal(uploaded.length, 2, "each document is uploaded once, through the one reference route");
+  const [billForm, genericForm] = uploaded.map((req) => req.body);
+  assert.equal(billForm.get("kind"), "bill");
+  assert.equal(billForm.get("bill_id"), "4125");
+  assert.equal(billForm.get("print_label"), "HL Bill 40");
+  assert.equal(billForm.get("published_on"), "2026-07-14");
+  assert.equal(billForm.get("canonical_url"), "https://bills.parliament.uk/publications/67252/documents/8626");
+  assert.equal(billForm.get("file").name, "hl-bill-40.xml");
+  assert.equal(genericForm.get("kind"), null);
+
+  // Edit sheet: the same form adds a print to an existing sitting; the list shows Bills with their clause count.
+  page.click(page.$("archive-content").querySelector(`[data-menu="${sid}"]`));
+  page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="edit"]'));
+  await flush(6);
+  const items = page.$("edit-ref-docs-list").querySelectorAll("li");
+  assert.equal(items.length, 2, "one list for Bills and generic documents");
+  assert.ok(items[0].querySelector(".ref-doc-badge"));
+  assert.ok(items[0].textContent.includes("97 clauses"));
+  assert.equal(items[1].querySelector(".ref-doc-badge"), null);
+  page.$("edit-ref-docs-bill").checked = true;
+  page.change(page.$("edit-ref-docs-bill"));
+  assert.equal(page.$("edit-ref-docs-bill-fields").hidden, false);
+  page.$("edit-ref-docs-bill-title").value = "Civil Aviation Bill";
+  page.$("edit-ref-docs-bill-date").value = "2026-10-20";
+  page.$("edit-ref-docs-bill-url").value = "https://bills.parliament.uk/publications/68175";
+  page.$("edit-ref-docs-file").files = [new File(["%PDF"], "commons-print.pdf", { type: "application/pdf" })];
+  page.change(page.$("edit-ref-docs-file"));
+  await flush(8);
+  const last = uploaded.at(-1).body;
+  assert.equal(last.get("kind"), "bill");
+  assert.equal(last.get("title"), "Civil Aviation Bill");
+  assert.equal(last.get("published_on"), "2026-10-20");
+  assert.equal(page.$("edit-ref-docs-bill").checked, false);
+});
+
+test("the Edit sheet offers the publication awaiting a print and binds the upload to it explicitly", async () => {
+  const uploaded = [];
+  const sid = "2026-12-01-upload-budget-120000";
+  const page = await boot({
+    sessions: ARCHIVE(),
+    routes: {
+      [`GET /live/sessions/${sid}/docs`]: () => ({ body: { docs: [] } }),
+      [`GET /live/sessions/${sid}/bills`]: () => ({ body: { session: sid, bills: { as_of: "2026-07-20", resolved: [], unresolved: [],
+        needs_upload: [{ title: "Civil Aviation Bill", bill_id: "4125", house: "Commons", reason: "latest_print_not_indexed",
+          choices: [{ publication_id: "67415", title: "Bill 160 as brought from the Lords", house: "Commons", display_date: "2026-07-21",
+            url: "https://publications.parliament.uk/pa/bills/cbill/59-01/0160/240160.pdf" }] }] } } }),
+      [`POST /live/sessions/${sid}/docs`]: (req) => { uploaded.push(req.body); return { status: 201, body: { ok: true, doc: { id: "b9", kind: "bill", bill: { clauses: 3 } } } }; },
+    },
+  });
+  page.click(page.$("archive-content").querySelector(`[data-menu="${sid}"]`));
+  page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="edit"]'));
+  await flush(6);
+  assert.equal(page.$("edit-ref-docs-bill-pub-row").hidden, false, "the choice sits in the same reference panel");
+  assert.equal(page.$("edit-ref-docs-bill-pub").value, "0", "a single choice is preselected: the simple path is deterministic");
+  assert.equal(page.$("edit-ref-docs-bill-id").value, "4125");
+  assert.equal(page.$("edit-ref-docs-bill-date").value, "", "a later listing cannot supply the print's publication date");
+  assert.equal(page.$("edit-ref-docs-bill-print").value, "Bill 160 as brought from the Lords");
+  page.$("edit-ref-docs-bill").checked = true;
+  page.change(page.$("edit-ref-docs-bill"));
+  page.$("edit-ref-docs-bill-date").value = "2026-07-19";
+  page.$("edit-ref-docs-file").files = [new File(["%PDF"], "bill-160.pdf", { type: "application/pdf" })];
+  page.change(page.$("edit-ref-docs-file"));
+  await flush(8);
+  const [form] = uploaded;
+  assert.equal(form.get("published_on"), "2026-07-19");
+  assert.equal(form.get("kind"), "bill");
+  assert.equal(form.get("publication_id"), "67415");
+  assert.equal(form.get("house"), "Commons");
+  assert.equal(form.get("bill_id"), "4125");
+  assert.equal(form.get("canonical_url"), "https://publications.parliament.uk/pa/bills/cbill/59-01/0160/240160.pdf");
+});
+
+test("a queued document can be reclassified as a Bill print, and a batch waits for the staged documents", async () => {
+  const order = [];
+  const sid = "2026-12-07-upload-doc-first-120000";
+  const page = await boot({
+    routes: {
+      "POST /live/upload": (req) => { order.push(["upload", req.body.get("mode")]); return { body: { session: sid } }; },
+      [`POST /live/sessions/${sid}/docs`]: (req) => { order.push(["doc", req.body.get("kind"), req.body.get("title")]); return { status: 201, body: { ok: true, doc: { id: "d" } } }; },
+      [`POST /live/sessions/${sid}/analyse`]: () => { order.push(["analyse"]); return { body: { job: { id: "job-1", session: sid, state: "queued" } } }; },
+    },
+  });
+  page.$("ref-docs-file").files = [new File(["Clause 1 text"], "print.pdf", { type: "application/pdf" }),
+    new File(["notes"], "notes.md", { type: "text/markdown" })];
+  page.change(page.$("ref-docs-file"));
+  const mark = (idx) => page.$("ref-docs-list").querySelectorAll("[data-bill-ref]")[idx];
+  assert.equal(mark(0).textContent, EN["desk.ref_docs_mark_bill"]);
+  page.click(mark(1));
+  assert.equal(page.$("ref-docs-status").textContent, EN["desk.ref_docs_bill_type"], "a Markdown note cannot be a Bill print");
+  page.click(mark(0));
+  assert.equal(page.$("ref-docs-bill").checked, true, "marking opens the Bill fields");
+  assert.equal(page.$("ref-docs-status").textContent, EN["desk.ref_docs_mark_hint"]);
+  page.$("ref-docs-bill-title").value = "Civil Aviation Bill";
+  page.$("ref-docs-bill-date").value = "2026-07-14";
+  page.$("ref-docs-bill-url").value = "https://bills.parliament.uk/publications/67252/documents/8626";
+  page.click(mark(0));
+  assert.ok(page.$("ref-docs-list").querySelectorAll("li")[0].querySelector(".ref-doc-badge"));
+  assert.equal(mark(0).textContent, EN["desk.ref_docs_unmark_bill"]);
+  assert.equal(page.$("ref-docs-bill").checked, false);
+
+  page.$("up-file").files = [new File(["x"], "doc-first.mp4", { type: "video/mp4" })];
+  page.change(page.$("up-file"));
+  page.click(page.$("up-btn"));
+  await flush(12);
+  assert.deepEqual(order, [["upload", "live"], ["doc", "bill", "Civil Aviation Bill"], ["doc", null, null], ["analyse"]],
+    "the sitting is created without its job; the documents go first, then the batch starts");
+});

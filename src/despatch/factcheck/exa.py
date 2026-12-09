@@ -10,11 +10,12 @@ import httpx
 
 from despatch.text import cjk_char_count
 
+from .asof import AsOf, coerce_as_of
 from .packs import Pack, claim_category, is_trusted_url
-from .retrieval import session_date
 
 logger = logging.getLogger("despatch.factcheck")
-DOMAINS = ["gov.uk", "parliament.uk", "ons.gov.uk", "obr.uk", "ifs.org.uk", "europa.eu", "gov.ie", "instituteforgovernment.org.uk"]
+DOMAINS = ["gov.uk", "parliament.uk", "ons.gov.uk", "obr.uk", "ifs.org.uk", "europa.eu", "gov.ie", "instituteforgovernment.org.uk",
+           "un.org"]
 ENDPOINT = "https://api.exa.ai/search"
 TIMEOUT_S = 15
 NON_STATE_TYPES = {"international", "independent", "official"}
@@ -111,11 +112,12 @@ def _interleave(groups: list[list[dict]]) -> list[dict]:
     return list(unique.values())
 
 
-async def deep_search(client: httpx.AsyncClient, claim: dict) -> list[dict]:
-    as_of = session_date(str(claim.get("session") or ""))
+async def deep_search(client: httpx.AsyncClient, claim: dict, *, as_of: AsOf | str | None = None) -> list[dict]:
+    # Replays drop undated pages (they may postdate the sitting); a live sitting may use them.
+    cutoff = coerce_as_of(as_of, claim)
     statement = str(claim.get("argument") or claim.get("quote") or "")
     queries = [statement, f"official document or statistics: {statement}", f"evidence against or qualifying: {statement}"]
-    groups = await asyncio.gather(*(search(client, query, as_of) for query in queries))
+    groups = await asyncio.gather(*(search(client, query, cutoff.date, require_date=not cutoff.live) for query in queries))
     return _interleave(list(groups))
 
 
@@ -141,13 +143,17 @@ def claim_query(claim: dict, *, english: bool = False, broad: bool = False) -> s
     return " ".join(" ".join(parts).split())[:300]
 
 
-async def pack_search(client: httpx.AsyncClient, claim: dict, pack: Pack, cutoff: str | None = None) -> list[dict]:
-    """Exa retrieval for a country pack; returns [] on any failure so the caller can fall back."""
+async def pack_search(client: httpx.AsyncClient, claim: dict, pack: Pack, cutoff: str | None = None, *,
+                      live: bool = True) -> list[dict]:
+    """Exa retrieval for a country pack; returns [] on any failure so the caller can fall back.
+
+    A replay (`live` False) with a cutoff drops undated pages, which may postdate the sitting; strict packs always do.
+    """
     options = {
         "date_extractor": pack.publication_date,
         "excluded_url_substrings": pack.excluded_url_substrings,
         "snippet_fallback": pack.snippet_fallback,
-        "require_date": pack.require_dated_search_results,
+        "require_date": pack.require_dated_search_results or (bool(cutoff) and not live),
     }
     try:
         if not pack.prefer_international:

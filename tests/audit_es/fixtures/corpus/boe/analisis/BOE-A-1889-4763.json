@@ -1,0 +1,61 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "materias": {
+    "codigo": "1477",
+    "texto": "Código Civil"
+   },
+   "referencias": {
+    "posteriores": {
+     "posterior": [
+      {
+       "id_norma": "BOE-T-2099-999",
+       "relacion": {
+        "codigo": "470",
+        "texto": "SE DECLARA"
+       },
+       "texto": "inconstitucional y nulo el inciso destacado del art. 9.1, por Sentencia del TC 99/2099, de 1 de enero (Ref. BOE-T-2099-999)."
+      },
+      {
+       "id_norma": "BOE-T-2098-111",
+       "relacion": {
+        "codigo": "470",
+        "texto": "SE DECLARA"
+       },
+       "texto": "la desestimación del recurso de inconstitucionalidad contra el art. 1, por Sentencia del TC 11/2098 (Ref. BOE-T-2098-111)."
+      },
+      {
+       "id_norma": "BOE-A-2015-7391",
+       "relacion": {
+        "codigo": "270",
+        "texto": "SE MODIFICA"
+       },
+       "texto": "el art. 56, por Ley 15/2015, de 2 de julio (Ref. BOE-A-2015-7391)."
+      },
+      {
+       "id_norma": "BOE-A-1981-11198",
+       "relacion": {
+        "codigo": "210",
+        "texto": "SE DEROGA"
+       },
+       "texto": "los arts. 127 a 130 y la disposición transitoria primera, por Ley 11/1981, de 13 de mayo (Ref. BOE-A-1981-11198)."
+      },
+      {
+       "id_norma": "BOE-A-2021-9233",
+       "relacion": {
+        "codigo": "270",
+        "texto": "SE MODIFICA"
+       },
+       "texto": "el art. 56, por Ley 8/2021, de 2 de junio (Ref. BOE-A-2021-9233)."
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

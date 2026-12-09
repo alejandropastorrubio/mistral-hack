@@ -1,0 +1,19 @@
+{
+ "status": {
+  "code": "200"
+ },
+ "data": {
+  "referencias": {
+   "posteriores": {
+    "posterior": {
+     "id_norma": "BOE-A-2099-7004",
+     "relacion": {
+      "codigo": "270",
+      "texto": "SE MODIFICA"
+     },
+     "texto": "el art. 5, por Ley 93/2099, de 15 de mayo"
+    }
+   }
+  }
+ }
+}

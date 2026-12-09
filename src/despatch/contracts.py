@@ -96,6 +96,11 @@ class CheckSource(BaseModel):
     quote: str | None = None
     publisher: str | None = None
     date: str | None = None
+    # Legal provenance, copied from the evidence item (never from model output); all optional and additive.
+    provision: str | None = None       # "s. 86(1)(e)", "Clause 44(6)(b)", "Sch. 3 para. 2", "reg. 5", "art. 18.2.a)"
+    as_of: str | None = None           # ISO date the provision text is valid for
+    legal_kind: Literal["statute", "bill", "amendment", "statute_es"] | None = None  # "statute" covers Acts and SIs
+    legal_status: Literal["in_force", "prospective", "repealed", "vacatio", "tabled", "printed"] | None = None
 
 
 class CheckEvent(BaseModel):
@@ -111,6 +116,11 @@ class CheckEvent(BaseModel):
     sources: list[CheckSource] = Field(default_factory=list)
     final: bool | None = None
     t_audio: float | None = None
+    # fingerprint(claim)[:16] of the claim this check answers: lets restore/replay skip claims already checked.
+    claim_fp: str | None = Field(default=None, pattern=r"^[0-9a-f]{16}$")
+    # Sceptical second reader (PR 4): set only on a verdict a legal re-read produced; never part of `source_hash`.
+    review: Literal["second_read", "second_read_timeout"] | None = None
+    review_checks: list[int] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _decisive_verdict_requires_source_url(self) -> "CheckEvent":

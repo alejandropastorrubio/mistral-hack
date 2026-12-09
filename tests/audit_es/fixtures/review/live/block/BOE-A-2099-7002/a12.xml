@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+  <bloque id="a12" tipo="precepto" titulo="Artículo 12">
+    <version id_norma="BOE-A-2099-7002" fecha_publicacion="20990102" fecha_vigencia="20990102"><p class="articulo">Artículo 12. Cómputo de plazos.</p><p class="parrafo">Los plazos se computan de fecha a fecha.</p></version>
+    <version id_norma="BOE-A-2099-7010" fecha_publicacion="20990215" fecha_vigencia="20990301"><p class="articulo">Artículo 12.</p><p class="parrafo">(Derogado)</p></version>
+  </bloque>
+  </data>
+</response>

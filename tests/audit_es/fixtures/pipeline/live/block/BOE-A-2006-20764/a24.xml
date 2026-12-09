@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a24" tipo="precepto" titulo="Artículo 24. Gastos deducibles de los rendimientos del capital inmobiliario.">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="articulo">Artículo 24. Gastos deducibles.</p>
+          <p class="parrafo">Para la determinación del rendimiento neto se deducirán de los rendimientos íntegros los gastos necesarios para su obtención, en los términos que reglamentariamente se determinen.</p>
+        </version>
+        <version id_norma="BOE-A-2026-19950" fecha_publicacion="20261001" fecha_vigencia="20261002">
+          <p class="articulo">Artículo 24. Gastos deducibles.</p>
+          <p class="parrafo">1. Para la determinación del rendimiento neto se deducirán de los rendimientos íntegros los gastos necesarios para su obtención.</p>
+          <p class="parrafo">2. El importe deducible no podrá exceder, para cada bien o derecho, de la cuantía de los rendimientos íntegros obtenidos.</p>
+          <blockquote><p class="nota_pie">Se modifica por el art. 2 de la Ley 99/2026, de 30 de septiembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2026-19950">Ref. BOE-A-2026-19950</a></p></blockquote>
+        </version>
+        <version id_norma="BOE-A-2026-20266" fecha_publicacion="20261120" fecha_vigencia="20270101">
+          <p class="articulo">Artículo 24. Gastos deducibles.</p>
+          <p class="parrafo">1. Para la determinación del rendimiento neto se deducirán de los rendimientos íntegros los gastos necesarios para su obtención y los de conservación.</p>
+          <p class="parrafo">2. El importe deducible no podrá exceder de la cuantía de los rendimientos íntegros obtenidos.</p>
+        </version>
+        <version id_norma="BOE-A-2026-20823" fecha_publicacion="20261126" fecha_vigencia="20270101">
+          <p class="articulo">Artículo 24. Gastos deducibles.</p>
+          <p class="parrafo">1. Para la determinación del rendimiento neto se deducirán de los rendimientos íntegros los gastos necesarios para su obtención y los de conservación y reparación.</p>
+          <p class="parrafo">2. El importe deducible no podrá exceder de la cuantía de los rendimientos íntegros obtenidos."</p>
+          <blockquote><p class="nota_pie">Se modifica por el art. 1 del Real Decreto-ley 99/2026, de 25 de noviembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2026-20823">Ref. BOE-A-2026-20823</a></p></blockquote>
+        </version>
+      </bloque>
+  </data>
+</response>

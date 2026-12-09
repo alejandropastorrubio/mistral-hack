@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+  <bloque id="a6" tipo="precepto" titulo="Artículo 6">
+    <version id_norma="BOE-A-2099-7001" fecha_publicacion="20990101" fecha_vigencia="20990101"><p class="articulo">Artículo 6. Recursos.</p><p class="parrafo">Los recursos se tramitarán según el artículo 12 de la Ley 91/2099, de 2 de enero.</p></version>
+  </bloque>
+  </data>
+</response>

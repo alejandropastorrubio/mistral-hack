@@ -1,0 +1,264 @@
+{
+ "_comment": "Recorded model replies keyed '{stage}:{item_id}[:{purpose}]' (agents.FixtureAdapter). '_usage' is metadata; '_raise' simulates an infrastructure failure; a list is consumed one reply per call.",
+ "replies": {
+  "3:F1": {
+   "detector": "REF-DER",
+   "category": "remite_a_derogada",
+   "severity": "S2",
+   "title_es": "El artículo 5 de la Ley 90/2099 remite al artículo 12 de la Ley 91/2099, que figura como derogado",
+   "explanation_es": "El apartado 1 del artículo 5 remite el cómputo de plazos al artículo 12 de la Ley 91/2099, cuyo texto consolidado vigente es «(Derogado)».",
+   "quotes": [
+    {
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7001/texto/bloque/a5",
+     "text": "Los plazos se computarán conforme a lo previsto en el artículo 12 de la Ley 91/2099"
+    },
+    {
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7002/texto/bloque/a12",
+     "text": "Artículo 12.\n(Derogado)"
+    }
+   ],
+   "is_defect": true,
+   "confidence": "alta",
+   "_usage": {
+    "input_tokens": 1000,
+    "output_tokens": 200
+   }
+  },
+  "3:F2": {
+   "detector": "REF-DER",
+   "category": "remite_a_derogada",
+   "severity": "S2",
+   "title_es": "El artículo 1 de la Ley 92/2099 remite a un artículo derogado",
+   "explanation_es": "Remisión al artículo 12 de la Ley 91/2099, derogado.",
+   "quotes": [
+    {
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7003/texto/bloque/a1",
+     "text": "Se aplicará lo dispuesto en el artículo 12 de la Ley 91/2099"
+    }
+   ],
+   "is_defect": true,
+   "confidence": "media"
+  },
+  "3:F3": {
+   "detector": "TEXT-DUP",
+   "category": "errata_redaccion",
+   "severity": "S3",
+   "title_es": "Sin duplicado real",
+   "explanation_es": "La repetición «de la» es gramatical.",
+   "quotes": [],
+   "is_defect": false,
+   "confidence": "alta"
+  },
+  "3:F4": {
+   "detector": "REF-DER",
+   "category": "remite_a_derogada",
+   "severity": "S3",
+   "title_es": "El artículo 6 de la Ley 90/2099 remite al artículo 12 de la Ley 91/2099, que figura como derogado",
+   "explanation_es": "Misma causa que el artículo 5.",
+   "quotes": [
+    {
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7001/texto/bloque/a6",
+     "text": "Los recursos se tramitarán según el artículo 12 de la Ley 91/2099"
+    },
+    {
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7002/texto/bloque/a12",
+     "text": "Artículo 12. (Derogado)"
+    }
+   ],
+   "is_defect": true,
+   "confidence": "alta"
+  },
+  "3:F5": {
+   "detector": "GUIA-CONTRADICTS",
+   "category": "guia_contradice_ley",
+   "severity": "S1",
+   "title_es": "El manual de Renta 2099 da un plazo de tres meses; la Ley 90/2099 dice dos",
+   "explanation_es": "El manual atribuye al artículo 5 de la Ley 90/2099 un plazo de tres meses; el apartado 2 vigente fija dos meses.",
+   "quotes": [
+    {
+     "url": "https://sede.agenciatributaria.gob.es/Sede/Ayuda/99Manual/100.html#a1VgnVCM1000001",
+     "text": "El plazo de presentación de la declaración será de tres meses"
+    },
+    {
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7001/texto/bloque/a5",
+     "text": "El plazo de presentación será de dos meses."
+    }
+   ],
+   "is_defect": true,
+   "confidence": "alta"
+  },
+  "3:F6": [
+   {
+    "_raise": "timeout"
+   },
+   {
+    "detector": "REF-NULL",
+    "category": "remite_a_nada",
+    "severity": "S3",
+    "title_es": "Sin defecto",
+    "explanation_es": "La remisión resuelve.",
+    "quotes": [],
+    "is_defect": false,
+    "confidence": "alta"
+   }
+  ],
+  "4:F1": {
+   "answers": [
+    {
+     "trap_id": "T01",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T02",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T03",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T04",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T05",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T07",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T08",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T09",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T20",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T02",
+     "applies": true,
+     "evidence_quote": "la referencia se entiende hecha a la ley vigente en cada momento"
+    }
+   ],
+   "verdict": "stands",
+   "_usage": {
+    "input_tokens": 1500,
+    "output_tokens": 300
+   }
+  },
+  "4:F4": {
+   "answers": [
+    {
+     "trap_id": "T01",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T02",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T03",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T04",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T05",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T07",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T08",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T09",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T20",
+     "applies": false,
+     "evidence_quote": ""
+    }
+   ],
+   "verdict": "stands"
+  },
+  "4:F5": {
+   "answers": [
+    {
+     "trap_id": "T08",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T15",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T16",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T17",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T18",
+     "applies": false,
+     "evidence_quote": ""
+    },
+    {
+     "trap_id": "T20",
+     "applies": false,
+     "evidence_quote": ""
+    }
+   ],
+   "verdict": "stands"
+  },
+  "6:F1": {
+   "best_argument": "La remisión podría entenderse hecha a la norma que sustituyó al artículo 12.",
+   "argument_fails": true,
+   "rebuttal_url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7002/texto/bloque/a12",
+   "rebuttal_quote": "Artículo 12. (Derogado)",
+   "_usage": {
+    "input_tokens": 2500,
+    "output_tokens": 400
+   }
+  },
+  "6:F5": {
+   "best_argument": "El manual describe el ejercicio 2099 con una prórroga reglamentaria del plazo.",
+   "argument_fails": false
+  }
+ }
+}

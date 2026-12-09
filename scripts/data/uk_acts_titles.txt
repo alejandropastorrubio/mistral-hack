@@ -1,0 +1,311 @@
+# Frequently cited UK Public General Acts and UK SIs, one exact title per line.
+# scripts/build_uk_acts_seed.py resolves each against legislation.gov.uk (exact, unique title match only)
+# and writes src/despatch/factcheck/statute/uk_acts.json. Unresolved titles are reported and left out.
+Abortion Act 1967
+Academies Act 2010
+Animal Welfare Act 2006
+Anti-social Behaviour, Crime and Policing Act 2014
+Anti-terrorism, Crime and Security Act 2001
+Armed Forces Act 2006
+Bank of England Act 1998
+Banking Act 2009
+Borders, Citizenship and Immigration Act 2009
+British Nationality Act 1981
+Building Safety Act 2022
+Care Act 2014
+Charities Act 2011
+Childcare Act 2006
+Children Act 1989
+Children Act 2004
+Children and Families Act 2014
+Civil Contingencies Act 2004
+Climate Change Act 2008
+Communications Act 2003
+Companies Act 2006
+Competition Act 1998
+Constitutional Reform Act 2005
+Constitutional Reform and Governance Act 2010
+Consumer Rights Act 2015
+Coronavirus Act 2020
+Counter-Terrorism and Security Act 2015
+Courts and Legal Services Act 1990
+Crime and Disorder Act 1998
+Criminal Justice Act 1988
+Criminal Justice Act 2003
+Criminal Justice and Courts Act 2015
+Criminal Justice and Public Order Act 1994
+Data Protection Act 2018
+Defamation Act 2013
+Digital Economy Act 2017
+Digital Markets, Competition and Consumers Act 2024
+Disability Discrimination Act 1995
+Domestic Abuse Act 2021
+Education Act 1996
+Education Act 2002
+Education Act 2011
+Electoral Administration Act 2006
+Elections Act 2022
+Employment Act 2008
+Employment Rights Act 1996
+Energy Act 2013
+Energy Act 2023
+Enterprise Act 2002
+Enterprise and Regulatory Reform Act 2013
+Environment Act 1995
+Environment Act 2021
+Environmental Protection Act 1990
+Equality Act 2006
+Equality Act 2010
+European Communities Act 1972
+European Union (Withdrawal) Act 2018
+European Union (Withdrawal) Act 2019
+European Union (Withdrawal) (No. 2) Act 2019
+European Union (Withdrawal Agreement) Act 2020
+European Union (Future Relationship) Act 2020
+Extradition Act 2003
+Finance Act 2020
+Finance Act 2021
+Finance Act 2022
+Finance (No. 2) Act 2023
+Finance Act 2024
+Finance (No. 2) Act 2024
+Financial Services Act 2012
+Financial Services Act 2021
+Financial Services and Markets Act 2000
+Financial Services and Markets Act 2023
+Fire and Rescue Services Act 2004
+Fire Safety Act 2021
+Firearms Act 1968
+Fixed-term Parliaments Act 2011
+Dissolution and Calling of Parliament Act 2022
+Freedom of Information Act 2000
+Gambling Act 2005
+Gender Recognition Act 2004
+Government of Wales Act 2006
+Health Act 2009
+Health and Care Act 2022
+Health and Safety at Work etc. Act 1974
+Health and Social Care Act 2008
+Health and Social Care Act 2012
+Higher Education and Research Act 2017
+Higher Education (Freedom of Speech) Act 2023
+Housing Act 1985
+Housing Act 1988
+Housing Act 1996
+Housing Act 2004
+Housing and Planning Act 2016
+Housing and Regeneration Act 2008
+Homelessness Reduction Act 2017
+Human Fertilisation and Embryology Act 2008
+Human Rights Act 1998
+Human Tissue Act 2004
+Illegal Migration Act 2023
+Immigration Act 1971
+Immigration Act 2014
+Immigration Act 2016
+Immigration and Asylum Act 1999
+Immigration and Social Security Co-ordination (EU Withdrawal) Act 2020
+Income Tax Act 2007
+Income Tax (Earnings and Pensions) Act 2003
+Inheritance Tax Act 1984
+Inquiries Act 2005
+Insolvency Act 1986
+Interpretation Act 1978
+Investigatory Powers Act 2016
+Judicial Review and Courts Act 2022
+Juries Act 1974
+Landlord and Tenant Act 1985
+Leasehold Reform (Ground Rent) Act 2022
+Leasehold and Freehold Reform Act 2024
+Legal Aid, Sentencing and Punishment of Offenders Act 2012
+Levelling-up and Regeneration Act 2023
+Licensing Act 2003
+Local Government Act 1972
+Local Government Act 2000
+Local Government Finance Act 1988
+Local Government Finance Act 1992
+Localism Act 2011
+Mental Capacity Act 2005
+Mental Health Act 1983
+Mental Health Act 2007
+Misuse of Drugs Act 1971
+Modern Slavery Act 2015
+National Health Service Act 2006
+National Insurance Contributions Act 2014
+National Minimum Wage Act 1998
+National Security Act 2023
+Nationality and Borders Act 2022
+Nationality, Immigration and Asylum Act 2002
+Northern Ireland Act 1998
+Northern Ireland Troubles (Legacy and Reconciliation) Act 2023
+Offensive Weapons Act 2019
+Official Secrets Act 1989
+Online Safety Act 2023
+Parliamentary Standards Act 2009
+Pension Schemes Act 1993
+Pension Schemes Act 2021
+Pensions Act 1995
+Pensions Act 2004
+Pensions Act 2008
+Pensions Act 2011
+Pensions Act 2014
+Planning Act 2008
+Planning and Compulsory Purchase Act 2004
+Police Act 1996
+Police and Criminal Evidence Act 1984
+Police, Crime, Sentencing and Courts Act 2022
+Police Reform and Social Responsibility Act 2011
+Political Parties, Elections and Referendums Act 2000
+Prevention of Terrorism Act 2005
+Procurement Act 2023
+Proceeds of Crime Act 2002
+Protection from Harassment Act 1997
+Protection of Freedoms Act 2012
+Public Order Act 1986
+Public Order Act 2023
+Public Interest Disclosure Act 1998
+Recall of MPs Act 2015
+Regulation of Investigatory Powers Act 2000
+Rent Act 1977
+Representation of the People Act 1983
+Retained EU Law (Revocation and Reform) Act 2023
+Road Traffic Act 1988
+Safety of Rwanda (Asylum and Immigration) Act 2024
+School Standards and Framework Act 1998
+Scotland Act 1998
+Scotland Act 2016
+Sentencing Act 2020
+Serious Crime Act 2007
+Serious Crime Act 2015
+Sexual Offences Act 2003
+Social Security Administration Act 1992
+Social Security Contributions and Benefits Act 1992
+Strikes (Minimum Service Levels) Act 2023
+Taxation of Chargeable Gains Act 1992
+Terrorism Act 2000
+Terrorism Act 2006
+Theft Act 1968
+Trade Union Act 2016
+Trade Union and Labour Relations (Consolidation) Act 1992
+Trade Act 2021
+Trade (Australia and New Zealand) Act 2023
+Tribunals, Courts and Enforcement Act 2007
+United Kingdom Internal Market Act 2020
+Value Added Tax Act 1994
+Wales Act 2014
+Wales Act 2017
+Water Industry Act 1991
+Water (Special Measures) Act 2025
+Welfare Reform Act 2012
+Welfare Reform and Work Act 2016
+Youth Justice and Criminal Evidence Act 1999
+Agriculture Act 2020
+Fisheries Act 2020
+Medicines and Medical Devices Act 2021
+Product Security and Telecommunications Infrastructure Act 2022
+Telecommunications (Security) Act 2021
+National Security and Investment Act 2021
+Subsidy Control Act 2022
+Economic Crime and Corporate Transparency Act 2023
+Economic Crime (Transparency and Enforcement) Act 2022
+Victims and Prisoners Act 2024
+Renters' Rights Act 2025
+Employment Rights Act 2025
+Terrorism (Protection of Premises) Act 2025
+Great British Energy Act 2025
+Passenger Railway Services (Public Ownership) Act 2024
+Budget Responsibility Act 2024
+Football Governance Act 2025
+Data (Use and Access) Act 2025
+Planning and Infrastructure Act 2025
+Border Security, Asylum and Immigration Act 2025
+Ministers of the Crown Act 1975
+House of Commons Disqualification Act 1975
+House of Lords Act 1999
+Succession to the Crown Act 2013
+Sovereign Grant Act 2011
+Public Health (Control of Disease) Act 1984
+Road Safety Act 2006
+Transport Act 2000
+Railways Act 1993
+Railways Act 2005
+Water Act 2014
+Utilities Act 2000
+Electricity Act 1989
+Gas Act 1986
+Town and Country Planning Act 1990
+Wildlife and Countryside Act 1981
+Countryside and Rights of Way Act 2000
+Hunting Act 2004
+Dangerous Dogs Act 1991
+Knives Act 1997
+Criminal Law Act 1967
+Criminal Attempts Act 1981
+Bribery Act 2010
+Fraud Act 2006
+Computer Misuse Act 1990
+Contempt of Court Act 1981
+Senior Courts Act 1981
+Matrimonial Causes Act 1973
+Marriage (Same Sex Couples) Act 2013
+Civil Partnership Act 2004
+Adoption and Children Act 2002
+Children and Social Work Act 2017
+Special Educational Needs and Disability Act 2001
+Further and Higher Education Act 1992
+Apprenticeships, Skills, Children and Learning Act 2009
+Universal Credit Regulations 2013
+Working Time Regulations 1998
+Health Protection (Coronavirus, Restrictions) (England) Regulations 2020
+Transfer of Undertakings (Protection of Employment) Regulations 2006
+Management of Health and Safety at Work Regulations 1999
+Public Contracts Regulations 2015
+Money Laundering, Terrorist Financing and Transfer of Funds (Information on the Payer) Regulations 2017
+Privacy and Electronic Communications (EC Directive) Regulations 2003
+Equality Act 2010 (Specific Duties and Public Authorities) Regulations 2017
+National Minimum Wage Regulations 2015
+Employment Rights (Increase of Limits) Order 2024
+Social Security (Contributions) Regulations 2001
+Housing Benefit Regulations 2006
+Council Tax Reduction Schemes (Prescribed Requirements) (England) Regulations 2012
+Building Regulations 2010
+Regulatory Reform (Fire Safety) Order 2005
+Town and Country Planning (General Permitted Development) (England) Order 2015
+Town and Country Planning (Use Classes) Order 1987
+Civil Procedure Rules 1998
+Criminal Procedure Rules 2020
+Immigration (European Economic Area) Regulations 2016
+Agency Workers Regulations 2010
+Part-time Workers (Prevention of Less Favourable Treatment) Regulations 2000
+Fixed-term Employees (Prevention of Less Favourable Treatment) Regulations 2002
+Maternity and Parental Leave etc. Regulations 1999
+Paternity and Adoption Leave Regulations 2002
+Shared Parental Leave Regulations 2014
+Flexible Working Regulations 2014
+Employment Rights (Amendment, Revocation and Transitional Provision) Regulations 2023
+Reporting of Injuries, Diseases and Dangerous Occurrences Regulations 2013
+Control of Substances Hazardous to Health Regulations 2002
+Construction (Design and Management) Regulations 2015
+Electricity at Work Regulations 1989
+Waste (England and Wales) Regulations 2011
+Conservation of Habitats and Species Regulations 2017
+Environmental Permitting (England and Wales) Regulations 2016
+Air Quality Standards Regulations 2010
+Smoke-free (Premises and Enforcement) Regulations 2006
+Motor Vehicles (Driving Licences) Regulations 1999
+Road Vehicles (Construction and Use) Regulations 1986
+Universal Credit (Transitional Provisions) Regulations 2014
+Employment and Support Allowance Regulations 2008
+Jobseeker's Allowance Regulations 1996
+Social Security (Personal Independence Payment) Regulations 2013
+State Pension Regulations 2015
+Occupational Pension Schemes (Investment) Regulations 2005
+Childcare Payments (Eligibility) Regulations 2015
+School Admissions (Appeals Arrangements) (England) Regulations 2012
+Special Educational Needs and Disability Regulations 2014
+Data Protection (Charges and Information) Regulations 2018
+Network and Information Systems Regulations 2018
+Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013
+Consumer Protection from Unfair Trading Regulations 2008
+Package Travel and Linked Travel Arrangements Regulations 2018
+Electronic Commerce (EC Directive) Regulations 2002

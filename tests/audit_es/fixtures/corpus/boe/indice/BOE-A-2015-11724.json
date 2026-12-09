@@ -1,0 +1,37 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "bloque": [
+    {
+     "id": "a1",
+     "titulo": "Artículo 1. Objeto de esta ley.",
+     "fecha_actualizacion": "20151031",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/bloque/a1"
+    },
+    {
+     "id": "a3",
+     "titulo": "Artículo 3.",
+     "fecha_actualizacion": "20211229",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/bloque/a3"
+    },
+    {
+     "id": "as127a130",
+     "titulo": "Artículos 127 a 130.",
+     "fecha_actualizacion": "20221224",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/bloque/as127a130"
+    },
+    {
+     "id": "a2-5",
+     "titulo": "Artículo 249 quater ",
+     "fecha_actualizacion": "20231220",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/bloque/a2-5"
+    }
+   ]
+  }
+ ]
+}

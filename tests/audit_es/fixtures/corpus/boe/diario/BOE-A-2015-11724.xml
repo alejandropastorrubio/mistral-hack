@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC FIXTURE (not a recorded BOE response): S10 xml.php shape (plan §2.1 S10, R11). url_pdf_* are relative
+     paths and are only resolved against https://www.boe.es, never built from patterns. -->
+<documento fecha_actualizacion="20261208113000">
+  <metadatos>
+    <identificador>BOE-A-2015-11724</identificador>
+    <titulo>Real Decreto Legislativo 8/2015, de 30 de octubre, texto refundido de la Ley General de la Seguridad Social (fixture).</titulo>
+    <fecha_publicacion>20151031</fecha_publicacion>
+    <estatus_legislativo>Vigente</estatus_legislativo>
+    <fecha_derogacion></fecha_derogacion>
+    <judicialmente_anulada>N</judicialmente_anulada>
+    <vigencia_agotada>N</vigencia_agotada>
+    <url_pdf>/boe/dias/fixture/pdfs/BOE-A-2015-11724.pdf</url_pdf>
+    <url_pdf_catalan></url_pdf_catalan>
+    <url_pdf_euskera></url_pdf_euskera>
+    <url_pdf_gallego></url_pdf_gallego>
+    <url_pdf_valenciano></url_pdf_valenciano>
+  </metadatos>
+  <analisis><materias/></analisis>
+  <texto><p class="parrafo">Texto original omitido en el fixture.</p></texto>
+</documento>

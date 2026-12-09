@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="as127a130" tipo="precepto" titulo="Artículos 127 a 130.">
+        <version id_norma="BOE-A-2015-11724" fecha_publicacion="20151031" fecha_vigencia="20160102">
+          <p class="articulo">Artículos 127 a 130.</p>
+          <p class="parrafo">Las prestaciones previstas en esta sección se reconocerán en los términos que establezcan las normas de desarrollo.</p>
+        </version>
+        <version id_norma="BOE-A-2022-22128" fecha_publicacion="20221224" fecha_vigencia="20230101">
+          <p class="articulo">Artículos 127 a 130.</p>
+          <p class="parrafo">(Derogados)</p>
+          <blockquote><p class="nota_pie">Se derogan por la disposición derogatoria única.1 de la Ley 31/2022, de 23 de diciembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2022-22128">Ref. BOE-A-2022-22128</a></p></blockquote>
+        </version>
+      </bloque>
+  </data>
+</response>

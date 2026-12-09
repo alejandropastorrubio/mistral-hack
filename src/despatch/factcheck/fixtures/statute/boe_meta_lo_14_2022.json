@@ -1,0 +1,40 @@
+{
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "fecha_actualizacion": "20260901T075958Z",
+   "identificador": "BOE-A-2022-21800",
+   "ambito": {
+    "codigo": "1",
+    "texto": "Estatal"
+   },
+   "departamento": {
+    "codigo": "7723",
+    "texto": "Jefatura del Estado"
+   },
+   "rango": {
+    "codigo": "1290",
+    "texto": "Ley Orgánica"
+   },
+   "fecha_disposicion": "20221222",
+   "numero_oficial": "14/2022",
+   "titulo": "Ley Orgánica 14/2022, de 22 de diciembre, de transposición de directivas europeas y otras disposiciones para la adaptación de la legislación penal al ordenamiento de la Unión Europea, y reforma de los delitos contra la integridad moral, desórdenes públicos y contrabando de armas de doble uso.",
+   "diario": "Boletín Oficial del Estado",
+   "fecha_publicacion": "20221223",
+   "diario_numero": "307",
+   "fecha_vigencia": "20221224",
+   "estatus_derogacion": "N",
+   "estatus_anulacion": "N",
+   "vigencia_agotada": "N",
+   "estado_consolidacion": {
+    "codigo": "3",
+    "texto": "Finalizado"
+   },
+   "url_eli": "https://www.boe.es/eli/es/lo/2022/12/22/14",
+   "url_html_consolidada": "https://www.boe.es/buscar/act.php?id=BOE-A-2022-21800"
+  }
+ ]
+}

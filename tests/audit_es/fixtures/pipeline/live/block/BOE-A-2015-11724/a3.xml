@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a3" tipo="precepto" titulo="Artículo 3.">
+        <version id_norma="BOE-A-2015-11724" fecha_publicacion="20151031" fecha_vigencia="20160102">
+          <p class="articulo">Artículo 3. Irrenunciabilidad de los derechos.</p>
+          <p class="parrafo">Será nulo todo pacto por el que los trabajadores renuncien a los derechos que les confiere esta ley.</p>
+        </version>
+        <version id_norma="BOE-A-2021-21652" fecha_publicacion="20211229" fecha_vigencia="20220101">
+          <p class="articulo">Artículo 3.</p>
+          <p class="parrafo">(Sin contenido)</p>
+          <blockquote><p class="nota_pie">Se deja sin contenido por el art. 1.1 de la Ley 21/2021, de 28 de diciembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2021-21652">Ref. BOE-A-2021-21652</a></p></blockquote>
+        </version>
+      </bloque>
+  </data>
+</response>

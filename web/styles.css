@@ -302,6 +302,7 @@ button { cursor: pointer; }
 .proof .src { margin: 4px 0 0; font-size: 14.5px; }
 .proof .src a { color: var(--context); }
 .source-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11.5px; font-weight: 700; vertical-align: middle; }
+.source-badge.source-reference { background: #e6f2ec; color: var(--green); border: 1px solid #9dc9b2; }
 .source-badge.source-state { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
 .source-badge.source-snippet { background: var(--sunk); color: var(--muted); border: 1px solid var(--line-2); }
 .proof dl { margin: 0; font-size: 15px; }
@@ -340,7 +341,11 @@ button { cursor: pointer; }
 .fc-src { margin: 8px 0 0; font-size: 14.5px; }
 .fc-src a { color: var(--context); }
 .fc-src blockquote { margin: 4px 0 0; font: italic 15px/1.5 var(--serif); color: var(--ink-2); }
-.fc-go { margin-top: 8px; background: none; border: 0; padding: 0; font-size: 14.5px; font-weight: 600; color: var(--green); }
+.fc-actions { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.fc-go { background: none; border: 0; padding: 0; font-size: 14.5px; font-weight: 600; color: var(--green); }
+.fc-verify { background: var(--surface); border: 1px solid var(--line-2); border-radius: 5px; padding: 4px 10px; font-size: 13.5px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.fc-verify:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+.fc-verify:disabled { opacity: .65; cursor: default; }
 
 /* ---------------------------------------------------------------- transcript view */
 .transcript-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 22px; font-size: 14.5px; color: var(--muted); background: linear-gradient(var(--bg) 75%, transparent); }

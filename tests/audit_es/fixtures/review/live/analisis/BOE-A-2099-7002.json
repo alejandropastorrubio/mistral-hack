@@ -1,0 +1,25 @@
+{
+ "status": {
+  "code": "200"
+ },
+ "data": [
+  {
+   "referencias": {
+    "posteriores": [
+     {
+      "posterior": [
+       {
+        "id_norma": "BOE-A-2099-7010",
+        "relacion": {
+         "codigo": "210",
+         "texto": "SE DEROGA"
+        },
+        "texto": "el art. 12, por Ley 95/2099, de 10 de febrero"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

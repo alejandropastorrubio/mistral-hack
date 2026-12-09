@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es" data-brand="${brand_id}" data-mode="${mode}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="${base}">
+<title>${title}</title>
+<meta name="description" content="${description}">
+<meta name="robots" content="${robots}">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="generator" content="despatch.audit.es.export ${run_id}">
+<link rel="icon" type="image/svg+xml" id="brand-icon" href="${brand_icon}">
+<link rel="stylesheet" href="assets/site.css">
+<script src="brand.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body class="${body_class}">
+<a class="skip" href="${self_href}#contenido">Saltar al contenido</a>
+${banner}
+<header class="masthead">
+  <div class="wrap masthead-row">
+    <a class="brand" href="./" aria-label="Inicio"><img id="brand-logo" src="${brand_logo}" alt="${brand_id}" width="96" height="24"></a>
+    <span class="site-name">${site_name}</span>
+  </div>
+  <nav class="wrap nav" aria-label="Secciones">
+${nav}
+  </nav>
+</header>
+<main id="contenido" class="wrap">
+${main}
+</main>
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div class="footer-attribution">
+      <p class="attribution attribution-quote">${attr_quote} · <a href="${boe_home}" rel="external noopener noreferrer">${boe_home_text}</a></p>
+      <p class="attribution attribution-derived">${attr_derived}</p>
+      <p class="attribution attribution-aeat">${attr_aeat}</p>
+    </div>
+    <div class="footer-legal">
+      <p class="disclaimer">${disclaimer}</p>
+      <p>${no_affiliation}</p>
+      <p class="footer-links"><a href="aviso-legal/">${link_legal}</a> · <a href="privacidad/">${link_privacy}</a> · <a href="metodo/">${link_method}</a></p>
+      <p class="footer-product">${product}</p>
+      <p class="footer-run">${stamp}</p>
+    </div>
+  </div>
+</footer>
+${watermark}
+</body>
+</html>

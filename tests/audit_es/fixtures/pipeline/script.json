@@ -1,0 +1,84 @@
+{
+  "_simulated": "SIMULATED model replies and SIMULATED lawyer decisions for the offline fixture pipeline (python -m despatch.audit.es fixture). Nothing here was produced by a model or a lawyer. Cases match Stage 2 flags of the SYNTHETIC corpus (tests/audit_es/fixtures/corpus) by detector and block; quotes are never written here, they are copied verbatim from the texts each stage receives. Every run that reads this file is a fixture run: run ID fixture-*, model fixture-sim/*, reviewer SIMULADO.",
+  "cases": [
+    {
+      "id": "lau-remite-a-nada",
+      "match": {"detector": "REF-NULL", "source": "BOE-A-1994-26003/a2-2"},
+      "reader": {
+        "is_defect": true, "category": "remite_a_nada", "severity": "S2", "confidence": "alta",
+        "title_es": "El artículo 21 bis de la LAU remite a un artículo 21 que no figura en el índice consolidado",
+        "explanation_es": "El precepto se remite al artículo 21 para el régimen de las reparaciones, pero el índice del texto consolidado no contiene ese artículo (simulación sobre el corpus sintético).",
+        "quotes": [{"role": "defective", "contains": "artículo 21"}]
+      },
+      "sceptic": {"verdict": "stands"},
+      "adversary": {"argument_fails": true, "best_argument": "La remisión podría entenderse hecha al artículo 21 bis por contexto."},
+      "review": {"decision": "confirmed"}
+    },
+    {
+      "id": "lgss-remite-a-derogados",
+      "match": {"detector": "REF-DER", "source": "BOE-A-2015-11724/a1"},
+      "reader": {
+        "is_defect": true, "category": "remite_a_derogada", "severity": "S1", "confidence": "alta",
+        "title_es": "El artículo 1 de la LGSS remite a los artículos 127 a 130, que el texto consolidado da por derogados",
+        "explanation_es": "La remisión salva lo previsto en los artículos 127 a 130, cuyo bloque vigente solo contiene la mención «(Derogados)» (simulación sobre el corpus sintético).",
+        "quotes": [{"role": "defective", "contains": "artículos 127 a 130"}, {"role": "target", "contains": "Derogados"}]
+      },
+      "sceptic": {"verdict": "stands"},
+      "adversary": {"argument_fails": true, "best_argument": "La remisión podría ser deliberada para situaciones transitorias."},
+      "review": {"decision": "confirmed"}
+    },
+    {
+      "id": "aeat-renta-remite-a-nada",
+      "match": {"detector": "GUIA-REF", "external": "c3d4e5f60718293aVgnVCM1000004ef01e0aRCRD", "label": "art:23.2"},
+      "reader": {
+        "is_defect": true, "detector": "GUIA-CONTRADICTS", "category": "guia_contradice_ley", "severity": "S2", "confidence": "media",
+        "title_es": "El Manual de Renta 2025 cita un apartado de la LIRPF que no existe en la versión aplicable al ejercicio",
+        "explanation_es": "La sección del manual cita el artículo 23.2 de la Ley del IRPF, que no se resuelve en la versión vigente para el ejercicio 2025 (simulación sobre el corpus sintético).",
+        "quotes": [{"role": "defective", "contains": "artículo 23.2"}]
+      },
+      "sceptic": {"verdict": "stands"},
+      "adversary": {"argument_fails": true, "best_argument": "El manual podría referirse a una numeración anterior todavía usada en la práctica."},
+      "review": {"decision": "confirmed"}
+    },
+    {
+      "id": "lirpf-a99-remite-a-apartado-inexistente",
+      "match": {"detector": "REF-NULL", "source": "BOE-A-2006-20764/a99"},
+      "reader": {
+        "is_defect": true, "category": "remite_a_nada", "severity": "S2", "confidence": "alta",
+        "title_es": "El artículo 99 de la LIRPF remite al apartado 3 del artículo 101, que no figura en el índice consolidado",
+        "explanation_es": "Simulación: el lector propone el hallazgo; la verificación en directo simulada lo descarta porque el enlace oficial ya no contiene la cita.",
+        "quotes": [{"role": "defective", "contains": "artículo 101"}]
+      },
+      "sceptic": {"verdict": "stands"},
+      "adversary": {"argument_fails": true},
+      "review": {"decision": "confirmed"}
+    },
+    {
+      "id": "lirpf-a99-remision-desactualizada",
+      "match": {"detector": "REF-STALE", "source": "BOE-A-2006-20764/a99"},
+      "reader": {
+        "is_defect": true, "category": "remision_erronea", "severity": "S3", "confidence": "media",
+        "title_es": "El artículo 99 de la LIRPF remite al artículo 24, cuya numeración interna cambió después",
+        "explanation_es": "Simulación: el artículo 24 pasó a tener apartados; el adversario final sostiene que la remisión sigue siendo válida.",
+        "quotes": [{"role": "defective", "contains": "artículo 24"}]
+      },
+      "sceptic": {"verdict": "stands"},
+      "adversary": {"argument_fails": false, "best_argument": "La remisión es al artículo 24 en su conjunto, no a un apartado; sigue resolviendo tras la reforma."}
+    },
+    {
+      "id": "lirpf-da-primera-remision-dinamica",
+      "match": {"detector": "REF-STALE", "source": "BOE-A-2006-20764/daprimera"},
+      "reader": {
+        "is_defect": true, "category": "remision_erronea", "severity": "S3", "confidence": "media",
+        "title_es": "La disposición adicional primera de la LIRPF remite al artículo 24 en una redacción anterior",
+        "explanation_es": "Simulación: el escéptico lo refuta como remisión dinámica (T02).",
+        "quotes": [{"role": "defective", "contains": "artículo 24"}]
+      },
+      "sceptic": {"verdict": "stands", "refute": {"trap_id": "T02", "evidence_contains": "artículo 24"}}
+    }
+  ],
+  "default": {
+    "reader": {"is_defect": false},
+    "review": {"decision": "confirmed"}
+  }
+}

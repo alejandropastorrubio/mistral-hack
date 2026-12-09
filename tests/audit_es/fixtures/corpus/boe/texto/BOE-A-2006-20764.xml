@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SYNTHETIC FIXTURE (not a recorded BOE response). Hand-written reconstruction of the S5 /texto shape for the
+     LIRPF (plan §2.2 R7). Structure, ids, dates and markup classes follow the plan; the wording is placeholder
+     text and must never be quoted as law. Covers: a24 with two versions sharing fecha_vigencia 20270101 (seq 2, 3)
+     and a stray trailing quotation mark (T09), nota_pie and nota_pie_2, an inline cross-reference link, a DA mandate. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <texto>
+      <bloque id="ti" tipo="encabezado" titulo="TÍTULO I">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="titulo_num">TÍTULO I</p>
+          <p class="titulo_tit">Sujeción al impuesto: aspectos materiales, personales y temporales</p>
+        </version>
+      </bloque>
+      <bloque id="a1" tipo="precepto" titulo="Artículo 1. Naturaleza del Impuesto.">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="articulo">Artículo 1. Naturaleza del Impuesto.</p>
+          <p class="parrafo">El Impuesto sobre la Renta de las Personas Físicas es un tributo de carácter personal y directo que grava, según los principios de igualdad, generalidad y progresividad, la renta de las personas físicas.</p>
+        </version>
+      </bloque>
+      <bloque id="a24" tipo="precepto" titulo="Artículo 24. Gastos deducibles de los rendimientos del capital inmobiliario.">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="articulo">Artículo 24. Gastos deducibles.</p>
+          <p class="parrafo">Para la determinación del rendimiento neto se deducirán de los rendimientos íntegros los gastos necesarios para su obtención, en los términos que reglamentariamente se determinen.</p>
+        </version>
+        <version id_norma="BOE-A-2026-19950" fecha_publicacion="20261001" fecha_vigencia="20261002">
+          <p class="articulo">Artículo 24. Gastos deducibles.</p>
+          <p class="parrafo">1. Para la determinación del rendimiento neto se deducirán de los rendimientos íntegros los gastos necesarios para su obtención.</p>
+          <p class="parrafo">2. El importe deducible no podrá exceder, para cada bien o derecho, de la cuantía de los rendimientos íntegros obtenidos.</p>
+          <blockquote><p class="nota_pie">Se modifica por el art. 2 de la Ley 99/2026, de 30 de septiembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2026-19950">Ref. BOE-A-2026-19950</a></p></blockquote>
+        </version>
+        <version id_norma="BOE-A-2026-20266" fecha_publicacion="20261120" fecha_vigencia="20270101">
+          <p class="articulo">Artículo 24. Gastos deducibles.</p>
+          <p class="parrafo">1. Para la determinación del rendimiento neto se deducirán de los rendimientos íntegros los gastos necesarios para su obtención y los de conservación.</p>
+          <p class="parrafo">2. El importe deducible no podrá exceder de la cuantía de los rendimientos íntegros obtenidos.</p>
+        </version>
+        <version id_norma="BOE-A-2026-20823" fecha_publicacion="20261126" fecha_vigencia="20270101">
+          <p class="articulo">Artículo 24. Gastos deducibles.</p>
+          <p class="parrafo">1. Para la determinación del rendimiento neto se deducirán de los rendimientos íntegros los gastos necesarios para su obtención y los de conservación y reparación.</p>
+          <p class="parrafo">2. El importe deducible no podrá exceder de la cuantía de los rendimientos íntegros obtenidos."</p>
+          <blockquote><p class="nota_pie">Se modifica por el art. 1 del Real Decreto-ley 99/2026, de 25 de noviembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2026-20823">Ref. BOE-A-2026-20823</a></p></blockquote>
+        </version>
+      </bloque>
+      <bloque id="a99" tipo="precepto" titulo="Artículo 99. Obligación de practicar retenciones e ingresos a cuenta.">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="articulo">Artículo 99. Obligación de practicar retenciones e ingresos a cuenta.</p>
+          <p class="parrafo">1. Las entidades obligadas practicarán retención sobre los rendimientos a que se refiere el <a href="/buscar/act.php?id=BOE-A-2006-20764#a24">artículo 24 de esta Ley</a> en la cuantía que se determine reglamentariamente.</p>
+          <p class="parrafo">2. El porcentaje de retención será del 19 por ciento, salvo lo dispuesto en el apartado 3 del artículo 101.</p>
+          <blockquote><p class="nota_pie">Se modifica el apartado 2 por el art. 1.60 de la Ley 26/2014, de 27 de noviembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2014-12327">Ref. BOE-A-2014-12327</a></p></blockquote>
+          <blockquote><p class="nota_pie_2">Redacción anterior: "2. El porcentaje de retención será del 18 por ciento."</p></blockquote>
+        </version>
+      </bloque>
+      <bloque id="da" tipo="encabezado" titulo="Disposiciones adicionales">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="centro_redonda">Disposiciones adicionales</p>
+        </version>
+      </bloque>
+      <bloque id="daprimera" tipo="precepto" titulo="Disposición adicional primera. Desarrollo reglamentario.">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="articulo">Disposición adicional primera. Desarrollo reglamentario.</p>
+          <p class="parrafo">El Gobierno aprobará, en el plazo de seis meses desde la entrada en vigor de esta Ley, las normas reglamentarias necesarias para la aplicación de lo dispuesto en el artículo 24.</p>
+        </version>
+      </bloque>
+    </texto>
+  </data>
+</response>

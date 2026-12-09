@@ -8,9 +8,12 @@ from datetime import date
 from typing import Callable, Literal
 from urllib.parse import urlparse
 
-SourceType = Literal["international", "independent", "official", "state"]
+from despatch.factcheck.asof import effective_as_of
+
+SourceType = Literal["reference", "international", "independent", "official", "state"]
 
 SOURCE_PRIORITY: dict[str, int] = {
+    "reference": -1,
     "international": 0,
     "independent": 1,
     "official": 2,
@@ -339,13 +342,8 @@ class Pack:
     date_extractor: Callable[[str, str | None], str | None] = publication_date
 
     def cutoff_for(self, claim: dict, session=None) -> str | None:
-        session_date = getattr(session, "date", None)
-        if isinstance(session_date, str) and session_date:
-            try:
-                return date.fromisoformat(session_date[:10]).isoformat()
-            except ValueError:
-                pass
-        return _session_iso_date(claim) or self.default_cutoff
+        """The pack's evidence cutoff: `effective_as_of` (session.as_of, session.date, id prefix), else the default."""
+        return effective_as_of(claim, session).date or self.default_cutoff
 
     def search_prompt(self, claim: dict, cutoff: str | None = None) -> str:
         effective_cutoff = cutoff if cutoff is not None else self.default_cutoff

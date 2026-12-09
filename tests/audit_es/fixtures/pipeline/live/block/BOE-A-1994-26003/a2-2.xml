@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a2-2" tipo="precepto" titulo="Artículo 21 bis. Solicitud de reparaciones.">
+        <version id_norma="BOE-A-2019-3244" fecha_publicacion="20190305" fecha_vigencia="20190306">
+          <p class="articulo">Artículo 21 bis. Solicitud de reparaciones.</p>
+          <p class="parrafo">El arrendatario comunicará al arrendador las reparaciones necesarias conforme a lo previsto en el artículo 21.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

@@ -1,0 +1,19 @@
+{
+ "status": {
+  "code": "200"
+ },
+ "data": {
+  "referencias": {
+   "anteriores": {
+    "anterior": {
+     "id_norma": "BOE-A-2099-7002",
+     "relacion": {
+      "codigo": "201",
+      "texto": "CORRECCIÓN de errores"
+     },
+     "texto": "del art. 12"
+    }
+   }
+  }
+ }
+}

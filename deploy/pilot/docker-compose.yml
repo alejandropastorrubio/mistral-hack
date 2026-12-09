@@ -1,0 +1,56 @@
+# Arco single-tenant pilot on a VPS: the app plus Caddy for HTTPS at <client>.arco-intel.com.
+#   cd deploy/pilot && cp pilot.env.example .env && chmod 600 .env   # fill it in
+#   docker compose up -d --build
+# Client data lives in the named volume "arco-data" (mounted at /app/_local); Caddy's certificates
+# in "caddy-data". `docker compose down` keeps both; `down -v` deletes them (offboarding only).
+# Backups, restore and wipe: `arco-data` inside the arco container (docs/pilot-deployment.md).
+name: arco-${ARCO_CLIENT:?set ARCO_CLIENT in .env}
+
+services:
+  arco:
+    build:
+      context: ../..
+      dockerfile: deploy/pilot/Dockerfile
+    image: arco-pilot:${ARCO_CLIENT}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DESPATCH_HOST: 0.0.0.0
+      DESPATCH_PORT: "10000"
+      PORT: "10000"
+    volumes:
+      - arco-data:/app/_local
+    # No published ports: only Caddy reaches the app, through the private network. Requests arrive
+    # with X-Forwarded-For, so the shared-password gate always applies to them.
+    expose:
+      - "10000"
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      arco:
+        condition: service_healthy
+    environment:
+      ARCO_DOMAIN: ${ARCO_DOMAIN:?set ARCO_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  arco-data:
+  caddy-data:
+  caddy-config:

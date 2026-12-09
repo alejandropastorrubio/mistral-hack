@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a99" tipo="precepto" titulo="Artículo 99. Obligación de practicar retenciones e ingresos a cuenta.">
+        <version id_norma="BOE-A-2006-20764" fecha_publicacion="20061129" fecha_vigencia="20070101">
+          <p class="articulo">Artículo 99. Obligación de practicar retenciones e ingresos a cuenta.</p>
+          <p class="parrafo">1. Las entidades obligadas practicarán retención sobre los rendimientos a que se refiere el <a href="/buscar/act.php?id=BOE-A-2006-20764#a24">artículo 24 de esta Ley</a> en la cuantía que se determine reglamentariamente.</p>
+          <p class="parrafo">2. El porcentaje de retención será del 19 por ciento, salvo lo dispuesto en el apartado 3 del artículo 101.</p>
+          <blockquote><p class="nota_pie">Se modifica el apartado 2 por el art. 1.60 de la Ley 26/2014, de 27 de noviembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2014-12327">Ref. BOE-A-2014-12327</a></p></blockquote>
+          <blockquote><p class="nota_pie_2">Redacción anterior: "2. El porcentaje de retención será del 18 por ciento."</p></blockquote>
+        </version>
+      </bloque>
+  </data>
+</response>

@@ -150,9 +150,37 @@
 
     exportDossierUrl: (sessionId, format = "json") =>
       `/live/sessions/${enc(sessionId)}/export?format=${enc(format)}`,
+    exportBriefingUrl: (sessionId, format = "docx", { preparedFor = "", preparedBy = "" } = {}) =>
+      `/live/briefing/export${qs({ session: sessionId, format, prepared_for: preparedFor, prepared_by: preparedBy })}`,
     exportTranscriptUrl: (sessionId, format, mode, lang) =>
       `/live/transcript/export${qs({ session: sessionId, format, mode, lang })}`,
     importDossier,
+    verifyClaim: (sessionId, claimId) => postJson(`/live/claims/${enc(claimId)}/verify${qs({ session: sessionId })}`, {}),
+    listReferenceDocs: (sessionId) => get(`/live/sessions/${enc(sessionId)}/docs`),
+    // The sitting's Bills at its cutoff: resolved prints, publications awaiting an upload (with choices), unresolved.
+    sessionBills: (sessionId) => get(`/live/sessions/${enc(sessionId)}/bills`),
+    // `bill` marks the upload as a Bill print ({title, bill_id, print_label, published_on, canonical_url, and optionally
+    // house and publication_id: an explicit binding to one observed publication}): the same reference list, indexed
+    // clause by clause by the server.
+    uploadReferenceDoc: (sessionId, payloadOrFile, bill = null) => {
+      if (isMultipart(payloadOrFile)) {
+        let body = payloadOrFile;
+        if (!(typeof FormData !== "undefined" && payloadOrFile instanceof FormData)) {
+          body = new FormData();
+          body.append("file", payloadOrFile, payloadOrFile.name || "reference.txt");
+        }
+        if (bill && typeof bill === "object") {
+          body.append("kind", "bill");
+          for (const key of ["jurisdiction", "bill_id", "title", "print_label", "published_on", "canonical_url", "house", "publication_id"]) {
+            const value = String(bill[key] ?? "").trim();
+            if (value) body.append(key, value);
+          }
+        }
+        return call(`/live/sessions/${enc(sessionId)}/docs`, { method: "POST", body });
+      }
+      return postJson(`/live/sessions/${enc(sessionId)}/docs`, payloadOrFile);
+    },
+    deleteReferenceDoc: (sessionId, docId) => call(`/live/sessions/${enc(sessionId)}/docs/${enc(docId)}`, { method: "DELETE" }),
 
     listJobs: () => get("/live/jobs"),
     cancelJob: (jobId) => call(`/live/jobs/${enc(jobId)}/cancel`, { method: "POST" }),

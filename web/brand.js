@@ -10,7 +10,7 @@
 (() => {
   "use strict";
 
-  const BRAND_LEVER = 0;
+  const BRAND_LEVER = 1;
 
   const BRANDS = [
     { id: "marx", name: "Marx", logo: "brand/marx-logo.svg", icon: "brand/marx-icon.svg" },
@@ -19,9 +19,11 @@
   const KEY = "brand";
   const byId = (id) => BRANDS.find((b) => b.id === id);
 
+  const params = new URLSearchParams(location.search);
+  const showSwitch = params.get("brands") === "1" || params.get("brand") === "marx";
   let stored = null;
   try { stored = localStorage.getItem(KEY); } catch { /* storage blocked: use the lever */ }
-  let current = byId(new URLSearchParams(location.search).get("brand")) || byId(stored) || BRANDS[BRAND_LEVER] || BRANDS[0];
+  let current = byId(params.get("brand")) || (showSwitch ? byId(stored) : null) || BRANDS[BRAND_LEVER] || BRANDS[0];
 
   function apply() {
     const others = BRANDS.filter((b) => b !== current).map((b) => b.name);
@@ -56,9 +58,13 @@
   apply();
   document.addEventListener("DOMContentLoaded", () => {
     apply();
-    document.getElementById("brand-switch")?.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-brand]");
-      if (btn) set(btn.dataset.brand);
-    });
+    const sw = document.getElementById("brand-switch");
+    if (sw) {
+      sw.hidden = !showSwitch;
+      sw.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-brand]");
+        if (btn) set(btn.dataset.brand);
+      });
+    }
   });
 })();

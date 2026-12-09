@@ -1,0 +1,554 @@
+{
+ "fetched_with": "User-Agent: DespatchFactCheck/0.1",
+ "files": [
+  {
+   "file": "uk_wtr_reg13_2024-06-01.xml",
+   "kind": "probe",
+   "source": "probes/wtr_2024.body https://www.legislation.gov.uk/uksi/1998/1833/regulation/13/2024-06-01/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 36161,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed; redundant Citation Title attributes, descriptive dc: elements dropped"
+  },
+  {
+   "file": "uk_wtr_reg13_2020-01-01.xml",
+   "kind": "probe",
+   "source": "probes/wtr_2020.body https://www.legislation.gov.uk/uksi/1998/1833/regulation/13/2020-01-01/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 20416,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed"
+  },
+  {
+   "file": "uk_wtr_reg13_1998-08-15.xml",
+   "kind": "probe",
+   "source": "probes/wtr_gap.body https://www.legislation.gov.uk/uksi/1998/1833/regulation/13/1998-08-15/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 15205,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed"
+  },
+  {
+   "file": "uk_wtr_reg13_made.xml",
+   "kind": "probe",
+   "source": "probes/wtr_made.body https://www.legislation.gov.uk/uksi/1998/1833/regulation/13/made/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 14870,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed"
+  },
+  {
+   "file": "uk_cov_reg6_2020-04-01.xml",
+   "kind": "probe",
+   "source": "probes/cov_0401.body https://www.legislation.gov.uk/uksi/2020/350/regulation/6/2020-04-01/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 18154,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed"
+  },
+  {
+   "file": "uk_cov_reg6_2020-06-15.xml",
+   "kind": "probe",
+   "source": "probes/cov_0615.body https://www.legislation.gov.uk/uksi/2020/350/regulation/6/2020-06-15/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 26991,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed"
+  },
+  {
+   "file": "uk_cov_reg6_2020-08-01.xml",
+   "kind": "probe",
+   "source": "probes/cov_0801.body https://www.legislation.gov.uk/uksi/2020/350/regulation/6/2020-08-01/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 10384,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed"
+  },
+  {
+   "file": "uk_cov_reg6_made.xml",
+   "kind": "probe",
+   "source": "probes/cov_made.body https://www.legislation.gov.uk/uksi/2020/350/regulation/6/made/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 17120,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed"
+  },
+  {
+   "file": "uk_unrevised_reg2_made.xml",
+   "kind": "probe",
+   "source": "probes/unrev_made.body https://www.legislation.gov.uk/uksi/2010/1226/regulation/2/made/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 15857,
+   "cap": "clml",
+   "note": "navigation atom:links and dc:description trimmed"
+  },
+  {
+   "file": "uk_not_found_404.html",
+   "kind": "probe",
+   "source": "probes/wtr_pre.body https://www.legislation.gov.uk/uksi/1998/1833/regulation/13/1998-07-01/data.xml (404)",
+   "fetched": "2026-12-09",
+   "original_bytes": 12243,
+   "cap": "clml",
+   "note": "404 page, also returned for /uksi/2010/1226/regulation/2/2015-01-01 (unrevised SI)"
+  },
+  {
+   "file": "uk_osa_s86_2024-06-01.xml",
+   "kind": "probe",
+   "source": "https://www.legislation.gov.uk/ukpga/2023/50/section/86/2024-06-01/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 13201,
+   "cap": "clml",
+   "note": "navigation atom:links trimmed"
+  },
+  {
+   "file": "uk_osa_s86_enacted.xml",
+   "kind": "probe",
+   "source": "https://www.legislation.gov.uk/ukpga/2023/50/section/86/enacted/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 11416,
+   "cap": "clml",
+   "note": "navigation atom:links trimmed"
+  },
+  {
+   "file": "uk_osa_sch1_p1_2024-06-01.xml",
+   "kind": "probe",
+   "source": "https://www.legislation.gov.uk/ukpga/2023/50/schedule/1/paragraph/1/2024-06-01/data.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 9877,
+   "cap": "clml",
+   "note": "navigation atom:links trimmed"
+  },
+  {
+   "file": "uk_feed_ukpga_2010_equality.xml",
+   "kind": "probe",
+   "source": "probes/ts_year_path.body https://www.legislation.gov.uk/ukpga/2010/data.feed?title=Equality%20Act",
+   "fetched": "2026-12-09",
+   "original_bytes": 5610,
+   "cap": "clml_feed",
+   "note": ""
+  },
+  {
+   "file": "uk_feed_nomatch.xml",
+   "kind": "probe",
+   "source": "probes/ts_nomatch.body https://www.legislation.gov.uk/ukpga/data.feed?title=Zzqx%20Nonexistent%20Act",
+   "fetched": "2026-12-09",
+   "original_bytes": 1577,
+   "cap": "clml_feed",
+   "note": ""
+  },
+  {
+   "file": "uk_feed_uksi_working_time_trimmed.xml",
+   "kind": "probe",
+   "source": "probes/ts_si.body https://www.legislation.gov.uk/uksi/data.feed?title=Working%20Time%20Regulations",
+   "fetched": "2026-12-09",
+   "original_bytes": 140967,
+   "cap": "clml_feed",
+   "note": "first 3 of 20 entries kept (page 1 of 2); leg:facets and alternate links trimmed"
+  },
+  {
+   "file": "uk_osa_s86_prospective.xml",
+   "kind": "derived",
+   "source": "derived from uk_osa_s86_2024-06-01.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 9776,
+   "cap": "clml",
+   "note": "P1group Status=\"Prospective\""
+  },
+  {
+   "file": "uk_osa_s86_unapplied.xml",
+   "kind": "derived",
+   "source": "derived from uk_osa_s86_2024-06-01.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 9743,
+   "cap": "clml",
+   "note": "UnappliedEffect retargeted to s. 86(2)"
+  },
+  {
+   "file": "uk_osa_s86_extent_alternatives.xml",
+   "kind": "derived",
+   "source": "derived from uk_osa_s86_2024-06-01.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 13391,
+   "cap": "clml",
+   "note": "two territorial-extent alternatives (E+W+N.I. and S) of s. 86"
+  },
+  {
+   "file": "uk_osa_s86_retrospective.xml",
+   "kind": "derived",
+   "source": "derived from uk_osa_s86_2024-06-01.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 9747,
+   "cap": "clml",
+   "note": "commentary turned into an applied textual effect (Type F) citing a 2025 Act: rewritten with hindsight for as_of 2024-06-01"
+  },
+  {
+   "file": "uk_osa_s86_same_year.xml",
+   "kind": "derived",
+   "source": "derived from uk_osa_s86_2024-06-01.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 9755,
+   "cap": "clml",
+   "note": "commencement citation moved to a 2024 SI: same year as as_of 2024-06-01, publication unknown"
+  },
+  {
+   "file": "uk_osa_sch1_p1_no_p1group.xml",
+   "kind": "derived",
+   "source": "derived from uk_osa_sch1_p1_2024-06-01.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 6227,
+   "cap": "clml",
+   "note": "P1group replaced by an unrestricted Pblock and the Part window removed: the window comes from Schedule"
+  },
+  {
+   "file": "uk_server_error_500.html",
+   "kind": "derived",
+   "source": "shape of the legislation.gov.uk 500 page for an invalid date (plan Wave 1B)",
+   "fetched": "2026-12-09",
+   "original_bytes": 117,
+   "cap": "clml",
+   "note": ""
+  },
+  {
+   "file": "boe_search_ley_12_2023.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?query=numero_oficial:12/2023 and rango@codigo:1300 and ambito@codigo:1",
+   "fetched": "2026-12-09",
+   "original_bytes": 1231,
+   "cap": "boe_search",
+   "note": ""
+  },
+  {
+   "file": "boe_search_any_1_2024.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?query=numero_oficial:1/2024 and ambito@codigo:1",
+   "fetched": "2026-12-09",
+   "original_bytes": 8220,
+   "cap": "boe_search",
+   "note": ""
+  },
+  {
+   "file": "boe_search_any_5_2023.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?query=numero_oficial:5/2023 and ambito@codigo:1",
+   "fetched": "2026-12-09",
+   "original_bytes": 4389,
+   "cap": "boe_search",
+   "note": ""
+  },
+  {
+   "file": "boe_search_any_2_2015.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?query=numero_oficial:2/2015 and ambito@codigo:1",
+   "fetched": "2026-12-09",
+   "original_bytes": 5290,
+   "cap": "boe_search",
+   "note": ""
+  },
+  {
+   "file": "boe_search_any_3_2018.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?query=numero_oficial:3/2018 and ambito@codigo:1",
+   "fetched": "2026-12-09",
+   "original_bytes": 1313,
+   "cap": "boe_search",
+   "note": ""
+  },
+  {
+   "file": "boe_meta_ley_12_2023.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2023-12203/metadatos",
+   "fetched": "2026-12-09",
+   "original_bytes": 1308,
+   "cap": "boe_metadatos",
+   "note": ""
+  },
+  {
+   "file": "boe_meta_codigo_penal.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/metadatos",
+   "fetched": "2026-12-09",
+   "original_bytes": 1335,
+   "cap": "boe_metadatos",
+   "note": ""
+  },
+  {
+   "file": "boe_meta_lo_10_2022.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2022-14630/metadatos",
+   "fetched": "2026-12-09",
+   "original_bytes": 1361,
+   "cap": "boe_metadatos",
+   "note": ""
+  },
+  {
+   "file": "boe_meta_ley_30_1992_derogada.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1992-26318/metadatos",
+   "fetched": "2026-12-09",
+   "original_bytes": 1442,
+   "cap": "boe_metadatos",
+   "note": ""
+  },
+  {
+   "file": "boe_indice_ley_12_2023.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2023-12203/texto/indice",
+   "fetched": "2026-12-09",
+   "original_bytes": 22547,
+   "cap": "boe_indice",
+   "note": ""
+  },
+  {
+   "file": "boe_indice_codigo_penal_trimmed.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/indice",
+   "fetched": "2026-12-09",
+   "original_bytes": 311878,
+   "cap": "boe_indice",
+   "note": "10 of 985 blocks kept"
+  },
+  {
+   "file": "boe_analisis_codigo_penal_trimmed.json",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/analisis",
+   "fetched": "2026-12-09",
+   "original_bytes": 102064,
+   "cap": "boe_analisis",
+   "note": "posteriores kept: 2015-3439, 2021-9347 and every 2022/2023 norm; anteriores: 2"
+  },
+  {
+   "file": "boe_bloque_ley_12_2023_a1-10.xml",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2023-12203/texto/bloque/a1-10",
+   "fetched": "2026-12-09",
+   "original_bytes": 7722,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_bloque_ley_12_2023_da-3.xml",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2023-12203/texto/bloque/da-3",
+   "fetched": "2026-12-09",
+   "original_bytes": 907,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_bloque_cp_a181.xml",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a181",
+   "fetched": "2026-12-09",
+   "original_bytes": 13975,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_bloque_cp_a183.xml",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a183",
+   "fetched": "2026-12-09",
+   "original_bytes": 15398,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_bloque_cp_a183ter.xml",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a183ter",
+   "fetched": "2026-12-09",
+   "original_bytes": 1753,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_bloque_cp_a274.xml",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto/bloque/a274",
+   "fetched": "2026-12-09",
+   "original_bytes": 12161,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_bloque_404.xml",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2023-12203/texto/bloque/a18 (block ids are not article numbers)",
+   "fetched": "2026-12-09",
+   "original_bytes": 170,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_bloque_400_json_accept.xml",
+   "kind": "probe",
+   "source": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2023-12203/texto/bloque/a18 with Accept: application/json",
+   "fetched": "2026-12-09",
+   "original_bytes": 187,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_eli_error_page.html",
+   "kind": "probe",
+   "source": "https://www.boe.es/eli/es/l/2023/05/24/12/con/20240101/spa/xml (200 HTML)",
+   "fetched": "2026-12-09",
+   "original_bytes": 12243,
+   "cap": "boe_bloque",
+   "note": ""
+  },
+  {
+   "file": "boe_bloque_retroactive_version.xml",
+   "kind": "derived",
+   "source": "derived from boe_bloque_ley_12_2023_a1-10.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 8035,
+   "cap": "boe_bloque",
+   "note": "adds a version published 2024-06-15 with fecha_vigencia 2024-01-01 (retroactive)"
+  },
+  {
+   "file": "boe_bloque_suprimido.xml",
+   "kind": "derived",
+   "source": "derived from boe_bloque_ley_12_2023_a1-10.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 8033,
+   "cap": "boe_bloque",
+   "note": "adds a later (Suprimido) version"
+  },
+  {
+   "file": "boe_bloque_img_blockquote.xml",
+   "kind": "derived",
+   "source": "derived from boe_bloque_ley_12_2023_a1-10.xml",
+   "fetched": "2026-12-09",
+   "original_bytes": 7969,
+   "cap": "boe_bloque",
+   "note": "adds a base64 <img> and an editorial <blockquote>"
+  },
+  {
+   "file": "boe_meta_ley_12_2023_vacatio.json",
+   "kind": "derived",
+   "source": "derived from boe_meta_ley_12_2023.json",
+   "fetched": "2026-12-09",
+   "original_bytes": 959,
+   "cap": "boe_metadatos",
+   "note": "fecha_vigencia moved to 20230801: published 2023-05-25, not in force until August"
+  },
+  {
+   "file": "boe_meta_lo_14_2022.json",
+   "kind": "derived",
+   "source": "derived from boe_meta_lo_10_2022.json",
+   "fetched": "2026-12-09",
+   "original_bytes": 1213,
+   "cap": "boe_metadatos",
+   "note": "identity and dates of Ley Orgánica 14/2022 (BOE-A-2022-21800, published 2022-12-23) on the LO 10/2022 record shape"
+  },
+  {
+   "file": "boe_search_ambiguous.json",
+   "kind": "derived",
+   "source": "derived from boe_search_ley_12_2023.json",
+   "fetched": "2026-12-09",
+   "original_bytes": 1735,
+   "cap": "boe_search",
+   "note": "two Estatal Ley 12/2023 hits"
+  },
+  {
+   "file": "bills_bill_4125.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125",
+   "fetched": "2026-12-09",
+   "original_bytes": 1913,
+   "cap": "bills_json",
+   "note": "sponsor photo/page URLs dropped"
+  },
+  {
+   "file": "bills_stages_4125.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Stages?Take=50",
+   "fetched": "2026-12-09",
+   "original_bytes": 2970,
+   "cap": "bills_json",
+   "note": "whitespace only"
+  },
+  {
+   "file": "bills_search_civil_aviation.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills?SearchTerm=Civil%20Aviation",
+   "fetched": "2026-12-09",
+   "original_bytes": 2172,
+   "cap": "bills_json",
+   "note": "whitespace only"
+  },
+  {
+   "file": "bills_search_two_matches.json",
+   "kind": "derived",
+   "source": "derived from bills_search_civil_aviation.json",
+   "fetched": "2026-12-09",
+   "original_bytes": 2172,
+   "cap": "bills_json",
+   "note": "second exact shortTitle match (billId 4999) originating in the Commons"
+  },
+  {
+   "file": "bills_publications_4125.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Publications",
+   "fetched": "2026-12-09",
+   "original_bytes": 64844,
+   "cap": "bills_json",
+   "note": "subset of publications: Lords prints with files, Commons prints with links only, amendment papers, written evidence; type descriptions dropped"
+  },
+  {
+   "file": "bills_amendments_4125_20891.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Stages/20891/Amendments?Take=20",
+   "fetched": "2026-12-09",
+   "original_bytes": 21360,
+   "cap": "bills_json",
+   "note": "sponsor photos/pages dropped; first page of 74 (served by Skip/Take in tests)"
+  },
+  {
+   "file": "bills_amendments_4125_20758.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Stages/20758/Amendments?Take=200",
+   "fetched": "2026-12-09",
+   "original_bytes": 128101,
+   "cap": "bills_json",
+   "note": "Lords Committee stage (sittings 2026-06-16 and 2026-06-18): items for clauses 1 and 4 only"
+  },
+  {
+   "file": "bills_amendment_10036750.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Stages/20891/Amendments/10036750",
+   "fetched": "2026-12-09",
+   "original_bytes": 1387,
+   "cap": "bills_json",
+   "note": "sponsor photo/page URLs dropped"
+  },
+  {
+   "file": "akn_bill_4125_hl40_trimmed.xml",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Publications/67252/Documents/8626/Download (HL Bill 40, as amended on Report)",
+   "fetched": "2026-12-09",
+   "original_bytes": 423906,
+   "cap": "akn",
+   "note": "clauses 1, 7 and 11 (11 holds a quoted new section 34A), schedule 1 paragraphs 1-2; GUIDs, eIds of inline/intro/content elements, cover page, preface, preamble and conclusions dropped"
+  },
+  {
+   "file": "bills_paper_67195_report_trimmed.pdf",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Publications/67195/Documents/8592/Download (HL Bill 1-R-I, Marshalled list for Report, 2026-07-09)",
+   "fetched": "2026-12-09",
+   "original_bytes": 695453,
+   "cap": "bills_paper",
+   "note": "pages 1, 7 (amendments 17-19) and 28 (colophon: printed date and paper reference) of 28 kept with pypdf; embedded font programs dropped (ToUnicode maps kept, so the extracted text is unchanged); content streams recompressed"
+  },
+  {
+   "file": "bills_paper_67214_report_supplementary_trimmed.pdf",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Publications/67214/Documents/8596/Download (HL Bill 1-R-I(a), Amendment for Report, supplementary, 2026-07-10)",
+   "fetched": "2026-12-09",
+   "original_bytes": 93416,
+   "cap": "bills_paper",
+   "note": "both pages kept; embedded font programs dropped (ToUnicode maps kept, so the extracted text is unchanged); content streams recompressed"
+  }
+ ]
+}

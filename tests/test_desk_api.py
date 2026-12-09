@@ -24,6 +24,19 @@ from despatch.live.jobs import JobManager
 from despatch.live.sessions import CAMERON, SessionConfig
 from despatch.live.storage import ArchiveIndex, MediaStore
 
+
+# Offline suite: the pre-sitting Bills API warm-up (on by default in production) is deliberately off here, so no
+# runtime this module starts can reach the network. The Bill tests switch it on explicitly, against fixtures.
+_BILL_PRELOAD_OFF = patch("despatch.factcheck.statute.preload.ENABLED", False)
+
+
+def setUpModule():
+    _BILL_PRELOAD_OFF.start()
+
+
+def tearDownModule():
+    _BILL_PRELOAD_OFF.stop()
+
 SOURCE = [{"url": "https://www.ons.gov.uk/economy/inflation", "label": "ONS"}]
 
 
@@ -901,6 +914,197 @@ class JobEndpointTests(_Desk):
             self.assertEqual(res.status_code, 200, res.text)
             _wait_until(lambda: self.jobs._tasks[job_id].done(), message="reset cancels active batch")
             self.assertIsNone(self.jobs.active_for_session(cfg.id))
+
+
+
+# ------------------------------------------------------------------ Bill prints (PR 3): one intake, two routes
+
+from despatch.factcheck import grounding  # noqa: E402
+from despatch.factcheck.asof import AsOf  # noqa: E402
+from despatch.factcheck.statute import bill_evidence, index as bill_index, intake as bill_intake  # noqa: E402
+from despatch.factcheck.statute_fixtures import fixture, fresh_index  # noqa: E402
+from despatch.live.access import AccessGate  # noqa: E402
+
+AKN = fixture("akn_bill_4125_hl40_trimmed.xml")
+UK_URL = "https://bills.parliament.uk/publications/67252/documents/8626"
+BILL_META = {"kind": "bill", "jurisdiction": "uk", "bill_id": "4125", "title": "Civil Aviation Bill",
+             "print_label": "HL Bill 40", "published_on": "2026-07-14", "canonical_url": UK_URL}
+
+
+class BillUploadTests(_Desk):
+    def setUp(self):
+        super().setUp()
+        fresh_index()
+        for p in (patch.object(grounding, "DOCS_DIR", self.root / "_local/docs"),
+                  patch.object(bill_intake, "UPLOAD_DIR", self.root / "_local/statute/uploads")):
+            p.start()
+            self.addCleanup(p.stop)
+        self.cfg = self.add_session("2026-07-20-lords", house="House of Lords", date="2026-07-20", country="uk")
+
+    def post(self, route: str, fields: dict, *, name="hl-bill-40.xml", body=AKN, sid=None, client=None):
+        path = f"/live/sessions/{sid or self.cfg.id}/{route}"
+        return (client or self.client).post(path, data=fields, files={"file": (name, body, "application/xml")})
+
+    def evidence(self, sid=None, quote="Clause 7 of the Civil Aviation Bill only asks for a review."):
+        cfg = sessions.load_imported()[sid or self.cfg.id]
+        claim = {"id": "c", "session": cfg.id, "quote": quote}
+        return bill_evidence.bill_items(claim, cfg, AsOf(cfg.date, False, "date"), jurisdiction=cfg.country)
+
+    def test_both_routes_share_one_intake_one_list_and_bind_manually(self):
+        for route, day in (("bill-text", "2026-07-14"), ("docs", "2026-07-15")):
+            with self.subTest(route=route):
+                res = self.post(route, {**BILL_META, "print_label": f"HL Bill 40 via {route}", "published_on": day})
+                self.assertEqual(res.status_code, 201, res.text)
+                doc = res.json()["doc"]
+                self.assertEqual(doc["kind"], "bill")
+                self.assertEqual(doc["bill"]["clauses"], 5)
+                self.assertNotIn("text", doc)
+                self.assertEqual(res.json()["bills"]["resolved"][0]["source"], "manual")
+        listed = self.client.get(f"/live/sessions/{self.cfg.id}/docs").json()["docs"]
+        self.assertEqual(len(listed), 2, "one reference list; two labelled prints of one Bill")
+        self.assertEqual(len(bill_index.session_prints(self.cfg.id)), 2)
+        saved = sessions.load_imported()[self.cfg.id]
+        self.assertEqual([(b["bill_id"], b["via"]) for b in saved.bills], [("4125", "upload")])
+        [row] = bill_index.session_bills(self.cfg.id)
+        self.assertEqual((row["source"], row["bill_key"]), ("manual", "bill:uk:4125"))
+        [item] = self.evidence()
+        self.assertEqual(item["source_type"], "reference")
+        self.assertEqual(item["priority"], -1)
+        self.assertTrue(item["url"].startswith(UK_URL + "#clause-7"))
+        self.assertIn("uploaded by operator", item["label"])
+
+    def test_re_uploading_the_same_print_label_replaces_it(self):
+        self.assertEqual(self.post("docs", BILL_META).status_code, 201)
+        changed = AKN.replace(b"within six months", b"within three months")
+        self.assertEqual(self.post("bill-text", BILL_META, body=changed).status_code, 201)
+        self.assertEqual(len(self.client.get(f"/live/sessions/{self.cfg.id}/docs").json()["docs"]), 1)
+        self.assertEqual(len(bill_index.session_prints(self.cfg.id)), 1)
+        self.assertIn("three months", self.evidence()[0]["text"])
+        uploads = list((self.root / "_local/statute/uploads").rglob("*.xml"))
+        self.assertEqual(len(uploads), 1)
+
+    def test_strict_validation_is_identical_on_both_routes_and_writes_nothing(self):
+        bad = {
+            "after the sitting": {**BILL_META, "published_on": "2026-07-21"},
+            "in the future": {**BILL_META, "published_on": "2099-01-01"},
+            "no date": {**BILL_META, "published_on": ""},
+            "untrusted url": {**BILL_META, "canonical_url": "https://example.com/bill.xml"},
+            "plain http": {**BILL_META, "canonical_url": "http://bills.parliament.uk/x"},
+            "credentials": {**BILL_META, "canonical_url": "https://user:pw@bills.parliament.uk/x"},
+            "dot segments": {**BILL_META, "canonical_url": "https://bills.parliament.uk/a/../../etc"},
+            "other country": {**BILL_META, "jurisdiction": "es"},
+            "no title or id": {**BILL_META, "title": "", "bill_id": ""},
+            "bad id": {**BILL_META, "bill_id": "41;25"},
+        }
+        for route in ("bill-text", "docs"):
+            for name, fields in bad.items():
+                with self.subTest(route=route, case=name):
+                    self.assertEqual(self.post(route, fields).status_code, 400)
+        self.assertEqual(self.client.get(f"/live/sessions/{self.cfg.id}/docs").json()["docs"], [])
+        self.assertEqual(bill_index.session_prints(self.cfg.id), [])
+        self.assertEqual(sessions.load_imported()[self.cfg.id].bills, ())
+        self.assertFalse(any((self.root / "_local/statute/uploads").rglob("*.*")))
+        # the AKN's own publication date counts too: 2026-07-14 is after a 2026-07-13 sitting
+        early = self.add_session("2026-07-13-lords", house="House of Lords", date="2026-07-13", country="uk")
+        res = self.post("bill-text", {**BILL_META, "published_on": "2026-07-13"}, sid=early.id)
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("2026-07-14", res.json()["error"])
+        # retry with a valid print works after a refusal
+        self.assertEqual(self.post("docs", BILL_META).status_code, 201)
+
+    def test_size_page_and_type_limits(self):
+        with patch.object(bill_intake, "MAX_BYTES", 2048):
+            for route in ("bill-text", "docs"):
+                with self.subTest(route=route):
+                    self.assertEqual(self.post(route, BILL_META).status_code, 413)
+        from io import BytesIO
+
+        from pypdf import PdfWriter
+        writer = PdfWriter()
+        for _ in range(3):
+            writer.add_blank_page(width=200, height=200)
+        pdf = BytesIO()
+        writer.write(pdf)
+        with patch.object(bill_intake, "MAX_PAGES", 2):
+            res = self.post("bill-text", BILL_META, name="print.pdf", body=pdf.getvalue())
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("3 pages", res.json()["error"])
+        self.assertEqual(self.post("bill-text", BILL_META, name="print.docx").status_code, 415)
+        self.assertEqual(self.post("bill-text", BILL_META, body=b"").status_code, 400)
+        unsafe = AKN.replace(b"<?xml version='1.0' encoding='utf-8'?>",
+                             b"<?xml version='1.0'?><!DOCTYPE x [<!ENTITY e SYSTEM 'file:///etc/passwd'>]>")
+        self.assertEqual(self.post("bill-text", BILL_META, body=unsafe).status_code, 400)
+        self.assertFalse(any((self.root / "_local/statute/uploads").rglob("*.*")))
+
+    def test_unsafe_file_names_never_leave_the_upload_folder(self):
+        res = self.post("bill-text", BILL_META, name="../../../../evil.xml")
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertFalse((self.root / "evil.xml").exists())
+        stored = list((self.root / "_local/statute/uploads").rglob("*.xml"))
+        self.assertEqual(len(stored), 1)
+        self.assertEqual(res.json()["doc"]["filename"], "evil.xml")
+
+    def test_json_bill_bodies_are_refused(self):
+        res = self.client.post(f"/live/sessions/{self.cfg.id}/docs", json={**BILL_META, "text": "1 Heading\ntext"})
+        self.assertEqual(res.status_code, 400)
+
+    def test_deleting_from_the_desk_stops_the_evidence_everywhere(self):
+        doc = self.post("docs", BILL_META).json()["doc"]
+        generic = self.client.post(f"/live/sessions/{self.cfg.id}/docs",
+                                   json={"label": "Notes", "text": "Notes on the airport charges debate."})
+        self.assertEqual(generic.status_code, 201)
+        self.assertTrue(self.evidence())            # warms the process cache too
+        res = self.client.delete(f"/live/sessions/{self.cfg.id}/docs/{doc['id']}")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(self.evidence(), [])
+        self.assertEqual(bill_index.session_prints(self.cfg.id), [])
+        self.assertEqual(bill_index.session_bills(self.cfg.id), [])
+        self.assertEqual(sessions.load_imported()[self.cfg.id].bills, ())
+        self.assertEqual([d["label"] for d in self.client.get(f"/live/sessions/{self.cfg.id}/docs").json()["docs"]],
+                         ["Notes"])
+        self.assertFalse(any((self.root / "_local/statute/uploads").rglob("*.xml")))
+
+    def test_sessions_are_isolated(self):
+        other = self.add_session("2026-07-20-other", house="House of Lords", date="2026-07-20", country="uk")
+        doc = self.post("bill-text", BILL_META).json()["doc"]
+        self.assertTrue(self.evidence())
+        self.assertEqual(self.evidence(other.id), [])
+        self.assertEqual(self.client.delete(f"/live/sessions/{other.id}/docs/{doc['id']}").status_code, 404)
+        self.assertTrue(self.evidence())
+        mine = grounding.session_evidence(self.cfg.id, {"quote": "airport drop-off charges review"})
+        self.assertEqual(mine, [], "the print's raw text never enters general retrieval")
+
+    def test_spanish_bocg_upload_and_prepare_reports_bindings(self):
+        es = self.add_session("2026-07-20-congreso", house="Congreso", date="2026-07-20", country="es",
+                              source_language="es")
+        text = ("Artículo 1. Objeto.\nEsta ley regula la vivienda.\n"
+                "Artículo 2. Reserva.\nSe reserva el 40 por ciento del suelo.\n").encode()
+        res = self.post("docs", {"kind": "bill", "title": "Proyecto de Ley de Vivienda", "published_on": "2026-07-01",
+                                 "canonical_url": "https://www.congreso.es/bocg/a-1-1.pdf"},
+                        sid=es.id, name="bocg.txt", body=text)
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual(res.json()["doc"]["bill"]["clauses"], 2)
+        self.assertEqual(sessions.load_imported()[es.id].country, "es")
+        items = self.evidence(es.id, "El artículo 2 del Proyecto de Ley de Vivienda reserva el suelo.")
+        self.assertEqual([item["legal"]["provision"] for item in items], ["Artículo 2"])
+        prepared = self.client.post(f"/live/prepare?session={es.id}")
+        self.assertEqual(prepared.status_code, 200, prepared.text)
+        self.assertEqual(prepared.json()["bills"]["resolved"][0]["title"], "Proyecto de Ley de Vivienda")
+
+    def test_deleting_the_sitting_forgets_its_prints(self):
+        self.post("bill-text", BILL_META)
+        self.assertEqual(self.client.delete(f"/live/sessions/{self.cfg.id}").status_code, 200)
+        self.assertEqual(bill_index.session_prints(self.cfg.id), [])
+        self.assertEqual(bill_index.session_bills(self.cfg.id), [])
+        self.assertFalse((self.root / "_local/statute/uploads" / self.cfg.id).exists())
+
+    def test_access_middleware_guards_both_routes(self):
+        gated = TestClient(AccessGate(server.api, key="secret"))
+        for route in ("bill-text", "docs"):
+            with self.subTest(route=route):
+                res = self.post(route, BILL_META, client=gated)
+                self.assertEqual(res.status_code, 401)
+        self.assertEqual(bill_index.session_prints(self.cfg.id), [])
 
 
 if __name__ == "__main__":

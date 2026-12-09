@@ -1,0 +1,13 @@
+{
+ "status": {
+  "code": "200"
+ },
+ "data": {
+  "bloque": {
+   "id": "a12",
+   "titulo": "Artículo 12",
+   "fecha_actualizacion": "20990215",
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-7002/texto/bloque/a12"
+  }
+ }
+}

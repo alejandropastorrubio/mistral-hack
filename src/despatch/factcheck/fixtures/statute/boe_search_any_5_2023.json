@@ -1,0 +1,98 @@
+{
+    "status": {
+        "code": "200",
+        "text": "ok"
+    },
+    "data": [
+        {
+            "fecha_actualizacion": "20261125T112433Z",
+            "identificador": "BOE-A-2023-15135",
+            "ambito": {
+                "codigo": "1",
+                "texto": "Estatal"
+            },
+            "departamento": {
+                "codigo": "7723",
+                "texto": "Jefatura del Estado"
+            },
+            "rango": {
+                "codigo": "1320",
+                "texto": "Real Decreto-ley"
+            },
+            "fecha_disposicion": "20230628",
+            "numero_oficial": "5\/2023",
+            "titulo": "Real Decreto-ley 5\/2023, de 28 de junio, por el que se adoptan y prorrogan determinadas medidas de respuesta a las consecuencias econ\u00f3micas y sociales de la Guerra de Ucrania, de apoyo a la reconstrucci\u00f3n de la isla de La Palma y a otras situaciones de vulnerabilidad; de transposici\u00f3n de Directivas de la Uni\u00f3n Europea en materia de modificaciones estructurales de sociedades mercantiles y conciliaci\u00f3n de la vida familiar y la vida profesional de los progenitores y los cuidadores; y de ejecuci\u00f3n y cumplimiento del Derecho de la Uni\u00f3n Europea.",
+            "diario": "Bolet\u00edn Oficial del Estado",
+            "fecha_publicacion": "20230629",
+            "diario_numero": "154",
+            "fecha_vigencia": "20230630",
+            "vigencia_agotada": "N",
+            "estado_consolidacion": {
+                "codigo": "3",
+                "texto": "Finalizado"
+            },
+            "url_eli": "https:\/\/www.boe.es\/eli\/es\/rdl\/2023\/06\/28\/5",
+            "url_html_consolidada": "https:\/\/www.boe.es\/buscar\/act.php?id=BOE-A-2023-15135"
+        },
+        {
+            "fecha_actualizacion": "20261120T095049Z",
+            "identificador": "BOE-A-2023-7052",
+            "ambito": {
+                "codigo": "1",
+                "texto": "Estatal"
+            },
+            "departamento": {
+                "codigo": "7723",
+                "texto": "Jefatura del Estado"
+            },
+            "rango": {
+                "codigo": "1300",
+                "texto": "Ley"
+            },
+            "fecha_disposicion": "20230317",
+            "numero_oficial": "5\/2023",
+            "titulo": "Ley 5\/2023, de 17 de marzo, de pesca sostenible e investigaci\u00f3n pesquera.",
+            "diario": "Bolet\u00edn Oficial del Estado",
+            "fecha_publicacion": "20230318",
+            "diario_numero": "66",
+            "fecha_vigencia": "20230319",
+            "vigencia_agotada": "N",
+            "estado_consolidacion": {
+                "codigo": "3",
+                "texto": "Finalizado"
+            },
+            "url_eli": "https:\/\/www.boe.es\/eli\/es\/l\/2023\/03\/17\/5",
+            "url_html_consolidada": "https:\/\/www.boe.es\/buscar\/act.php?id=BOE-A-2023-7052"
+        },
+        {
+            "fecha_actualizacion": "20251220T164005Z",
+            "identificador": "BOE-A-2023-13667",
+            "ambito": {
+                "codigo": "1",
+                "texto": "Estatal"
+            },
+            "departamento": {
+                "codigo": "1310",
+                "texto": "Junta Electoral Central"
+            },
+            "rango": {
+                "codigo": "1410",
+                "texto": "Instrucci\u00f3n"
+            },
+            "fecha_disposicion": "20230608",
+            "numero_oficial": "5\/2023",
+            "titulo": "Instrucci\u00f3n 5\/2023, de 8 de junio, de la Junta Electoral Central, sobre la interpretaci\u00f3n del art\u00edculo 73.3 de la Ley Org\u00e1nica del R\u00e9gimen Electoral General, en lo que se refiere a la exigencia de la identificaci\u00f3n personal del elector en la entrega de la documentaci\u00f3n del voto por correspondencia en las oficinas de Correos.",
+            "diario": "Bolet\u00edn Oficial del Estado",
+            "fecha_publicacion": "20230609",
+            "diario_numero": "137",
+            "fecha_vigencia": "20230610",
+            "vigencia_agotada": "N",
+            "estado_consolidacion": {
+                "codigo": "3",
+                "texto": "Finalizado"
+            },
+            "url_eli": "https:\/\/www.boe.es\/eli\/es\/ins\/2023\/06\/08\/5",
+            "url_html_consolidada": "https:\/\/www.boe.es\/buscar\/act.php?id=BOE-A-2023-13667"
+        }
+    ]
+}

@@ -333,6 +333,13 @@ test("English keeps the existing dashboard copy, including punctuation and plura
     "url_import.blocked_fallback": "Listen to the browser tab instead (it captures the sound live in Chrome or Edge, with no server download), or download the file yourself and upload it.",
     "url_import.use_tab": "Use browser tab audio",
     "url_import.use_upload": "Upload a file",
+    // Commercial pilot readiness: Word/PDF briefing exports, BYO reference docs and on-demand verification
+    "brief.docx_btn": "Download Word (.docx)",
+    "brief.memo_btn": "Print / PDF memo",
+    "source.reference": "Reference doc",
+    "checks.verify_now": "Verify now",
+    "checks.verify_queued": "Verification queued…",
+    "checks.verify_failed": "Could not start verification.",
   };
   for (const [key, text] of Object.entries(added)) assert.equal(STRINGS.en[key], text, key);
   const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key) && !DESK_KEY.test(key)));

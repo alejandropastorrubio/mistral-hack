@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a2-5" tipo="precepto" titulo="Artículo 249 quater ">
+        <version id_norma="BOE-A-2023-12345" fecha_publicacion="20231220" fecha_vigencia="20240101">
+          <p class="articulo">Artículo 249 quater. Cuantía de la prestación.</p>
+          <p class="parrafo">La cuantía de la prestación será equivalente al 70 por ciento de la base reguladora.</p>
+        </version>
+        <version id_norma="BOE-A-2023-6967" fecha_publicacion="20230317" fecha_vigencia="20230401">
+          <p class="articulo">Artículo 249 quater. Cuantía de la prestación.</p>
+          <p class="parrafo">La cuantía de la prestación será equivalente al 60 por ciento de la base reguladora.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

@@ -1,0 +1,111 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "materias": [
+    {
+     "codigo": "3964",
+     "texto": "Impuesto sobre la Renta de las Personas Físicas"
+    },
+    {
+     "codigo": "6957",
+     "texto": "Tributos"
+    }
+   ],
+   "notas": [
+    {
+     "texto": "Entrada en vigor: 1 de enero de 2007 (fixture)."
+    },
+    {
+     "texto": "Téngase en cuenta la redacción con efectos de 2027 (fixture)."
+    }
+   ],
+   "referencias": {
+    "anteriores": [
+     {
+      "anterior": [
+       {
+        "id_norma": "BOE-A-2004-4456",
+        "relacion": {
+         "codigo": "210",
+         "texto": "DEROGA"
+        },
+        "texto": "el Real Decreto Legislativo 3/2004, de 5 de marzo (Ref. BOE-A-2004-4456)."
+       },
+       {
+        "id_norma": "BOE-A-2003-23186",
+        "relacion": {
+         "codigo": "330",
+         "texto": "CITA"
+        },
+        "texto": "la Ley 58/2003, de 17 de diciembre (Ref. BOE-A-2003-23186)."
+       }
+      ]
+     },
+     {
+      "anterior": {
+       "id_norma": "BOE-A-2004-4456",
+       "relacion": {
+        "codigo": "213",
+        "texto": "DEROGA en cuanto se oponga"
+       },
+       "texto": "cuantas disposiciones se opongan a lo establecido en esta Ley."
+      }
+     }
+    ],
+    "posteriores": [
+     {
+      "posterior": [
+       {
+        "id_norma": "BOE-A-2026-19950",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "el art. 24, por Ley 99/2026, de 30 de septiembre (Ref. BOE-A-2026-19950)."
+       },
+       {
+        "id_norma": "BOE-A-2026-20266",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "el art. 24, con efectos de 1 de enero de 2027, por Real Decreto-ley 98/2026 (Ref. BOE-A-2026-20266)."
+       },
+       {
+        "id_norma": "BOE-A-2026-20823",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "el art. 24.1 y 2, por Real Decreto-ley 99/2026 (Ref. BOE-A-2026-20823)."
+       },
+       {
+        "id_norma": "BOE-A-2007-6820",
+        "relacion": {
+         "codigo": "490",
+         "texto": "SE DESARROLLA"
+        },
+        "texto": "por Real Decreto 439/2007, de 30 de marzo (Ref. BOE-A-2007-6820)."
+       }
+      ]
+     },
+     {
+      "posterior": {
+       "id_norma": "BOE-A-2014-12327",
+       "relacion": {
+        "codigo": "270",
+        "texto": "SE MODIFICA"
+       },
+       "texto": "los arts. 99.2 y 101.3, la disposición adicional primera y el anexo II, por Ley 26/2014 (Ref. BOE-A-2014-12327)."
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

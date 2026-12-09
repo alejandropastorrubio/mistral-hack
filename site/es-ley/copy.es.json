@@ -1,0 +1,282 @@
+{
+  "_nota": "Textos del micrositio (es). No se añaden claves a web/i18n.js (§6.1). {marca} se sustituye por la marca vigente (data-brand-name). Los valores [PENDIENTE: …] bloquean una exportación pública (--release).",
+  "sitio": {
+    "nombre": "Revisión de la Ley de España",
+    "lema": "Una auditoría pública y citable del Derecho español vigente.",
+    "descripcion": "Errores verificables en las leyes españolas: cita literal del BOE, enlace al artículo exacto y fecha de comprobación contra el texto vigente."
+  },
+  "nav": [
+    {"ruta": "", "texto": "Inicio"},
+    {"ruta": "hallazgos/", "texto": "Hallazgos"},
+    {"ruta": "metodo/", "texto": "Método"},
+    {"ruta": "negativos/", "texto": "Resultados negativos"},
+    {"ruta": "proyectos/", "texto": "Proyectos de ley"},
+    {"ruta": "preguntas/", "texto": "Preguntas"}
+  ],
+  "atribucion": {
+    "cita_literal": "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado",
+    "datos_derivados": "Basado en datos de la Agencia Estatal Boletín Oficial del Estado",
+    "enlace": "https://www.boe.es",
+    "enlace_texto": "boe.es",
+    "aeat": "Extractos de los manuales prácticos de la Agencia Estatal de Administración Tributaria, citados con enlace a la sede electrónica."
+  },
+  "aviso_breve": "Este sitio no constituye asesoramiento jurídico. Consulte siempre el texto oficial en boe.es y a un profesional.",
+  "sin_afiliacion": "Sin afiliación con el BOE, las Cortes Generales, la AEAT, la EADOP ni los gobiernos autonómicos.",
+  "pie": {
+    "aviso_legal": "Aviso legal",
+    "privacidad": "Privacidad",
+    "metodo": "Método",
+    "producto": "Una publicación de {marca}."
+  },
+  "banners": {
+    "fixture": "DEMOSTRACIÓN CON DATOS DE PRUEBA. Este sitio se ha generado con datos ficticios de ensayo y con verificaciones y revisiones simuladas. Nada de lo que aparece aquí es un hallazgo real ni debe citarse.",
+    "fixture_marca_agua": "DEMO · DATOS DE PRUEBA",
+    "fixture_tarjeta": "Ficticio",
+    "borrador": "Borrador interno: el aviso legal y la política de privacidad están pendientes de revisión. No publicar ni citar."
+  },
+  "categorias": {
+    "remision_erronea": "Remisión errónea",
+    "remite_a_derogada": "Remite a una norma derogada",
+    "remite_a_nada": "Remite a la nada",
+    "errata_redaccion": "Errata o desliz de redacción",
+    "guia_contradice_ley": "La guía oficial contradice la ley",
+    "versiones_discrepan": "Las versiones lingüísticas discrepan",
+    "mandato_incumplido": "Mandato incumplido",
+    "tc_sin_reflejo_consolidado": "Sentencia del TC sin reflejo en el texto consolidado",
+    "estado_inconsistente": "Estado registral inconsistente",
+    "pesetas_u_organo_extinto": "Pesetas u órganos extintos",
+    "instruccion_enmienda_erronea": "Instrucción de enmienda errónea"
+  },
+  "gravedad": {
+    "S1": {"etiqueta": "Gravedad S1", "corta": "S1", "descripcion": "Quien siga el texto obtiene una regla materialmente errónea: un derecho, una obligación, un plazo, un tipo o un umbral."},
+    "S2": {"etiqueta": "Gravedad S2", "corta": "S2", "descripcion": "Confuso o defectuoso, pero se resuelve con una interpretación ordinaria o ya lo neutraliza una cláusula general."},
+    "S3": {"etiqueta": "Gravedad S3", "corta": "S3", "descripcion": "Cosmético: no cambia la regla aplicable."}
+  },
+  "carriles": {
+    "statute": "Texto de la ley y guías oficiales",
+    "detector": "Metadatos y grafo de relaciones",
+    "bill": "Proyectos de ley"
+  },
+  "estados": {
+    "abierto": "Abierto",
+    "corregido": "Corregido",
+    "en_tramitacion": "En tramitación",
+    "posiblemente_corregido": "Posiblemente corregido (pendiente de confirmar)"
+  },
+  "idiomas": {"es": "castellano", "ca": "catalán", "eu": "euskera", "gl": "gallego", "va": "valenciano"},
+  "tarjeta": {
+    "fuente_oficial": "Fuente oficial ↗",
+    "fuente_aeat": "Manual de la AEAT ↗",
+    "por_que_importa": "Por qué importa",
+    "no_falsa_alarma": "Por qué no es una falsa alarma",
+    "comprobadas": "{trampas} comprobadas (ver método)",
+    "sin_trampas": "Sin trampas específicas aplicables (ver método)",
+    "origen": "Origen",
+    "origen_cadena": "detector {detector} → lector → escéptico → verificación → revisión",
+    "verificado": "Verificado contra el texto vigente el {fecha}",
+    "en_vigor_desde": "en vigor desde {fecha}",
+    "estado": "Estado",
+    "en_tramitacion": "En tramitación: un proyecto en curso modificaría este precepto.",
+    "texto_en": "Texto en {idioma}",
+    "falso_positivo": "Informar de un falso positivo",
+    "replica": "Derecho de réplica",
+    "seguir": "Seguir esta norma",
+    "ficha": "Ficha completa",
+    "replica_publicada": "Réplica de {autor} ({fecha}), publicada sin editar",
+    "pendiente": "pendiente de configurar"
+  },
+  "etapas": [
+    {"n": 1, "titulo": "Ingesta determinista", "texto": "Inventario completo de la legislación consolidada del BOE, metadatos y relaciones de cada norma, y texto íntegro con todas sus versiones para las veinte normas de referencia."},
+    {"n": 2, "titulo": "Detectores mecánicos", "texto": "Reglas deterministas, sin modelos de lenguaje: remisiones a bloques inexistentes o derogados, estados registrales incoherentes, mandatos vencidos, deslices de redacción y cifras de las guías oficiales que no cuadran con la ley."},
+    {"n": 3, "titulo": "Lector automático", "texto": "Un modelo lee cada señal con su contexto (el bloque vigente, el bloque citado, los metadatos y las relaciones) y propone, o descarta, un hallazgo con citas literales."},
+    {"n": 4, "titulo": "Segundo lector escéptico", "texto": "Otro modelo intenta refutar el hallazgo contra veinte trampas conocidas del Derecho español. Una trampa que se cumple, respaldada por una cita literal, lo descarta o lo rebaja."},
+    {"n": 5, "titulo": "Verificación contra el texto vigente", "texto": "Cada cita se vuelve a descargar del BOE y se comprueba palabra por palabra; el enlace a boe.es debe llevar al artículo exacto y contener la cita."},
+    {"n": 6, "titulo": "Revisión adversarial final", "texto": "Se busca la mejor defensa del texto y se comprueba si ya existe una corrección de errores. Solo sobrevive lo que resiste ese argumento."},
+    {"n": 7, "titulo": "Revisión humana", "texto": "Un jurista revisa cada hallazgo antes de publicarlo. Su decisión, confirmado o rechazado, queda registrada en el mismo libro de cuentas."}
+  ],
+  "trampas": {
+    "T01": "Derogación genérica o tácita",
+    "T02": "Remisión dinámica frente a estática",
+    "T03": "Supervivencia transitoria (ultraactividad)",
+    "T04": "Refundición o cláusula de redirección de referencias",
+    "T05": "Entrada en vigor diferida (vacatio legis)",
+    "T06": "Reparto competencial (bases estatales y desarrollo autonómico)",
+    "T07": "Disposición final sobre carácter orgánico",
+    "T08": "Corrección ya publicada o pendiente de consolidar",
+    "T09": "Retraso o artefacto de la edición consolidada",
+    "T10": "Tipología de las sentencias del Tribunal Constitucional",
+    "T11": "Convenciones de numeración (bis, ter, apartado único)",
+    "T12": "Cláusula de redirección de órganos extintos",
+    "T13": "Conversión a euros por ministerio de la ley",
+    "T14": "Traducción no auténtica",
+    "T15": "Marco temporal equivocado (ejercicio fiscal, fase del proyecto)",
+    "T16": "Deslegalización (la ley remite la cifra a otro instrumento)",
+    "T17": "Presupuestos prorrogados (art. 134.4 CE)",
+    "T18": "Derecho foral, supletorio y ámbito territorial",
+    "T19": "Primacía del Derecho de la UE y tablas de correspondencias",
+    "T20": "Interpretación sistemática y error material evidente"
+  },
+  "motivos": {
+    "tier_cap": "Fuera del cupo de prioridad del detector",
+    "duplicate": "Señal duplicada",
+    "no_defect": "Sin defecto tras la lectura",
+    "low_confidence": "Confianza insuficiente",
+    "already_corrected": "Ya corregido en el BOE",
+    "unknown_url": "La cita no procede de una fuente ingerida",
+    "ellipsis": "La cita estaba recortada",
+    "too_short": "Cita demasiado breve",
+    "too_long": "Cita demasiado larga",
+    "no_match": "La cita no coincide con el texto vigente",
+    "argument_holds": "La defensa del texto resultó convincente",
+    "rejected": "Rechazado en la revisión humana",
+    "otro": "Otro motivo"
+  },
+  "inicio": {
+    "titulo": "Errores verificables en las leyes españolas",
+    "entradilla": "Leemos el Derecho vigente con detectores deterministas y agentes de lectura, intentamos refutar cada hallazgo y lo comprobamos contra el texto oficial del BOE antes de que un jurista lo revise. Cada tarjeta enlaza al artículo exacto en boe.es.",
+    "cifras_titulo": "El embudo de esta edición",
+    "cifra_senales": "señales mecánicas",
+    "cifra_supervivientes": "superaron la revisión adversarial",
+    "cifra_publicados": "hallazgos confirmados por un jurista",
+    "cifra_corpus": "normas consolidadas en el inventario",
+    "embudo_nota": "Cuántas de las {n} señales mecánicas siguen en pie tras cada etapa.",
+    "instantanea": "Instantánea del corpus: {fecha}. Edición {run}.",
+    "temas_titulo": "Investigaciones",
+    "temas_vacio": "Cada investigación se publica solo cuando supera su umbral tras la revisión humana. Ninguna lo ha superado todavía en esta edición.",
+    "recientes_titulo": "Hallazgos destacados",
+    "recientes_todos": "Ver todos los hallazgos",
+    "sin_hallazgos": "Esta edición no ha publicado ningún hallazgo. Los resultados negativos también se publican.",
+    "negativos_enlace": "Qué hemos comprobado sin encontrar errores"
+  },
+  "temas": {
+    "remisiones": {"titulo": "«Remisiones a la nada»: los grandes códigos que remiten a artículos derogados o inexistentes", "texto": "Código Civil, Ley de Enjuiciamiento Civil, Ley de Enjuiciamiento Criminal, Código Penal y Ley General de la Seguridad Social."},
+    "mandatos": {"titulo": "«Mandatos incumplidos»: lo que las leyes ordenaron hacer y sigue sin hacerse", "texto": "Plazos vencidos en disposiciones adicionales y finales sin norma de desarrollo vinculada. Se excluyen los deberes de remitir proyectos o informes a las Cortes."},
+    "hacienda": {"titulo": "«Hacienda frente a la ley»: el Manual de Renta 2025 y el de IVA 2026 contra la LIRPF y la LIVA", "texto": "Cifras y remisiones de los manuales prácticos comparadas con la versión de la ley vigente en el ejercicio."}
+  },
+  "hallazgos": {
+    "titulo": "Hallazgos",
+    "entradilla": "Todos los hallazgos confirmados en la revisión humana de esta edición. Cada uno cita literalmente el texto oficial y enlaza al artículo en boe.es.",
+    "filtro_categoria": "Categoría",
+    "filtro_gravedad": "Gravedad",
+    "filtro_norma": "Norma",
+    "filtro_carril": "Carril",
+    "filtro_todas": "Todas",
+    "filtro_limpiar": "Quitar filtros",
+    "contador": "{n} hallazgos",
+    "sin_resultados": "Ningún hallazgo coincide con estos filtros.",
+    "ficha_titulo": "Hallazgo {id}",
+    "volver": "← Todos los hallazgos"
+  },
+  "metodo": {
+    "titulo": "Método",
+    "entradilla": "Seis etapas automáticas y una revisión humana. Todas las cifras de esta página se generan a partir del libro de cuentas del proceso: nadie las escribe a mano, y si no cuadran el sitio no se publica.",
+    "tabla_titulo": "Libro de cuentas por etapa y carril",
+    "col_etapa": "Etapa",
+    "col_carril": "Carril",
+    "col_entran": "Entran",
+    "col_siguen": "Siguen",
+    "col_posible": "de ellos, posiblemente corregidos",
+    "col_descartados": "Descartados",
+    "col_confirmados": "Confirmados",
+    "col_rechazados": "Rechazados",
+    "invariantes": "Comprobado: en cada etapa, entran = siguen + descartados, y lo que entra en una etapa es exactamente lo que siguió en la anterior.",
+    "precision": "Precisión de la revisión humana: {confirmados} confirmados de {revisados} revisados ({pct}).",
+    "trampas_titulo": "Las veinte trampas del segundo lector",
+    "modelos_titulo": "Modelos utilizados",
+    "modelos_vacio": "Sin llamadas a modelos registradas.",
+    "coste": "Coste registrado de los modelos en esta edición: {coste} USD.",
+    "instantanea": "Instantánea del corpus: {fecha}; {corpus} normas en el inventario; {bloques} bloques de texto en las normas de referencia ({caducados} caducados).",
+    "edicion": "Edición {run}, generada el {fecha}.",
+    "gravedad_titulo": "Escala de gravedad",
+    "limites_titulo": "Límites",
+    "limites": [
+      "Solo se publica lo que se ha comprobado contra el texto vigente en las 24 horas anteriores a la publicación.",
+      "Un problema de la edición consolidada del BOE se describe como tal, nunca como un defecto de la ley.",
+      "No se publica nada que solo pueda comprobarse en las sedes de las Cortes Generales.",
+      "Las anotaciones editoriales del BOE nunca se citan como texto legal."
+    ]
+  },
+  "negativos": {
+    "titulo": "Resultados negativos",
+    "entradilla": "Lo que comprobamos y descartamos. Un resultado negativo solo se afirma para lo que se ejecutó realmente.",
+    "descartes_titulo": "Señales descartadas, por etapa y motivo",
+    "col_etapa": "Etapa",
+    "col_carril": "Carril",
+    "col_motivo": "Motivo",
+    "col_n": "Número",
+    "rechazados_titulo": "Falsos positivos detectados en la revisión humana",
+    "rechazados_vacio": "La revisión humana no rechazó ningún hallazgo en esta edición.",
+    "cobertura_titulo": "Comprobado sin hallazgos",
+    "cobertura_item": "Ningún hallazgo del detector {detector} en {norma} (comprobado el {fecha}).",
+    "cobertura_vacio": "El registro de cobertura por norma y detector no está disponible para esta edición."
+  },
+  "proyectos": {
+    "titulo": "Proyectos de ley",
+    "texto": "Próximamente. Esta sección revisará los proyectos de ley en tramitación aportados por el equipo editorial. Ningún hallazgo sobre un proyecto se publicará antes de que haya transcurrido el plazo completo de 48 horas del derecho de réplica."
+  },
+  "leads": {
+    "titulo": "Seguir una norma o encargar una auditoría",
+    "texto": "Avísame cuando cambie una norma que sigo. Auditoría de las normas de tu sector para despachos, cumplimiento normativo y asuntos públicos. Demostraciones de {marca} en directo para equipos de asuntos públicos.",
+    "email": "Correo electrónico",
+    "organizacion": "Organización (opcional)",
+    "norma": "Norma que quiere seguir (identificador BOE, opcional)",
+    "interes": "Interés",
+    "interes_seguir": "Seguir una norma",
+    "interes_auditoria": "Auditoría para mi despacho o empresa",
+    "interes_directo": "{marca} en directo",
+    "consentimiento": "Acepto que se traten mis datos para responder a esta solicitud, según la política de privacidad.",
+    "enviar": "Enviar",
+    "mailto": "Escríbanos a {email} indicando qué norma quiere seguir o qué necesita.",
+    "pendiente": "El formulario de contacto está pendiente de configurar."
+  },
+  "preguntas": {
+    "titulo": "Preguntas frecuentes",
+    "items": [
+      {"p": "¿Esto es asesoramiento jurídico?", "r": "No. Este sitio no constituye asesoramiento jurídico. Consulte siempre el texto oficial en boe.es y a un profesional."},
+      {"p": "¿De dónde salen los textos?", "r": "Del BOE, a través de su API de datos abiertos de legislación consolidada, y, para las guías fiscales, de los manuales prácticos publicados en la sede electrónica de la AEAT. Cada cita es literal y enlaza al artículo exacto."},
+      {"p": "¿Lo escribe una inteligencia artificial?", "r": "Los modelos de lenguaje leen las señales y redactan una propuesta, pero no deciden solos: otro modelo intenta refutar cada hallazgo, las citas se comprueban de forma determinista contra el BOE y un jurista confirma o rechaza cada hallazgo antes de publicarlo."},
+      {"p": "¿Qué significa que un hallazgo esté «posiblemente corregido»?", "r": "Que después de nuestra instantánea se publicó una norma o una corrección de errores que podría haberlo resuelto. Lo señalamos para que se compruebe la versión vigente."},
+      {"p": "¿Y si el BOE todavía no ha consolidado un cambio?", "r": "Entonces el problema es de la edición consolidada, no de la ley, y así se describe."},
+      {"p": "He encontrado un error en un hallazgo.", "r": "Use el botón «Informar de un falso positivo» de la tarjeta. Respondemos en un plazo de cinco días hábiles; un falso positivo confirmado se retira en 24 horas y queda registrado en los resultados negativos."},
+      {"p": "Represento al órgano autor de la norma.", "r": "Use el botón «Derecho de réplica». La réplica se publica literalmente junto a la tarjeta."},
+      {"p": "¿Por qué no aparecen los proyectos de ley?", "r": "Los portales del Congreso y del Senado bloquean el acceso automatizado y no lo eludimos. Los proyectos se revisarán a partir de documentos aportados por el equipo editorial."}
+    ]
+  },
+  "aviso_legal": {
+    "titulo": "Aviso legal",
+    "secciones": [
+      {"titulo": "Responsable", "parrafos": ["Responsable del sitio: {responsable}. NIF: {nif}. Domicilio: {domicilio}. Contacto: {email_contacto}."]},
+      {"titulo": "Finalidad", "parrafos": ["Este sitio tiene una finalidad informativa y periodística: documentar errores verificables en los textos legales vigentes.", "Este sitio no constituye asesoramiento jurídico. Consulte siempre el texto oficial en boe.es y a un profesional."]},
+      {"titulo": "Independencia", "parrafos": ["Sin afiliación con el BOE, las Cortes Generales, la AEAT, la EADOP ni los gobiernos autonómicos."]},
+      {"titulo": "Fuentes y reutilización", "parrafos": ["Los textos legales proceden de la Agencia Estatal Boletín Oficial del Estado y se reutilizan conforme a sus condiciones de reutilización. Las citas literales llevan la mención «Fuente de los datos: Agencia Estatal Boletín Oficial del Estado» y los análisis y datos derivados la mención «Basado en datos de la Agencia Estatal Boletín Oficial del Estado».", "Los extractos de los manuales prácticos de la AEAT se citan brevemente, con atribución y enlace. {revision_terminos_aeat}"]},
+      {"titulo": "Falsos positivos y derecho de réplica", "parrafos": ["Los avisos de falso positivo se atienden en {email_falsos_positivos} en un plazo de cinco días hábiles. Un falso positivo confirmado se retira en 24 horas y se registra en los resultados negativos.", "Los departamentos, ministerios y grupos parlamentarios afectados pueden ejercer el derecho de réplica en {email_replica}. La réplica se publica literalmente junto al hallazgo."]}
+    ]
+  },
+  "privacidad": {
+    "titulo": "Política de privacidad",
+    "secciones": [
+      {"titulo": "Responsable del tratamiento", "parrafos": ["{responsable}, {domicilio}. Contacto: {email_privacidad}."]},
+      {"titulo": "Qué datos tratamos y para qué", "parrafos": ["Solo los que usted nos envía voluntariamente (correo electrónico, organización y normas de interés) para avisarle de cambios en las normas que sigue, responder a su solicitud de auditoría o de demostración, o atender un aviso de falso positivo o una réplica."]},
+      {"titulo": "Base jurídica", "parrafos": ["Su consentimiento, que puede retirar en cualquier momento."]},
+      {"titulo": "Conservación", "parrafos": ["{conservacion}"]},
+      {"titulo": "Sus derechos", "parrafos": ["Puede ejercer los derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo a {email_privacidad}, y reclamar ante la Agencia Española de Protección de Datos."]},
+      {"titulo": "Cookies y analítica", "parrafos": ["Este sitio no usa cookies de seguimiento ni carga recursos de terceros. Si en el futuro se mide la audiencia, será sin cookies."]}
+    ]
+  },
+  "legal": {
+    "responsable": "[PENDIENTE: entidad responsable]",
+    "nif": "[PENDIENTE: NIF]",
+    "domicilio": "[PENDIENTE: domicilio]",
+    "email_contacto": "[PENDIENTE: correo de contacto]",
+    "email_falsos_positivos": "[PENDIENTE: correo para falsos positivos]",
+    "email_replica": "[PENDIENTE: correo para el derecho de réplica]",
+    "email_privacidad": "[PENDIENTE: correo del responsable del tratamiento]",
+    "conservacion": "[PENDIENTE: plazo de conservación de los datos]",
+    "revision_terminos_aeat": "[PENDIENTE: revisión legal de los términos de reutilización de la AEAT]",
+    "endpoint_formularios": ""
+  },
+  "error404": {
+    "titulo": "Página no encontrada",
+    "texto": "La página que busca no existe o se ha retirado. Los hallazgos retirados por falso positivo constan en los resultados negativos."
+  }
+}
