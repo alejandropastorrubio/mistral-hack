@@ -1,0 +1,40 @@
+{
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "fecha_actualizacion": "20261029T134918Z",
+   "identificador": "BOE-A-2023-12203",
+   "ambito": {
+    "codigo": "1",
+    "texto": "Estatal"
+   },
+   "departamento": {
+    "codigo": "7723",
+    "texto": "Jefatura del Estado"
+   },
+   "rango": {
+    "codigo": "1300",
+    "texto": "Ley"
+   },
+   "fecha_disposicion": "20230524",
+   "numero_oficial": "12/2023",
+   "titulo": "Ley 12/2023, de 24 de mayo, por el derecho a la vivienda.",
+   "diario": "Boletín Oficial del Estado",
+   "fecha_publicacion": "20230525",
+   "diario_numero": "124",
+   "fecha_vigencia": "20230801",
+   "estatus_derogacion": "N",
+   "estatus_anulacion": "N",
+   "vigencia_agotada": "N",
+   "estado_consolidacion": {
+    "codigo": "3",
+    "texto": "Finalizado"
+   },
+   "url_eli": "https://www.boe.es/eli/es/l/2023/05/24/12",
+   "url_html_consolidada": "https://www.boe.es/buscar/act.php?id=BOE-A-2023-12203"
+  }
+ ]
+}

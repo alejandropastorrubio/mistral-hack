@@ -22,6 +22,7 @@ PUBLISHERS: dict[str, str] = {
     "gov.uk": "GOV.UK",
     "legislation.gov.uk": "legislation.gov.uk",
     "parliament.uk": "UK Parliament",
+    "bills-api.parliament.uk": "UK Parliament Bills",
     "ons.gov.uk": "Office for National Statistics",
     "obr.uk": "Office for Budget Responsibility",
     "ifs.org.uk": "Institute for Fiscal Studies",

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:leg="http://www.legislation.gov.uk/namespaces/legislation" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" xmlns:theme="http://www.legislation.gov.uk/namespaces/theme" xmlns:openSearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:parameters="http://a9.com/-/spec/opensearch/extensions/parameters/1.0/">
+			<id>http://www.legislation.gov.uk/search/data.feed?type=uksi&amp;title=Working%20Time%20Regulations</id>
+			<link rel="self" type="application/atom+xml" href="http://www.legislation.gov.uk/search/data.feed?type=uksi&amp;title=Working%20Time%20Regulations"/>
+			
+			<link rel="alternate" type="text/csv" href="http://www.legislation.gov.uk/search/data.csv?type=uksi&amp;title=Working%20Time%20Regulations"/>
+			<updated>2026-11-11T23:59:59Z</updated>
+			<title>Search Results</title>
+			<openSearch:Query role="request" leg:type="uksi" leg:title="Working Time Regulations"> </openSearch:Query>
+			<openSearch:itemsPerPage>20</openSearch:itemsPerPage>
+			<openSearch:startIndex>1</openSearch:startIndex>
+			<leg:page>1</leg:page>
+			<leg:morePages>2</leg:morePages>
+			
+			<leg:title><leg:and><leg:term>Working</leg:term><leg:term>Time</leg:term><leg:term>Regulations</leg:term></leg:and></leg:title>
+			<openSearch:totalResults>27</openSearch:totalResults>
+			<link rel="first" type="application/atom+xml" href="http://www.legislation.gov.uk/search/data.feed?type=uksi&amp;title=Working%20Time%20Regulations"/><link rel="next" type="application/atom+xml" href="http://www.legislation.gov.uk/search/data.feed?type=uksi&amp;title=Working%20Time%20Regulations&amp;page=2"/><entry>
+			<id>http://www.legislation.gov.uk/id/uksi/2020/365</id>
+			<title>The Working Time (Coronavirus) (Amendment) Regulations 2020 (revoked)</title>
+			<link rel="self" href="http://www.legislation.gov.uk/id/uksi/2020/365"/>
+			<link href="http://www.legislation.gov.uk/uksi/2020/365/2024-01-01"/>
+			
+			<link rel="http://purl.org/dc/terms/tableOfContents" type="application/xml" href="http://www.legislation.gov.uk/uksi/2020/365/contents" title="Table of Contents"/>
+			<author><name/></author>
+			<updated>2024-02-20T17:05:48Z</updated>
+			<published>2020-03-27T12:44:27.784155Z</published>
+			<ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument"/><ukm:Year Value="2020"/><ukm:Number Value="365"/><ukm:ISBN Value="9780111194980"/><ukm:CreationDate Date="2020-03-26"/><ukm:Subject Value="TERMS AND CONDITIONS OF EMPLOYMENT"/>
+			
+			
+			<category term="TERMS AND CONDITIONS OF EMPLOYMENT"/>
+			<summary>These Regulations provide an exception relating to the effects of coronavirus to the bar on carrying forward untaken leave under Regulation 13 of the Working Time Regulations 1998 (“WTR”). They come into force on 26th March 2020.</summary>
+		</entry><entry>
+			<id>http://www.legislation.gov.uk/id/uksi/2017/1149</id>
+			<title>The Merchant Shipping (Working Time: Inland Waterways) (Amendment) Regulations 2017</title>
+			<link rel="self" href="http://www.legislation.gov.uk/id/uksi/2017/1149"/>
+			<link href="http://www.legislation.gov.uk/uksi/2017/1149/made"/>
+			
+			<link rel="http://purl.org/dc/terms/tableOfContents" type="application/xml" href="http://www.legislation.gov.uk/uksi/2017/1149/contents/made" title="Table of Contents"/>
+			<author><name/></author>
+			<updated>2023-04-24T10:14:36Z</updated>
+			<published>2017-12-14T11:37:17.342486Z</published>
+			<ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument"/><ukm:Year Value="2017"/><ukm:Number Value="1149"/><ukm:ISBN Value="9780111162743"/><ukm:CreationDate Date="2017-12-05"/><ukm:Subject Value="MERCHANT SHIPPING" Subtitle="SAFETY, CANALS AND INLAND WATERWAYS"/>
+			
+			
+			<category term="MERCHANT SHIPPING;SAFETY, CANALS AND INLAND WATERWAYS"/>
+			<summary>These Regulations implement Council Directive 2014/112/EU which in turn implements the European Agreement concerning certain aspects of the organisation of working time in inland waterway transport, concluded by the European Barge Union (EBU), the European Skippers Organisation (ESO) and the European Transport Workers’ Federation (ETF) (“the Agreement”).</summary>
+		</entry><entry>
+			<id>http://www.legislation.gov.uk/id/uksi/2013/2228</id>
+			<title>The Working Time (Amendment) (England) Regulations 2013</title>
+			<link rel="self" href="http://www.legislation.gov.uk/id/uksi/2013/2228"/>
+			<link href="http://www.legislation.gov.uk/uksi/2013/2228/2013-10-01"/>
+			
+			<link rel="http://purl.org/dc/terms/tableOfContents" type="application/xml" href="http://www.legislation.gov.uk/uksi/2013/2228/contents" title="Table of Contents"/>
+			<author><name/></author>
+			<updated>2015-07-02T23:59:00Z</updated>
+			<published>2013-09-08T23:06:07.184Z</published>
+			<ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument"/><ukm:Year Value="2013"/><ukm:Number Value="2228"/><ukm:ISBN Value="9780111103623"/><ukm:CreationDate Date="2013-09-03"/><ukm:Subject Value="AGRICULTURAL EMPLOYMENT, ENGLAND"/><ukm:Subject Value="TERMS AND CONDITION OF EMPLOYMENT, ENGLAND"/>
+			
+			
+			<category term="AGRICULTURAL EMPLOYMENT, ENGLAND"/><category term="TERMS AND CONDITION OF EMPLOYMENT, ENGLAND"/>
+			<summary>These Regulations amend provisions in the Working Time Regulations 1998 (S.I. 1998/1833), which implement Directive 2003/88/EC of the European Parliament and of the Council concerning certain aspects of the organisation of working time (OJ No. L 299, 18.11.2003, p. 9), relating to the administration of annual leave in their application to workers employed in agriculture in England.</summary>
+		</entry></feed>

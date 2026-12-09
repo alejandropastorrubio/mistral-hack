@@ -1,0 +1,40 @@
+{
+    "status": {
+        "code": "200",
+        "text": "ok"
+    },
+    "data": [
+        {
+            "fecha_actualizacion": "20260409T115613Z",
+            "identificador": "BOE-A-1995-25444",
+            "ambito": {
+                "codigo": "1",
+                "texto": "Estatal"
+            },
+            "departamento": {
+                "codigo": "7723",
+                "texto": "Jefatura del Estado"
+            },
+            "rango": {
+                "codigo": "1290",
+                "texto": "Ley Org\u00e1nica"
+            },
+            "fecha_disposicion": "19951123",
+            "numero_oficial": "10\/1995",
+            "titulo": "Ley Org\u00e1nica 10\/1995, de 23 de noviembre, del C\u00f3digo Penal.",
+            "diario": "Bolet\u00edn Oficial del Estado",
+            "fecha_publicacion": "19951124",
+            "diario_numero": "281",
+            "fecha_vigencia": "19960524",
+            "estatus_derogacion": "N",
+            "estatus_anulacion": "N",
+            "vigencia_agotada": "N",
+            "estado_consolidacion": {
+                "codigo": "3",
+                "texto": "Finalizado"
+            },
+            "url_eli": "https:\/\/www.boe.es\/eli\/es\/lo\/1995\/11\/23\/10",
+            "url_html_consolidada": "https:\/\/www.boe.es\/buscar\/act.php?id=BOE-A-1995-25444"
+        }
+    ]
+}

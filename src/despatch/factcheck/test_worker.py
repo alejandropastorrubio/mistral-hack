@@ -13,7 +13,7 @@ from despatch.factcheck import worker
 from despatch.factcheck.asof import AsOf
 from despatch.factcheck.cache import ByteLRU, sizeof
 from despatch.factcheck.packs import UK
-from despatch.factcheck.worker import Source, Verdict, country_for_session, deep_search, fetch_cached, fetch_source, guard_verdict, investigate, process, run_editor, run_fast_editor, search_results, session_supported, trusted_url
+from despatch.factcheck.worker import Source, Verdict, check_pack_claim, country_for_session, deep_search, fetch_cached, fetch_source, guard_verdict, investigate, process, run_editor, run_fast_editor, search_results, session_supported, trusted_url
 from despatch.factcheck.retrieval import gov_search, parliament_votes, query_terms, relevant_excerpt
 from despatch.factcheck.prechecked import fingerprint, load_prechecked
 from despatch.hub.store import Hub
@@ -935,6 +935,474 @@ class ManualVerifyIntersectionTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(len(gets), gets_at_retract)
         self.assertEqual(hub.state(self.SESSION)["claims"], [])
 
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# PR 2: legal evidence in the worker (guarded internal Source vs model-facing EditorSource, wire contract, paths)
+
+LEGAL_URL = "https://www.legislation.gov.uk/ukpga/2023/50/section/86/2024-06-01#section-86"
+LEGAL_TEXT = ("86 Threshold figure\n(1) OFCOM must carry out a consultation to inform the setting of the threshold "
+              "figure for the purposes of section 85.\n(2) The threshold figure is to be set by regulations.")
+
+
+def legal_item(url=LEGAL_URL, text=LEGAL_TEXT, **legal):
+    return {"url": url, "label": "Online Safety Act 2023, s. 86 (as at 2024-06-01)", "text": text,
+            "publisher": "legislation.gov.uk", "date": "2024-01-10", "source_type": "official",
+            "legal": {"jurisdiction": "uk", "instrument": "act", "provision": "s. 86", "ref": "section/86",
+                      "as_of": "2024-06-01", "legal_kind": "statute", "legal_status": "in_force", "valid_from": "2024-01-10",
+                      "valid_to": None, "version": "point_in_time", "unapplied_effects": False,
+                      "retrospective_effect": False, "context_only": False, "as_passed": False, **legal}}
+
+
+QUOTE = "OFCOM must carry out a consultation to inform the setting of the threshold figure"
+OTHER = {"url": "https://www.gov.uk/osa", "label": "GOV.UK", "text": "The Online Safety Act threshold consultation closed in May."}
+
+
+def cite(status, *urls_and_quotes):
+    return Verdict(status=status, summary="S", conclusion="C",
+                   sources=[worker.EditorSource(label="whatever the model wrote", url=url, quote=quote) for url, quote in urls_and_quotes])
+
+
+class LegalSchemaTests(unittest.TestCase):
+    def test_model_facing_schema_has_no_legal_fields(self):
+        schema = json.dumps(Verdict.model_json_schema())
+        for field in ("provision", "as_of", "legal_kind", "legal_status", '"legal"', "valid_from", "context_only"):
+            self.assertNotIn(field, schema)
+        self.assertEqual(set(worker.EditorSource.model_fields), {"label", "url", "quote"})
+
+    def test_model_supplied_legal_status_is_ignored(self):
+        raw = json.dumps({"status": "supported", "summary": "S", "sources": [
+            {"label": "x", "url": LEGAL_URL, "quote": QUOTE, "legal_status": "repealed", "provision": "s. 99",
+             "legal_kind": "bill", "as_of": "2030-01-01", "legal": {"retrospective_effect": False}}]})
+        proposed = Verdict.model_validate_json(raw)
+        self.assertNotIn("legal_status", proposed.sources[0].model_dump())
+        guarded = guard_verdict(proposed, [legal_item()])
+        source = guarded.sources[0]
+        self.assertEqual((source.provision, source.as_of, source.legal_kind, source.legal_status),
+                         ("s. 86", "2024-06-01", "statute", "in_force"))
+        self.assertEqual(source.label, "Online Safety Act 2023, s. 86 (as at 2024-06-01)")
+        unguarded = guard_verdict(Verdict.model_validate_json(raw.replace(LEGAL_URL, OTHER["url"]).replace(QUOTE, "threshold consultation closed in May")), [OTHER])
+        self.assertIsNone(unguarded.sources[0].legal_status)
+        self.assertIsNone(unguarded.sources[0].legal)
+
+    def test_guard_copies_legal_metadata_from_the_evidence_item(self):
+        item = legal_item(vacatio_gap=False)
+        guarded = guard_verdict(cite("supported", (LEGAL_URL, QUOTE)), [item])
+        self.assertEqual(guarded.status, "supported")
+        self.assertEqual(guarded.sources[0].legal, item["legal"])
+        self.assertIsNot(guarded.sources[0].legal, item["legal"])
+
+    def test_wire_contract_carries_four_legal_fields_and_never_the_internal_dict(self):
+        check = {"type": "check", "claim_id": "c_1", "session": "s"}
+        worker.apply_verdict(check, guard_verdict(cite("supported", (LEGAL_URL, QUOTE)), [legal_item()]), True)
+        source = check["sources"][0]
+        self.assertNotIn("legal", source)
+        self.assertEqual({key: source[key] for key in worker.LEGAL_WIRE_FIELDS},
+                         {"provision": "s. 86", "as_of": "2024-06-01", "legal_kind": "statute", "legal_status": "in_force"})
+        from despatch.contracts import CheckEvent
+        CheckEvent.model_validate({**check, "status": "supported"})
+
+    def test_editor_payload_carries_legal_metadata_beside_the_text(self):
+        payload = json.loads(worker.payload_for({"quote": "q"}, None, [legal_item(), OTHER], "2024-06-01"))
+        legal = payload["sources"][0]["legal"]
+        self.assertEqual(payload["sources"][0]["text"], LEGAL_TEXT)
+        self.assertEqual(legal["provision"], "s. 86")
+        self.assertNotIn("valid_to", legal)  # None values are dropped
+        self.assertNotIn("legal", payload["sources"][1])
+
+
+class LegalDecisivenessTests(unittest.TestCase):
+    def test_retrospective_only_decisive_verdict_becomes_context(self):
+        for flag in ("retrospective_effect", "context_only"):
+            with self.subTest(flag=flag):
+                guarded = guard_verdict(cite("contradicted", (LEGAL_URL, QUOTE)), [legal_item(**{flag: True})])
+                self.assertEqual(guarded.status, "context")
+                self.assertEqual(len(guarded.sources), 1)
+
+    def test_an_eligible_source_keeps_the_verdict_decisive(self):
+        evidence = [legal_item(retrospective_effect=True), OTHER]
+        guarded = guard_verdict(cite("supported", (LEGAL_URL, QUOTE), (OTHER["url"], "threshold consultation closed in May")), evidence)
+        self.assertEqual(guarded.status, "supported")
+
+    def test_context_and_unverified_are_untouched(self):
+        self.assertEqual(guard_verdict(cite("context", (LEGAL_URL, QUOTE)), [legal_item(retrospective_effect=True)]).status, "context")
+
+    def test_legal_evidence_urls_stay_unique(self):
+        from despatch.factcheck import statute
+        long_text = "\n".join(f"({index}) " + "word " * 300 for index in range(1, 10))
+        items = statute.cap_items([legal_item(text=long_text), legal_item(url=LEGAL_URL.replace("86", "87")), legal_item()])
+        urls = [item["url"] for item in items]
+        self.assertEqual(len(urls), len(set(urls)))
+        # Leading slices first: one long provision never crowds out the other cited provisions.
+        self.assertEqual(urls, [LEGAL_URL + "-slice-1", LEGAL_URL.replace("86", "87"), LEGAL_URL])
+
+    def test_legal_quote_repair_trigger(self):
+        evidence = [legal_item(), OTHER]
+        proposed = cite("supported", (LEGAL_URL, "OFCOM must consult on the threshold"))
+        result = guard_verdict(proposed, evidence)
+        self.assertTrue(worker.needs_legal_quote_repair(proposed, result, evidence))
+        other = cite("supported", (OTHER["url"], "a paraphrase"))
+        self.assertFalse(worker.needs_legal_quote_repair(other, guard_verdict(other, evidence), evidence))
+
+
+class LegalPathTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        patcher = patch("despatch.factcheck.exa.enabled", return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def official(self, editor, legal=None, ref_docs=(), library_docs=()):
+        return [
+            patch("despatch.factcheck.worker.gov_search", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.library.library_evidence", new_callable=AsyncMock, return_value=list(library_docs)),
+            patch("despatch.factcheck.worker.library.divisions", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.parliament_votes", new_callable=AsyncMock, return_value=None),
+            patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=list(ref_docs)),
+            patch("despatch.factcheck.worker.statute.legal_evidence", new_callable=AsyncMock, return_value=list(legal or [])),
+            editor,
+        ]
+
+    async def run_patched(self, patches, coro_factory):
+        self.mocks = [patcher.start() for patcher in patches]
+        try:
+            return await coro_factory()
+        finally:
+            for patcher in reversed(patches):
+                patcher.stop()
+
+    async def test_official_path_orders_reference_docs_first_then_legal(self):
+        ref_doc = {"url": "https://reference.local/doc-1", "label": "Briefing", "text": "Reference text on thresholds.", "reference": True}
+        library_doc = {"url": "https://commonslibrary.parliament.uk/x", "label": "Library", "text": "Library text."}
+        editor = patch("despatch.factcheck.worker.run_primary_editor", new_callable=AsyncMock,
+                       return_value=cite("supported", (LEGAL_URL, QUOTE)))
+        patches = self.official(editor, legal=[legal_item()], ref_docs=[ref_doc], library_docs=[library_doc])
+        result = await self.run_patched(patches, lambda: investigate(None, None, {"id": "c_l1", "session": "2024-06-01-x", "quote": "Section 86"},
+                                                                     {"text": "turn text"}, retriever="official"))
+        self.assertEqual(result.status, "supported")
+        self.assertEqual(result.sources[0].provision, "s. 86")
+        sent = json.loads(self.mocks[-1].await_args.args[1])["sources"]
+        self.assertEqual([source["url"] for source in sent], [ref_doc["url"], library_doc["url"], LEGAL_URL])
+        self.assertEqual(self.mocks[5].await_args.kwargs["turn"], "turn text")
+        self.assertIs(self.mocks[5].await_args.kwargs["pack"], UK)
+
+    async def test_legal_quote_repair_runs_once_for_legal_citations(self):
+        bad = cite("supported", (LEGAL_URL, "OFCOM must consult on the threshold"))
+        editor = patch("despatch.factcheck.worker.run_primary_editor", new_callable=AsyncMock,
+                       side_effect=[bad, cite("supported", (LEGAL_URL, QUOTE))])
+        patches = self.official(editor, legal=[legal_item()])
+        result = await self.run_patched(patches, lambda: investigate(None, None, {"id": "c_l2", "session": "2024-06-01-x"}, None, retriever="official"))
+        self.assertEqual(result.status, "supported")
+        calls = self.mocks[-1].await_args_list
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[1].args[1].endswith(worker.QUOTE_REPAIR_NOTE))
+
+    async def test_quick_path_includes_legal_evidence(self):
+        editor = patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=cite("context", (LEGAL_URL, QUOTE)))
+        patches = self.official(editor, legal=[legal_item()])
+        result = await self.run_patched(patches, lambda: investigate(None, None, {"id": "c_l3", "session": "2024-06-01-x"}, None,
+                                                                     retriever="official", quick=True))
+        self.assertEqual(result.status, "context")
+        self.assertIn(LEGAL_URL, self.mocks[-1].await_args.args[1])
+
+    async def test_web_path_keeps_whole_legal_provisions(self):
+        long_text = LEGAL_TEXT + "\n" + "\n".join(f"({index}) filler subsection text." for index in range(3, 60))
+        editor = patch("despatch.factcheck.worker.run_deep_editor", new_callable=AsyncMock, return_value=cite("context", (LEGAL_URL, QUOTE)))
+        patches = [
+            patch("despatch.factcheck.worker.deep_search", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.statute.legal_evidence", new_callable=AsyncMock, return_value=[legal_item(text=long_text)]),
+            editor,
+        ]
+        result = await self.run_patched(patches, lambda: investigate(None, None, {"id": "c_l4", "session": "2024-06-01-x"}, None, retriever="web"))
+        self.assertEqual(result.status, "context")
+        sent = json.loads(self.mocks[-1].await_args.args[1])["sources"]
+        self.assertEqual(sent[0]["text"], long_text)  # never windowed into "[...]" excerpts
+
+    async def test_legal_lookup_failure_never_breaks_the_claim(self):
+        editor = patch("despatch.factcheck.worker.run_primary_editor", new_callable=AsyncMock,
+                       return_value=cite("supported", (OTHER["url"], "threshold consultation closed in May")))
+        patches = self.official(editor, library_docs=[OTHER])
+        patches[5] = patch("despatch.factcheck.statute._legal_evidence", new_callable=AsyncMock, side_effect=RuntimeError("bug"))
+        result = await self.run_patched(patches, lambda: investigate(None, None, {"id": "c_l5", "session": "2024-06-01-x"}, None, retriever="official"))
+        self.assertEqual(result.status, "supported")
+
+    async def test_spanish_pack_adds_boe_provisions_without_refetching(self):
+        from despatch.factcheck.packs import ES
+        boe_url = "https://www.boe.es/buscar/act.php?id=BOE-A-2023-12203#a1-10"
+        boe_text = "Artículo 18. Declaración de zonas de mercado residencial tensionado.\n1. Las Administraciones competentes podrán declarar zonas."
+        item = {**legal_item(url=boe_url, text=boe_text), "publisher": "Boletín Oficial del Estado"}
+        mistral = MagicMock()
+        mistral.beta.conversations.start_async = AsyncMock(side_effect=RuntimeError("offline"))
+        editor = patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock,
+                       return_value=cite("supported", (boe_url, "Las Administraciones competentes podrán declarar zonas")))
+        patches = [
+            patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.statute.legal_evidence", new_callable=AsyncMock, return_value=[item]),
+            patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock, return_value=None),
+            editor,
+        ]
+        claim = {"id": "c_l6", "session": "s", "source_lang": "es", "quote": "El artículo 18 de la Ley 12/2023"}
+        result = await self.run_patched(patches, lambda: check_pack_claim(None, mistral, claim, {"text": "turno"}, AsyncMock(), pack=ES))
+        self.assertEqual(result.status, "supported")
+        self.assertEqual(result.sources[0].legal_kind, "statute")
+        self.assertEqual(self.mocks[1].await_args.kwargs["turn"], "turno")
+        self.assertTrue(all(call.args[1]["url"] != boe_url for call in self.mocks[2].await_args_list))
+
+    async def test_uk_pack_path_never_calls_the_spanish_connector(self):
+        from despatch.factcheck.packs import RU
+        mistral = MagicMock()
+        mistral.beta.conversations.start_async = AsyncMock(side_effect=RuntimeError("offline"))
+        legal = patch("despatch.factcheck.worker.statute.legal_evidence", new_callable=AsyncMock, return_value=[])
+        patches = [patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[]), legal]
+        await self.run_patched(patches, lambda: check_pack_claim(None, mistral, {"id": "c_l7", "session": "s"}, None, AsyncMock(), pack=RU))
+        self.mocks[1].assert_not_awaited()
+
+
+
+class LegalDemotionTests(unittest.TestCase):
+    """Caveated legal text never backs decisive prose: status AND both prose fields become neutral, in every language."""
+
+    def test_caveated_legal_sources_alone_demote_with_neutral_copy(self):
+        caveats = [{"legal_status": "prospective"}, {"legal_status": "repealed"}, {"legal_status": "vacatio"},
+                   {"unapplied_effects": True}, {"retrospective_effect": True}, {"context_only": True}]
+        for caveat in caveats:
+            for status in ("supported", "contradicted", "misleading"):
+                with self.subTest(caveat=caveat, status=status):
+                    result = guard_verdict(cite(status, (LEGAL_URL, QUOTE)), [legal_item(**caveat)])
+                    self.assertEqual(result.status, "context")
+                    self.assertEqual(result.summary, worker.check_message("legal_context", "en"))
+                    self.assertEqual(result.conclusion, worker.check_message("legal_context_conclusion", "en"))
+                    self.assertNotIn("S", (result.summary, result.conclusion))  # the draft prose never survives
+                    self.assertEqual(result.sources[0].provision, "s. 86")
+
+    def test_neutral_copy_follows_the_editor_language(self):
+        for lang in ("es", "ru", "zh"):
+            with self.subTest(lang=lang):
+                result = guard_verdict(cite("contradicted", (LEGAL_URL, QUOTE)), [legal_item(legal_status="repealed")],
+                                       language=lang)
+                self.assertEqual((result.summary, result.conclusion),
+                                 (worker.check_message("legal_context", lang), worker.check_message("legal_context_conclusion", lang)))
+                self.assertNotEqual(result.summary, worker.check_message("legal_context", "en"))
+                self.assertEqual(worker.fixed_check_translation(result.summary, lang, "en"),
+                                 worker.check_message("legal_context", "en"))
+
+    def test_snippet_only_page_beside_caveated_legal_text_still_demotes(self):
+        snippet = {**OTHER, "snippet_only": True}
+        result = guard_verdict(cite("supported", (LEGAL_URL, QUOTE), (OTHER["url"], "threshold consultation closed in May")),
+                               [legal_item(legal_status="prospective"), snippet])
+        self.assertEqual(result.status, "context")
+        self.assertEqual(result.summary, worker.check_message("legal_context", "en"))
+        self.assertEqual(len(result.sources), 2)
+
+    def test_a_full_text_eligible_source_keeps_the_verdict(self):
+        result = guard_verdict(cite("supported", (LEGAL_URL, QUOTE), (OTHER["url"], "threshold consultation closed in May")),
+                               [legal_item(legal_status="prospective"), OTHER])
+        self.assertEqual((result.status, result.summary), ("supported", "S"))
+        in_force = guard_verdict(cite("supported", (LEGAL_URL, QUOTE)), [legal_item(vacatio_gap=True)])
+        self.assertEqual(in_force.status, "supported")  # old wording still in force during a vacatio gap
+
+    def test_snippet_only_without_legal_caveats_keeps_the_existing_policy(self):
+        result = guard_verdict(cite("supported", (OTHER["url"], "threshold consultation closed in May")),
+                               [{**OTHER, "snippet_only": True}])
+        self.assertEqual((result.status, result.summary), ("context", "S"))
+
+    def test_wire_keeps_source_type_publisher_and_drops_the_internal_dict(self):
+        check: dict = {}
+        worker.apply_verdict(check, guard_verdict(cite("supported", (LEGAL_URL, QUOTE)), [legal_item()]), final=True)
+        source = check["sources"][0]
+        self.assertEqual((source["source_type"], source["publisher"], source["legal_kind"]), ("official", "legislation.gov.uk", "statute"))
+        self.assertNotIn("legal", source)
+        for key in ("pinpoint_span", "pinpoint", "excluded_children"):
+            self.assertNotIn(key, json.dumps(check))
+
+
+class LegalStageTests(unittest.IsolatedAsyncioTestCase):
+    """Legal evidence through the real worker stages: payload order, repair, variants and task cleanup."""
+
+    def setUp(self):
+        for patcher in (patch("despatch.factcheck.exa.enabled", return_value=False),
+                        patch.object(worker, "DEEP_FALLBACK", False),
+                        patch.object(worker, "all_sessions", return_value={}),
+                        patch.object(worker, "check_revisions", RevisionTracker()),
+                        patch.dict(worker.prechecked, {}, clear=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def hub_transport(hub: Hub, posted: list) -> httpx.MockTransport:
+        def handle(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET":
+                return httpx.Response(200, json=hub.state(request.url.params["session"]))
+            event = json.loads(request.content)
+            hub.publish([event])
+            posted.append(event)
+            return httpx.Response(200, json={"seq": [hub.seq]})
+        return httpx.MockTransport(handle)
+
+    async def run_process(self, retriever: str, patches: list) -> list[dict]:
+        session = "2024-06-01-legal"
+        claim = {"type": "claim", "id": "c_ls", "session": session, "checkable": True,
+                 "quote": "Section 86 of the Online Safety Act 2023 requires a consultation"}
+        hub = Hub()
+        hub.publish([claim])
+        posted: list[dict] = []
+        for patcher in patches:
+            patcher.start()
+        try:
+            with patch.object(worker, "RETRIEVER", retriever):
+                async with httpx.AsyncClient(transport=self.hub_transport(hub, posted)) as client:
+                    await process(client, MagicMock(), claim, asyncio.Semaphore(1))
+        finally:
+            for patcher in reversed(patches):
+                patcher.stop()
+        return posted
+
+    async def test_deep_path_repairs_a_legal_quote_and_publishes_the_provision(self):
+        bad = cite("supported", (LEGAL_URL, "OFCOM must consult on the threshold"))
+        good = cite("supported", (LEGAL_URL, QUOTE))
+        reviewer = MagicMock()
+        reviewer.run = AsyncMock(return_value=MagicMock(output=good))
+        deep = AsyncMock(side_effect=[bad, good])
+        patches = [
+            patch("despatch.factcheck.worker.deep_search", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.statute.legal_evidence", new_callable=AsyncMock, return_value=[legal_item()]),
+            patch("despatch.factcheck.worker.agents.Agent", return_value=reviewer),
+            patch("despatch.factcheck.worker.run_deep_editor", deep),
+        ]
+        posted = await self.run_process("web", patches)
+        final = posted[-1]
+        self.assertTrue(final["final"])
+        self.assertEqual(final["status"], "supported")
+        self.assertEqual(final["sources"][0]["provision"], "s. 86")
+        self.assertNotIn("legal", final["sources"][0])
+        self.assertEqual(deep.await_count, 2)
+        self.assertTrue(deep.await_args_list[1].args[1].endswith(worker.QUOTE_REPAIR_NOTE))
+        self.assertEqual(reviewer.run.await_count, 1)
+
+    async def test_official_stages_repair_the_legal_quote_in_stage_2(self):
+        good = cite("supported", (LEGAL_URL, QUOTE))
+        bad = cite("supported", (LEGAL_URL, "OFCOM must consult on the threshold"))
+        primary = AsyncMock(side_effect=[bad, good])
+        patches = [
+            patch("despatch.factcheck.worker.gov_search", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.library.library_evidence", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.library.divisions", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.parliament_votes", new_callable=AsyncMock, return_value=None),
+            patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[]),
+            patch("despatch.factcheck.worker.statute.legal_evidence", new_callable=AsyncMock, return_value=[legal_item()]),
+            patch("despatch.factcheck.worker.run_fast_editor", new_callable=AsyncMock, return_value=cite("context", (LEGAL_URL, QUOTE))),
+            patch("despatch.factcheck.worker.run_primary_editor", primary),
+        ]
+        posted = await self.run_process("official", patches)
+        self.assertEqual([event["status"] for event in posted if event.get("type") == "check"][-2:], ["context", "supported"])
+        self.assertEqual(posted[-1]["sources"][0]["provision"], "s. 86")
+        self.assertEqual(primary.await_count, 2)
+        self.assertTrue(primary.await_args_list[1].args[1].endswith(worker.QUOTE_REPAIR_NOTE))
+
+    async def test_deep_editor_repair_runs_once_and_reference_docs_lead_the_payload(self):
+        ref_doc = {"url": "https://reference.local/doc-1", "label": "Briefing", "text": "Reference text on thresholds.", "reference": True}
+        bad = cite("supported", (LEGAL_URL, "OFCOM must consult on the threshold"))
+        deep = AsyncMock(side_effect=[bad, cite("context", (LEGAL_URL, QUOTE))])
+        with patch("despatch.factcheck.worker.deep_search", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[ref_doc]), \
+             patch("despatch.factcheck.worker.statute.legal_evidence", new_callable=AsyncMock, return_value=[legal_item()]), \
+             patch("despatch.factcheck.worker.run_deep_editor", deep):
+            result = await investigate(None, None, {"id": "c_lw", "session": "2024-06-01-x"}, None, retriever="web")
+        self.assertEqual(result.status, "context")
+        self.assertEqual(deep.await_count, 2)
+        sent = json.loads(deep.await_args_list[0].args[1])["sources"]
+        self.assertEqual([source["url"] for source in sent], [ref_doc["url"], LEGAL_URL])
+        self.assertTrue(deep.await_args_list[1].args[1].endswith(worker.QUOTE_REPAIR_NOTE))
+
+    async def test_current_text_of_the_resolved_act_never_sits_beside_the_point_in_time_provision(self):
+        current = {"url": "https://www.legislation.gov.uk/ukpga/2023/50/section/86", "label": "OSA s.86 (current)", "text": "Today's text."}
+        unrelated = {"url": "https://www.legislation.gov.uk/ukpga/2010/15/section/1", "label": "EqA s.1", "text": "Other Act."}
+
+        async def legal(*args, resolved=None, **kwargs):
+            resolved.update({("uk", "ukpga/2023/50"), ("admitted", "uk", "ukpga/2023/50")})
+            return [legal_item()]
+
+        editor = AsyncMock(return_value=cite("supported", (LEGAL_URL, QUOTE)))
+        with patch("despatch.factcheck.worker.gov_search", new_callable=AsyncMock, return_value=[current, unrelated]), \
+             patch("despatch.factcheck.worker.library.library_evidence", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.library.divisions", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.parliament_votes", new_callable=AsyncMock, return_value=None), \
+             patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.statute.legal_evidence", legal), \
+             patch("despatch.factcheck.worker.run_primary_editor", editor):
+            await investigate(None, None, {"id": "c_lv", "session": "2024-06-01-x"}, None, retriever="official")
+        urls = [source["url"] for source in json.loads(editor.await_args.args[1])["sources"]]
+        self.assertIn(LEGAL_URL, urls)
+        self.assertIn(unrelated["url"], urls)
+        self.assertNotIn(current["url"], urls)
+
+    async def test_spanish_consolidated_text_of_the_resolved_norm_is_dropped(self):
+        import dataclasses
+        from despatch.factcheck.packs import ES
+        boe_url = "https://www.boe.es/buscar/act.php?id=BOE-A-2023-12203#a1-10"
+        boe_text = "Artículo 18. Declaración de zonas.\n1. Las Administraciones competentes podrán declarar zonas."
+        item = {**legal_item(url=boe_url, text=boe_text), "publisher": "Boletín Oficial del Estado"}
+        consolidated = {"url": "https://www.boe.es/buscar/act.php?id=BOE-A-2023-12203", "label": "Ley 12/2023", "text": "Texto de hoy."}
+        unrelated = {"url": "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430", "label": "ET", "text": "Otra norma."}
+
+        async def legal(*args, resolved=None, **kwargs):
+            resolved.update({("es", "ley", "12/2023"), ("es_id", "BOE-A-2023-12203")})
+            return [item]
+
+        mistral = MagicMock()
+        mistral.beta.conversations.start_async = AsyncMock(side_effect=RuntimeError("offline"))
+        editor = AsyncMock(return_value=cite("context", (boe_url, "Las Administraciones competentes podrán declarar zonas")))
+        with patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.statute.legal_evidence", legal), \
+             patch("despatch.factcheck.worker.fetch_cached", new_callable=AsyncMock, return_value=None), \
+             patch("despatch.factcheck.worker.run_fast_editor", editor):
+            pack = dataclasses.replace(ES, documents_fn=lambda claim, cutoff: [consolidated, unrelated])
+            await check_pack_claim(None, mistral, {"id": "c_le", "session": "2024-06-01-es", "source_lang": "es"}, None,
+                                   AsyncMock(), pack=pack)
+        urls = [source["url"] for source in json.loads(editor.await_args.args[1])["sources"]]
+        self.assertEqual(urls, [boe_url, unrelated["url"]])
+
+    async def test_uk_and_es_legal_lookups_are_drained_on_cancellation_and_errors(self):
+        from despatch.factcheck.packs import ES
+        lookups: list[str] = []
+
+        async def legal(*args, **kwargs):
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                lookups.append("cancelled")
+                raise
+            return []
+
+        async def hang(*args, **kwargs):
+            await asyncio.sleep(30)
+
+        with patch("despatch.factcheck.worker.statute.legal_evidence", legal), \
+             patch("despatch.factcheck.worker.reference_evidence", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.gov_search", hang), \
+             patch("despatch.factcheck.worker.library.library_evidence", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.library.divisions", new_callable=AsyncMock, return_value=[]), \
+             patch("despatch.factcheck.worker.parliament_votes", new_callable=AsyncMock, return_value=None):
+            task = asyncio.create_task(investigate(None, None, {"id": "c_lc", "session": "2024-06-01-x"}, None, retriever="official"))
+            await asyncio.sleep(0.05)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            self.assertEqual(lookups, ["cancelled"])
+
+            async def exa_down(*args, **kwargs):
+                await asyncio.sleep(0.05)  # the legal lookup is already running when discovery fails
+                raise RuntimeError("exa down")
+
+            mistral = MagicMock()
+            with patch("despatch.factcheck.worker.exa.enabled", return_value=True), \
+                 patch("despatch.factcheck.worker.exa.pack_search", exa_down):
+                with self.assertRaises(RuntimeError):
+                    await check_pack_claim(None, mistral, {"id": "c_lc2", "session": "2024-06-01-es"}, None, AsyncMock(), pack=ES)
+            self.assertEqual(lookups, ["cancelled", "cancelled"])
+        leftovers = [other for other in asyncio.all_tasks() if other is not asyncio.current_task()]
+        self.assertEqual(leftovers, [])
 
 if __name__ == "__main__":
     unittest.main()

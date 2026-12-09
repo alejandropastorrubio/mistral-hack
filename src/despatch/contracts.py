@@ -96,6 +96,11 @@ class CheckSource(BaseModel):
     quote: str | None = None
     publisher: str | None = None
     date: str | None = None
+    # Legal provenance, copied from the evidence item (never from model output); all optional and additive.
+    provision: str | None = None       # "s. 86(1)(e)", "Clause 44(6)(b)", "Sch. 3 para. 2", "reg. 5", "art. 18.2.a)"
+    as_of: str | None = None           # ISO date the provision text is valid for
+    legal_kind: Literal["statute", "bill", "amendment", "statute_es"] | None = None  # "statute" covers Acts and SIs
+    legal_status: Literal["in_force", "prospective", "repealed", "vacatio", "tabled", "printed"] | None = None
 
 
 class CheckEvent(BaseModel):

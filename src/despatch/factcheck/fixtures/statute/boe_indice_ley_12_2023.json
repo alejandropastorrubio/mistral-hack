@@ -1,0 +1,432 @@
+{
+    "status": {
+        "code": "200",
+        "text": "ok"
+    },
+    "data": [
+        {
+            "bloque": [
+                {
+                    "id": "pr",
+                    "titulo": "[preambulo]",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/pr"
+                },
+                {
+                    "id": "tp",
+                    "titulo": "T\u00cdTULO PRELIMINAR",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/tp"
+                },
+                {
+                    "id": "a1",
+                    "titulo": "Art\u00edculo\u00a01",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1"
+                },
+                {
+                    "id": "a2",
+                    "titulo": "Art\u00edculo\u00a02",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2"
+                },
+                {
+                    "id": "a3",
+                    "titulo": "Art\u00edculo\u00a03",
+                    "fecha_actualizacion": "20261007",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a3"
+                },
+                {
+                    "id": "a4",
+                    "titulo": "Art\u00edculo\u00a04",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a4"
+                },
+                {
+                    "id": "a5",
+                    "titulo": "Art\u00edculo\u00a05",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a5"
+                },
+                {
+                    "id": "a6",
+                    "titulo": "Art\u00edculo\u00a06",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a6"
+                },
+                {
+                    "id": "ti",
+                    "titulo": "T\u00cdTULO I",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ti"
+                },
+                {
+                    "id": "a7",
+                    "titulo": "Art\u00edculo\u00a07",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a7"
+                },
+                {
+                    "id": "ci",
+                    "titulo": "CAP\u00cdTULO I",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ci"
+                },
+                {
+                    "id": "a8",
+                    "titulo": "Art\u00edculo\u00a08",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a8"
+                },
+                {
+                    "id": "a9",
+                    "titulo": "Art\u00edculo\u00a09",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a9"
+                },
+                {
+                    "id": "ci-2",
+                    "titulo": "CAP\u00cdTULO II",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ci-2"
+                },
+                {
+                    "id": "a1-2",
+                    "titulo": "Art\u00edculo\u00a010",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-2"
+                },
+                {
+                    "id": "a1-3",
+                    "titulo": "Art\u00edculo\u00a011",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-3"
+                },
+                {
+                    "id": "ti-2",
+                    "titulo": "T\u00cdTULO II",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ti-2"
+                },
+                {
+                    "id": "ci-3",
+                    "titulo": "CAP\u00cdTULO I",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ci-3"
+                },
+                {
+                    "id": "a1-4",
+                    "titulo": "Art\u00edculo\u00a012",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-4"
+                },
+                {
+                    "id": "a1-5",
+                    "titulo": "Art\u00edculo\u00a013",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-5"
+                },
+                {
+                    "id": "a1-6",
+                    "titulo": "Art\u00edculo\u00a014",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-6"
+                },
+                {
+                    "id": "a1-7",
+                    "titulo": "Art\u00edculo\u00a015",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-7"
+                },
+                {
+                    "id": "a1-8",
+                    "titulo": "Art\u00edculo\u00a016",
+                    "fecha_actualizacion": "20240624",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-8"
+                },
+                {
+                    "id": "a1-9",
+                    "titulo": "Art\u00edculo\u00a017",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-9"
+                },
+                {
+                    "id": "a1-10",
+                    "titulo": "Art\u00edculo\u00a018",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-10"
+                },
+                {
+                    "id": "a1-11",
+                    "titulo": "Art\u00edculo\u00a019",
+                    "fecha_actualizacion": "20240624",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a1-11"
+                },
+                {
+                    "id": "ci-4",
+                    "titulo": "CAP\u00cdTULO II",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ci-4"
+                },
+                {
+                    "id": "a2-2",
+                    "titulo": "Art\u00edculo\u00a020",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-2"
+                },
+                {
+                    "id": "a2-3",
+                    "titulo": "Art\u00edculo\u00a021",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-3"
+                },
+                {
+                    "id": "a2-4",
+                    "titulo": "Art\u00edculo\u00a022",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-4"
+                },
+                {
+                    "id": "ci-5",
+                    "titulo": "CAP\u00cdTULO III",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ci-5"
+                },
+                {
+                    "id": "a2-5",
+                    "titulo": "Art\u00edculo\u00a023",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-5"
+                },
+                {
+                    "id": "a2-6",
+                    "titulo": "Art\u00edculo\u00a024",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-6"
+                },
+                {
+                    "id": "a2-7",
+                    "titulo": "Art\u00edculo\u00a025",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-7"
+                },
+                {
+                    "id": "a2-8",
+                    "titulo": "Art\u00edculo\u00a026",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-8"
+                },
+                {
+                    "id": "ti-3",
+                    "titulo": "T\u00cdTULO III",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ti-3"
+                },
+                {
+                    "id": "a2-9",
+                    "titulo": "Art\u00edculo\u00a027",
+                    "fecha_actualizacion": "20240624",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-9"
+                },
+                {
+                    "id": "a2-10",
+                    "titulo": "Art\u00edculo\u00a028",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-10"
+                },
+                {
+                    "id": "a2-11",
+                    "titulo": "Art\u00edculo\u00a029",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a2-11"
+                },
+                {
+                    "id": "ti-4",
+                    "titulo": "T\u00cdTULO IV",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ti-4"
+                },
+                {
+                    "id": "ci-6",
+                    "titulo": "CAP\u00cdTULO I",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ci-6"
+                },
+                {
+                    "id": "a3-2",
+                    "titulo": "Art\u00edculo\u00a030",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a3-2"
+                },
+                {
+                    "id": "a3-3",
+                    "titulo": "Art\u00edculo\u00a031",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a3-3"
+                },
+                {
+                    "id": "ci-7",
+                    "titulo": "CAP\u00cdTULO II",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/ci-7"
+                },
+                {
+                    "id": "a3-4",
+                    "titulo": "Art\u00edculo\u00a032",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a3-4"
+                },
+                {
+                    "id": "a3-5",
+                    "titulo": "Art\u00edculo\u00a033",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a3-5"
+                },
+                {
+                    "id": "a3-6",
+                    "titulo": "Art\u00edculo\u00a034",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a3-6"
+                },
+                {
+                    "id": "a3-7",
+                    "titulo": "Art\u00edculo\u00a035",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a3-7"
+                },
+                {
+                    "id": "a3-8",
+                    "titulo": "Art\u00edculo\u00a036",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/a3-8"
+                },
+                {
+                    "id": "da",
+                    "titulo": "Disposici\u00f3n adicional primera",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/da"
+                },
+                {
+                    "id": "da-2",
+                    "titulo": "Disposici\u00f3n adicional segunda",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/da-2"
+                },
+                {
+                    "id": "da-3",
+                    "titulo": "Disposici\u00f3n adicional tercera",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/da-3"
+                },
+                {
+                    "id": "da-4",
+                    "titulo": "Disposici\u00f3n adicional cuarta",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/da-4"
+                },
+                {
+                    "id": "da-5",
+                    "titulo": "Disposici\u00f3n adicional quinta",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/da-5"
+                },
+                {
+                    "id": "da-6",
+                    "titulo": "Disposici\u00f3n adicional sexta",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/da-6"
+                },
+                {
+                    "id": "dt",
+                    "titulo": "Disposici\u00f3n transitoria primera",
+                    "fecha_actualizacion": "20240624",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/dt"
+                },
+                {
+                    "id": "dt-2",
+                    "titulo": "Disposici\u00f3n transitoria segunda",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/dt-2"
+                },
+                {
+                    "id": "dt-3",
+                    "titulo": "Disposici\u00f3n transitoria tercera",
+                    "fecha_actualizacion": "20260228",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/dt-3"
+                },
+                {
+                    "id": "dt-4",
+                    "titulo": "Disposici\u00f3n transitoria cuarta",
+                    "fecha_actualizacion": "20261007",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/dt-4"
+                },
+                {
+                    "id": "dd",
+                    "titulo": "Disposici\u00f3n derogatoria \u00fanica",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/dd"
+                },
+                {
+                    "id": "df",
+                    "titulo": "Disposici\u00f3n final primera",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df"
+                },
+                {
+                    "id": "df-2",
+                    "titulo": "Disposici\u00f3n final segunda",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df-2"
+                },
+                {
+                    "id": "df-3",
+                    "titulo": "Disposici\u00f3n final tercera",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df-3"
+                },
+                {
+                    "id": "df-4",
+                    "titulo": "Disposici\u00f3n final cuarta",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df-4"
+                },
+                {
+                    "id": "df-5",
+                    "titulo": "Disposici\u00f3n final quinta",
+                    "fecha_actualizacion": "20250228",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df-5"
+                },
+                {
+                    "id": "df-6",
+                    "titulo": "Disposici\u00f3n final sexta",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df-6"
+                },
+                {
+                    "id": "df-7",
+                    "titulo": "Disposici\u00f3n final s\u00e9ptima",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df-7"
+                },
+                {
+                    "id": "df-8",
+                    "titulo": "Disposici\u00f3n final octava",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df-8"
+                },
+                {
+                    "id": "df-9",
+                    "titulo": "Disposici\u00f3n final novena",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/df-9"
+                },
+                {
+                    "id": "fi",
+                    "titulo": "[firma]",
+                    "fecha_actualizacion": "20230525",
+                    "url": "https:\/\/www.boe.es\/datosabiertos\/api\/legislacion-consolidada\/id\/BOE-A-2023-12203\/texto\/bloque\/fi"
+                }
+            ]
+        }
+    ]
+}

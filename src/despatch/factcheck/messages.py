@@ -49,6 +49,21 @@ _MESSAGES = {
         "ru": "Не удалось найти доступных международных, официальных или независимых источников по этому утверждению.",
         "zh": "未能找到可访问的国际、官方或独立来源来核查这项说法。",
     },
+    "legal_context": {
+        "en": "The legal text found was not settled law on the sitting date (not yet in force, repealed, or affected by "
+              "later amendments), so it is shown as context, not as a verdict.",
+        "es": "El texto legal encontrado no era derecho vigente y asentado en la fecha de la sesión (aún no en vigor, "
+              "derogado o afectado por modificaciones posteriores), por lo que se muestra como contexto y no como veredicto.",
+        "ru": "Найденный правовой текст не был действующим правом на дату заседания (ещё не вступил в силу, утратил "
+              "силу или затронут более поздними изменениями), поэтому он приводится как контекст, а не как вердикт.",
+        "zh": "所找到的法律文本在会议当日并非确定有效的法律（尚未生效、已废止或受到其后修订影响），因此仅作为背景信息展示，而非判定。",
+    },
+    "legal_context_conclusion": {
+        "en": "Legal text shown for context only; no verdict.",
+        "es": "Texto legal mostrado solo como contexto; sin veredicto.",
+        "ru": "Правовой текст приведён только как контекст; вердикта нет.",
+        "zh": "法律文本仅作背景参考；不作判定。",
+    },
     "unavailable": {
         "en": "Fact-check unavailable; no verdict was reached.",
         "es": "Verificación no disponible. No se llegó a un veredicto.",

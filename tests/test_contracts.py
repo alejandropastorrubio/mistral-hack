@@ -120,6 +120,41 @@ class CheckClaimFingerprintTests(unittest.TestCase):
         self.assertNotEqual(compute_source_hash({**self.CHECK, "summary": "Other"}), compute_source_hash(self.CHECK))
 
 
+
+class CheckSourceLegalFieldTests(unittest.TestCase):
+    """PR 2: optional legal provenance on check sources (copied from evidence, never from model output)."""
+
+    LEGAL = {"label": "Online Safety Act 2023, s. 86 (as at 2024-06-01)",
+             "url": "https://www.legislation.gov.uk/ukpga/2023/50/section/86/2024-06-01#section-86",
+             "quote": "OFCOM must carry out a consultation", "provision": "s. 86(1)", "as_of": "2024-06-01",
+             "legal_kind": "statute", "legal_status": "in_force"}
+
+    def check(self, *sources):
+        return {**CheckClaimFingerprintTests.CHECK, "status": "supported", "sources": list(sources)}
+
+    def test_legal_fields_validate(self):
+        for kind, status in (("statute", "in_force"), ("statute", "prospective"), ("statute", "repealed"),
+                             ("statute_es", "vacatio"), ("bill", "printed"), ("amendment", "tabled")):
+            with self.subTest(kind=kind, status=status):
+                event = self.check({**self.LEGAL, "legal_kind": kind, "legal_status": status})
+                source = CheckEvent.model_validate(event).sources[0]
+                self.assertEqual((source.legal_kind, source.legal_status, source.provision, source.as_of),
+                                 (kind, status, "s. 86(1)", "2024-06-01"))
+        for bad in ({"legal_kind": "treaty"}, {"legal_status": "maybe"}):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                CheckEvent.model_validate(self.check({**self.LEGAL, **bad}))
+
+    def test_legacy_sources_still_validate(self):
+        legacy = self.check({"label": "GOV.UK", "url": "https://www.gov.uk/x", "quote": "q"})
+        source = CheckEvent.model_validate(legacy).sources[0]
+        self.assertIsNone(source.provision)
+        self.assertIsNone(source.legal_status)
+        self.assertIsNotNone(validate_event(self.check(self.LEGAL)))
+
+    def test_legal_fields_do_not_change_source_hash(self):
+        plain = {key: value for key, value in self.LEGAL.items() if key in {"label", "url", "quote"}}
+        self.assertEqual(compute_source_hash(self.check(self.LEGAL)), compute_source_hash(self.check(plain)))
+
 class ContractGuardrailTests(unittest.TestCase):
     def test_decisive_check_requires_valid_source_url(self):
         for status in ("supported", "contradicted", "misleading"):

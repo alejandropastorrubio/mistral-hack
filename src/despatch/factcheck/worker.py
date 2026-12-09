@@ -18,7 +18,7 @@ import httpx
 from dotenv import load_dotenv
 from mistralai import agents
 from mistralai.client import Mistral
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializeAsAny
 from pypdf import PdfReader
 try:
     from charset_normalizer import from_bytes as _detect_charset
@@ -27,7 +27,7 @@ except ImportError:  # pragma: no cover - optional fallback
 from .asof import AsOf, cache_date, coerce_as_of, effective_as_of, iso_date
 from .cache import ByteLRU
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
-from . import exa, grounding, library
+from . import exa, grounding, library, statute
 from .messages import check_message, fixed_check_translation, is_check_message
 from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, is_trusted_url, lookup_domain, pack_for
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
@@ -110,21 +110,35 @@ class SessionVerifyBudget:
 verify_budget = SessionVerifyBudget()
 
 
-class Source(BaseModel):
+class EditorSource(BaseModel):
+    """What the editor model may write for a source: no legal fields, so it can never set legal metadata."""
     label: str
     url: str
     quote: str
+
+
+class Source(EditorSource):
+    """A guarded source. Publisher, type and every legal field are copied from the evidence item, never the model."""
     publisher: str | None = None
     date: str | None = None
     source_type: str | None = None
     snippet_only: bool | None = None
+    provision: str | None = None
+    as_of: str | None = None
+    legal_kind: str | None = None
+    legal_status: str | None = None
+    legal: dict | None = None  # internal only: apply_verdict never puts it on the wire
 
 
 class Verdict(BaseModel):
     status: Literal["supported", "contradicted", "misleading", "context", "unverified"]
     summary: str
     conclusion: str = ""
-    sources: list[Source] = Field(default_factory=list)
+    # The model-facing JSON schema is built on EditorSource; guarded Source objects still serialise in full.
+    sources: list[SerializeAsAny[EditorSource]] = Field(default_factory=list)
+
+
+LEGAL_WIRE_FIELDS = ("provision", "as_of", "legal_kind", "legal_status")
 
 
 PUBLISHERS = UK.publishers
@@ -669,7 +683,7 @@ def apply_source_policy(verdict: Verdict, pack: Pack | None = None) -> Verdict:
     """Enforce deterministic pack source policy after the editor returns a verdict."""
     if verdict.status not in {"supported", "contradicted", "misleading"} or not verdict.sources:
         return verdict
-    if all(source.snippet_only for source in verdict.sources):
+    if all(getattr(source, "snippet_only", None) for source in verdict.sources):
         return Verdict(
             status="context",
             summary=verdict.summary,
@@ -678,7 +692,7 @@ def apply_source_policy(verdict: Verdict, pack: Pack | None = None) -> Verdict:
         )
     if pack is None or not pack.cap_uncorroborated_state:
         return verdict
-    source_types = [source.source_type or pack.source_type_for(source.url) for source in verdict.sources]
+    source_types = [getattr(source, "source_type", None) or pack.source_type_for(source.url) for source in verdict.sources]
     if all(source_type == "state" for source_type in source_types):
         return Verdict(
             status="context",
@@ -715,6 +729,7 @@ def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = No
             logger.info("Dropped citation (%s): %s quote=%r", reason, source.url, source.quote[:120])
             continue
         item = valid[source.url]
+        legal = item.get("legal") if isinstance(item.get("legal"), dict) else None
         sources.append(Source(
             url=source.url,
             label=item["label"],
@@ -723,14 +738,46 @@ def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = No
             date=item.get("date"),
             source_type=item.get("source_type") or source_type_for(source.url, pack=pack),
             snippet_only=True if (item.get("snippet_only") or item.get("unreachable")) else None,
+            # Legal metadata only ever comes from the evidence item (whatever the model wrote is ignored).
+            **({key: legal.get(key) for key in LEGAL_WIRE_FIELDS} if legal else {}),
+            legal=dict(legal) if legal else None,
         ))
     if verdict.status in {"supported", "contradicted", "misleading"} and not sources:
         logger.info("Downgraded %s verdict to unverified: no citation survived the quote guard", verdict.status)
         lang = normalize_lang(language or (pack.language if pack else None))
         return Verdict(status="unverified", summary=check_message("quote_unverified", lang),
                        conclusion=check_message("no_verdict_quote", lang), sources=[])
+    if (verdict.status in {"supported", "contradicted", "misleading"}
+            and not any(decisive_eligible(source) for source in sources) and any(legal_caveat(source) for source in sources)):
+        # Not-in-force, repealed, hindsight-amended or otherwise caveated legal text (alone, or beside snippet-only
+        # pages) never backs a decisive verdict, and neither does the draft prose written on top of it.
+        logger.info("Demoted %s verdict to context: no decisive-eligible source (legal caveats: %s)", verdict.status,
+                    sorted({legal_caveat(source) for source in sources if legal_caveat(source)}))
+        lang = normalize_lang(language or (pack.language if pack else None))
+        return Verdict(status="context", summary=check_message("legal_context", lang),
+                       conclusion=check_message("legal_context_conclusion", lang), sources=sources)
     checked = Verdict(status=verdict.status, summary=verdict.summary, conclusion=short_conclusion(verdict.conclusion or verdict.summary), sources=sources)
     return apply_source_policy(checked, pack)
+
+
+CAVEATED_LEGAL_STATUSES = frozenset({"prospective", "repealed", "vacatio"})
+
+
+def legal_caveat(source) -> str | None:
+    """Why a legal source cannot back a decisive verdict on the sitting date, or None."""
+    legal = getattr(source, "legal", None)
+    if not legal:
+        return None
+    for flag in ("retrospective_effect", "context_only", "unapplied_effects"):
+        if legal.get(flag):
+            return flag
+    status = legal.get("legal_status")
+    return status if status in CAVEATED_LEGAL_STATUSES else None
+
+
+def decisive_eligible(source) -> bool:
+    """Whether a guarded source may count toward a decisive verdict: full text (not a snippet) and no legal caveat."""
+    return not getattr(source, "snippet_only", None) and legal_caveat(source) is None
 
 
 async def run_editor(agent, payload: str, timeout: float) -> Verdict:
@@ -795,15 +842,21 @@ async def run_deep_editor(mistral, payload: str) -> Verdict:
     return Verdict.model_validate_json(response_text(response.choices[0].message.content))
 
 
+LEGAL_PAYLOAD_KEYS = ("provision", "legal_status", "valid_from", "valid_to", "unapplied_effects", "vacatio_gap",
+                      "retrospective_effect", "context_only", "as_passed", "version", "pinpoint_unverified")
+
+
 def payload_for(claim: dict, turn: dict | None, evidence: list[dict], as_of: AsOf | str | None = None) -> str:
-    sources = [
-        {
+    sources = []
+    for source in evidence:
+        entry = {
             key: source.get(key)
             for key in ("label", "url", "publisher", "date", "source_type", "snippet_only", "text")
             if key not in {"source_type", "snippet_only"} or source.get(key)
         }
-        for source in evidence
-    ]
+        if isinstance(source.get("legal"), dict):  # metadata beside the text, never inside it
+            entry["legal"] = {key: source["legal"].get(key) for key in LEGAL_PAYLOAD_KEYS if source["legal"].get(key) is not None}
+        sources.append(entry)
     sitting = coerce_as_of(as_of, claim).date or ""
     return json.dumps({"sitting": sitting, "claim": {key: claim.get(key) for key in ("speaker", "party", "argument", "quote", "numbers", "topic")},
                        "turn_text": (turn or {}).get("text", "")[:3000], "sources": sources}, ensure_ascii=False)
@@ -812,21 +865,36 @@ def payload_for(claim: dict, turn: dict | None, evidence: list[dict], as_of: AsO
 async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dict | None, retriever: str | None = None, prefetched: list[dict] | None = None, on_sources=None, quick: bool = False, extra: list[dict] | None = None, as_of: AsOf | None = None) -> Verdict:
     started = time.perf_counter()
     retriever = retriever or RETRIEVER
+    session = session_config(claim.get("session"))
     if not isinstance(as_of, AsOf):
-        as_of = effective_as_of(claim, session_config(claim.get("session"))) if as_of is None else coerce_as_of(as_of, claim)
+        as_of = effective_as_of(claim, session) if as_of is None else coerce_as_of(as_of, claim)
     # BYO reference documents for the sitting, held to the same cutoff as every other retrieval path.
     ref_evidence = await reference_evidence(claim, as_of)
-    if retriever == "web":
-        candidates = prefetched if prefetched is not None else await (exa.deep_search(client, claim, as_of=as_of) if exa.enabled() else deep_search(mistral, claim, as_of=as_of))
-        primary = list(ref_evidence)
-    else:
-        candidates, primary, votes, divisions = await asyncio.gather(
-            gov_search(client, claim, as_of), library.library_evidence(client, fetch_cached, claim, as_of=as_of),
-            parliament_votes(client, claim, as_of), library.divisions(client, claim, as_of))
-        primary = list(ref_evidence) + divisions + ([votes] if votes else []) + primary
+    # Clause-exact legal evidence: within its own hard live budget, concurrent with discovery, in its own slots.
+    turn_text = (turn or {}).get("text", "") if isinstance(turn, dict) else ""
+    resolved: set = set()
+    legal_task = asyncio.create_task(statute.legal_evidence(client, claim, session, as_of, turn=turn_text, pack=UK,
+                                                            resolved=resolved))
+    try:
+        if retriever == "web":
+            candidates = prefetched if prefetched is not None else await (exa.deep_search(client, claim, as_of=as_of) if exa.enabled() else deep_search(mistral, claim, as_of=as_of))
+            legal = await legal_task
+            primary = list(ref_evidence) + legal
+        else:
+            candidates, library_docs, votes, divisions = await asyncio.gather(
+                gov_search(client, claim, as_of), library.library_evidence(client, fetch_cached, claim, as_of=as_of),
+                parliament_votes(client, claim, as_of), library.divisions(client, claim, as_of))
+            legal = await legal_task
+            # Reference documents first (priority -1), then divisions and votes, legal provisions, library documents.
+            primary = list(ref_evidence) + divisions + ([votes] if votes else []) + legal + library_docs
+    finally:
+        await drain(legal_task)  # cancelled and awaited on any error or cancellation: never left running
     discovery_done = time.perf_counter()
     if retriever != "web":
         candidates = (extra or [])[:5] + candidates[:3]
+    # Today's text of an instrument we just read point-in-time is hindsight (or a duplicate): never beside it.
+    candidates = statute.drop_current_variants(candidates, resolved, as_of)
+    primary = statute.drop_current_variants(primary, resolved, as_of)
     unique = list({candidate["url"]: candidate for candidate in candidates if candidate["url"] not in {doc["url"] for doc in primary}}.values())[:12 if retriever == "web" else 8]
     fetched = await asyncio.gather(*(asyncio.sleep(0, result=candidate) if candidate.get("text") else fetch_cached(client, candidate, as_of=as_of) for candidate in unique))
     found = [{**candidate, **source} for candidate, source in zip(unique, fetched) if source is not None]
@@ -837,16 +905,31 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
     if on_sources:
         await on_sources(primary + found)
     if retriever == "web":
-        evidence = [{**source, "text": relevant_excerpt(source["text"], claim, width=1800, maximum=5)} for source in found[:8]]
-        result = guard_verdict(await run_deep_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
+        # Reference documents first (priority -1), then whole legal provisions (never windowed, so a quote never
+        # crosses a "[...]" seam), then web excerpts.
+        evidence = [doc for doc in primary if not doc.get("legal")] + legal + [
+            {**source, "text": relevant_excerpt(source["text"], claim, width=1800, maximum=5)} for source in found[:8]]
+        payload = payload_for(claim, turn, evidence, as_of)
+        proposed = await run_deep_editor(mistral, payload)
+        result = guard_verdict(proposed, evidence)
+        if needs_legal_quote_repair(proposed, result, evidence):
+            logger.info("%s: retrying deep %s verdict whose legal citation failed the quote guard", claim.get("id"), proposed.status)
+            result = guard_verdict(await run_deep_editor(mistral, payload + QUOTE_REPAIR_NOTE), evidence)
     else:
-        evidence = primary[:6] + [{**source, "text": relevant_excerpt(source["text"], claim, width=1000, maximum=2)} for source in found[:6 if extra else 2]]
+        non_legal = [doc for doc in primary if not doc.get("legal")]
+        evidence = non_legal[:6] + legal + [{**source, "text": relevant_excerpt(source["text"], claim, width=1000, maximum=2)} for source in found[:6 if extra else 2]]
         if quick:
             result = guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
             logger.info("%s timings quick editor=%.2fs status=%s", claim.get("id"), time.perf_counter() - fetched_done, result.status)
             return result
         try:
-            result = guard_verdict(await run_primary_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
+            payload = payload_for(claim, turn, evidence, as_of)
+            proposed = await run_primary_editor(mistral, payload)
+            result = guard_verdict(proposed, evidence)
+            if needs_legal_quote_repair(proposed, result, evidence):
+                # One repair attempt, only when a dropped citation pointed at a legal provision.
+                logger.info("%s: retrying %s verdict whose legal citation failed the quote guard", claim.get("id"), proposed.status)
+                result = guard_verdict(await run_primary_editor(mistral, payload + QUOTE_REPAIR_NOTE), evidence)
         except Exception as error:
             logger.warning("%s: primary editor failed (%s); using fast editor", claim.get("id"), type(error).__name__)
             result = guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
@@ -865,9 +948,33 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
         "If the proposed verdict relies on missing evidence, inference, or mismatched definitions, return unverified or context. "
         + VERDICT_FORMAT
     ))
-    review = await run_editor(reviewer, json.dumps({"claim": claim, "sources": evidence, "proposed_verdict": result.model_dump()}, ensure_ascii=False), timeout=float(os.getenv("DESPATCH_REVIEW_TIMEOUT_S", "300")))
+    review_payload = json.dumps({"claim": claim, "sources": evidence, "proposed_verdict": result.model_dump(exclude={"sources": {"__all__": {"legal"}}})}, ensure_ascii=False)
+    review_timeout = float(os.getenv("DESPATCH_REVIEW_TIMEOUT_S", "300"))
+    review = await run_editor(reviewer, review_payload, timeout=review_timeout)
+    checked = guard_verdict(review, evidence)
+    if needs_legal_quote_repair(review, checked, evidence):
+        logger.info("%s: retrying review %s verdict whose legal citation failed the quote guard", claim.get("id"), review.status)
+        checked = guard_verdict(await run_editor(reviewer, review_payload + QUOTE_REPAIR_NOTE, timeout=review_timeout), evidence)
     logger.info("%s timings review=%.2fs total=%.2fs", claim.get("id"), time.perf_counter() - editor_done, time.perf_counter() - started)
-    return guard_verdict(review, evidence)
+    return checked
+
+
+async def drain(task: asyncio.Task | None) -> None:
+    """Cancel `task` if it is still running and wait for it to finish, whatever it raised."""
+    if task is None:
+        return
+    if not task.done():
+        task.cancel()
+    await asyncio.wait([task])
+    if not task.cancelled():
+        task.exception()  # retrieved: never "exception was never retrieved"
+
+
+def needs_legal_quote_repair(proposed: Verdict, result: Verdict, evidence: list[dict]) -> bool:
+    legal_urls = {item["url"] for item in evidence if item.get("legal")}
+    return (proposed.status in {"supported", "contradicted", "misleading"} and bool(proposed.sources)
+            and result.status == "unverified" and not result.sources
+            and any(source.url in legal_urls for source in proposed.sources))
 
 
 SUPPORTED_COUNTRIES = {"uk", "es", "ru", "cn", "intl"}
@@ -912,7 +1019,8 @@ def claim_fingerprint(claim: dict) -> str:
 
 def apply_verdict(check: dict, verdict: Verdict, final: bool) -> None:
     check.update(status=verdict.status, summary=verdict.summary, conclusion=verdict.conclusion, final=final,
-                 sources=[{key: value for key, value in source.model_dump().items() if value is not None} for source in verdict.sources])
+                 sources=[{key: value for key, value in source.model_dump().items() if value is not None and key != "legal"}
+                          for source in verdict.sources])
 
 
 def stamp_check(check: dict) -> dict:
@@ -981,32 +1089,43 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
                         claim.get("id"), len(ref_evidence), ref_result.status)
             return ref_result
 
-    candidates = list(pack.documents(claim, cutoff))
+    # Spanish statute text as it stood on the sitting date (BOE consolidated), within its own hard live budget.
+    legal_task = None
+    resolved: set = set()
+    if pack.code == "es":
+        turn_text = (turn or {}).get("text", "") if isinstance(turn, dict) else ""
+        legal_task = asyncio.create_task(statute.legal_evidence(client, claim, session, pack_as_of, turn=turn_text,
+                                                                pack=pack, resolved=resolved))
+    try:
+        candidates = list(pack.documents(claim, cutoff))
 
-    async def one_search(query: str) -> list[dict]:
-        try:
-            response = await mistral.beta.conversations.start_async(
-                model=SEARCH_MODEL, inputs=query, tools=[{"type": "web_search"}],
-                completion_args={"temperature": 0}, timeout_ms=45000)
-            return search_results(response, pack=pack, as_of=pack_as_of)
-        except Exception as error:
-            logger.warning("%s source search unavailable: %s", pack.code.upper(), type(error).__name__)
-            return []
+        async def one_search(query: str) -> list[dict]:
+            try:
+                response = await mistral.beta.conversations.start_async(
+                    model=SEARCH_MODEL, inputs=query, tools=[{"type": "web_search"}],
+                    completion_args={"temperature": 0}, timeout_ms=45000)
+                return search_results(response, pack=pack, as_of=pack_as_of)
+            except Exception as error:
+                logger.warning("%s source search unavailable: %s", pack.code.upper(), type(error).__name__)
+                return []
 
-    # Exa returns page text in a few seconds; the slower Mistral web_search runs only when Exa finds nothing.
-    retriever = "mistral"
-    groups = []
-    if exa.enabled():
-        found = await exa.pack_search(client, claim, pack, cutoff, live=as_of.live)
-        if found:
-            retriever, groups = "exa", [found]
-        else:
-            logger.info("%s: Exa found no %s sources; falling back to web_search", claim.get("id"), pack.code.upper())
-    if retriever == "mistral":
-        prompts = list(pack.search_prompts(claim, cutoff))[:MAX_SEARCHES_PER_CLAIM]
-        groups = await asyncio.gather(*(one_search(query) for query in prompts))
-    for group in groups:
-        candidates.extend(group)
+        # Exa returns page text in a few seconds; the slower Mistral web_search runs only when Exa finds nothing.
+        retriever = "mistral"
+        groups = []
+        if exa.enabled():
+            found = await exa.pack_search(client, claim, pack, cutoff, live=as_of.live)
+            if found:
+                retriever, groups = "exa", [found]
+            else:
+                logger.info("%s: Exa found no %s sources; falling back to web_search", claim.get("id"), pack.code.upper())
+        if retriever == "mistral":
+            prompts = list(pack.search_prompts(claim, cutoff))[:MAX_SEARCHES_PER_CLAIM]
+            groups = await asyncio.gather(*(one_search(query) for query in prompts))
+        for group in groups:
+            candidates.extend(group)
+        legal = await legal_task if legal_task is not None else []  # never raises; bounded by its own budget
+    finally:
+        await drain(legal_task)  # cancelled and awaited if discovery failed or the claim was cancelled
     discovery_done = time.perf_counter()
 
     unique = {}
@@ -1019,7 +1138,10 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
                 if item.get(key) and not unique[url].get(key):
                     unique[url][key] = item[key]
 
-    ordered = list(unique.values())
+    legal_urls = {item["url"] for item in legal}
+    # Today's consolidated text of a norm we just read point-in-time is hindsight (or a duplicate): never beside it.
+    ordered = [item for item in statute.drop_current_variants(list(unique.values()), resolved, pack_as_of)
+               if item["url"] not in legal_urls]
     if pack.prefer_international:
         ordered.sort(key=lambda item: SOURCE_PRIORITY.get(pack.source_type_for(item["url"]) or "", 4))
         docs = ordered[:10]
@@ -1032,6 +1154,10 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
     ))
     evidence = list(ref_evidence)
     seen_urls = {entry["url"] for entry in evidence}
+    for item in legal:  # whole provisions with pre-filled text: never re-fetched, never windowed
+        if item["url"] not in seen_urls:
+            seen_urls.add(item["url"])
+            evidence.append(dict(item))
     for item, doc in zip(docs, fetched):
         if not doc or doc["url"] in seen_urls:
             continue

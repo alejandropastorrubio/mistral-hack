@@ -1,0 +1,163 @@
+{
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "materias": [
+    {
+     "materia": {
+      "codigo": "6962",
+      "texto": "Tribunal del Jurado"
+     }
+    }
+   ],
+   "notas": {
+    "nota": "Entrada en vigor, con la salvedad indicada, el 24 de mayo de 1996."
+   },
+   "referencias": {
+    "anteriores": [
+     {
+      "anterior": [
+       {
+        "id_norma": "BOE-A-1989-14247",
+        "relacion": {
+         "codigo": "210",
+         "texto": "DEROGA"
+        },
+        "texto": "la Ley Orgánica 3/1989, de 21 de junio, excepto disposiciones adicionales 1 y 2"
+       },
+       {
+        "id_norma": "BOE-A-1985-11672",
+        "relacion": {
+         "codigo": "210",
+         "texto": "DEROGA"
+        },
+        "texto": "términos indicados del art. 137 de la Ley Orgánica 5/1985, de 19 de junio"
+       }
+      ]
+     }
+    ],
+    "posteriores": [
+     {
+      "posterior": [
+       {
+        "id_norma": "BOE-A-2015-3439",
+        "relacion": {
+         "codigo": "210",
+         "texto": "SE DEROGA"
+        },
+        "texto": "el libro III, SE AÑADE, SE SUPRIME, SE MODIFICA determinados preceptos, las referencias indicadas, y SE DECLARA el carácter de Ley ordinaria al art. 128, por Ley Orgánica 1/2015, de 30 de marzo"
+       },
+       {
+        "id_norma": "BOE-A-2023-10213",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "los arts. 132, 173, 178 a 181 y 189 bis, por Ley Orgánica 4/2023, de 27 de abril"
+       },
+       {
+        "id_norma": "BOE-A-2023-7935",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "los arts. 334, 335, 336 y la rúbrica del capítulo IV del título XVI del libro II, AÑADE el título XVI bis del libro II y SUPRIME los arts. 337 y 337 bis, por Ley Orgánica 3/2023, de 28 de marzo"
+       },
+       {
+        "id_norma": "BOE-A-2023-5364",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "los arts. 145 bis.1, 172 ter.1 y 5, por Ley Orgánica 1/2023, de 28 de febrero"
+       },
+       {
+        "id_norma": "BOE-A-2022-21800",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": ", SE AÑADE y SE SUPRIME determinados preceptos, por Ley Orgánica 14/2022, de 22 de diciembre"
+       },
+       {
+        "id_norma": "BOE-A-2022-21676",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "el art. 177 bis.4, por Ley Orgánica 13/2022, de 20 de diciembre"
+       },
+       {
+        "id_norma": "BOE-A-2022-14965",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "los arts. 142.2, 152.2 y 382 bis.1, por Ley Orgánica 11/2022, de 13 de septiembre"
+       },
+       {
+        "id_norma": "BOE-A-2022-14630",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": ", SE SUPRIME y SE AÑADE determinados preceptos, con efectos desde el 7 de octubre de 2022, por Ley Orgánica 10/2022, de 6 de septiembre"
+       },
+       {
+        "id_norma": "BOE-A-2022-12644",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": ", con efectos desde el 29 de agosto de 2022, el art. 234.2, por Ley Orgánica 9/2022, de 28 de julio"
+       },
+       {
+        "id_norma": "BOE-A-2022-11588",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "los arts. 22 y 510.1 y 2, por Ley Orgánica 6/2022, de 12 de julio"
+       },
+       {
+        "id_norma": "BOE-A-2021-9347",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "y SE AÑADE determinados preceptos, por Ley Orgánica 8/2021, de 4 de junio"
+       },
+       {
+        "id_norma": "BOE-A-2022-6044",
+        "relacion": {
+         "codigo": "407",
+         "texto": "SE AÑADE"
+        },
+        "texto": "el art. 172 quater, por Ley Orgánica 4/2022, de 12 de abril"
+       },
+       {
+        "id_norma": "BOE-A-2023-15067",
+        "relacion": {
+         "codigo": "552",
+         "texto": "Recurso"
+        },
+        "texto": "3630/2023 promovido contra el art. 145 bis, en la redacción dada por la Ley Orgánica 1/2023, de 28 de febrero"
+       },
+       {
+        "id_norma": "BOE-A-2022-16279",
+        "relacion": {
+         "codigo": "552",
+         "texto": "Recurso"
+        },
+        "texto": "5041/2022, promovido contra el art. 172 quater, en la redacción dada por el art. único de la Ley Orgánica 4/2022, de 12 de abril"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
