@@ -13,7 +13,7 @@ This kit covers who to contact, how to open with a live brief, what to say, and 
 | # | Topic | Action | Where |
 |---|---|---|---|
 | 1 | **Quotation review.** The export footer identifies the brief as AI-assisted. | Check briefing quotations against the transcript and cited figures against the source before sharing. | `src/despatch/live/briefing_export.py` |
-| 2 | **No machine-readable AI marking (EU AI Act Art. 50(2)).** Briefings are AI-generated summaries, and Commission guidance says summaries must be marked. The transition period for systems already on the market ended on 2 Dec 2026. Exports only carry a visible note. | This is a provider obligation that applies now. The trust sheet says "not yet". Decide whether to ship marking first. Confirm with counsel how the duty applies to the chosen model and Arco’s exported formats. | Section 6; trust sheet |
+| 2 | **AI provenance in exported analysis.** Newly generated briefing and dossier files identify Arco as the exporter and disclose AI assistance. | Share the original file when the recipient needs to inspect provenance. Copying, editing or converting it may remove the declaration. Assess effectiveness, interoperability and robustness before making a compliance claim. | Section 6 and the trust sheet |
 | 3 | **Data rules for outreach.** Spain's LSSI art. 21 bans promotional email the recipient hasn't asked for or expressly agreed to. This applies to business addresses too. The UK and Belgium have their own rules (PECR, national ePrivacy laws), and the GDPR applies to every named contact. | Template B can't go to Madrid agencies as a cold email. Section 3 sets out the permission-first route. Get a quick legal check on the UK and Brussels lists. | Section 3 |
 | 4 | **Pilots must use the pilot blueprint, not the demo one.** The root `render.yaml` is the free demo: no region set (Render defaults to Oregon, US), the disk is cleared on every restart, and the service sleeps when idle. `deploy/pilot/render.pilot.yaml` sets up a standard plan in Frankfurt, a 20 GB persistent disk, a per-client Mistral key and one service per client. Backups (`backup.sh snapshot`) run by hand and stay on the same disk until copied off. | The trust sheet describes the pilot blueprint. Deploying a pilot from the root `render.yaml` would make the sheet wrong. Don't promise daily or off-site backups until they're scheduled. | `deploy/pilot/render.pilot.yaml`, `deploy/pilot/backup.sh` |
 | 5 | **Mistral account terms aren't confirmed.** Nothing in the repo shows the training opt-out or ZDR status of the Mistral organisation we use. | Record the account settings for the client before the pilot starts. Check the Admin panel's Privacy setting, then write the answer down. | Mistral Admin › Privacy |
@@ -208,7 +208,7 @@ These are prospecting notes, not checked facts. Before contacting anyone, confir
 |---|---|
 | *"We already pay for PolicyMogul / FiscalNote / DeHavilland / LLYC Legislab."* | "Those cover written records and monitoring. Arco covers what's spoken before the written record exists: live committees, press conferences and non-English briefings. It turns them into a Word memo you can edit." |
 | *"Can't our analysts paste a YouTube transcript into ChatGPT?"* | "Auto-captions don't say who's speaking. And in a BBC study (Feb 2025), 13% of quotes that AI assistants attributed to BBC articles were changed or weren't in the article at all. Arco drops any source citation that isn't word for word in the source, and matches claim quotes back to the transcript. Your analyst still checks the briefing quotes, and we say so." |
-| *"What about hallucinations and the EU AI Act?"* | "Arco drafts and your team publishes. Under Art. 50(4), labelling only applies to text *published* to inform the public. Commission guidance says client advice and internal notes don't count. If you do publish, the label isn't needed when a qualified person reviewed the substance, including fact-checking, and your organisation holds editorial responsibility. Arco's side is marking its AI summaries (Art. 50(2)), and the trust sheet shows where that stands." |
+| *"What about hallucinations and the EU AI Act?"* | "Arco drafts and your team publishes. Under Art. 50(4), labelling only applies to text *published* to inform the public. Commission guidance says client advice and internal notes don't count. If you do publish, the label isn't needed when a qualified person reviewed the substance, including fact-checking, and your organisation holds editorial responsibility. Arco embeds its own AI-assistance declaration in briefing and dossier files. The trust sheet explains what recipients can inspect." |
 | *"Does our audio or our documents train Mistral or your models?"* | "Arco doesn't train models. Mistral lets API customers opt out of training, and we'll confirm the account setting in writing. ZDR is separate: it's not on by default, and Mistral's ZDR doesn't cover the APIs our web-check step uses. The trust sheet has the details." |
 | *"Is our data kept in the EU?"* | "Your instance and its disk are in Render's Frankfurt region. Model calls go to Mistral's API under Mistral's terms, so we don't claim that all processing happens in the EU." |
 | *"Do you have SOC 2 or ISO 27001?"* | "Our pilot terms make no certification claim. We can provide the deployment and access details for your security review." |
@@ -223,7 +223,7 @@ It covers:
 - where each kind of data goes (Render in Frankfurt; Mistral speech-to-text, LLM, vision and web search; reference files stay on the instance and relevant excerpts can go to Mistral);
 - retention, the training opt-out, and what ZDR does and doesn't cover;
 - which safeguards the code enforces and which need a person;
-- EU AI Act Art. 50 timing, Arco's duty as provider (50(2)) and the customer's duty as deployer (50(4)), and the marking gap;
+- EU AI Act Art. 50 timing, Arco's duty as provider (50(2)) and the customer's duty as deployer (50(4)), and how to interpret the export declaration;
 - what isn't part of the pilot.
 
 Send it as is for pilots deployed from `deploy/pilot/render.pilot.yaml`. If a pilot differs (another host, ZDR granted, Exa on, vision off), write that in the order form. Edit the sheet only if the standard setup changes.
@@ -231,6 +231,18 @@ Send it as is for pilots deployed from `deploy/pilot/render.pilot.yaml`. If a pi
 ---
 
 ## 6. EU AI Act Article 50: the short version
+
+**Inspect an original file offline.** The unsigned `arco.provenance.v1` record identifies the Arco AI-assisted export workflow. Its scope is the exported file. Statements in the transcript keep their own authorship. Re-export an older brief to obtain the mark.
+
+| File | Where to read the record |
+|---|---|
+| Word brief | The `arco-provenance` custom document property, stored in `docProps/custom.xml` inside the DOCX |
+| HTML brief or dossier | In the document head, the `content` of `meta[name="arco-provenance"]` |
+| TXT flash note | JSON after `Arco-Provenance: ` on the final line |
+| Markdown dossier | The final HTML comment, starting with `<!-- Arco-Provenance: ` |
+| JSON dossier | The top-level `provenance` object |
+
+Source transcript exports and the separate outreach cover email are outside the analytical export workflow. Copies and browser-generated PDFs may lose the mark.
 
 - **Applies from 2 Aug 2026** (Reg. (EU) 2024/1689, Art. 113; Commission Guidelines C/2026/6005 §8.4).
 - **50(2), Arco as provider:** outputs of systems that generate synthetic text must be machine-readable and detectable as AI-generated. Exceptions cover standard editing and outputs that don't substantially change the input. The guidelines name **transcriptions and AI translations** as exempt, and **AI-generated summaries** as needing a mark (§4.3). For systems already on the market before 2 Aug 2026, the deadline was **2 Dec 2026** (Reg. (EU) 2026/1744, new Art. 111(4)). It has passed.

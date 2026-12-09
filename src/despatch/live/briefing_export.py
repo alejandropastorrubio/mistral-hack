@@ -2,7 +2,8 @@
 
 Pure stdlib (zero extra dependencies): builds a valid OOXML `.docx` archive with clean headings,
 structured sections, verbatim callouts, and clickable source hyperlinks for Microsoft Word,
-Google Docs, and Apple Pages.
+Google Docs, and Apple Pages. Every rendering carries the Arco origin / AI-assistance declaration
+(`despatch.live.provenance`) in the file itself: DOCX document properties, an HTML meta tag, a final TXT line.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ import re
 import zipfile
 from urllib.parse import urlparse
 from xml.sax.saxutils import escape as _xml_escape
+
+from . import provenance
 
 _REVIEW_NOTE = "AI-assisted briefing. Check quotations against the transcript and figures against cited sources before sharing."
 
@@ -150,6 +153,9 @@ def render_briefing_email(
 
     lines.append("---")
     lines.append(f"Prepared by {_clean(prepared_by) or 'Arco Intelligence'}. {_REVIEW_NOTE}")
+    # Reserve the record prefix even when a headline or summary quotes a provenance record.
+    lines = [f"> {line}" if line.startswith(provenance.TEXT_PREFIX) else line for line in lines]
+    lines.append(provenance.text_line(provenance.EXECUTIVE_BRIEFING))
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -210,6 +216,7 @@ def render_briefing_html(
         "<head>",
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        provenance.html_meta(provenance.EXECUTIVE_BRIEFING),
         f"<title>{esc(d['title'])} — Executive Briefing</title>",
         f"<style>{_MEMO_CSS}</style>",
         "</head>",
@@ -326,17 +333,21 @@ def render_briefing_html(
 
 
 # -------------------------------------------------------------------------------------- Native OOXML .docx
-_CONTENT_TYPES_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+_CONTENT_TYPES_XML = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/{provenance.DOCX_CORE_PART}" ContentType="{provenance.DOCX_CORE_CONTENT_TYPE}"/>
+  <Override PartName="/{provenance.DOCX_CUSTOM_PART}" ContentType="{provenance.DOCX_CUSTOM_CONTENT_TYPE}"/>
 </Types>"""
 
-_ROOT_RELS_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+_ROOT_RELS_XML = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+  <Relationship Id="rId2" Type="{provenance.DOCX_CORE_REL_TYPE}" Target="{provenance.DOCX_CORE_PART}"/>
+  <Relationship Id="rId3" Type="{provenance.DOCX_CUSTOM_REL_TYPE}" Target="{provenance.DOCX_CUSTOM_PART}"/>
 </Relationships>"""
 
 _STYLES_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -583,11 +594,20 @@ def render_briefing_docx(
         + "</Relationships>"
     )
 
+    parts = (
+        ("[Content_Types].xml", _CONTENT_TYPES_XML),
+        ("_rels/.rels", _ROOT_RELS_XML),
+        (provenance.DOCX_CORE_PART, provenance.docx_core_xml()),
+        (provenance.DOCX_CUSTOM_PART, provenance.docx_custom_xml(provenance.EXECUTIVE_BRIEFING)),
+        ("word/styles.xml", _STYLES_XML),
+        ("word/_rels/document.xml.rels", doc_rels_xml),
+        ("word/document.xml", document_xml),
+    )
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("[Content_Types].xml", _CONTENT_TYPES_XML)
-        zf.writestr("_rels/.rels", _ROOT_RELS_XML)
-        zf.writestr("word/styles.xml", _STYLES_XML)
-        zf.writestr("word/_rels/document.xml.rels", doc_rels_xml)
-        zf.writestr("word/document.xml", document_xml)
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, xml in parts:
+            # A fixed entry timestamp: the same briefing renders to the same bytes on every run.
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            zf.writestr(info, xml)
     return buf.getvalue()
