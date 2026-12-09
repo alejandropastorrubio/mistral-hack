@@ -1,0 +1,135 @@
+{
+  "_provenance": "SYNTHETIC FIXTURE. Not recorded from BOE. Block IDs, titles, parent headings, fecha_caducidad and version shapes reproduce the R6/R7 anomalies documented live in docs/spain-ai-law-review-plan.md (2026-12-08): CC a1/art2, primera/primera-2, as127a130 '(Derogados)', expired sprimera-style block, art56 empty fecha_vigencia; LAU a4-5 = Artículo 44, a2-2 = Artículo 21 bis, da-2 = Disposición adicional duodécima, a10 empty fecha_vigencia; LGSS a2-5 = 'Artículo 249 quater ' (trailing space); LIRPF a24 two versions sharing fecha_vigencia 20270101; numero_oficial '1/2002' colliding across ámbitos. Flagship identificadores are the real ones from plan §4.1; every other identificador uses the never-issued 9xxxx range. ALL block text is synthetic placeholder text written for the fixture: it is not the law and must never be quoted as such.",
+  "as_of": "20261208",
+  "norms": [
+    {
+      "identificador": "BOE-A-1889-4763", "rango": "Real Decreto", "numero_oficial": null,
+      "fecha_disposicion": "18890724", "fecha_publicacion": "18890725", "fecha_vigencia": "18890727",
+      "titulo": "Código Civil [sintético]", "ambito": "1",
+      "blocks": [
+        {"id": "a1", "titulo": "Artículo 1", "structure": ["1", "2", "3", "4", "5", "6", "7"]},
+        {"id": "art2", "titulo": "Artículo 2", "structure": ["1", "2"]},
+        {"id": "a3", "titulo": "Artículo 3", "structure": ["1", "2"]},
+        {"id": "a4", "titulo": "Artículo 4", "structure": ["1", "2", "3"]},
+        {"id": "a7", "titulo": "Artículo 7", "structure": ["1", "2"]},
+        {"id": "a9", "titulo": "Artículo 9", "structure": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]},
+        {"id": "a10", "titulo": "Artículo 10", "structure": ["1", "2"]},
+        {"id": "art56", "titulo": "Artículo 56", "versions": [
+          {"fv": "19810720", "fp": "19810720", "id_norma": "BOE-A-1981-90101", "structure": []},
+          {"fv": null, "fp": "20150703", "id_norma": "BOE-A-2015-90102", "structure": [], "note": "empty fecha_vigencia: never in force (R7)"}
+        ]},
+        {"id": "a57", "titulo": "Artículo 57", "structure": []},
+        {"id": "as127a130", "titulo": "Artículos 127 a 130", "text": "Artículos 127 a 130.\n(Derogados)"},
+        {"id": "a1255", "titulo": "Artículo 1255", "structure": []},
+        {"id": "a1902", "titulo": "Artículo 1902", "structure": []},
+        {"id": "a1976", "titulo": "Artículo 1976", "structure": []},
+        {"id": "primera", "titulo": "Primera", "parent": "Disposiciones transitorias", "structure": []},
+        {"id": "segunda", "titulo": "Segunda", "parent": "Disposiciones transitorias", "structure": []},
+        {"id": "primera-2", "titulo": "Primera", "parent": "Disposiciones adicionales", "structure": []},
+        {"id": "sprimera", "titulo": "Primera", "parent": "Disposiciones finales", "caducidad": "19810101", "structure": []}
+      ]
+    },
+    {
+      "identificador": "BOE-A-1994-26003", "rango": "Ley", "numero_oficial": "29/1994",
+      "fecha_disposicion": "19941124", "fecha_publicacion": "19941125", "fecha_vigencia": "19950101",
+      "titulo": "Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos [sintético]", "ambito": "1",
+      "blocks": [
+        {"id": "a1", "titulo": "Artículo 1", "structure": []},
+        {"id": "a2", "titulo": "Artículo 2", "structure": ["1", "2"]},
+        {"id": "a4", "titulo": "Artículo 4", "structure": ["1", "2", "3", "4", "5", "6"]},
+        {"id": "a9", "titulo": "Artículo 9", "structure": ["1", "2", "3", "4"]},
+        {"id": "a10", "titulo": "Artículo 10", "versions": [
+          {"fv": "20190306", "fp": "20190305", "id_norma": "BOE-A-2019-90201", "structure": ["1", "2", "3"]},
+          {"fv": null, "fp": "20261020", "id_norma": "BOE-A-2026-90202", "structure": ["1", "2"], "note": "version from a repealed RDL: empty fecha_vigencia (R7)"}
+        ]},
+        {"id": "a21", "titulo": "Artículo 21", "structure": ["1", "2", "3", "4"]},
+        {"id": "a2-2", "titulo": "Artículo 21 bis", "structure": ["1", "2"]},
+        {"id": "a36", "titulo": "Artículo 36", "structure": ["1", "2", "3", "4", "5", "6"]},
+        {"id": "a4-5", "titulo": "Artículo 44", "structure": ["1", "2"]},
+        {"id": "da", "titulo": "Disposición adicional primera", "structure": []},
+        {"id": "da-2", "titulo": "Disposición adicional duodécima", "structure": []},
+        {"id": "dt", "titulo": "Disposición transitoria primera", "structure": []},
+        {"id": "dt-2", "titulo": "Disposición transitoria segunda", "structure": ["1", "2", "3"]}
+      ]
+    },
+    {
+      "identificador": "BOE-A-2015-11724", "rango": "Real Decreto Legislativo", "numero_oficial": "8/2015",
+      "fecha_disposicion": "20151030", "fecha_publicacion": "20151031", "fecha_vigencia": "20160102",
+      "titulo": "Real Decreto Legislativo 8/2015, de 30 de octubre, texto refundido de la Ley General de la Seguridad Social [sintético]", "ambito": "1",
+      "blocks": [
+        {"id": "a1", "titulo": "Artículo 1", "structure": []},
+        {"id": "a7", "titulo": "Artículo 7", "structure": ["1:a-e", "2", "3"]},
+        {"id": "a42", "titulo": "Artículo 42", "structure": ["1", "2"]},
+        {"id": "a165", "titulo": "Artículo 165", "structure": ["1", "2", "3", "4", "5"]},
+        {"id": "a249", "titulo": "Artículo 249", "structure": []},
+        {"id": "a249bis", "titulo": "Artículo 249 bis", "structure": []},
+        {"id": "a249ter", "titulo": "Artículo 249 ter", "structure": ["1", "2", "3"]},
+        {"id": "a2-5", "titulo": "Artículo 249 quater ", "structure": []},
+        {"id": "da", "titulo": "Disposición adicional primera", "structure": []},
+        {"id": "da-23", "titulo": "Disposición adicional vigésima tercera", "structure": []},
+        {"id": "dt-4", "titulo": "Disposición transitoria cuarta", "text": "Disposición transitoria cuarta.\n(Derogada)"}
+      ]
+    },
+    {
+      "identificador": "BOE-A-2015-10565", "rango": "Ley", "numero_oficial": "39/2015",
+      "fecha_disposicion": "20151001", "fecha_publicacion": "20151002", "fecha_vigencia": "20161002",
+      "titulo": "Ley 39/2015, de 1 de octubre, del Procedimiento Administrativo Común de las Administraciones Públicas [sintético]", "ambito": "1",
+      "blocks": [
+        {"id": "a1", "titulo": "Artículo 1", "structure": ["1", "2"]},
+        {"id": "a3", "titulo": "Artículo 3", "structure": []},
+        {"id": "a9", "titulo": "Artículo 9", "structure": ["1", "2", "3"]},
+        {"id": "a12", "titulo": "Artículo 12", "structure": ["1", "2", "3"]},
+        {"id": "a14", "titulo": "Artículo 14", "structure": ["1", "2:a-e", "3"]},
+        {"id": "a21", "titulo": "Artículo 21", "structure": ["1", "2", "3", "4", "5", "6"]},
+        {"id": "a30", "titulo": "Artículo 30", "text": "Artículo 30. Cómputo de plazos [sintético].\n1. Texto sintético del apartado 1.\n2. Texto sintético del apartado 2.\n3. (Suprimido)\n4. Texto sintético del apartado 4.\n5. Texto sintético del apartado 5."},
+        {"id": "a47", "titulo": "Artículo 47", "structure": ["1", "2"]},
+        {"id": "a48", "titulo": "Artículo 48", "structure": ["1", "2", "3"]},
+        {"id": "a68", "titulo": "Artículo 68", "structure": ["1", "2", "3", "4"]},
+        {"id": "a112", "titulo": "Artículo 112", "structure": ["1", "2", "3"]},
+        {"id": "a125", "titulo": "Artículo 125", "structure": ["1", "2", "3"]},
+        {"id": "da-2", "titulo": "Disposición adicional segunda", "structure": ["1", "2"]},
+        {"id": "dd", "titulo": "Disposición derogatoria única", "structure": ["1", "2"]},
+        {"id": "df-7", "titulo": "Disposición final séptima", "structure": []}
+      ]
+    },
+    {
+      "identificador": "BOE-A-2006-20764", "rango": "Ley", "numero_oficial": "35/2006",
+      "fecha_disposicion": "20061128", "fecha_publicacion": "20061129", "fecha_vigencia": "20070101",
+      "titulo": "Ley 35/2006, de 28 de noviembre, del Impuesto sobre la Renta de las Personas Físicas [sintético]", "ambito": "1",
+      "blocks": [
+        {"id": "a7", "titulo": "Artículo 7", "structure": [":a-e", ":y"]},
+        {"id": "a17", "titulo": "Artículo 17", "structure": ["1:a-f", "2"]},
+        {"id": "a19", "titulo": "Artículo 19", "structure": ["1", "2:a-f", "3"]},
+        {"id": "a22", "titulo": "Artículo 22", "structure": []},
+        {"id": "a23", "titulo": "Artículo 23", "structure": ["1", "2"]},
+        {"id": "a24", "titulo": "Artículo 24", "versions": [
+          {"fv": "20070101", "fp": "20061129", "id_norma": "BOE-A-2006-20764", "structure": ["1"]},
+          {"fv": "20261002", "fp": "20261001", "id_norma": "BOE-A-2026-90301", "structure": ["1", "2"]},
+          {"fv": "20270101", "fp": "20261125", "id_norma": "BOE-A-2026-20266", "structure": ["1", "2", "3"]},
+          {"fv": "20270101", "fp": "20261204", "id_norma": "BOE-A-2026-20823", "structure": ["1", "2", "3"], "note": "same fecha_vigencia as seq 2 (R7)"}
+        ]},
+        {"id": "a68", "titulo": "Artículo 68", "structure": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]},
+        {"id": "a81bis", "titulo": "Artículo 81 bis", "structure": []},
+        {"id": "da-42", "titulo": "Disposición adicional cuadragésima segunda", "structure": []}
+      ]
+    },
+    {
+      "identificador": "BOE-A-2010-90010", "rango": "Ley", "numero_oficial": "5/2010",
+      "fecha_disposicion": "20100615", "fecha_publicacion": "20100720", "fecha_vigencia": "20100801",
+      "titulo": "Ley 5/2010 de una Comunidad Autónoma [sintética]", "ambito": "2",
+      "blocks": [
+        {"id": "a1", "titulo": "Artículo 1", "structure": ["1", "2"]},
+        {"id": "a2", "titulo": "Artículo 2", "structure": []}
+      ]
+    },
+    {"identificador": "BOE-A-2002-90001", "rango": "Ley", "numero_oficial": "1/2002", "fecha_disposicion": "20020221", "titulo": "Ley 1/2002, de 21 de febrero [sintética, ámbito estatal]", "ambito": "1"},
+    {"identificador": "BOE-A-2002-90002", "rango": "Ley", "numero_oficial": "1/2002", "fecha_disposicion": "20020311", "titulo": "Ley 1/2002, de 11 de marzo [sintética, autonómica]", "ambito": "2"},
+    {"identificador": "BOE-A-2002-90003", "rango": "Ley", "numero_oficial": "1/2002", "fecha_disposicion": "20020405", "titulo": "Ley 1/2002, de 5 de abril [sintética, autonómica]", "ambito": "2"},
+    {"identificador": "BOE-A-1978-31229", "rango": "Constitución", "numero_oficial": null, "fecha_disposicion": "19781227", "titulo": "Constitución Española [metadatos sintéticos]", "ambito": "1"},
+    {"identificador": "BOE-A-2015-11430", "rango": "Real Decreto Legislativo", "numero_oficial": "2/2015", "fecha_disposicion": "20151023", "titulo": "Estatuto de los Trabajadores [metadatos sintéticos]", "ambito": "1"},
+    {"identificador": "BOE-A-2015-10566", "rango": "Ley", "numero_oficial": "40/2015", "fecha_disposicion": "20151001", "titulo": "Ley 40/2015 [metadatos sintéticos]", "ambito": "1"},
+    {"identificador": "BOE-A-2018-16673", "rango": "Ley Orgánica", "numero_oficial": "3/2018", "fecha_disposicion": "20181205", "titulo": "Ley Orgánica 3/2018 [metadatos sintéticos]", "ambito": "1"},
+    {"identificador": "BOE-A-2023-12203", "rango": "Ley", "numero_oficial": "12/2023", "fecha_disposicion": "20230524", "titulo": "Ley 12/2023 [metadatos sintéticos]", "ambito": "1"},
+    {"identificador": "BOE-A-1992-90030", "rango": "Ley", "numero_oficial": "30/1992", "fecha_disposicion": "19921126", "titulo": "Ley 30/1992 [sintética, derogada]", "ambito": "1", "estatus_derogacion": "S"}
+  ]
+}

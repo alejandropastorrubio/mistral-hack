@@ -3,8 +3,14 @@
 Covers: R1 pagination with the uniqueness assertion, R4 per-endpoint Accept headers (a 400 "No soportado ningún
 mime type" is a programming error and is never retried), R5 date normalisation, R8/R10 ``as_list``, R12
 politeness (sequential, ≤ 5 req/s, generic User-Agent, exponential backoff on 5xx), the host allowlist checked on
-every hop of every redirect (§2.4), streamed downloads with per-endpoint byte caps, an opt-in disk cache and an
-HTTP log for gate G7.
+every hop of every redirect (§2.4), streamed downloads with per-endpoint byte caps and an optional wall-clock
+budget, an opt-in disk cache and an HTTP log for gate G7.
+
+The G7 log has one entry per request actually sent (every attempt of every redirect hop: successes, redirects,
+retried statuses, HTTP errors, transport failures, timeouts and over-cap bodies) plus one per cache hit. A URL the
+allowlist refuses is never sent, so it is never logged. ``log_context`` (e.g. ``{"run_id", "stage"}``) is merged
+into every entry; with ``log_path`` each entry is appended and fsynced as it happens. Stage 1 and the live checks
+of stages 5–6 share this one code path (``live_source.HttpLiveSource`` wraps this fetcher).
 
 ``FixtureTransport`` replays the recorded offline corpus through the very same code path (no network).
 """
@@ -14,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import time
 from collections.abc import Callable, Iterator
@@ -31,8 +38,8 @@ from .config import HostNotAllowedError
 log = logging.getLogger(__name__)
 
 __all__ = [
-    "BoeClient", "BoeError", "BoeHTTPError", "FetchResult", "FixtureTransport", "HostNotAllowedError",
-    "HttpCache", "HttpFetcher", "ListIntegrityError", "MimeNotSupportedError", "NotFoundError",
+    "BoeClient", "BoeError", "BoeHTTPError", "FetchResult", "FetchTimeoutError", "FixtureTransport",
+    "HostNotAllowedError", "HttpCache", "HttpFetcher", "ListIntegrityError", "MimeNotSupportedError", "NotFoundError",
     "ResponseTooLargeError", "as_list", "is_correction_title", "resolve_boe_path", "sumario_items", "ymd",
 ]
 
@@ -66,6 +73,19 @@ class MimeNotSupportedError(BoeHTTPError):
 
 class ResponseTooLargeError(BoeError):
     """The streamed body went past the endpoint's byte cap."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
+class FetchTimeoutError(BoeError):
+    """One attempt's streamed download ran past its wall-clock budget (``max_seconds``). Retried like a transport
+    error; raised once the retries are spent."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 class ListIntegrityError(BoeError):
@@ -209,6 +229,7 @@ class FetchResult:
 
 
 _RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
 def _is_mime_400(body: bytes) -> bool:
@@ -216,9 +237,28 @@ def _is_mime_400(body: bytes) -> bool:
     return "no soportado" in low and "mime" in low
 
 
+def _status_outcome(status: int, body: bytes, will_retry: bool) -> str:
+    if will_retry:
+        return "retry"
+    if status == 200:
+        return "ok"
+    if status in _REDIRECT_STATUSES:
+        return "redirect"
+    if status == 404:
+        return "not_found"
+    if status == 400 and _is_mime_400(body):
+        return "mime_400"
+    return "http_error"
+
+
+def _error_text(exc: BaseException) -> str:
+    return f"{type(exc).__name__}: {exc}"[:300]
+
+
 @dataclass
 class HttpFetcher:
-    """Sequential, allowlisted, polite GET client. Inject ``transport`` (e.g. FixtureTransport) for offline runs."""
+    """Sequential, allowlisted, polite GET client. Inject ``transport`` (e.g. FixtureTransport) for offline runs,
+    or a ready ``client`` (redirects are still followed here, hop by hop, never by httpx)."""
 
     hosts: frozenset[str] = config.MVP_ALLOWED_HOSTS
     transport: httpx.BaseTransport | None = None
@@ -231,12 +271,19 @@ class HttpFetcher:
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
     http_log: list[dict] = field(default_factory=list)
+    log_context: dict[str, Any] = field(default_factory=dict)    # merged into every G7 entry (run_id, stage)
+    fsync_log: bool = True
+    client: httpx.Client | None = None
     _client: httpx.Client | None = field(default=None, init=False, repr=False)
     _last_request_at: float | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self._client = httpx.Client(transport=self.transport, follow_redirects=False, timeout=self.timeout,
-                                    headers={"User-Agent": config.USER_AGENT})
+        if any(config.is_blocked_host(h) for h in self.hosts):
+            raise HostNotAllowedError("blocked hosts may never be allowlisted (§2.4)")
+        if self.log_path is not None:
+            self.log_path = Path(self.log_path)
+        self._client = self.client or httpx.Client(transport=self.transport, follow_redirects=False,
+                                                   timeout=self.timeout, headers={"User-Agent": config.USER_AGENT})
 
     def close(self) -> None:
         if self._client is not None:
@@ -250,17 +297,21 @@ class HttpFetcher:
 
     # -- public ------------------------------------------------------------------------------------------------
     def get(self, url: str, endpoint: str, *, use_cache: bool = False, refresh: bool = False,
-            max_bytes: int | None = None) -> FetchResult:
-        """GET ``url`` with the endpoint's Accept header. Raises on any non-200 outcome."""
+            max_bytes: int | None = None, max_seconds: float | None = None) -> FetchResult:
+        """GET ``url`` with the endpoint's Accept header. Raises on any non-200 outcome.
+
+        ``max_bytes`` overrides the endpoint's byte cap; ``max_seconds`` bounds each attempt's whole streamed
+        download (wall clock, on top of httpx's per-read ``timeout``)."""
         accept = config.accept_for(endpoint)
         cap = config.max_bytes_for(endpoint) if max_bytes is None else max_bytes
         config.check_url_allowed(url, self.hosts)
         if use_cache and self.cache is not None and not refresh:
             hit = self.cache.get(url, accept)
             if hit is not None:
-                self._log(endpoint, url, hit.final_url, 200, len(hit.body), cached=True)
+                self._log(endpoint=endpoint, url=url, requested=url, status=200, size=len(hit.body), cached=True,
+                          outcome="cached")
                 return hit
-        result = self._get_following_redirects(url, endpoint, accept, cap)
+        result = self._get_following_redirects(url, endpoint, accept, cap, max_seconds)
         if use_cache and self.cache is not None:
             self.cache.put(result, accept)
         return result
@@ -273,12 +324,14 @@ class HttpFetcher:
                 self.sleep(wait)
         self._last_request_at = self.clock()
 
-    def _get_following_redirects(self, url: str, endpoint: str, accept: str, cap: int) -> FetchResult:
+    def _get_following_redirects(self, url: str, endpoint: str, accept: str, cap: int,
+                                 max_seconds: float | None = None) -> FetchResult:
         current = url
-        for _hop in range(config.MAX_REDIRECTS + 1):
+        for hop in range(config.MAX_REDIRECTS + 1):
             config.check_url_allowed(current, self.hosts)       # every hop, including redirect targets
-            status, headers, body = self._get_with_retries(current, endpoint, accept, cap)
-            if status in (301, 302, 303, 307, 308):
+            status, headers, body = self._get_with_retries(current, endpoint, accept, cap, max_seconds,
+                                                           requested=url, hop=hop)
+            if status in _REDIRECT_STATUSES:
                 location = headers.get("location")
                 if not location:
                     raise BoeHTTPError(status, current, "redirect without Location")
@@ -296,47 +349,82 @@ class HttpFetcher:
             raise BoeHTTPError(status, current, excerpt)
         raise BoeHTTPError(310, url, f"more than {config.MAX_REDIRECTS} redirects")
 
-    def _get_with_retries(self, url: str, endpoint: str, accept: str, cap: int) -> tuple[int, httpx.Headers, bytes]:
+    def _get_with_retries(self, url: str, endpoint: str, accept: str, cap: int, max_seconds: float | None = None,
+                          *, requested: str | None = None, hop: int = 0) -> tuple[int, httpx.Headers, bytes]:
         attempt = 0
         while True:
             self._throttle()
+            where = {"endpoint": endpoint, "url": url, "requested": requested or url, "hop": hop, "attempt": attempt}
             try:
-                status, headers, body = self._stream_once(url, accept, cap)
-            except httpx.TransportError as exc:
+                status, headers, body = self._stream_once(url, accept, cap, max_seconds)
+            except (httpx.TransportError, FetchTimeoutError) as exc:
+                timed_out = isinstance(exc, (FetchTimeoutError, httpx.TimeoutException))
+                self._log(**where, status=getattr(exc, "status", None), size=None,
+                          outcome="timeout" if timed_out else "transport_error", error=_error_text(exc))
                 if attempt >= self.max_retries:
+                    if isinstance(exc, FetchTimeoutError):
+                        raise
                     raise BoeError(f"transport error for {url}: {exc}") from exc
-                log.warning("transport error for %s (%s); retry %d", url, exc, attempt + 1)
+                log.warning("%s for %s (%s); retry %d", "timeout" if timed_out else "transport error", url, exc,
+                            attempt + 1)
+            except ResponseTooLargeError as exc:
+                self._log(**where, status=exc.status, size=None, outcome="too_large", error=_error_text(exc))
+                raise
+            except Exception as exc:     # e.g. FixtureMissingError: the request was attempted, so it is logged
+                self._log(**where, status=None, size=None, outcome="error", error=_error_text(exc))
+                raise
             else:
-                self._log(endpoint, url, url, status, len(body), cached=False)
-                if status not in _RETRY_STATUSES or attempt >= self.max_retries:
+                will_retry = status in _RETRY_STATUSES and attempt < self.max_retries
+                self._log(**where, status=status, size=len(body), outcome=_status_outcome(status, body, will_retry),
+                          location=headers.get("location") if status in _REDIRECT_STATUSES else None)
+                if not will_retry:
                     return status, headers, body
                 log.warning("HTTP %d for %s; retry %d", status, url, attempt + 1)
             self.sleep(self.backoff_base * (2 ** attempt))
             attempt += 1
 
-    def _stream_once(self, url: str, accept: str, cap: int) -> tuple[int, httpx.Headers, bytes]:
+    def _stream_once(self, url: str, accept: str, cap: int,
+                     max_seconds: float | None = None) -> tuple[int, httpx.Headers, bytes]:
         assert self._client is not None
-        with self._client.stream("GET", url, headers={"Accept": accept}) as response:
+        started = self.clock()
+        headers = {"Accept": accept, "User-Agent": config.USER_AGENT}
+        with self._client.stream("GET", url, headers=headers, follow_redirects=False,
+                                 timeout=self.timeout) as response:
+            status = response.status_code
             declared = response.headers.get("content-length")
             if declared and declared.isdigit() and int(declared) > cap:
-                raise ResponseTooLargeError(f"{url}: Content-Length {declared} exceeds cap {cap}")
+                raise ResponseTooLargeError(f"{url}: Content-Length {declared} exceeds cap {cap}", status)
             chunks: list[bytes] = []
             size = 0
             for chunk in response.iter_bytes():
                 size += len(chunk)
                 if size > cap:
-                    raise ResponseTooLargeError(f"{url}: body exceeds cap of {cap} bytes")
+                    raise ResponseTooLargeError(f"{url}: body exceeds cap of {cap} bytes", status)
                 chunks.append(chunk)
-            return response.status_code, response.headers, b"".join(chunks)
+                if max_seconds is not None and self.clock() - started > max_seconds:
+                    raise FetchTimeoutError(f"{url}: download exceeded {max_seconds:g} s", status)
+            return status, response.headers, b"".join(chunks)
 
-    def _log(self, endpoint: str, url: str, final_url: str, status: int, size: int, *, cached: bool) -> None:
-        entry = {"at": _now_iso(), "method": "GET", "endpoint": endpoint, "url": url,
-                 "host": (urlsplit(url).hostname or "").lower(), "status": status, "bytes": size, "cached": cached}
+    def _log(self, *, endpoint: str, url: str, status: int | None, size: int | None, outcome: str,
+             cached: bool = False, requested: str | None = None, hop: int = 0, attempt: int = 0,
+             error: str | None = None, location: str | None = None) -> None:
+        entry: dict[str, Any] = {**self.log_context, "at": _now_iso(), "method": "GET", "endpoint": endpoint,
+                                 "url": url, "host": (urlsplit(url).hostname or "").lower(), "status": status,
+                                 "bytes": size, "cached": cached, "outcome": outcome, "hop": hop, "attempt": attempt}
+        if requested and requested != url:
+            entry["requested_url"] = requested
+        if location:
+            entry["location"] = location
+        if error:
+            entry["error"] = error
         self.http_log.append(entry)
         if self.log_path is not None:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
             with self.log_path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                if self.fsync_log:
+                    fh.flush()
+                    os.fsync(fh.fileno())
 
 
 # --------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a4-5" tipo="precepto" titulo="Artículo 44. Ámbito de aplicación.">
+        <version id_norma="BOE-A-1994-26003" fecha_publicacion="19941125" fecha_vigencia="19950101">
+          <p class="articulo">Artículo 44. Ámbito de aplicación.</p>
+          <p class="parrafo">Lo dispuesto en el artículo 10 se aplicará a los contratos celebrados a partir de la entrada en vigor de esta ley.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

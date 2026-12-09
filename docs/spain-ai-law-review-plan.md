@@ -1,6 +1,6 @@
 # Spain AI Law Review (Arco): execution-ready specification
 
-Status: **design spec, ready for implementation; Wave 3 independent senior review incorporated** (8 December 2026). All blocking (B1–B6) and major (M1–M11) findings of that review, the trap-matrix expansion (T01–T20), the live resolutions of 2026-12-08 and the cost and operational flags are folded into the sections below. The weekend scope is now the **72-hour MVP (Lanes A + B)**; Lanes C and D are a Week 2 fast-follow (§1.6).
+The repository implements the offline Lane A and Lane B MVP. Its demonstration uses synthetic BOE and AEAT responses, scripted model decisions and a simulated reviewer. The corpus counts and budget projections in the December 8 blueprint describe the planned live sweep. Lanes C and D remain Week 2 work.
 
 Implementation base: `t3/marx-findings-next-steps` at `a97538b`, which includes the Arco commercial defaults, the safety baselines and the direct HTTP client dependency.
 
@@ -12,6 +12,25 @@ Inputs this spec absorbs:
 Line references are from commit `e8b5ccd` and may drift. Every URL, HTTP status, field name and corpus count below was verified live on 2026-12-08 unless it is marked **`[UNVERIFIED / VERIFY AT BUILD]`**. Counts marked **`[ESTIMATE]`** are planning figures. The pipeline replaces them with measured values on its first run.
 
 ---
+
+## Running the offline demonstration
+
+From the repository root, install the locked audit group and run the fixture pipeline.
+
+```sh
+uv sync --frozen --group audit --no-install-package pyaudio
+uv run --no-sync python -m despatch.audit.es fixture --out site/es-ley/data
+```
+
+The command prints the SQLite database and static site paths. It ingests both sources, runs the detectors, verifies the scripted quotations against fixture responses, imports simulated review decisions and writes the site. Every page identifies the data as fictitious. Fixture inputs live under `tests/audit_es/fixtures/`.
+
+For a live run, first confirm the static host, the Spanish lawyer reviewing the findings, the entity behind the aviso legal and the AEAT reuse terms. Configure the pinned models in §3.4 and their credentials. Set `DESPATCH_AUDIT_PRICES` to a JSON object mapping each selected model ID to its input and output USD rates per million tokens. The rates in §5.2 are estimates. The default budget is $200.
+
+```sh
+uv run --no-sync python -m despatch.audit.es run --live --as-of YYYYMMDD
+```
+
+Replace `YYYYMMDD` with the audit date. The live run prepares a review CSV at Stage 7 and prints the command for resuming after the lawyer signs it. The exporter builds static files locally. Public hosting is a separate human decision.
 
 ## 1. Executive summary, Arco positioning and the lead-engine thesis
 
@@ -568,7 +587,7 @@ class Finding(BaseModel):
 | 5, verifier (quote repair only) | `DESPATCH_AUDIT_VERIFY_MODEL` | `EDITOR_MODEL` |
 | 6, final adversary | `DESPATCH_AUDIT_FINAL_MODEL` | `REVIEW_MODEL` |
 
-- All audit calls use `temperature=0`.
+- Mistral requests use `temperature=0`. The locked Anthropic Messages client does not accept a temperature argument and uses its native sampling behaviour.
 - Pin explicit model versions for the run and record each one in `stage_event.model`. Do not rely on `*-latest`; `language-support-plan.md` reports that Medium 3.5 is deprecated.
 - The **hybrid** routing (§5.2) points stages 4 and 6 at a Claude model. A sceptic from a different model family has less correlated errors than a second Mistral pass.
 
@@ -1110,7 +1129,7 @@ The base project already declares `httpx>=0.28,<0.29`. The audit group declares 
 **Tests (they run under `unittest`, not `pytest`).**
 - CI (`.github/workflows/ci.yml`) checks the frozen lock and runs `scripts/check.py` in two installations, the default and `--group audit`. Both omit PyAudio. `scripts/check.py:28-30` runs **`python -m unittest discover`**: `-s src/despatch -t src` and `-s tests -t tests`. `pytest` is not in `uv.lock`. The `[tool.pytest.ini_options] testpaths` setting (`pyproject.toml:40-41`) is **not** what collects tests in CI, so it is not a justification for anything here.
 - Audit tests are **`unittest.TestCase`** classes in **`tests/audit_es/`**, with an explicit **`tests/audit_es/__init__.py`**. Without it, `unittest discover -s tests -t tests` does not descend into the directory and silently runs **0** audit tests. A repository test asserts that the audit test count is non-zero.
-- The audit tests run offline, using recorded fixtures under `tests/audit_es/fixtures/`.
+- The audit tests run offline, using labelled synthetic fixtures under `tests/audit_es/fixtures/`.
 - In the default CI job, tests that require the `audit` group can use a module-level dependency guard:
 
   ```python
@@ -1176,7 +1195,7 @@ src/despatch/audit/es/
 site/es-ley/           # templates + copy.es.json (generated data/ is git-ignored)
 tests/audit_es/
   __init__.py          # REQUIRED: unittest discover -s tests -t tests skips the folder without it
-  fixtures/            # recorded BOE/AEAT payloads (MVP); DOGC/BOPV/DOG/BOCG (Week 2); small excerpts
+  fixtures/            # synthetic BOE/AEAT payloads (MVP); DOGC/BOPV/DOG/BOCG (Week 2); small excerpts
   test_boe_client.py   test_xmltext.py   test_xrefs.py   test_detectors.py
   test_ledger.py       test_guard_parity.py   test_export.py   test_allowlist.py   test_budget.py
 ```

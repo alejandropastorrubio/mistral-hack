@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="sprimera" tipo="precepto" titulo="Primera." fecha_caducidad="19810708">
+        <version id_norma="BOE-A-1981-11198" fecha_publicacion="19810708" fecha_vigencia="19810708">
+          <p class="articulo">Primera.</p>
+          <p class="parrafo">Las disposiciones de esta reforma se aplicarán a los procedimientos iniciados con anterioridad, conforme a lo previsto en el artículo 127.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

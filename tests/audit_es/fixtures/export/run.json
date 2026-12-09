@@ -1,0 +1,94 @@
+{
+  "_nota": "Datos FICTICIOS para test_export.py: normas BOE-A-2099-9000N inexistentes, textos inventados. Nunca son hallazgos reales. test_export.py calcula los hashes, los recibos de la etapa 5 y el resumen (receipt_digest) al construir la base.",
+  "audit_date": "20261208",
+  "fetched_at": "2026-12-08T08:30:00Z",
+  "verified_at": "2026-12-08T09:30:00+01:00",
+  "snapshot": {"started_at": "2026-12-08T06:00:00Z", "corpus_count": 12506, "list_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+               "flagship_blocks": 10578, "flagship_expired_blocks": 167},
+  "norma": [
+    {"identificador": "BOE-A-2099-90001", "titulo": "Ley 1/2099, de prueba de remisiones (ficticia)", "rango_texto": "Ley",
+     "ambito_texto": "Estatal", "departamento_texto": "Ministerio de Pruebas"},
+    {"identificador": "BOE-A-2099-90002", "titulo": "Ley 2/2099, del impuesto de prueba (ficticia)", "rango_texto": "Ley",
+     "ambito_texto": "Estatal", "departamento_texto": "Ministerio de Pruebas"}
+  ],
+  "bloque": [
+    {"identificador": "BOE-A-2099-90001", "id_bloque": "a12", "titulo": "Artículo 12", "fecha_caducidad": null},
+    {"identificador": "BOE-A-2099-90001", "id_bloque": "a40", "titulo": "Artículo 40", "fecha_caducidad": null},
+    {"identificador": "BOE-A-2099-90001", "id_bloque": "da3", "titulo": "Disposición adicional tercera", "fecha_caducidad": null},
+    {"identificador": "BOE-A-2099-90001", "id_bloque": "sprimera", "titulo": "Disposición transitoria primera", "fecha_caducidad": "19810101"},
+    {"identificador": "BOE-A-2099-90002", "id_bloque": "a7", "titulo": "Artículo 7 ", "fecha_caducidad": null},
+    {"identificador": "BOE-A-2099-90002", "id_bloque": "a19", "titulo": "Artículo 19", "fecha_caducidad": null}
+  ],
+  "items": [
+    {"item_id": "FLAG-S-001", "lane": "statute", "path": ["survived", "survived", "survived", "survived", "survived", "confirmed"]},
+    {"item_id": "FLAG-S-002", "lane": "statute", "path": ["survived", "survived", "survived", "survived", "survived", "confirmed"]},
+    {"item_id": "FLAG-S-003", "lane": "statute", "path": ["survived", "survived", "survived", "possibly_fixed", "survived", "confirmed"]},
+    {"item_id": "FLAG-S-004", "lane": "statute", "path": ["survived", "discarded:no_defect"]},
+    {"item_id": "FLAG-S-005", "lane": "statute", "path": ["survived", "survived", "discarded:T09"]},
+    {"item_id": "FLAG-S-006", "lane": "statute", "path": ["discarded:tier_cap"]},
+    {"item_id": "FLAG-S-007", "lane": "statute", "path": ["discarded:duplicate"]},
+    {"item_id": "FLAG-S-008", "lane": "statute", "path": ["survived", "survived", "survived", "survived", "discarded:already_corrected"]},
+    {"item_id": "FLAG-D-001", "lane": "detector", "path": ["survived", "survived", "survived", "survived", "survived", "confirmed"]},
+    {"item_id": "FLAG-D-002", "lane": "detector", "path": ["discarded:tier_cap"]},
+    {"item_id": "FLAG-D-003", "lane": "detector", "path": ["survived", "survived", "discarded:T01"]}
+  ],
+  "models": {"3": ["mistral-medium-2611", 0.01], "4": ["claude-opus-5-5", 0.05], "6": ["claude-opus-5-5", 0.08]},
+  "findings": [
+    {"item_id": "FLAG-S-001",
+     "finding": {"finding_id": "ES-REF-9001", "lane": "statute", "detector": "REF-DER", "category": "remite_a_derogada",
+                 "severity": "S1", "title_es": "La Ley 1/2099 remite en su artículo 12 a un artículo 40 que el propio texto declara derogado",
+                 "explanation_es": "El artículo 12 aplica el régimen del artículo 40 a los contratos anteriores, pero el artículo 40 figura como derogado en el texto consolidado.",
+                 "traps_checked": ["T02", "T03", "T08"], "is_defect": true, "confidence": "alta",
+                 "quotes": [
+                   {"url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-90001/texto/bloque/a12",
+                    "deep_link": "https://www.boe.es/buscar/act.php?id=BOE-A-2099-90001&p=20261203&tn=1#a12",
+                    "identificador": "BOE-A-2099-90001", "id_bloque": "a12", "seq": 1, "fecha_vigencia": "20261204", "fecha_publicacion": "20261203",
+                    "lang": "es", "text": "Lo dispuesto en el artículo 40 será de aplicación a los contratos celebrados con anterioridad.",
+                    "_defective": true},
+                   {"url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-90001/texto/bloque/a40",
+                    "deep_link": "https://www.boe.es/buscar/act.php?id=BOE-A-2099-90001&p=20241230&tn=1#a40",
+                    "identificador": "BOE-A-2099-90001", "id_bloque": "a40", "seq": 2, "fecha_vigencia": "20250101", "fecha_publicacion": "20241230",
+                    "lang": "es", "text": "Artículo 40. (Derogado)", "_defective": false}
+                 ]},
+     "verified_version": {"fecha_vigencia": "20261204", "seq": 1}},
+    {"item_id": "FLAG-S-002",
+     "finding": {"finding_id": "ES-GUIA-9002", "lane": "statute", "detector": "GUIA-NUM", "category": "guia_contradice_ley",
+                 "severity": "S2", "title_es": "El manual de prueba fija un límite de 1.500 euros que la Ley 2/2099 establece en 1.000 euros",
+                 "explanation_es": "La cifra del manual no coincide con la del artículo 19 vigente en el ejercicio que describe.",
+                 "traps_checked": ["T15", "T16", "T17"], "is_defect": true, "confidence": "media",
+                 "quotes": [
+                   {"url": "https://sede.agenciatributaria.gob.es/Sede/Ayuda/25Manual/100.html",
+                    "deep_link": "https://sede.agenciatributaria.gob.es/Sede/Ayuda/25Manual/100.html#VgnVCMfixture0001",
+                    "lang": "es", "text": "El límite de la reducción será de 1.500 euros anuales para el ejercicio 2025.", "_defective": true},
+                   {"url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-90002/texto/bloque/a19",
+                    "deep_link": "https://www.boe.es/buscar/act.php?id=BOE-A-2099-90002&p=20240105&tn=1#a19",
+                    "identificador": "BOE-A-2099-90002", "id_bloque": "a19", "seq": 0, "fecha_vigencia": "20240106", "fecha_publicacion": "20240105",
+                    "lang": "es", "text": "La reducción no podrá superar el importe de 1.000 euros anuales.", "_defective": false}
+                 ]},
+     "verified_version": {"fecha_vigencia": "20240106", "seq": 0}},
+    {"item_id": "FLAG-S-003",
+     "finding": {"finding_id": "ES-TEXT-9003", "lane": "statute", "detector": "TEXT-DUP", "category": "errata_redaccion",
+                 "severity": "S3", "title_es": "El artículo 7 de la Ley 2/2099 repite la palabra «plazo»",
+                 "explanation_es": "Desliz de redacción sin efecto sobre la regla aplicable.",
+                 "traps_checked": ["T20"], "is_defect": true, "confidence": "alta",
+                 "quotes": [
+                   {"url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-90002/texto/bloque/a7",
+                    "deep_link": "https://www.boe.es/buscar/act.php?id=BOE-A-2099-90002&p=20240105&tn=1#a7",
+                    "identificador": "BOE-A-2099-90002", "id_bloque": "a7", "seq": 0, "fecha_vigencia": "20240106", "fecha_publicacion": "20240105",
+                    "lang": "es", "text": "Las solicitudes se presentarán en el plazo plazo de un mes desde la notificación.", "_defective": true}
+                 ]},
+     "verified_version": {"fecha_vigencia": "20240106", "seq": 0}},
+    {"item_id": "FLAG-D-001",
+     "finding": {"finding_id": "ES-MAND-9101", "lane": "detector", "detector": "MAND-OVERDUE", "category": "mandato_incumplido",
+                 "severity": "S2", "title_es": "La Ley 1/2099 ordenó un reglamento en seis meses y no consta ninguna norma de desarrollo",
+                 "explanation_es": "El plazo venció sin relación de desarrollo registrada en el BOE.",
+                 "traps_checked": ["T05", "T06"], "is_defect": true, "confidence": "media",
+                 "quotes": [
+                   {"url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2099-90001/texto/bloque/da3",
+                    "deep_link": "https://www.boe.es/buscar/act.php?id=BOE-A-2099-90001&p=20241230&tn=1#da3",
+                    "identificador": "BOE-A-2099-90001", "id_bloque": "da3", "seq": 0, "fecha_vigencia": "20250101", "fecha_publicacion": "20241230",
+                    "lang": "es", "text": "El Gobierno aprobará, en el plazo de seis meses, el reglamento de desarrollo de esta ley.", "_defective": true}
+                 ]},
+     "verified_version": {"fecha_vigencia": "20250101", "seq": 0}}
+  ]
+}

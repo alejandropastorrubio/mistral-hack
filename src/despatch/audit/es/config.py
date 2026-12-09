@@ -227,6 +227,6 @@ def audit_budget_usd(env: dict[str, str] | None = None) -> float:
     if not raw:
         return DEFAULT_AUDIT_BUDGET_USD
     value = float(raw)
-    if not math.isfinite(value) or value < 0:
-        raise ValueError("AUDIT_BUDGET_USD must be finite and >= 0")
+    if not math.isfinite(value) or not 0 <= value <= DEFAULT_AUDIT_BUDGET_USD:
+        raise ValueError("AUDIT_BUDGET_USD must be between 0 and 200; use the signed override for a higher cap")
     return value

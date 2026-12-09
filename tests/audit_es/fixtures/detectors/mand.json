@@ -1,0 +1,58 @@
+{
+  "_provenance": "SYNTHETIC CONTROLS for F3 MAND. Mandate sentences written for the fixture in BOE drafting style; never-issued 9xxxx identificadores.",
+  "as_of": "20261208",
+  "base": {
+    "norms": [
+      {"identificador": "BOE-A-2019-90400", "rango": "Ley", "numero_oficial": "5/2019", "fecha_disposicion": "20190520",
+       "fecha_publicacion": "20190521", "fecha_vigencia": "20190601", "titulo": "Ley 5/2019 [sintética]",
+       "blocks": [{"id": "a1", "titulo": "Artículo 1", "structure": ["1", "2"]}]}
+    ]
+  },
+  "cases": [
+    {"id": "overdue-pos-months", "detector": "MAND-OVERDUE", "expect": 1, "match": {"evidence.deadline": "20191201", "evidence.term.start_basis": "fecha_vigencia"},
+     "why": "six months from entry into force (2019-06-01) has passed; no fulfilment relation",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "da", "titulo": "Disposición adicional primera", "text": "Disposición adicional primera. Registro.\nEl Gobierno aprobará, en el plazo de seis meses desde la entrada en vigor de esta ley, un real decreto que regule el registro."}]}]}},
+    {"id": "overdue-pos-passive", "detector": "MAND-OVERDUE", "expect": 1, "match": {"evidence.term.unit": "ano"},
+     "why": "impersonal 'se dictará' with a one-year term",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "df-2", "titulo": "Disposición final segunda", "text": "Disposición final segunda. Desarrollo reglamentario.\nEn el plazo de un año se dictará el reglamento de desarrollo de esta ley."}]}]}},
+    {"id": "overdue-pos-fixed-date", "detector": "MAND-OVERDUE", "expect": 1, "match": {"evidence.deadline": "20241231"},
+     "why": "fixed date already past",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "da-2", "titulo": "Disposición adicional segunda", "text": "Disposición adicional segunda.\nEl Gobierno aprobará antes del 31 de diciembre de 2024 un plan de digitalización del registro."}]}]}},
+    {"id": "overdue-pos-from-publication", "detector": "MAND-OVERDUE", "expect": 1, "match": {"evidence.term.start_basis": "fecha_publicacion", "evidence.deadline": "20190821"},
+     "why": "term counted from publication when the text says so",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "df-3", "titulo": "Disposición final tercera", "text": "Disposición final tercera.\nEl Ministerio de Justicia elaborará un protocolo común en el plazo de 3 meses desde su publicación."}]}]}},
+    {"id": "overdue-neg-cortes", "detector": "MAND-OVERDUE", "expect": 0, "why": "duty to send a bill to the Cortes: only verifiable on congreso.es (blocked)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "da", "titulo": "Disposición adicional primera", "text": "Disposición adicional primera.\nEl Gobierno remitirá a las Cortes Generales, en el plazo de seis meses, un proyecto de ley de reforma del registro."}]}]}},
+    {"id": "overdue-neg-not-yet-due", "detector": "MAND-OVERDUE", "expect": 0, "why": "deadline (2027-03-01) not yet passed",
+     "corpus": {"norms": [{"identificador": "BOE-A-2026-90401", "rango": "Ley", "numero_oficial": "9/2026", "fecha_disposicion": "20260820", "fecha_publicacion": "20260821", "fecha_vigencia": "20260901",
+       "blocks": [{"id": "da", "titulo": "Disposición adicional primera", "text": "Disposición adicional primera.\nEl Gobierno aprobará, en el plazo de seis meses, el estatuto del organismo."}]}]}},
+    {"id": "overdue-neg-fulfilled", "detector": "MAND-OVERDUE", "expect": 0, "why": "a 490 SE DESARROLLA relation counts as fulfilment",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "da", "titulo": "Disposición adicional primera", "text": "Disposición adicional primera.\nEl Gobierno aprobará, en el plazo de seis meses, un real decreto que regule el registro."}]}],
+                "relations": [{"identificador": "BOE-A-2019-90400", "direction": "posterior", "id_norma": "BOE-A-2020-90402", "codigo": "490", "texto": ""}]}},
+    {"id": "overdue-neg-article", "detector": "MAND-OVERDUE", "expect": 0, "why": "only DA/DF blocks are read",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "a2", "titulo": "Artículo 2", "text": "Artículo 2.\nEl Gobierno aprobará, en el plazo de seis meses, un real decreto que regule el registro."}]}]}},
+    {"id": "overdue-neg-added-later", "detector": "MAND-OVERDUE", "expect": 0, "why": "the mandate was added by a 2026-08-01 version: the term runs from that version, not from the norm",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "da-3", "titulo": "Disposición adicional tercera", "versions": [
+       {"fv": "20190601", "fp": "20190521", "text": "Disposición adicional tercera.\nContenido sintético sin mandato."},
+       {"fv": "20260801", "fp": "20260731", "id_norma": "BOE-A-2026-90403", "text": "Disposición adicional tercera.\nEl Gobierno aprobará, en el plazo de seis meses, un real decreto que regule el registro."}]}]}]}},
+
+    {"id": "regl-pos-determinaran", "detector": "MAND-REGL", "expect": 1,
+     "why": "'Reglamentariamente se determinarán' with no development relation",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "a3", "titulo": "Artículo 3", "text": "Artículo 3.\nReglamentariamente se determinarán los requisitos de inscripción."}]}]}},
+    {"id": "regl-pos-postposed", "detector": "MAND-REGL", "expect": 1, "why": "'se establecerán reglamentariamente'",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "a3", "titulo": "Artículo 3", "text": "Artículo 3.\nLas condiciones del servicio se establecerán reglamentariamente."}]}]}},
+    {"id": "regl-pos-two-blocks", "detector": "MAND-REGL", "expect": 2, "why": "one flag per block sentence",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [
+       {"id": "a3", "titulo": "Artículo 3", "text": "Artículo 3.\nReglamentariamente se regulará el procedimiento."},
+       {"id": "a4", "titulo": "Artículo 4", "text": "Artículo 4.\nLas tasas se fijarán reglamentariamente."}]}]}},
+    {"id": "regl-neg-developed", "detector": "MAND-REGL", "expect": 0, "why": "a 420/490 relation links a development regulation",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "a3", "titulo": "Artículo 3", "text": "Artículo 3.\nReglamentariamente se determinarán los requisitos de inscripción."}]}],
+                "relations": [{"identificador": "BOE-A-2019-90400", "direction": "posterior", "id_norma": "BOE-A-2020-90404", "codigo": "420", "texto": ""}]}},
+    {"id": "regl-neg-orden", "detector": "MAND-REGL", "expect": 0, "why": "delegation to an orden ministerial is not 'reglamentariamente'",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "a3", "titulo": "Artículo 3", "text": "Artículo 3.\nLos modelos se aprobarán por orden ministerial."}]}]}},
+    {"id": "regl-neg-expired", "detector": "MAND-REGL", "expect": 0, "why": "expired block (fecha_caducidad <= D)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "a3", "titulo": "Artículo 3", "caducidad": "20250101", "text": "Artículo 3.\nReglamentariamente se determinarán los requisitos de inscripción."}]}]}},
+    {"id": "regl-neg-note-only", "detector": "MAND-REGL", "expect": 0, "why": "phrase only in an editorial nota",
+     "corpus": {"norms": [{"identificador": "BOE-A-2019-90400", "blocks": [{"id": "a3", "titulo": "Artículo 3", "structure": ["1"], "notas": "Reglamentariamente se determinarán, según la redacción anterior, los requisitos."}]}]}}
+  ]
+}

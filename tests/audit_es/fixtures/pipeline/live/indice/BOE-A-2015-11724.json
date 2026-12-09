@@ -1,0 +1,37 @@
+{
+ "_fixture": "SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law.",
+ "data": [
+  {
+   "bloque": [
+    {
+     "fecha_actualizacion": "20151031",
+     "id": "a1",
+     "titulo": "Artículo 1. Objeto de esta ley.",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/bloque/a1"
+    },
+    {
+     "fecha_actualizacion": "20211229",
+     "id": "a3",
+     "titulo": "Artículo 3.",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/bloque/a3"
+    },
+    {
+     "fecha_actualizacion": "20221224",
+     "id": "as127a130",
+     "titulo": "Artículos 127 a 130.",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/bloque/as127a130"
+    },
+    {
+     "fecha_actualizacion": "20231220",
+     "id": "a2-5",
+     "titulo": "Artículo 249 quater ",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/bloque/a2-5"
+    }
+   ]
+  }
+ ],
+ "status": {
+  "code": "200",
+  "text": "ok"
+ }
+}

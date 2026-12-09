@@ -183,7 +183,7 @@ class BudgetAndRoutingTest(unittest.TestCase):
     def test_budget_default_and_env(self):
         self.assertEqual(config.audit_budget_usd({}), 200.0)
         self.assertEqual(config.audit_budget_usd({"AUDIT_BUDGET_USD": "50"}), 50.0)
-        for invalid in ("nan", "inf", "-inf", "-1"):
+        for invalid in ("nan", "inf", "-inf", "-1", "200.01"):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 config.audit_budget_usd({"AUDIT_BUDGET_USD": invalid})
 

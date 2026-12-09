@@ -7,6 +7,12 @@ four support tables that do not alter the specified ones:
 * ``norma_diario``     S10 ``xml.php`` fields (``estatus_legislativo``, ``url_pdf_*`` relative paths, R11);
 * ``relacion_codigo``  the S8 relation-code dictionary (R9: loaded at build, never hard-coded alone);
 * ``ingest_error``     per-norm sweep/texts failures, so a long sweep continues and reports what failed.
+
+Stages 3–7 add two more (see ``ledger`` and ``novelty``):
+
+* ``finding_record``   append-only finding records per run, lane, item, stage and attempt (the §3.1 ``finding``
+                       row is keyed by the stable finding_id and only holds the latest record across runs);
+* ``corrigenda_cache`` successful S9 sumario / per-item S3 responses of the Stage 6 corrigenda sweep.
 """
 
 from __future__ import annotations
@@ -118,6 +124,34 @@ CREATE TABLE IF NOT EXISTS relacion_codigo (
   entry_json TEXT NOT NULL, fetched_at TEXT NOT NULL, PRIMARY KEY (direction, codigo));
 CREATE TABLE IF NOT EXISTS ingest_error (
   run_id TEXT, step TEXT NOT NULL, identificador TEXT, error TEXT NOT NULL, at TEXT NOT NULL);
+
+-- Stages 3–7 support tables (do not alter the §3.1 tables above). The §3.1 ``finding`` row is keyed by the stable
+-- finding_id, so a later run that re-finds the same defect overwrites it: it is only the latest view. Every saved
+-- record is also appended here, scoped to its run, lane, item, stage and attempt, and never changed or deleted.
+-- A stage 7 row is the record the lawyer signed for (``review_json``: the signed CSV's digest and provenance).
+CREATE TABLE IF NOT EXISTS finding_record (
+  record_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id TEXT NOT NULL, lane TEXT NOT NULL, item_id TEXT NOT NULL,
+  stage INT NOT NULL CHECK (stage BETWEEN 2 AND 7), attempt INT NOT NULL, status TEXT NOT NULL,
+  finding_id TEXT NOT NULL, item_key TEXT,
+  finding_json TEXT NOT NULL, record_sha256 TEXT NOT NULL,
+  review_json TEXT,
+  origin TEXT NOT NULL CHECK (origin IN ('saved','legacy')),
+  saved_at TEXT NOT NULL,
+  CHECK (stage < 7 OR status IN ('confirmed','rejected')));
+CREATE UNIQUE INDEX IF NOT EXISTS finding_record_reviewed ON finding_record(run_id, lane, item_id, attempt)
+  WHERE stage = 7;
+CREATE INDEX IF NOT EXISTS finding_record_by_item ON finding_record(run_id, item_id, record_id);
+CREATE INDEX IF NOT EXISTS finding_record_by_key ON finding_record(item_key);
+CREATE TRIGGER IF NOT EXISTS finding_record_no_update BEFORE UPDATE ON finding_record
+  BEGIN SELECT RAISE(ABORT, 'finding_record is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS finding_record_no_delete BEFORE DELETE ON finding_record
+  BEGIN SELECT RAISE(ABORT, 'finding_record is append-only'); END;
+-- Stage 6 corrigenda sweep (S9 + S3 per item): past BOE issues and the analyses of their items do not change, so
+-- successful (200/404) responses are cached across resumed runs. Failures are never cached.
+CREATE TABLE IF NOT EXISTS corrigenda_cache (
+  kind TEXT NOT NULL CHECK (kind IN ('sumario','analisis')), key TEXT NOT NULL,
+  status INT NOT NULL, body BLOB NOT NULL, fetched_at TEXT NOT NULL, PRIMARY KEY (kind, key));
 
 CREATE INDEX IF NOT EXISTS relacion_by_norma ON relacion(identificador, direction);
 CREATE INDEX IF NOT EXISTS relacion_by_target ON relacion(id_norma);
