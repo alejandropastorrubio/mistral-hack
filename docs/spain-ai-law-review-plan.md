@@ -1112,10 +1112,10 @@ The base project already declares `httpx>=0.28,<0.29`. The audit group declares 
 **Lint.** `ruff` selects `E501` (`pyproject.toml:31`, line length 120) and exempts packages one by one (`pyproject.toml:33-38`). Add `"src/despatch/audit/**/*.py" = ["E501"]` to `[tool.ruff.lint.per-file-ignores]` (the existing patterns are one level deep and would not cover `audit/es/` or `audit/es/detectors/`). Test files stay within 120 columns. `.gitignore` gains `site/es-ley/data/` (§6.1).
 
 **Tests (they run under `unittest`, not `pytest`).**
-- CI (`.github/workflows/ci.yml`) runs `uv sync --no-install-package pyaudio` and then `scripts/check.py`. `scripts/check.py:28-30` runs **`python -m unittest discover`**: `-s src/despatch -t src` and `-s tests -t tests`. `pytest` is not in `uv.lock`. The `[tool.pytest.ini_options] testpaths` setting (`pyproject.toml:40-41`) is **not** what collects tests in CI, so it is not a justification for anything here.
+- CI (`.github/workflows/ci.yml`) checks the frozen lock and runs `scripts/check.py` in two installations, the default and `--group audit`. Both omit PyAudio. `scripts/check.py:28-30` runs **`python -m unittest discover`**: `-s src/despatch -t src` and `-s tests -t tests`. `pytest` is not in `uv.lock`. The `[tool.pytest.ini_options] testpaths` setting (`pyproject.toml:40-41`) is **not** what collects tests in CI, so it is not a justification for anything here.
 - Audit tests are **`unittest.TestCase`** classes in **`tests/audit_es/`**, with an explicit **`tests/audit_es/__init__.py`**. Without it, `unittest discover -s tests -t tests` does not descend into the directory and silently runs **0** audit tests. A repository test asserts that the audit test count is non-zero.
 - The audit tests run offline, using recorded fixtures under `tests/audit_es/fixtures/`.
-- CI does not install the `audit` group. Modules that need `defusedxml` or `anthropic` start with a module-level guard:
+- In the default CI job, tests that require the `audit` group can use a module-level dependency guard:
 
   ```python
   import unittest
