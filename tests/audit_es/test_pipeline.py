@@ -21,12 +21,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-try:
-    import defusedxml  # noqa: F401
-    import pydantic  # noqa: F401
-except ImportError as exc:  # pragma: no cover - CI without the audit group
-    raise unittest.SkipTest("audit group not installed: uv sync --group audit") from exc
-
 from despatch.audit.es import __main__ as cli
 from despatch.audit.es import agents, ledger, verify
 from despatch.audit.es import pipeline as P
@@ -401,6 +395,74 @@ class LiveGateTest(PipelineCase):
         self.assertEqual(caches[0].parts[-2:], ("mvp-test", "g1"))
         self.assertNotEqual(caches[2], caches[0])        # a new run never reads another run's cache
         self.assertTrue(all(only_missing is False for (_n, _ids, only_missing) in calls))   # no stale analyses kept
+
+    def test_g7_request_log_covers_stage1_and_live_checks_and_a_breach_stops_the_run(self):
+        import httpx
+
+        from despatch.audit.es import ingest
+        from despatch.audit.es.boe_client import BoeError, HttpFetcher
+        from despatch.audit.es.live_source import HttpLiveSource, LiveSourceError, check_request_log
+
+        lirpf = "BOE-A-2006-20764"
+
+        def handler(request):
+            url = str(request.url)
+            if url.endswith("/metadatos"):
+                return httpx.Response(302, headers={"location": url + "/"})
+            if url.endswith("/analisis"):
+                raise httpx.ConnectError("reset", request=request)
+            return httpx.Response(200, json={"data": [{"identificador": lirpf}]})
+
+        fast = {"transport": httpx.MockTransport(handler), "min_interval": 0.0, "max_retries": 0,
+                "sleep": lambda _s: None}
+
+        def ingest_list(client, db, **kw):
+            client.metadatos(lirpf)                  # a redirect hop, then 200
+            with self.assertRaises(BoeError):
+                client.analisis(lirpf)               # a transport failure: still a request sent, still logged
+            return mock.Mock(rows=1)
+
+        stub = {"ingest_relation_dictionary": mock.Mock(), "ingest_list": ingest_list,
+                "ingest_sweep": mock.Mock(return_value=ingest.SweepReport(done=[lirpf], failed={})),
+                "ingest_texts": mock.Mock(return_value=mock.Mock(failed={}, snapshot_blocks=1,
+                                                                 snapshot_expired_blocks=0)),
+                "ingest_aeat": mock.Mock(return_value={})}
+        cfg = self.live_cfg()
+        live = HttpLiveSource(**fast)                # injected: still bound to the run's log by the backend
+        backend = P.LiveBackend(cfg, adapters={}, live=live,
+                                boe_client=lambda _dir: ingest.BoeClient(HttpFetcher(**fast)))
+
+        def verify_stand_in(conn, cfg):
+            source = backend.live_source(cfg)
+            with self.assertRaises(LiveSourceError):
+                source.analisis(lirpf)
+            return {"metadatos": source.metadatos(lirpf).status}
+
+        backend.stage_verify = verify_stand_in
+        with mock.patch.dict(os.environ, PINNED_MODELS), mock.patch.multiple(ingest, **stub):
+            P.run(cfg, stages=("ingest",), backend=backend)
+            conn = P.open_db(cfg)
+            try:
+                self.assertEqual(backend.run_stage("verify", conn, cfg), {"metadatos": 200})
+            finally:
+                conn.close()
+        log = P.request_log_path(cfg)
+        self.assertEqual(log, cfg.db_path.parent / "http_log" / "mvp-test.jsonl")
+        entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        outcomes = {(e["stage"], e["outcome"]) for e in entries}
+        for stage in ("ingest", "verify"):
+            self.assertLessEqual({(stage, "redirect"), (stage, "ok"), (stage, "transport_error")}, outcomes)
+        self.assertEqual({e["run_id"] for e in entries}, {"mvp-test"})
+        self.assertEqual(check_request_log(log, run_id="mvp-test")["requests"], len(entries))
+
+        # A request to a blocked host in the run's log fails the stage it shows up in; nothing later runs.
+        with log.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"run_id": "mvp-test", "stage": "ingest", "url": "https://www.congreso.es/x",
+                                 "host": "www.congreso.es"}) + "\n")
+        with mock.patch.dict(os.environ, PINNED_MODELS), mock.patch.multiple(ingest, **stub), \
+                self.assertRaisesRegex(P.RequestLogGateError, "blocked host"):
+            P.run(cfg, stages=("ingest",), force=("ingest",), backend=backend)
+        self.assertEqual(P.status(cfg)["stages"]["ingest"]["status"], "failed")
 
     def test_live_path_never_confirms_by_itself(self):
         cfg = self.live_cfg()

@@ -246,6 +246,24 @@ class CacheTest(unittest.TestCase):
             f.get(config.AEAT_RENTA_2025_URL, "aeat_html", use_cache=True)
             self.assertEqual(len(calls), 3)     # corrupt entry ignored
 
+    def test_truncated_body_is_never_cached(self):
+        calls = []
+
+        def handler(request):
+            calls.append(1)
+            return httpx.Response(200, content=b"x" * 5000)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            client, _ = _client(handler, cache=HttpCache(tmp))
+            first = client.fetcher.get(config.AEAT_RENTA_2025_URL, "aeat_html", use_cache=True, max_bytes=1000,
+                                       truncate=True)
+            self.assertEqual((first.truncated, len(first.body)), (True, 1000))
+            again = client.fetcher.get(config.AEAT_RENTA_2025_URL, "aeat_html", use_cache=True, max_bytes=1000,
+                                       truncate=True)
+            self.assertFalse(again.from_cache)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(list(Path(tmp).glob("*.body")), [])
+
     def test_http_log_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             log_path = Path(tmp) / "http.jsonl"

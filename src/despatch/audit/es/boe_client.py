@@ -215,6 +215,7 @@ class FetchResult:
     body: bytes
     fetched_at: str
     from_cache: bool = False
+    truncated: bool = False     # ``get(..., truncate=True)`` stopped at the byte cap; never cached
 
     def text(self, default_encoding: str = "utf-8") -> str:
         m = re.search(r"charset=([\w\-]+)", self.content_type or "", re.I)
@@ -275,6 +276,7 @@ class HttpFetcher:
     fsync_log: bool = True
     client: httpx.Client | None = None
     _client: httpx.Client | None = field(default=None, init=False, repr=False)
+    _owns_client: bool = field(default=False, init=False, repr=False)
     _last_request_at: float | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -282,11 +284,13 @@ class HttpFetcher:
             raise HostNotAllowedError("blocked hosts may never be allowlisted (§2.4)")
         if self.log_path is not None:
             self.log_path = Path(self.log_path)
+        self._owns_client = self.client is None
         self._client = self.client or httpx.Client(transport=self.transport, follow_redirects=False,
                                                    timeout=self.timeout, headers={"User-Agent": config.USER_AGENT})
 
     def close(self) -> None:
-        if self._client is not None:
+        """Closes the client this fetcher created; an injected ``client`` belongs to whoever passed it."""
+        if self._client is not None and self._owns_client:
             self._client.close()
 
     def __enter__(self) -> HttpFetcher:
@@ -297,11 +301,13 @@ class HttpFetcher:
 
     # -- public ------------------------------------------------------------------------------------------------
     def get(self, url: str, endpoint: str, *, use_cache: bool = False, refresh: bool = False,
-            max_bytes: int | None = None, max_seconds: float | None = None) -> FetchResult:
+            max_bytes: int | None = None, max_seconds: float | None = None, truncate: bool = False) -> FetchResult:
         """GET ``url`` with the endpoint's Accept header. Raises on any non-200 outcome.
 
         ``max_bytes`` overrides the endpoint's byte cap; ``max_seconds`` bounds each attempt's whole streamed
-        download (wall clock, on top of httpx's per-read ``timeout``)."""
+        download (wall clock, on top of httpx's per-read ``timeout``). Over the cap the download aborts with
+        ``ResponseTooLargeError``, unless ``truncate``: then the body is cut at the cap and the result is marked
+        ``truncated`` (for pages read for one anchor, §3.6). A truncated body is never cached."""
         accept = config.accept_for(endpoint)
         cap = config.max_bytes_for(endpoint) if max_bytes is None else max_bytes
         config.check_url_allowed(url, self.hosts)
@@ -311,8 +317,8 @@ class HttpFetcher:
                 self._log(endpoint=endpoint, url=url, requested=url, status=200, size=len(hit.body), cached=True,
                           outcome="cached")
                 return hit
-        result = self._get_following_redirects(url, endpoint, accept, cap, max_seconds)
-        if use_cache and self.cache is not None:
+        result = self._get_following_redirects(url, endpoint, accept, cap, max_seconds, truncate)
+        if use_cache and self.cache is not None and not result.truncated:
             self.cache.put(result, accept)
         return result
 
@@ -325,12 +331,12 @@ class HttpFetcher:
         self._last_request_at = self.clock()
 
     def _get_following_redirects(self, url: str, endpoint: str, accept: str, cap: int,
-                                 max_seconds: float | None = None) -> FetchResult:
+                                 max_seconds: float | None = None, truncate: bool = False) -> FetchResult:
         current = url
         for hop in range(config.MAX_REDIRECTS + 1):
             config.check_url_allowed(current, self.hosts)       # every hop, including redirect targets
-            status, headers, body = self._get_with_retries(current, endpoint, accept, cap, max_seconds,
-                                                           requested=url, hop=hop)
+            status, headers, body, truncated = self._get_with_retries(current, endpoint, accept, cap, max_seconds,
+                                                                      truncate, requested=url, hop=hop)
             if status in _REDIRECT_STATUSES:
                 location = headers.get("location")
                 if not location:
@@ -340,7 +346,7 @@ class HttpFetcher:
             content_type = headers.get("content-type", "")
             if status == 200:
                 return FetchResult(url=url, final_url=current, status=200, content_type=content_type, body=body,
-                                   fetched_at=_now_iso())
+                                   fetched_at=_now_iso(), truncated=truncated)
             excerpt = body[:300].decode("utf-8", errors="replace").strip()
             if status == 400 and _is_mime_400(body):
                 raise MimeNotSupportedError(status, current, f"Accept={accept!r} rejected (R4): {excerpt}")
@@ -350,13 +356,14 @@ class HttpFetcher:
         raise BoeHTTPError(310, url, f"more than {config.MAX_REDIRECTS} redirects")
 
     def _get_with_retries(self, url: str, endpoint: str, accept: str, cap: int, max_seconds: float | None = None,
-                          *, requested: str | None = None, hop: int = 0) -> tuple[int, httpx.Headers, bytes]:
+                          truncate: bool = False, *, requested: str | None = None,
+                          hop: int = 0) -> tuple[int, httpx.Headers, bytes, bool]:
         attempt = 0
         while True:
             self._throttle()
             where = {"endpoint": endpoint, "url": url, "requested": requested or url, "hop": hop, "attempt": attempt}
             try:
-                status, headers, body = self._stream_once(url, accept, cap, max_seconds)
+                status, headers, body, truncated = self._stream_once(url, accept, cap, max_seconds, truncate)
             except (httpx.TransportError, FetchTimeoutError) as exc:
                 timed_out = isinstance(exc, (FetchTimeoutError, httpx.TimeoutException))
                 self._log(**where, status=getattr(exc, "status", None), size=None,
@@ -376,15 +383,16 @@ class HttpFetcher:
             else:
                 will_retry = status in _RETRY_STATUSES and attempt < self.max_retries
                 self._log(**where, status=status, size=len(body), outcome=_status_outcome(status, body, will_retry),
-                          location=headers.get("location") if status in _REDIRECT_STATUSES else None)
+                          location=headers.get("location") if status in _REDIRECT_STATUSES else None,
+                          truncated=truncated)
                 if not will_retry:
-                    return status, headers, body
+                    return status, headers, body, truncated
                 log.warning("HTTP %d for %s; retry %d", status, url, attempt + 1)
             self.sleep(self.backoff_base * (2 ** attempt))
             attempt += 1
 
-    def _stream_once(self, url: str, accept: str, cap: int,
-                     max_seconds: float | None = None) -> tuple[int, httpx.Headers, bytes]:
+    def _stream_once(self, url: str, accept: str, cap: int, max_seconds: float | None = None,
+                     truncate: bool = False) -> tuple[int, httpx.Headers, bytes, bool]:
         assert self._client is not None
         started = self.clock()
         headers = {"Accept": accept, "User-Agent": config.USER_AGENT}
@@ -392,22 +400,27 @@ class HttpFetcher:
                                  timeout=self.timeout) as response:
             status = response.status_code
             declared = response.headers.get("content-length")
-            if declared and declared.isdigit() and int(declared) > cap:
+            if declared and declared.isdigit() and int(declared) > cap and not truncate:
                 raise ResponseTooLargeError(f"{url}: Content-Length {declared} exceeds cap {cap}", status)
             chunks: list[bytes] = []
             size = 0
+            truncated = False
             for chunk in response.iter_bytes():
+                if size + len(chunk) > cap:
+                    if not truncate:
+                        raise ResponseTooLargeError(f"{url}: body exceeds cap of {cap} bytes", status)
+                    chunks.append(chunk[: cap - size])
+                    truncated = True
+                    break
                 size += len(chunk)
-                if size > cap:
-                    raise ResponseTooLargeError(f"{url}: body exceeds cap of {cap} bytes", status)
                 chunks.append(chunk)
                 if max_seconds is not None and self.clock() - started > max_seconds:
                     raise FetchTimeoutError(f"{url}: download exceeded {max_seconds:g} s", status)
-            return status, response.headers, b"".join(chunks)
+            return status, response.headers, b"".join(chunks), truncated
 
     def _log(self, *, endpoint: str, url: str, status: int | None, size: int | None, outcome: str,
              cached: bool = False, requested: str | None = None, hop: int = 0, attempt: int = 0,
-             error: str | None = None, location: str | None = None) -> None:
+             error: str | None = None, location: str | None = None, truncated: bool = False) -> None:
         entry: dict[str, Any] = {**self.log_context, "at": _now_iso(), "method": "GET", "endpoint": endpoint,
                                  "url": url, "host": (urlsplit(url).hostname or "").lower(), "status": status,
                                  "bytes": size, "cached": cached, "outcome": outcome, "hop": hop, "attempt": attempt}
@@ -417,6 +430,8 @@ class HttpFetcher:
             entry["location"] = location
         if error:
             entry["error"] = error
+        if truncated:
+            entry["truncated"] = True
         self.http_log.append(entry)
         if self.log_path is not None:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)

@@ -16,7 +16,10 @@ Two modes never share a database or a run ID:
 - ``live``: the real run, launched by a human with ``run --live --as-of YYYYMMDD`` (a real calendar date, not in
   the future). Before any network call it checks the pinned model routing, the prices and the budget sign-off.
   Stage 1 must complete for this run (fresh payloads; a retry reuses only this run's successful requests) before
-  any paid stage starts. It never confirms findings itself (stage 7 is only ever imported from a CSV signed by
+  any paid stage starts. Every HTTP request of the run (Stage 1, its refreshes, and the live checks of stages
+  5–6, through the one ``boe_client.HttpFetcher`` code path) is appended to the run's own request log
+  (``live_source.run_log_path``), and gate G7 is asserted over that log after every live stage. It never
+  confirms findings itself (stage 7 is only ever imported from a CSV signed by
   the reviewing lawyer) and the export stays a draft until ``export --release``, a separate human step.
 
 Every stage is recorded in ``pipeline_stage``. A done stage is a no-op on repeat. A stage whose items were left
@@ -106,6 +109,10 @@ class StageIncomplete(PipelineError):
 
 class AwaitingHumanReview(PipelineError):
     """Stage 7 waits for the CSV signed by the reviewing lawyer. Nothing is confirmed automatically."""
+
+
+class RequestLogGateError(PipelineError):
+    """G7: the run's request log shows a host off the allowlist (or cannot be trusted). Nothing is published."""
 
 
 class StageFailed(PipelineError):
@@ -425,6 +432,7 @@ def plan(cfg: RunConfig) -> dict:
         out["human_review"] = ("stage 7 waits for the CSV signed by the reviewing lawyer (--review-csv); "
                                "nothing is confirmed automatically")
         out["publication"] = "draft export only; `export --release` is a separate human step; nothing is deployed"
+        out["request_log"] = str(request_log_path(cfg))
         out["launch"] = (f"python -m despatch.audit.es run --live --as-of {cfg.as_of}"
                          + (f" --run-id {cfg.run_id}" if cfg.run_id != f"mvp-{cfg.as_of}" else ""))
         try:
@@ -467,6 +475,12 @@ def with_review_csv(cfg: RunConfig, path: Path) -> RunConfig:
 
 
 # ---------------------------------------------------------------- the stage backend
+
+
+def request_log_path(cfg: RunConfig) -> Path:
+    """The live run's G7 request log, beside its database (a fixture run sends no request and has none)."""
+    from .live_source import run_log_path
+    return run_log_path(cfg.db_path, cfg.run_id)
 
 
 def fixture_corpus_dir(cfg: RunConfig) -> Path:
@@ -660,6 +674,25 @@ class LiveBackend(StageBackend):
         self._live = live
         self._boe_client = boe_client
         self._callers: dict[int, object] = {}
+        self._stage: str | None = None
+
+    def run_stage(self, stage: str, conn: sqlite3.Connection, cfg: RunConfig) -> dict:
+        """Every stage runs under gate G7: whatever happened (done, incomplete, crashed), the run's request log is
+        checked afterwards, and a breach fails the stage before anything later (the export above all) runs."""
+        from .boe_client import HttpFetcher
+        from .live_source import G7Violation, check_request_log
+        self._stage = stage
+        fetcher = getattr(self._live, "fetcher", None)
+        if isinstance(fetcher, HttpFetcher):        # an injected HttpLiveSource logs to this run's file as well
+            fetcher.log_path = request_log_path(cfg)
+            fetcher.log_context.update(run_id=cfg.run_id, stage=stage)
+        try:
+            return super().run_stage(stage, conn, cfg)
+        finally:
+            try:
+                check_request_log(request_log_path(cfg), run_id=cfg.run_id, hosts=config.allowed_hosts("mvp"))
+            except G7Violation as exc:
+                raise RequestLogGateError(str(exc)) from exc
 
     def preflight(self, cfg: RunConfig) -> dict[int, str]:
         """Refuses the run before the database, the network or a model is touched: pinned routing, a known price
@@ -682,7 +715,7 @@ class LiveBackend(StageBackend):
         from .boe_client import BoeError, MimeNotSupportedError
         gen = ingest_generation(conn, cfg)
         db = _store_on(conn, cfg)
-        client = self._client(ingest_cache_dir(cfg, gen["generation"]))
+        client = self._client(ingest_cache_dir(cfg, gen["generation"]), cfg)
         summary: dict = {"generation": gen["generation"], "kind": gen["kind"]}
         try:
             if gen["kind"] == "full":
@@ -715,15 +748,21 @@ class LiveBackend(StageBackend):
         finish_generation(conn, cfg, gen["generation"])
         return summary
 
-    def _client(self, cache_dir: Path):
+    def _client(self, cache_dir: Path, cfg: RunConfig):
+        """Stage 1's BOE/AEAT client. Whatever its origin (an injected one too), its fetcher logs every request
+        to this run's G7 log, tagged with the run and stage."""
         from . import ingest
         from .boe_client import HttpCache, HttpFetcher
         if isinstance(self._boe_client, ingest.BoeClient):
-            return self._boe_client
-        if callable(self._boe_client):
-            return self._boe_client(cache_dir)
-        return ingest.BoeClient(HttpFetcher(hosts=config.allowed_hosts("mvp"), cache=HttpCache(cache_dir),
-                                            log_path=config.HTTP_LOG_PATH), use_cache=True)
+            client = self._boe_client
+        elif callable(self._boe_client):
+            client = self._boe_client(cache_dir)
+        else:
+            client = ingest.BoeClient(HttpFetcher(hosts=config.allowed_hosts("mvp"), cache=HttpCache(cache_dir)),
+                                      use_cache=True)
+        client.fetcher.log_path = request_log_path(cfg)
+        client.fetcher.log_context.update(run_id=cfg.run_id, stage=self._stage or "ingest")
+        return client
 
     def caller(self, conn: sqlite3.Connection, cfg: RunConfig):
         from . import agents
@@ -737,9 +776,11 @@ class LiveBackend(StageBackend):
         return self._callers[key]
 
     def live_source(self, cfg: RunConfig):
-        from . import verify
+        """Stages 5–6: the shared ``HttpFetcher`` code path, logging to this run's G7 log (never cached)."""
         if self._live is None:
-            self._live = verify.HttpLiveSource()
+            from .live_source import HttpLiveSource
+            self._live = HttpLiveSource(allowed_hosts=config.allowed_hosts("mvp"), log_path=request_log_path(cfg),
+                                        log_context={"run_id": cfg.run_id, "stage": self._stage})
         return self._live
 
     def stage_review(self, conn: sqlite3.Connection, cfg: RunConfig) -> dict:
