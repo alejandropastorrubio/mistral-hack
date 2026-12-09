@@ -1,6 +1,8 @@
-# Spain AI Law Review (Marx): execution-ready specification
+# Spain AI Law Review (Arco): execution-ready specification
 
 Status: **design spec, ready for implementation; Wave 3 independent senior review incorporated** (8 December 2026). All blocking (B1–B6) and major (M1–M11) findings of that review, the trap-matrix expansion (T01–T20), the live resolutions of 2026-12-08 and the cost and operational flags are folded into the sections below. The weekend scope is now the **72-hour MVP (Lanes A + B)**; Lanes C and D are a Week 2 fast-follow (§1.6).
+
+Implementation base: `t3/marx-findings-next-steps` at `a97538b`, which includes the Arco commercial defaults, the safety baselines and the direct HTTP client dependency.
 
 Inputs this spec absorbs:
 - Wave 1A source verification and orchestrator spot-checks (live, 2026-12-08);
@@ -11,11 +13,11 @@ Line references are from commit `e8b5ccd` and may drift. Every URL, HTTP status,
 
 ---
 
-## 1. Executive summary, Marx positioning and the lead-engine thesis
+## 1. Executive summary, Arco positioning and the lead-engine thesis
 
 ### 1.1 What we are building
 
-The **Revisión de la Ley de España** is a public, citable audit of Spanish law. It is published under the **Marx** brand. For each finding it shows the official text, a deep link to the exact article on boe.es, and a dated stamp saying when we checked it against the live text.
+The **Revisión de la Ley de España** is a public, citable audit of Spanish law. It is published under the **Arco** brand. For each finding it shows the official text, a deep link to the exact article on boe.es, and a dated stamp saying when we checked it against the live text.
 
 A **6-stage funnel** produces it:
 1. deterministic ingestion;
@@ -35,11 +37,11 @@ A human lawyer spot-checks the output before anything is published. That review 
   - very frequent Reales Decretos-leyes, some of which Congreso refuses to convalidate (§3.3, `GRAPH-RDL`);
   - judgments of the Tribunal Constitucional recorded as typed relations (code `470 SE DECLARA`; most are not declarations of nullity, §3.5 T10);
   - official tax manuals (AEAT) that paraphrase the law with no links to it.
-- **A market that pays.** Spanish law firms, compliance teams, public-affairs consultancies and tax advisers already pay for legal databases. A free, credible "errors in the law" product is a lead magnet for that market, and Marx is already a Spanish-capable product: there is an `es` fact-check pack in `src/despatch/factcheck/packs/es.py`.
+- **A market that pays.** Spanish law firms, compliance teams, public-affairs consultancies and tax advisers already pay for legal databases. A free, credible "errors in the law" product is a lead magnet for that market, and Arco is already a Spanish-capable product: there is an `es` fact-check pack in `src/despatch/factcheck/packs/es.py`.
 
-### 1.3 Why the Marx brand by default
+### 1.3 Why the Arco brand by default
 
-`web/brand.js:13` sets `BRAND_LEVER = 0`, which resolves to Marx (`web/brand.js:16`: `{ id: "marx", name: "Marx", logo: "brand/marx-logo.svg", icon: "brand/marx-icon.svg" }`). Every element marked `data-brand-name` takes the current brand name (`web/brand.js:35`).
+The dashboard sets `BRAND_LEVER = 1` in `web/brand.js`. Arco uses `web/brand/arco-logo.svg` and `web/brand/arco-icon.svg`. The shared script applies the current name to elements marked `data-brand-name`.
 
 The microsite reuses the same assets and the same attribute, so the brand stays consistent across products. It does not touch the dashboard's i18n tables (§6.1).
 
@@ -84,8 +86,8 @@ The published funnel is *rendered from* the ledger table (§3.1, `stage_event`).
 
 1. **Hook.** Spanish, shareable stories (§4.5), for example "La ley remite a un artículo que ya no existe". Each finding is one card a journalist can cite.
 2. **Credibility.** Verbatim BOE text, deep links, dated verification, a reproducible method, negative findings and a right of reply.
-3. **Conversion.** B2B capture (§6.5): "Avísame cuando cambie una norma que sigo", "Auditoría de las normas de tu sector", and Marx demos for public-affairs teams.
-4. **Moat.** A normalised SQLite graph of Spanish law, kept fresh by incremental sync on `fecha_actualizacion`. Marx's live fact-checker can use it as zero-latency evidence (§7.3, Phase 2).
+3. **Conversion.** B2B capture (§6.5): "Avísame cuando cambie una norma que sigo", "Auditoría de las normas de tu sector", and Arco demos for public-affairs teams.
+4. **Moat.** A normalised SQLite graph of Spanish law, kept fresh by incremental sync on `fecha_actualizacion`. Arco's live fact-checker can use it as zero-latency evidence (§7.3, Phase 2).
 
 ### 1.6 Scope: 72-hour Weekend MVP, Week 2 fast-follow, Phase 2
 
@@ -95,7 +97,7 @@ The weekend has 72 hours. Everything below is scoped to fit them; anything that 
 |---|---|---|---|---|
 | **72-hour Weekend MVP (launch v1)** | **A** (in-force law) and **B** (AEAT manuals vs LIRPF/LIVA) | The 20 flagship statutes, measured at **10,578 blocks** (including 167 expired Código Civil blocks, §2.2 R7), full text; the 12,506-norm metadata and `/analisis` sweep with **`GRAPH-RDL` enabled** (live-verified codes `301` and `210 … por Resolución`); AEAT Renta 2025 and IVA 2026 manuals | **3 core deep dives** (1, 2, 3) plus one reserve theme (`GRAPH-RDL`, or `TEXT-PTA`/`TEXT-ORG`) | **100** hand-labelled cross-reference goldens (G3); ≥ 3 positive and ≥ 3 negative fixtures for each **active v1 detector** only |
 | **Week 2 fast-follow (Phase 1B)** | **C** (DOGC, BOPV, DOG and BOE co-official PDFs) and **D** (curated BOCG PDF drop-in bills) | §4.3, §4.4 | Deep dive 4 (Lane C); deep dive 5 (Lane D), published only after the full **48 h right-of-reply** window | Goldens expand to **200**; fixtures for `LANG-*` and `REF-AMEND` |
-| **Phase 2** | — | Marx `packs/es.py` live SQLite block hook (§7.3); sanctioned Congreso, Senado and Seguridad Social feeds (§2.4); full text of all 12,506 norms (§5.3) | — | — |
+| **Phase 2** | — | Arco `packs/es.py` live SQLite block hook (§7.3); sanctioned Congreso, Senado and Seguridad Social feeds (§2.4); full text of all 12,506 norms (§5.3) | — | — |
 
 Each phase is a separate run (`run_id`) with its own funnel, so its invariants hold on their own. The site shows the MVP funnel at launch and adds the Week 2 funnel next to it when that ships.
 
@@ -246,7 +248,7 @@ Any code that a detector depends on but that is missing from the live dictionary
 - The consolidated API is **Spanish-only**: `?lang=ca` returns 400.
 
 **R12. Politeness.**
-- Sequential by default, with at most **5 requests/s**, a generic User-Agent (`MarxLawReview/0.1`, with no personal contact details) and exponential backoff on 5xx.
+- Sequential by default, with at most **5 requests/s**, a generic User-Agent (`ArcoLawReview/0.1`, with no personal contact details) and exponential backoff on 5xx.
 - No rate-limit headers were observed. Calls took about 0.10 s each, so the 5 req/s cap, not latency, sets the pace.
 - Cost of the full `/metadatos` + `/analisis` sweep: 2 × 12,506 = **25,012 calls, ≥ 83.4 min** sequential at ≤ 5 req/s (25,012 ÷ 5 = 5,002.4 s).
 
@@ -896,16 +898,16 @@ The `arco` service is on Render's `plan: free` (`render.yaml:7`). Its disk is wi
    - `fetch_source` keeps up to **2,000,000 characters** of extracted text per URL (`worker.py:516`), after downloading up to 10 MB (`worker.py:483`).
    - `fetch_cached` keeps up to **256 entries for 300 s** (`worker.py:539-540`).
    - CPython stores a string containing any non-Latin-1 character, such as the curly quotes BOE uses, at 2 bytes per character. One full `act.php` page of a large code (the Código Civil page is 3.9 MB, §2.1) can therefore hold **≈ 4 MB per entry**, and 256 such entries hold **≈ 1 GB**: more than twice the instance's 512 MB.
-   - So Marx must **never** fetch `act.php` full pages through the live fact-checker. It uses the pre-filled block path (§7.3).
+   - So Arco must **never** fetch `act.php` full pages through the live fact-checker. It uses the pre-filled block path (§7.3).
 4. **Phase 2 option.** If the live fact-checker should read flagship law offline, ship a **read-only** `audit_es_blocks.sqlite3` of in-force block text only (≤ 30 MB `[ESTIMATE]`). Open it with `PRAGMA query_only=1; PRAGMA cache_size=-2000` (2 MB page cache).
 
 ---
 
-## 6. Microsite UX, Marx branding and the credibility and legal checklist
+## 6. Microsite UX, Arco branding and the credibility and legal checklist
 
 ### 6.1 Where it lives, and why it is separate
 
-- **Problem.** When `DESPATCH_ACCESS_KEY` is set (`server.py:1125-1127`, `access.py:26`), the deployed Marx app puts **every path** behind the shared password, including the static mount at `/` (`server.py:2988`). Render sets that key (`render.yaml:19-20`). A public microsite cannot live inside that app.
+- **Problem.** When `DESPATCH_ACCESS_KEY` is set (`server.py:1125-1127`, `access.py:26`), the deployed Arco app puts **every path** behind the shared password, including the static mount at `/` (`server.py:2988`). Render sets that key (`render.yaml:19-20`). A public microsite cannot live inside that app.
 - **Decision.** Build a static site in `site/es-ley/`, produced by `python -m despatch.audit.es export`, and deploy it as a separate static host:
   - **Recommended:** a Render static site service added to `render.yaml` in a later PR (Blueprint keys `runtime: static` / `staticPublishPath`: **`[VERIFY AT BUILD]`**);
   - **Alternative:** Vercel, like the UK reference.
@@ -913,8 +915,8 @@ The `arco` service is on Render's `plan: free` (`render.yaml:7`). Its disk is wi
   Either way the 512 MB web instance is untouched.
 - **Generated data stays out of git.** `site/es-ley/data/` is generated by `export.py`; add it to `.gitignore` (today's `.gitignore` covers `_local/` but not `site/`).
 - **Branding.**
-  - At export time, `export.py` copies `web/brand/marx-logo.svg` and `web/brand/marx-icon.svg`. There is one source of truth and no duplicate files in git.
-  - The site includes `web/brand.js` unchanged, and the brand name is rendered into elements marked `data-brand-name`. With `BRAND_LEVER = 0` the default is Marx.
+  - At export time, `export.py` copies `web/brand/arco-logo.svg` and `web/brand/arco-icon.svg`. There is one source of truth and no duplicate files in git.
+  - The site includes `web/brand.js` unchanged, and the brand name is rendered into elements marked `data-brand-name`. With `BRAND_LEVER = 1` the default is Arco.
   - The microsite has **no** brand switch (no `#brand-switch`). `?brand=` still works for internal previews.
 - **i18n isolation.**
   - The site's copy lives in `site/es-ley/copy.es.json`. **Nothing is added to `web/i18n.js`.**
@@ -1004,12 +1006,12 @@ The placeholders (`NN`, the `AAAAMMDD` dates, the texts) show the layout only. T
 
 - **"Seguir esta norma"**: an email alert when a followed norm's `fecha_actualizacion` changes. The R2 incremental sync powers it. MVP: collect the email plus the norm ID with consent. Sending starts in Phase 2.
 - **"Auditoría para tu despacho o empresa"**: a form with organisation, sector, norms of interest and email, for law firms, compliance and public affairs.
-- **"Marx en directo"**: a CTA to the Marx live debate fact-checker for public-affairs teams.
+- **"Arco en directo"**: a CTA to the Arco live debate fact-checker for public-affairs teams.
 - **Static-site constraint.** MVP forms post to a form endpoint chosen at build time **`[DECISION]`**, or fall back to `mailto:`. No lead data is stored in the repo or on the Render instance.
 
 ---
 
-## 7. Marx (`despatch`) integration spec
+## 7. Arco (`despatch`) integration spec
 
 ### 7.1 Principle
 
@@ -1094,22 +1096,18 @@ These come from the read-only `audit_es_blocks.sqlite3` (§5.4.4), selected by e
 
 ### 7.6 `pyproject.toml`, `uv.lock` and `deploy/render/build.sh`
 
-`pyproject.toml` has no `[dependency-groups]` section today. Add one:
+Install the audit tools locally with `uv sync --frozen --group audit --no-install-package pyaudio`. Use `uv run --no-sync python -m despatch.audit.es --help` for the pipeline commands.
 
 ```toml
 [dependency-groups]
 audit = [
-    "defusedxml>=0.7.1",    # safe XML parsing of BOE/DOGC payloads   [pin VERIFY AT BUILD]
-    "anthropic>=0.40",      # hybrid routing, stages 4/6               [pin VERIFY AT BUILD]
-    "httpx>=0.28",          # BOE/AEAT client; today only transitive (uv.lock:558)
-    "pydantic>=2.14",       # Finding/Quote models; today only transitive (uv.lock:1558)
+    "defusedxml>=0.7.1",
+    "anthropic>=0.40",
+    "pydantic>=2.14",
 ]
 ```
 
-- `pypdf` is already a direct dependency (`pyproject.toml:16`). **`httpx` and `pydantic` are only transitive** in `uv.lock` (`uv.lock:558` and `uv.lock:1558`), so the `audit` group declares them explicitly instead of relying on another package's dependencies.
-- Run `uv lock` and commit `uv.lock` **in the same PR**. `build.sh:6` runs `uv sync --frozen`, which installs from the lockfile without re-resolving, so the lockfile must be current.
-- **`deploy/render/build.sh` stays unchanged.** uv's default groups are **`dev` only** (**resolved live 2026-12-08**), so a plain `uv sync` never installs the `audit` group, and it never lands on Render.
-- Run the pipeline locally with `uv sync --group audit`, then `uv run python -m despatch.audit.es …`.
+The base project already declares `httpx>=0.28,<0.29`. The audit group declares its XML parser, model client and validation library explicitly. The lockfile covers both installations. Render uses the default groups through the existing frozen build script.
 
 **Lint.** `ruff` selects `E501` (`pyproject.toml:31`, line length 120) and exempts packages one by one (`pyproject.toml:33-38`). Add `"src/despatch/audit/**/*.py" = ["E501"]` to `[tool.ruff.lint.per-file-ignores]` (the existing patterns are one level deep and would not cover `audit/es/` or `audit/es/detectors/`). Test files stay within 120 columns. `.gitignore` gains `site/es-ley/data/` (§6.1).
 
@@ -1177,7 +1175,7 @@ src/despatch/audit/es/
   verify.py            # Stage 5 (§3.6), imports worker guard helpers; act.php dedup per (BOE_ID, p)
   novelty.py           # Stage 6 corrigenda, pending bills, duplicate collapse, negatives
   ledger.py            # stage_event writes (stages 2–7, attempts), invariant checks, funnel.json
-  export.py            # site/es-ley/ static build, review CSV in/out, copies web/brand/marx-*.svg
+  export.py            # site/es-ley/ static build, review CSV in/out, copies web/brand/arco-*.svg
 site/es-ley/           # templates + copy.es.json (generated data/ is git-ignored)
 tests/audit_es/
   __init__.py          # REQUIRED: unittest discover -s tests -t tests skips the folder without it

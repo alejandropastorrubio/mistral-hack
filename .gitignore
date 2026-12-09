@@ -10,3 +10,4 @@ _local/
 backend/output/
 backend/uploads/
 *.wav
+site/es-ley/data/
