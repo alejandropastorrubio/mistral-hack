@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marx · Build the Case</title>
+<link rel="icon" type="image/svg+xml" id="brand-icon" href="brand/marx-icon.svg">
+<script src="brand.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f3f4f5;
+  --surface: #ffffff;
+  --sunk: #f7f8f9;
+  --ink: #12161b;
+  --ink-2: #3b444f;
+  --muted: #66707a;
+  --line: #e2e5e9;
+  --line-2: #ced3d9;
+  --green: #1d5c45;
+  --green-soft: #eaf4ef;
+  --green-line: #b6d4c6;
+  --red: #d92d20;
+  --red-soft: #fef3f2;
+  --red-line: #f6bab4;
+  --blue: #1e5aa8;
+  --blue-soft: #eef5fc;
+  --blue-line: #bfd5ee;
+  --sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --serif: "Source Serif 4", Georgia, serif;
+  --top: 52px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 18px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+button, a { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- top bar */
+.top {
+  height: var(--top);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 22px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  z-index: 20;
+}
+.mark { display: flex; align-items: center; }
+.mark img { height: 22px; width: auto; display: block; }
+.brand-switch {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sunk);
+  padding: 2px;
+  gap: 2px;
+}
+.brand-switch button {
+  border: 0;
+  background: none;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.brand-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.spacer { flex: 1; }
+
+.dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 6px;
+}
+.dots button {
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.dots button[aria-current="step"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--sunk);
+  border-radius: 7px;
+  padding: 5px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.top-btn:hover { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
+.top-btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+.top-btn.primary:hover { background: #164936; border-color: #164936; }
+.top-btn.timer { font-variant-numeric: tabular-nums; min-width: 68px; justify-content: center; }
+.top-btn.timer.running { background: var(--green-soft); border-color: var(--green-line); color: var(--green); }
+.top-btn.timer.over { background: var(--red-soft); border-color: var(--red-line); color: var(--red); }
+
+/* ---------------------------------------------------------------- stage */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.slide {
+  position: absolute;
+  inset: 0;
+  padding: clamp(28px, 4.5vh, 56px) clamp(32px, 5.5vw, 84px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition: opacity .24s ease, transform .24s ease;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.wrap {
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(22px, 3.2vh, 36px);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  border: 1px solid var(--green-line);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.tag.live {
+  background: var(--red-soft);
+  border-color: var(--red-line);
+  color: var(--red);
+}
+.tag.live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: pulse 1.6s infinite;
+}
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(217, 45, 32, .55); }
+  70% { box-shadow: 0 0 0 7px rgba(217, 45, 32, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(217, 45, 32, 0); }
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(38px, 5vw, 62px);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -.03em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.sub {
+  margin: 0;
+  font-size: clamp(19px, 1.9vw, 24px);
+  line-height: 1.4;
+  color: var(--ink-2);
+  max-width: 58ch;
+}
+
+/* ---------------------------------------------------------------- SLIDE 1 DIAGRAM (The Gap) */
+.gap-diagram {
+  display: grid;
+  grid-template-columns: 1fr auto 1.1fr auto 1fr;
+  align-items: stretch;
+  gap: 14px;
+}
+.node {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 26px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 8px 24px rgba(18, 22, 27, .04);
+}
+.node.broken {
+  background: var(--red-soft);
+  border: 2px dashed var(--red-line);
+}
+.node.client {
+  background: var(--blue-soft);
+  border: 2px solid var(--blue-line);
+}
+.node-kicker {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.node.broken .node-kicker { color: var(--red); }
+.node.client .node-kicker { color: var(--blue); }
+.node h2 {
+  margin: 0;
+  font-size: clamp(21px, 2vw, 26px);
+  line-height: 1.18;
+  letter-spacing: -.02em;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.chip {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.node.broken .chip {
+  background: #fff;
+  border-color: var(--red-line);
+  color: #912018;
+}
+.node.client .chip {
+  background: #fff;
+  border-color: var(--blue-line);
+  color: var(--blue);
+}
+.node-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.node.broken .node-foot { border-color: var(--red-line); color: var(--red); }
+.node.client .node-foot { border-color: var(--blue-line); color: var(--blue); }
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  color: var(--muted);
+}
+.arrow svg { width: 34px; height: 34px; display: block; }
+
+.bottom-line {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 12px;
+  padding: 18px 26px;
+  font-size: clamp(17px, 1.55vw, 21px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.bottom-line b { color: #8de0bd; }
+.bottom-line span { font-size: 15px; color: #c7ced6; flex: none; }
+
+/* ---------------------------------------------------------------- SLIDE 2 DIAGRAM (Connection) */
+.connect-diagram {
+  display: grid;
+  grid-template-columns: 1fr auto 1.25fr auto 1fr;
+  align-items: stretch;
+  gap: 14px;
+}
+.hub-box {
+  background: var(--green);
+  color: #fff;
+  border-radius: 18px;
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 16px 36px rgba(29, 92, 69, .24);
+}
+.hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, .2);
+}
+.hub-head strong {
+  font-size: 28px;
+  letter-spacing: -.02em;
+}
+.hub-head span {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.hub-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.hub-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.hub-steps i {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .2);
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+}
+.hub-langs {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, .2);
+  font-size: 14px;
+  color: #cde8dc;
+  font-weight: 600;
+}
+
+.clean-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.clean-list li {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+}
+.node.client .clean-list li {
+  background: #fff;
+  border-color: var(--blue-line);
+}
+.clean-list li small {
+  display: block;
+  font-weight: 400;
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.biz-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.stat-pill {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.stat-pill strong {
+  font-size: clamp(28px, 2.9vw, 38px);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.stat-pill span {
+  font-size: 15px;
+  color: var(--ink-2);
+  line-height: 1.3;
+}
+
+/* ---------------------------------------------------------------- SLIDE 3 (Demo) */
+.demo-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(32px, 5vh, 56px) clamp(32px, 4.5vw, 60px);
+  box-shadow: 0 12px 32px rgba(18, 22, 27, .05);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(22px, 3vh, 34px);
+}
+.demo-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.step-box {
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--green-soft);
+  border: 1px solid var(--green-line);
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+.step-box strong { font-size: 18px; color: var(--ink); }
+.step-box span { font-size: 14.5px; color: var(--muted); line-height: 1.35; }
+
+.demo-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.cta-big {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 10px;
+  padding: 15px 28px;
+  background: var(--green);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: 0 8px 22px rgba(29, 92, 69, .26);
+  text-decoration: none;
+}
+.cta-big:hover { background: #164936; }
+.cta-sec {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  padding: 14px 22px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.cta-sec:hover { background: var(--sunk); }
+
+.demo-quote {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-family: var(--serif);
+  font-size: clamp(19px, 1.9vw, 24px);
+  color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------------- Embedded Live App Overlay */
+.live-overlay {
+  position: fixed;
+  inset: var(--top) 0 0 0;
+  z-index: 30;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.live-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 16px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13.5px;
+}
+.live-bar-steps { display: flex; gap: 14px; color: #cfd5dc; flex-wrap: wrap; }
+.live-bar-steps b { color: #8de0bd; }
+.live-bar-btns { display: flex; gap: 8px; }
+.live-bar button, .live-bar a {
+  border: 1px solid #3c454f;
+  background: #232931;
+  color: #fff;
+  border-radius: 6px;
+  padding: 4px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.live-bar button:hover, .live-bar a:hover { background: #2f3742; }
+.live-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  display: block;
+}
+
+/* ---------------------------------------------------------------- Speaker Cues */
+.notes {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  bottom: 16px;
+  z-index: 40;
+  max-width: 960px;
+  margin: 0 auto;
+  background: rgba(18, 22, 27, .96);
+  color: #f3f4f5;
+  border-radius: 12px;
+  padding: 14px 18px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.notes b { color: #8de0bd; }
+.notes button {
+  border: 1px solid #3c454f;
+  background: #232931;
+  color: #fff;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  flex: none;
+}
+
+@media (max-width: 980px) {
+  .gap-diagram, .connect-diagram, .biz-strip, .demo-flow {
+    grid-template-columns: 1fr;
+  }
+  .arrow { transform: rotate(90deg); height: 28px; width: 100%; }
+  .slide { overflow-y: auto; justify-content: flex-start; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="mark"><img id="brand-logo" src="brand/marx-logo.svg" alt="marx" width="88" height="22"></span>
+  <span class="brand-switch" id="brand-switch" role="group" aria-label="Product name">
+    <button type="button" data-brand="marx" aria-pressed="true">Marx</button>
+    <button type="button" data-brand="arco" aria-pressed="false">Arco</button>
+  </span>
+
+  <span class="spacer"></span>
+
+  <nav class="dots" aria-label="Slides">
+    <button type="button" data-go="0" aria-current="step">1 · The Problem</button>
+    <button type="button" data-go="1">2 · How Marx Connects</button>
+    <button type="button" data-go="2">3 · Live Demo</button>
+  </nav>
+
+  <span class="spacer"></span>
+
+  <button type="button" class="top-btn timer" id="timer-btn" title="Click to start/pause 3:00 timer · double-click to reset">3:00</button>
+  <button type="button" class="top-btn" id="notes-btn" title="Show/hide speaking cues (N)">Cues</button>
+  <a class="top-btn primary" id="open-app-top" href="/" target="marx-live-demo" title="Open live platform in a full tab (L)">Open App ↗</a>
+</header>
+
+<main class="stage">
+
+  <!-- ========================================================= SLIDE 1: THE PROBLEM -->
+  <section class="slide active" data-slide="0" aria-label="The Problem">
+    <div class="wrap">
+      <span class="tag live"><i></i>01 · The Problem</span>
+      <h1>Politicians speak. Currencies move.<br>Investors still hear it too late.</h1>
+      <p class="sub">
+        Currency (FX) and bond teams inside hedge funds make decisions based on what happens in live public debates—but today, following those debates is slow and manual.
+      </p>
+
+      <div class="gap-diagram" aria-label="The gap between live public debates and hedge fund teams">
+        <div class="node">
+          <span class="node-kicker">Where markets move</span>
+          <h2>Live Public Debates</h2>
+          <div class="chips">
+            <span class="chip">Parliaments</span>
+            <span class="chip">Central Banks</span>
+            <span class="chip">EU Brussels</span>
+            <span class="chip">Committees</span>
+            <span class="chip">Gov Pressers</span>
+          </div>
+          <div class="node-foot">Happening live in many languages</div>
+        </div>
+
+        <div class="arrow" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 18h24M21 10l8 8-8 8"/>
+          </svg>
+        </div>
+
+        <div class="node broken">
+          <span class="node-kicker">How teams handle it today</span>
+          <h2>Slow &amp; Manual</h2>
+          <div class="chips">
+            <span class="chip">3-hour livestreams</span>
+            <span class="chip">Transcripts arrive hours later</span>
+            <span class="chip">Foreign languages</span>
+            <span class="chip">Manual fact-checking</span>
+          </div>
+          <div class="node-foot">Hours late — when the moment is gone</div>
+        </div>
+
+        <div class="arrow" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 18h24M21 10l8 8-8 8"/>
+          </svg>
+        </div>
+
+        <div class="node client">
+          <span class="node-kicker">Our client</span>
+          <h2>Hedge Fund FX &amp; Bond Teams</h2>
+          <div class="chips">
+            <span class="chip">Currencies (FX)</span>
+            <span class="chip">Government Bonds</span>
+          </div>
+          <div class="node-foot">Miss the signal before prices move</div>
+        </div>
+      </div>
+
+      <div class="bottom-line">
+        <div>Funds already spend <b>$27k+ / year per seat</b> on market tools — yet live parliamentary &amp; foreign debates are still tracked by hand.</div>
+        <span>Big budget · Real pain</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= SLIDE 2: HOW MARX CONNECTS -->
+  <section class="slide" data-slide="1" aria-label="How Marx Connects">
+    <div class="wrap">
+      <span class="tag">02 · The Solution &amp; Business Case</span>
+      <h1><span data-brand-name>Marx</span> connects live debates straight to FX &amp; bond desks.</h1>
+
+      <div class="connect-diagram" aria-label="How Marx connects live debates to hedge fund clients">
+        <div class="node">
+          <span class="node-kicker">Live Inputs</span>
+          <h2>Any Public Stream</h2>
+          <ul class="clean-list">
+            <li>National Parliaments<small>UK, Spain, EU &amp; more</small></li>
+            <li>Central Bank Pressers<small>Unscripted Q&amp;A sessions</small></li>
+            <li>Brussels &amp; Committees<small>Live browser tab or video feed</small></li>
+          </ul>
+        </div>
+
+        <div class="arrow" aria-hidden="true" style="color:var(--green)">
+          <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 18h24M21 10l8 8-8 8"/>
+          </svg>
+        </div>
+
+        <div class="hub-box">
+          <div class="hub-head">
+            <strong data-brand-name>Marx</strong>
+            <span>Real-Time AI Layer</span>
+          </div>
+          <ul class="hub-steps">
+            <li><i>1</i> Listens &amp; transcribes live (~1 sec)</li>
+            <li><i>2</i> Identifies speakers &amp; their stance</li>
+            <li><i>3</i> Flags dodged questions &amp; commitments</li>
+            <li><i>4</i> Checks numbers against official sources</li>
+            <li><i>5</i> Writes a 1-page briefing automatically</li>
+          </ul>
+          <div class="hub-langs">Works live in English · Spanish · Russian · Chinese</div>
+        </div>
+
+        <div class="arrow" aria-hidden="true" style="color:var(--green)">
+          <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 18h24M21 10l8 8-8 8"/>
+          </svg>
+        </div>
+
+        <div class="node client">
+          <span class="node-kicker">Value for the Client</span>
+          <h2>FX &amp; Bond Desks</h2>
+          <ul class="clean-list">
+            <li>Seconds, not hours<small>Act while the debate is still live</small></li>
+            <li>Zero guesswork<small>Click any claim to read the official source</small></li>
+            <li>Global coverage<small>Follow 4 languages without extra staff</small></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="biz-strip">
+        <div class="stat-pill">
+          <strong>~$2 / hr</strong>
+          <span>Cost to run live transcription, checks &amp; translation</span>
+        </div>
+        <div class="stat-pill">
+          <strong>$2,500 / mo</strong>
+          <span>B2B subscription per hedge fund FX / bond desk</span>
+        </div>
+        <div class="stat-pill">
+          <strong>90%</strong>
+          <span>Gross margin — starting with mid-sized London funds</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= SLIDE 3: LIVE DEMO -->
+  <section class="slide" data-slide="2" aria-label="Live Demo">
+    <div class="wrap">
+      <div class="demo-card">
+        <span class="tag live"><i></i>03 · Live Prototype</span>
+        <h1>Let’s see <span data-brand-name>Marx</span> work live.</h1>
+        <p class="sub">
+          One real sitting — from raw audio to verified facts, speaker stances, and a ready-to-send desk briefing.
+        </p>
+
+        <div class="demo-flow">
+          <div class="step-box">
+            <span class="step-num">1</span>
+            <strong>Play the debate</strong>
+            <span>Parliament stream, video, or any browser tab</span>
+          </div>
+          <div class="step-box">
+            <span class="step-num">2</span>
+            <strong>Live transcript &amp; speaker</strong>
+            <span>Automatic speaker ID, role &amp; voting context</span>
+          </div>
+          <div class="step-box">
+            <span class="step-num">3</span>
+            <strong>Verified claim + source</strong>
+            <span>Direct link to the official document passage</span>
+          </div>
+          <div class="step-box">
+            <span class="step-num">4</span>
+            <strong>Instant briefing</strong>
+            <span>1-page summary ready the second it ends</span>
+          </div>
+        </div>
+
+        <div class="demo-actions">
+          <button type="button" class="cta-big" id="launch-live-btn">Launch Live Prototype →</button>
+          <a class="cta-sec" id="open-app-slide3" href="/" target="marx-live-demo">Open in Full Tab ↗</a>
+        </div>
+
+        <div class="demo-quote">
+          “<span data-brand-name>Marx</span> turns live public speech into verified intelligence for FX and bond investors — while the microphone is still on.”
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Embedded live platform overlay (opens from Slide 3) -->
+<div class="live-overlay" id="live-overlay" hidden>
+  <div class="live-bar">
+    <div class="live-bar-steps">
+      <span><b>1</b> Play sitting</span>
+      <span><b>2</b> Live transcript &amp; speaker</span>
+      <span><b>3</b> Click verified claim → official source</span>
+      <span><b>4</b> Click Write the briefing</span>
+    </div>
+    <div class="live-bar-btns">
+      <button type="button" id="close-live-btn">← Back to Slide</button>
+      <a id="popout-live-btn" href="/" target="marx-live-demo">Full Tab ↗</a>
+    </div>
+  </div>
+  <iframe class="live-frame" id="live-frame" title="Marx Live Platform" allow="microphone; camera; display-capture; autoplay; clipboard-write"></iframe>
+</div>
+
+<aside class="notes" id="notes" hidden aria-live="polite">
+  <div id="notes-body"></div>
+  <button type="button" id="notes-close">Hide (N)</button>
+</aside>
+
+<script>
+(() => {
+  "use strict";
+
+  const slides = [...document.querySelectorAll(".slide")];
+  const dotBtns = [...document.querySelectorAll(".dots button")];
+  const overlay = document.getElementById("live-overlay");
+  const frame = document.getElementById("live-frame");
+  const notesBox = document.getElementById("notes");
+  const notesBody = document.getElementById("notes-body");
+  let index = 0;
+  let frameLoaded = false;
+
+  const CUES = [
+    "<b>[0:00–0:45 · Slide 1: The Problem]</b> Keep it super clear: “Every time a parliament debates a budget, a central bank answers questions, or ministers speak in Brussels, currencies and government bonds move. Hedge fund FX and bond teams need that information live. Today, analysts sit through 3-hour videos, wait hours for transcripts or translations, and fact-check numbers by hand—so the insight arrives after the market already moved.”",
+    "<b>[0:45–1:30 · Slide 2: How Marx Connects]</b> Walk the diagram left to right: “Marx sits directly between live public debates and the hedge fund desk. It listens to any live stream in English, Spanish, Russian, or Chinese. In real time, it transcribes, identifies who is speaking, flags dodged questions, verifies factual claims against official sources, and writes a 1-page brief. It costs us ~$2 an hour to run, and we sell it at $2,500 a month per desk—starting with mid-sized London FX and bond funds who don’t have their own AI team.”",
+    "<b>[1:30–3:00 · Slide 3: Live Demo]</b> Click Launch Live Prototype → run ONE real example end-to-end: (1) Press Start live analysis, (2) show the live transcript, speaker card & argument, (3) click one verified claim so judges see the exact official source passage, (4) show the 1-click Briefing. Click Back to Slide for Q&A!"
+  ];
+
+  function appUrl() {
+    const brand = window.BRAND ? window.BRAND.id : "marx";
+    return location.protocol === "file:"
+      ? `http://localhost:8080/?brand=${encodeURIComponent(brand)}`
+      : `/?brand=${encodeURIComponent(brand)}`;
+  }
+
+  function syncBrand() {
+    const name = window.BRAND ? window.BRAND.name : "Marx";
+    document.title = `${name} · Build the Case`;
+    const url = appUrl();
+    document.getElementById("open-app-top").href = url;
+    document.getElementById("open-app-slide3").href = url;
+    document.getElementById("popout-live-btn").href = url;
+    if (frameLoaded && location.protocol !== "file:") {
+      try { frame.contentWindow?.BRAND?.set(window.BRAND.id); } catch {}
+    }
+  }
+
+  function show(next) {
+    overlay.hidden = true;
+    index = Math.max(0, Math.min(slides.length - 1, next));
+    slides.forEach((s, i) => s.classList.toggle("active", i === index));
+    dotBtns.forEach((b, i) => {
+      if (i === index) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+    });
+    notesBody.innerHTML = CUES[index];
+    history.replaceState(null, "", `#${index + 1}${location.search}`);
+  }
+
+  function openLive() {
+    if (location.protocol === "file:") {
+      window.open(appUrl(), "marx-live-demo");
+      return;
+    }
+    if (!frameLoaded) {
+      frame.src = appUrl();
+      frameLoaded = true;
+    }
+    overlay.hidden = false;
+  }
+
+  dotBtns.forEach((b) => b.addEventListener("click", () => show(Number(b.dataset.go))));
+  document.getElementById("launch-live-btn").addEventListener("click", openLive);
+  document.getElementById("close-live-btn").addEventListener("click", () => { overlay.hidden = true; });
+  document.getElementById("brand-switch").addEventListener("click", () => setTimeout(syncBrand, 0));
+
+  function toggleNotes() { notesBox.hidden = !notesBox.hidden; }
+  document.getElementById("notes-btn").addEventListener("click", toggleNotes);
+  document.getElementById("notes-close").addEventListener("click", toggleNotes);
+
+  // 3:00 timer
+  const timerBtn = document.getElementById("timer-btn");
+  let remaining = 180;
+  let tick = null;
+  function renderTimer() {
+    const neg = remaining < 0;
+    const abs = Math.abs(remaining);
+    timerBtn.textContent = `${neg ? "-" : ""}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, "0")}`;
+    timerBtn.classList.toggle("running", tick !== null && !neg);
+    timerBtn.classList.toggle("over", neg);
+  }
+  timerBtn.addEventListener("click", () => {
+    if (tick) { clearInterval(tick); tick = null; }
+    else { tick = setInterval(() => { remaining -= 1; renderTimer(); }, 1000); }
+    renderTimer();
+  });
+  timerBtn.addEventListener("dblclick", () => {
+    if (tick) { clearInterval(tick); tick = null; }
+    remaining = 180;
+    renderTimer();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "Escape" && !overlay.hidden) { overlay.hidden = true; return; }
+    if (!overlay.hidden) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+      e.preventDefault(); show(index + 1);
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault(); show(index - 1);
+    } else if (e.key >= "1" && e.key <= "3") {
+      show(Number(e.key) - 1);
+    } else if (e.key.toLowerCase() === "n") {
+      toggleNotes();
+    } else if (e.key.toLowerCase() === "l") {
+      window.open(appUrl(), "marx-live-demo");
+    } else if (e.key.toLowerCase() === "f") {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+  });
+
+  const initial = Number((location.hash || "").replace("#", ""));
+  syncBrand();
+  show(initial >= 1 && initial <= slides.length ? initial - 1 : 0);
+})();
+</script>
+</body>
+</html>
