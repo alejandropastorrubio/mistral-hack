@@ -196,7 +196,7 @@ The client sets `Accept` per endpoint from a single table in code. It never uses
 - **The version in force on date D** is the row with the greatest tuple `(fecha_vigencia, fecha_publicacion, seq)` among the rows of that block with `fecha_vigencia IS NOT NULL AND fecha_vigencia <= D`. `seq` breaks the remaining ties deterministically.
 - **Expired blocks.** 167 Código Civil blocks carry `fecha_caducidad` on `<bloque>`; 87 of them still contain live-looking text (for example `sprimera`, which expired in 1981). `/texto/indice` lists these blocks **without** `fecha_caducidad`, and `act.php` omits their anchors (for example `id="a127"` is absent). `fecha_caducidad` is therefore read from the `/texto` XML and stored on `bloque` (§3.1). A block with `fecha_caducidad IS NOT NULL AND fecha_caducidad <= D` is **not in force on D**: it is excluded from in-force queries, from F4 TEXT checks and from deep links. `REF-NULL`/`REF-DER` may still flag a live reference *to* an expired block (§3.3).
 - **Annotations are not law.** All `nota*` classes are editorial: `nota_pie` and `nota_pie_2` (66 in Código Civil, 226 in LIRPF and 291 in LGSS), plus any other `p` whose class starts with `nota`. So is `blockquote.noDesde99999999`. All of them are stored apart from the normative text and **never quoted as law**.
-- **Semantic markup is kept.** BOE uses `<strong>…</strong>` inside the normative text for meaning, not style: for example the incisos a TC ruling annulled are kept in place inside `<strong>` next to a `nota_pie` (T10). The parser therefore stores the **raw `<version>` XML** (`version.raw_xml`) next to the plain text. Plain text is produced by a structure-aware extractor in `xmltext.py`, never by blind tag stripping such as `_strip_html` (`worker.py:175-178`). Detectors that need markup (`GRAPH-TC`, `REF-DER`) read `raw_xml`.
+- **Semantic markup is kept.** BOE uses `<strong>…</strong>` inside the normative text for meaning, not style: for example the incisos a TC ruling annulled are kept in place inside `<strong>` next to a `nota_pie` (T10). The parser therefore stores the **raw `<version>` XML** (`version.raw_xml`) next to the plain text. Plain text is produced by a structure-aware extractor in `xmltext.py`, never by blind tag stripping such as `_strip_html` in `worker.py`. Detectors that need markup (`GRAPH-TC`, `REF-DER`) read `raw_xml`.
 - **Consolidation artefacts exist** in BOE's edition (for example a stray trailing quotation mark in the 2027 version of LIRPF `a24`). They are T09 material, never a defect in the law (§3.5).
 
 **R8. `/analisis` references.**
@@ -331,7 +331,7 @@ Automated Congreso, Senado and Seguridad Social ingestion is **Phase 2**. It req
 
 **Not distorting the meaning (operational rules).**
 - Quotes are byte-faithful after whitespace normalisation (§3.6).
-- `[...]` inside a quote is never allowed. This mirrors the `ellipsis` rejection in `guard_verdict()`, `worker.py:581-582`.
+- `[...]` inside a quote is never allowed. This mirrors the `ellipsis` rejection in `guard_verdict()`, in `worker.py`.
 - Editorial notes (every `nota*` class, R7) are never quoted as law.
 - Translations are labelled as such.
 
@@ -531,7 +531,7 @@ class Quote(BaseModel):
     fecha_vigencia: str | None      # that version's fecha_vigencia (never NULL for an in-force quote)
     fecha_publicacion: str | None   # that version's fecha_publicacion (drives p=)
     lang: Literal["es", "ca", "eu", "gl", "va"]
-    text: str                       # verbatim, ≥ MIN_QUOTE_CHARS (20, worker.py:152), no "[...]"
+    text: str                       # verbatim, ≥ MIN_QUOTE_CHARS (20, worker.py:213), no "[...]"
 
 class Finding(BaseModel):
     finding_id: str                 # ES-<FAMILY>-<NNNN>, stable across runs (hash of detector+spans)
@@ -559,7 +559,7 @@ class Finding(BaseModel):
 | **S2** | Confusing or defective, but it can be resolved by ordinary interpretation, or the defect is already neutralised by a generic clause | Reference to a renumbered apartado where the intent is obvious; a defunct ministry name |
 | **S3** | Cosmetic | Duplicated word; peseta amount converted by operation of law |
 
-**Model routing.** The audit uses its own environment variables, whose defaults reuse the existing ones in `worker.py:39-40`:
+**Model routing.** The audit uses its own environment variables, whose defaults reuse the existing ones in `worker.py:41-42`:
 
 | Stage | Env var | Default |
 |---|---|---|
@@ -606,7 +606,7 @@ Outcome: `survived` or `discarded`, with `reason = T01 … T20 | no_defect | low
 `verify.py` runs at **publication time**, not at ingestion time. Stage 5 is **deterministic first**; the LLM is called only for quote repair (step 7).
 
 1. **Re-fetch** each quoted block live from S6 (`Accept: application/xml`), once per unique `(BOE_ID, id_bloque)`. Use the current `/texto/indice` entry; if `fecha_actualizacion` (normalised, R5) changed since the snapshot, rerun Stages 2–4 for that finding as a new `attempt` (§3.1).
-2. **Run the quote guard.** The rule mirrors `guard_verdict()` (`worker.py:575-608`) and imports its helpers: `_quote_matches` (`worker.py:189`, which normalises quotes, dashes and whitespace through `_norm_quote_text`, `worker.py:181-186`) and `_quote_long_enough` (`worker.py:158`, `MIN_QUOTE_CHARS = 20` at `worker.py:152`). The quote is matched against the plain text of the quoted `seq` (never `notas`). Drop reasons are the same: `unknown_url`, `ellipsis`, `too_short`, `no_match`. A finding left with **no** valid quote from the defective text is `discarded`.
+2. **Run the quote guard.** Mirror `guard_verdict()` using its named helpers. Check the source URL, reject `[...]`, enforce the minimum length and match case-sensitive normalised text against the normative text of the quoted `seq`. The guard drops quotes with `unknown_url`, `ellipsis`, `too_short` or `no_match`. For quotes longer than `MAX_QUOTE_CHARS` (600), use the worker’s verbatim prefix only when it passes the guard again. An untrimmable quote receives `too_long`. Discard a finding when it has no valid quote from the defective text.
 3. **Check for corrections.** Recheck `/analisis` posteriores for any `201`–`204` or `270` dated after the snapshot. If one is found, the outcome is `possibly_fixed` (a survived outcome) and the finding goes to Stage 6 novelty.
 4. **Check the deep link.**
    - **`p=` is derived empirically.** `act.php` labels redacciones by **publication** date and renders not-yet-in-force text with `[No vigente aún]`: at `p=20261125`, LIRPF `a24` shows the 2027 text, while the text in force is the version of 2026-10-02. So `verify.py` starts from `p = fecha_publicacion` of the quoted version, and falls back to `p = fecha_vigencia` only if the check below fails. The rule that worked is recorded per finding; a fixture pins the LIRPF `a24` case.
@@ -615,7 +615,7 @@ Outcome: `survived` or `discarded`, with `reason = T01 … T20 | no_defect | low
    - The body is parsed in memory for this check and never stored (§7.5).
 5. **Stamp** `verified_at` with the date and time (Europe/Madrid) and `verified_version` (`fecha_vigencia` and `seq`). The card shows "Verificado contra el texto vigente el 8 dic 2026 (versión en vigor desde 2026-12-04)".
 6. **Lane D (Week 2).** Only the statute side is verified live. The BOCG side is checked against the stored PDF text with the same guard.
-7. **Optional repair.** If a quote fails `no_match` but the finding is otherwise sound, allow **one** repair call that asks for a contiguous verbatim passage. This mirrors `QUOTE_REPAIR_NOTE` (`worker.py:796`). The repaired quote then goes through the guard again. Cost is planned at an expected **15 % repair rate**, with the 100 % ceiling shown (§5.2).
+7. **Optional repair.** If a quote fails `no_match` but the finding is otherwise sound, allow **one** repair call that asks for a contiguous verbatim passage. This mirrors `QUOTE_REPAIR_NOTE` (`worker.py:957`). The repaired quote then goes through the guard again. Cost is planned at an expected **15 % repair rate**, with the 100 % ceiling shown (§5.2).
 
 ### 3.7 Stage 6: final adversarial review, corrigenda, novelty and Negative Findings
 
@@ -894,11 +894,7 @@ The `arco` service is on Render's `plan: free` (`render.yaml:7`). Its disk is wi
    | Whole site, including HTML, CSS, JS and SVG | ≤ 20 MB |
 
    Gate G9 enforces these. They are served by streaming from disk (`StaticFiles`), so they take no resident memory.
-3. **The `fetch_source`/`fetch_cached` OOM risk.**
-   - `fetch_source` keeps up to **2,000,000 characters** of extracted text per URL (`worker.py:516`), after downloading up to 10 MB (`worker.py:483`).
-   - `fetch_cached` keeps up to **256 entries for 300 s** (`worker.py:539-540`).
-   - CPython stores a string containing any non-Latin-1 character, such as the curly quotes BOE uses, at 2 bytes per character. One full `act.php` page of a large code (the Código Civil page is 3.9 MB, §2.1) can therefore hold **≈ 4 MB per entry**, and 256 such entries hold **≈ 1 GB**: more than twice the instance's 512 MB.
-   - So Arco must **never** fetch `act.php` full pages through the live fact-checker. It uses the pre-filled block path (§7.3).
+3. **Live checker memory budget.** The base caps fetched text at 400,000 characters per page and uses a byte-bounded cache (24 MiB by default, 300-second TTL). Full `act.php` verification belongs in the offline audit process. The optional Phase 2 integration supplies individual blocks to the live fact-checker (§7.3).
 4. **Phase 2 option.** If the live fact-checker should read flagship law offline, ship a **read-only** `audit_es_blocks.sqlite3` of in-force block text only (≤ 30 MB `[ESTIMATE]`). Open it with `PRAGMA query_only=1; PRAGMA cache_size=-2000` (2 MB page cache).
 
 ---
@@ -1015,7 +1011,7 @@ The placeholders (`NN`, the `AAAAMMDD` dates, the texts) show the layout only. T
 
 ### 7.1 Principle
 
-The audit is a **new offline package**, `src/despatch/audit/es/`. It **reuses** the fact-checker's verification primitives, but it **does not route through** `check_pack_claim()` (`worker.py:803`). That path calls web search and Exa (`worker.py:821-828`), which the audit must not use.
+The audit is a **new offline package**, `src/despatch/audit/es/`. It **reuses** the fact-checker's verification primitives, but it **does not route through** `check_pack_claim()` (`worker.py:964`). That path calls web search and Exa (`worker.py:986`), which the audit must not use.
 
 The live fact-checker gets one optional **read** hook: the pre-filled documents path (§7.3, Phase 2).
 
@@ -1023,16 +1019,16 @@ The live fact-checker gets one optional **read** hook: the pre-filled documents 
 
 | Symbol | Location | Use in the audit |
 |---|---|---|
-| `Verdict`, `Source` | `worker.py:52-66` | Shape template for `Finding`/`Quote` |
-| `_norm_quote_text`, `_quote_matches` | `worker.py:181-191` | Stage 5 verbatim guard |
-| `_quote_long_enough`, `MIN_QUOTE_CHARS` | `worker.py:152-162` | Stage 5 minimum quote length |
-| `guard_verdict` | `worker.py:575-608` | The rule set Stage 5 mirrors: `unknown_url`, `ellipsis`, `too_short`, `no_match`; downgrade when no citation survives |
-| `QUOTE_REPAIR_NOTE` | `worker.py:796` | The pattern for the single repair attempt |
-| `EDITOR_MODEL`, `REVIEW_MODEL` | `worker.py:39-40` | Defaults for the audit model variables (§3.4) |
-| `pdf_text` | `worker.py:323` | Extracting BOCG and co-official PDFs (Week 2) |
-| `decode_bytes` | `worker.py:364` | Decoding BOPV's ISO-8859-1 (Week 2) |
+| `Verdict`, `Source` | `worker.py:113` | Shape template for `Finding`/`Quote` |
+| `_norm_quote_text`, `_quote_matches` | `worker.py:258` | Stage 5 verbatim guard |
+| `_quote_long_enough`, `MIN_QUOTE_CHARS` | `worker.py:213` | Stage 5 minimum quote length |
+| `guard_verdict` | `worker.py:692` | Stage 5 rejection, maximum-length trimming and downgrade rules |
+| `QUOTE_REPAIR_NOTE` | `worker.py:957` | The pattern for the single repair attempt |
+| `EDITOR_MODEL`, `REVIEW_MODEL` | `worker.py:41-42` | Defaults for the audit model variables (§3.4) |
+| `pdf_text` | `worker.py:412` | Extracting BOCG and co-official PDFs (Week 2) |
+| `decode_bytes` | `worker.py:453` | Decoding BOPV's ISO-8859-1 (Week 2) |
 
-**Not reused:** `_strip_html` (`worker.py:175-178`) for BOE XML. It flattens every tag, so it would erase the `<strong>` semantics R7 needs. `_quote_matches` still applies it to the *quote and the plain text* at comparison time, which is harmless because both sides are already plain text by then.
+**Not reused:** `_strip_html` in `worker.py` for BOE XML. It flattens every tag, so it would erase the `<strong>` semantics R7 needs. `_quote_matches` still applies it to the *quote and the plain text* at comparison time, which is harmless because both sides are already plain text by then.
 
 Importing private helpers (`_quote_matches`) is acceptable inside the repo. A test pins their behaviour (§7.7) so that a refactor of the fact-checker can't silently weaken the audit guard. Renaming them to public names is a later clean-up, outside this spec.
 
@@ -1050,14 +1046,14 @@ Importing private helpers (`_quote_matches`) is acceptable inside the repo. A te
 - Using the current consolidated text would wrongly judge a 2026-11-19 debate claim against an amendment of LIVA on 2026-12-04.
 
 **The zero-latency path.**
-- `check_pack_claim()` puts `pack.documents(...)` first in the candidate list (`worker.py:806`) and keeps the first 7 (`worker.py:848`).
-- `worker.py:850-853` then skips the network entirely for any candidate that already has `text`:
+- `check_pack_claim()` puts `pack.documents(...)` first in the candidate list (`worker.py:984`) and keeps the first 7 (`worker.py:1027`).
+- `worker.py:1030` then skips the network entirely for any candidate that already has `text`:
 
   ```python
-  asyncio.sleep(0, result=item) if item.get("text") else fetch_cached(client, {**item, "country": pack.code})
+  asyncio.sleep(0, result=item) if item.get("text") else fetch_cached(client, {**item, "country": pack.code}, as_of=as_of)
   ```
 
-- The text then goes through `relevant_excerpt(..., width=2000, maximum=4)` (`worker.py:863`).
+- The text then goes through `relevant_excerpt(..., width=2000, maximum=4)` (`worker.py:1044`).
 
 **Spec.** Add `documents_fn` items with:
 - `text`: the in-force block text at the cutoff, ≤ 20,000 characters, with no `nota*` annotations;
@@ -1068,8 +1064,8 @@ Importing private helpers (`_quote_matches`) is acceptable inside the repo. A te
 These come from the read-only `audit_es_blocks.sqlite3` (§5.4.4), selected by explicit article citations in the claim through `xrefs.py`. Keyword search over the whole corpus is not used.
 
 **Why pre-filled text is mandatory:**
-- **(a)** It avoids the `act.php` OOM risk (§5.4.3).
-- **(b)** It avoids the **`require_dated_search_results=True` drop.** With `require_dated_search_results=True` (`es.py:98`), `search_results()` keeps a result only if `publication_date()` finds a date (`worker.py:266-270`). `publication_date()` (`packs/__init__.py:140-146`) only parses `/YYYY/MM/DD/` paths. `act.php?id=…` has no such path, so BOE consolidated pages reach the editor only when the search engine supplies a date, and that date may be the update date, which would wrongly fall after the cutoff. Documents bypass `search_results()`, so they are not affected.
+- **(a)** It avoids downloading and parsing whole `act.php` pages in the live checker (§5.4.3).
+- **(b)** It avoids the **`require_dated_search_results=True` drop.** With `require_dated_search_results=True` (`es.py:98`), `search_results()` keeps a result only if `publication_date()` finds a date (`worker.py:353`). `publication_date()` (`packs/__init__.py:140-146`) only parses `/YYYY/MM/DD/` paths. `act.php?id=…` has no such path, so BOE consolidated pages reach the editor only when the search engine supplies a date, and that date may be the update date, which would wrongly fall after the cutoff. Documents bypass `search_results()`, so they are not affected.
 
 **Constraints from the tests.**
 - `test_es_pack_byte_identical_to_snapshot_and_spain_shim` (`test_packs.py:171`) pins `ES.publishers`, `ES.trusted_domains`, the default cutoff and the search prompt. So:
@@ -1136,7 +1132,8 @@ The base project already declares `httpx>=0.28,<0.29`. The audit group declares 
 - extra whitespace;
 - `[...]`;
 - a 19-character vs a 20-character quote;
-- an unknown URL.
+- an unknown URL;
+- exact and mismatched capitalisation, plus trimmable and untrimmable quotes over 600 characters.
 
 If the fact-checker's guard changes, this test fails and forces someone to decide explicitly.
 
