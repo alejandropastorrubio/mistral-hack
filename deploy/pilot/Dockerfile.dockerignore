@@ -1,0 +1,14 @@
+# Used by BuildKit for deploy/pilot/Dockerfile. The Dockerfile copies an explicit allowlist anyway;
+# this only keeps secrets, client data and bulk out of the build context sent to the daemon.
+**
+!pyproject.toml
+!uv.lock
+!src/**
+!web/**
+!deploy/render/sessions/**
+!deploy/render/media/**
+!deploy/pilot/entrypoint.sh
+!deploy/pilot/arco_data.py
+**/__pycache__
+**/.env
+**/.env.*

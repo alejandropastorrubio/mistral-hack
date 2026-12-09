@@ -1,0 +1,200 @@
+# Arco single-tenant pilot hosting
+
+One client, one deployment, one disk, at `https://<client>.arco-intel.com`, from one image
+(`deploy/pilot/Dockerfile`):
+
+| | Render (paid) | VPS (docker compose) |
+|---|---|---|
+| Files | `deploy/pilot/render.pilot.yaml` | `deploy/pilot/docker-compose.yml`, `Caddyfile`, `pilot.env.example` |
+| HTTPS | Render-managed certificate | Caddy + Let's Encrypt |
+| Disk | Render persistent disk at `/app/_local` (encrypted at rest, daily snapshots kept 7 days) | Docker named volume `arco-data` at `/app/_local` |
+| Shell | Dashboard → Shell, or SSH (`srv-…@ssh.frankfurt.render.com`, key in Account Settings) | `docker compose exec arco …` |
+
+The free demo (`render.yaml`) is untouched and ephemeral: never put client data on it.
+
+## What persists
+
+Everything the app writes lives under `/app/_local`, the disk: the archive DB
+(`live/archive-10000.db`), the hub event log (`live/hub-10000.jsonl`, replayed on start, also the
+per-sitting fact-check count), imported sittings (`sessions/`), uploaded reference documents
+(`docs/`), media (`video/`, `thumbs/`, `faces/`, `voices/`), on-disk backups (`backups/`) and
+`.arco-pilot-data` (which client owns the disk). Memory only: the fact-check source cache,
+in-flight import/analysis jobs, live connections.
+
+The entrypoint refuses to start when `/app/_local` is not a mounted disk, when `ARCO_CLIENT`
+differs from the disk's owner, when the disk has files but no owner marker (it never adopts them),
+when the disk was wiped, when another server already holds the disk, when `DESPATCH_PORT` is not
+10000 (it names the data files), or when `MISTRAL_API_KEY` / a 24+ character
+`DESPATCH_ACCESS_KEY` is missing. The app runs as the unprivileged `arco` user.
+
+## Security model
+
+- **One shared password** (`DESPATCH_ACCESS_KEY`) per client: no accounts, roles or audit trail.
+  The sign-in cookie (`HttpOnly; SameSite=Lax; Secure`, 30 days) derives from it, so rotating the
+  password signs everyone out and is the only way to revoke a person. No rate limit: length is the
+  protection.
+- The password travels in the query string on sign-in (`?key=`). Caddy keeps no access log;
+  Render's request logs may record URLs. Rotate it if it is ever pasted somewhere.
+- Loopback requests **without** `X-Forwarded-For` skip the gate (the in-process fact-check worker
+  uses it). Caddy and Render's proxy always add the header. Never publish port 10000 on a host.
+- At rest: Render encrypts disks and their snapshots. On a VPS use the provider's volume
+  encryption. Archives contain everything: keep off-box copies encrypted (`age`/`gpg`), ops-only.
+- Transcripts, claims and document excerpts go to the Mistral API (a processor: check the
+  contract). Use a **separate Mistral key per client** with a spend limit in the Mistral console.
+
+Fact-check budget (Arco defaults, set in both config files): `DESPATCH_VERIFY_MODE=budgeted`,
+15 automatic checks per sitting, 2 searches per claim, corpus first, no deep fallback, 24 MB
+source cache. On-demand verify bypasses the per-sitting cap but still uses at most 2 searches.
+
+## Onboarding (about 10 minutes hands-on, plus the image build)
+
+You need: the client slug (e.g. `acme`), a per-client Mistral key, the reviewed commit, DNS access.
+
+**Render**
+1. `sed 's/CLIENT_SLUG/acme/g' deploy/pilot/render.pilot.yaml > deploy/pilot/render.acme.yaml`;
+   commit and push it (no secrets in it).
+2. Render → New → Blueprint → the repo and branch containing the client file, Blueprint Path `deploy/pilot/render.acme.yaml`; paste
+   the Mistral key; Apply.
+3. Settings → Custom Domains → `acme.arco-intel.com`; create the CNAME Render shows.
+4. Logs show `entrypoint: client=acme … verify_mode=budgeted checks/sitting=15 …`.
+5. [Verify](#verify-2-minutes); send the password (Environment → `DESPATCH_ACCESS_KEY`) through
+   the password manager, not with the URL.
+6. Shell: `arco-data backup`.
+
+Deploys are manual (`autoDeployTrigger: off`). A disk means one instance and a few seconds of
+downtime per deploy (Render stops the old instance first).
+
+**VPS** (Docker Engine + compose plugin, 2 vCPU / 4 GB+, only ports 22/80/443 open)
+1. DNS `A` (and `AAAA`) `acme.arco-intel.com` → the VPS, TTL 300.
+2. `git clone <repo> /opt/arco-acme && cd /opt/arco-acme && git checkout <commit> && cd deploy/pilot`
+3. `cp pilot.env.example .env && chmod 600 .env`; fill `ARCO_CLIENT`, `ARCO_DOMAIN`, `ACME_EMAIL`,
+   `MISTRAL_API_KEY`, and `DESPATCH_ACCESS_KEY` from `openssl rand -base64 33 | tr -d '/+='`.
+4. `docker compose up -d --build`; wait for `docker compose ps` to show `arco` healthy.
+5. [Verify](#verify-2-minutes); hand over the password through the password manager.
+6. If the pilot includes nightly backups, create a restricted `/srv/arco-backups/` directory, install this crontab entry, and arrange encrypted transfer to the agreed off-host destination:
+   ```cron
+   15 3 * * * cd /opt/arco-acme/deploy/pilot && f=$(docker compose exec -T arco arco-data backup) && docker compose cp "arco:$f" /srv/arco-backups/ && docker compose cp "arco:$f.sha256" /srv/arco-backups/
+   ```
+
+## Verify (2 minutes)
+
+```sh
+D=https://acme.arco-intel.com; KEY='…'
+for p in / /live/sessions /hub/state; do curl -s -o /dev/null -w "$p %{http_code}\n" "$D$p"; done   # all 401
+curl -s -D - -o /dev/null -c /tmp/arco.jar --get --data-urlencode "key=$KEY" "$D/" | grep -iE '^(HTTP|set-cookie)'
+#   303 + arco_key=…; HttpOnly; SameSite=Lax; Secure
+curl -s -b /tmp/arco.jar "$D/live/sessions" | head -c 200; echo; rm /tmp/arco.jar
+```
+
+Then sign in with a browser, upload something small, restart (Render: Manual Deploy → Restart;
+VPS: `docker compose restart arco`) and check it is still there and the live view updates.
+
+## Backups and restore with arco-data
+
+Inside the container (Render Shell/SSH, or `docker compose exec arco …`; it drops to the app user
+by itself):
+
+| Command | |
+|---|---|
+| `arco-data backup` | Archive the whole data dir while the app runs. Prints the path of `backups/arco-<client>-<UTC>.tar.gz` (+ `.sha256`). Keeps the newest `ARCO_BACKUP_KEEP` (7) |
+| `arco-data verify <archive>` | Read-only check. Also on any machine with Python 3.11+: `python3 deploy/pilot/arco_data.py verify <archive>` |
+| `arco-data restore <archive> --confirm <client>` | Server stopped. Replaces the data, keeping the old one in `.arco-pre-restore-<UTC>/` |
+| `arco-data wipe --confirm <client> [--yes]` | Server stopped. Offboarding erase; dry run without `--yes` |
+
+What it guarantees:
+- The archive DB goes through SQLite's online backup API and `integrity_check`; the hub log is cut
+  at its last complete line; sitting/document JSON is re-read until it parses. Media and documents
+  are hashed as they are archived, and `BACKUP-MANIFEST.json` lists every file's SHA-256.
+  Upload temp files (`*.part`) are skipped. A media file that shrinks mid-backup fails the backup:
+  run it again when no import or analysis job is running.
+- **Locks on the disk itself**: the server holds `.arco-server.lock` for its whole life; backup,
+  restore and wipe take `.arco-ops.lock`; restore and wipe also take the server lock. So two
+  backups never overlap, and restore/wipe refuse to run while a server is up, even from another
+  container. The lock files are never deleted or replaced.
+- Restore and verify accept only plain files at safe relative paths that match the manifest (no
+  links, `..`, absolute paths, locks, markers or `backups/` members). Restore refuses an archive of
+  another client (`--confirm`, `ARCO_CLIENT`, the disk marker and the archive must agree) and a disk
+  that holds unmarked files. On an empty new disk it writes the marker from the archive.
+- A killed backup or restore leaves scratch files that the next run removes. If a restore dies
+  half-way, the server refuses to start until you run it again (`.arco-restore-in-progress`).
+
+An archive on the same disk protects against mistakes, not disk loss: always copy it off. Render's
+daily disk snapshots (Disks page, 7 days) restore the whole disk only. See the [Render disk and file transfer reference](https://render.com/docs/disks) and [SSH setup](https://render.com/docs/ssh).
+
+On the VPS, run `./deploy/pilot/backup.sh snapshot` from the checkout to create an archive. After stopping the service, use `./deploy/pilot/backup.sh wipe --confirm acme` for a dry run of offboarding. Add `--yes` only when the preview and retention agreement match.
+
+### Maintenance mode (Render)
+
+On Render the shell only exists while the service runs, so restore and wipe use a maintenance
+deploy that keeps the port bound but never starts the app:
+
+1. Environment → `ARCO_MAINTENANCE` = `1` → **Save and deploy**. Logs show
+   `MAINTENANCE: the server is NOT running`. Every request now gets
+   `503 Arco is down for maintenance` and no client data. The disk stays attached and unlocked.
+2. SSH in only after that deploy is live (a deploy closes SSH sessions).
+3. To come back: `ARCO_MAINTENANCE` = `0` → Save and deploy, then verify.
+
+Render's own Settings → Maintenance Mode switch can be turned on as well for a nicer page, but it
+keeps the server running, so on its own it does **not** allow a restore or wipe.
+
+### Restore
+
+- **VPS:**
+  ```sh
+  docker compose stop arco
+  docker compose run --rm --no-deps -v /srv/arco-backups:/restore:ro arco \
+    arco-data restore /restore/arco-acme-<UTC>.tar.gz --confirm acme
+  docker compose up -d
+  ```
+- **Render:** maintenance mode on, then
+  `scp -s arco-acme-<UTC>.tar.gz arco-acme-<UTC>.tar.gz.sha256 srv-XXXX@ssh.frankfurt.render.com:/app/_local/backups/`,
+  then `ssh srv-XXXX@ssh.frankfurt.render.com` and
+  `arco-data restore /app/_local/backups/arco-acme-<UTC>.tar.gz --confirm acme`. Turn maintenance
+  mode off, verify, then delete `.arco-pre-restore-*` once the app checks out.
+
+## Offboarding (about 10 minutes)
+
+Agree first what the client receives (the final archive?) and whether Arco keeps any copy.
+
+1. **Final backup** with the app still up: `arco-data backup` → note the path.
+2. **Copy it off** with its `.sha256`. VPS: `docker compose cp arco:<path> .` (twice). Render:
+   `scp -s srv-XXXX@ssh.frankfurt.render.com:<path> .` (twice). Then on your machine:
+   `python3 deploy/pilot/arco_data.py verify ./arco-acme-<UTC>.tar.gz`. Hand it over if agreed.
+3. **Stop the app.** VPS: `docker compose stop arco`. Render: maintenance mode (above).
+4. **Wipe, dry run then real.**
+   - VPS: `docker compose run --rm --no-deps arco arco-data wipe --confirm acme`, then again with `--yes`.
+   - Render (SSH): `arco-data wipe --confirm acme`, then again with `--yes`.
+
+   It refuses unless the disk's marker says `acme`, no server holds the disk, and a complete
+   backup under 24 h old exists (`--no-backup-check` if the contract says no copy is kept). It
+   deletes everything, on-disk backups included, and leaves only `.arco-wiped` (slug, time, file
+   count) and the empty lock files.
+5. **Destroy the infrastructure.**
+   - VPS: `docker compose down -v --rmi local`, delete `.env` and the checkout, delete the VPS
+     provider's snapshots/backups of the server and volume. Deleting files does not scrub disk
+     blocks: if the contract needs that, destroy the VPS or volume at the provider.
+   - Render: Settings → Delete Web Service (this removes its disk). Render's daily snapshots
+     taken **before** the wipe still hold client data for up to 7 days, and the docs do not say
+     whether deleting the service deletes them: if the contract needs it, ask Render support to
+     confirm the disk and its snapshots are gone, and keep their answer.
+6. **Revoke and record.** Delete or retain off-box copies according to the client agreement, including any copies in the backup destination. Record any provider-managed expiry date. Revoke the Mistral key; remove the DNS record (and the Render custom
+   domain); remove `deploy/pilot/render.<client>.yaml`; delete the password from the password
+   manager. Record date, archive name + SHA-256 and who did it in the client file.
+
+## Troubleshooting
+
+- **`… is not a mounted disk/volume`**: the disk is missing or not at `/app/_local`. Throwaway
+  local test only: `ARCO_REQUIRE_PERSISTENT_DISK=0`.
+- **`this disk belongs to client 'x'`** / **`refusing to adopt`**: wrong `ARCO_CLIENT`, or a disk
+  with someone's files and no marker. Do not edit or delete the marker unless you mean to reassign
+  the disk.
+- **`another Arco server, restore or wipe is using …`** at start, or **`the Arco server is running
+  on this disk`** from `arco-data`: something else holds the disk. VPS: `docker compose ps`; Render:
+  wait for the previous deploy to stop.
+- **`a restore was interrupted`**: run the same restore again (the previous data is in
+  `.arco-pre-restore-*`).
+- **JSON error from the hub log at start** (a crash mid-write left a torn last line in
+  `live/hub-10000.jsonl`): keep a copy, delete only the incomplete last line, start again.
+- **Render deploy never goes live**: no `healthCheckPath` on purpose (the password gate answers
+  Render's probe with 401); read the entrypoint message in Logs.
+- **Out of memory during imports**: a bigger plan, or `DESPATCH_MAX_CONCURRENT_JOBS=1`.

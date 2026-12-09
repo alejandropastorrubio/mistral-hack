@@ -1,0 +1,59 @@
+# Arco single-tenant pilot on Render (paid plan + persistent disk). One Blueprint per client.
+# Before creating it: replace the CLIENT_SLUG placeholders below with the client's slug (e.g. acme), then in Render
+# New -> Blueprint, pick this repo and set "Blueprint Path" to deploy/pilot/render.pilot.yaml.
+# Runbook: docs/pilot-deployment.md. The free demo stays in the root render.yaml, untouched.
+#
+# Persistence: everything the app writes lives under /app/_local, which is the disk below, so
+# sittings, uploaded reference docs, media, the archive DB and the hub log survive restarts and
+# deploys. A service with a disk runs one instance and each deploy has a short downtime (Render
+# stops the old instance before starting the new one, so two servers never share the disk).
+services:
+  - type: web
+    name: arco-CLIENT_SLUG
+    runtime: docker
+    dockerfilePath: ./deploy/pilot/Dockerfile
+    dockerContext: .
+    plan: standard              # 2 GB RAM: media import + ffmpeg + analysis; starter (512 MB) is too tight
+    region: frankfurt           # EU; fixed at creation
+    autoDeployTrigger: "off"    # pilots get deliberate deploys of a reviewed commit, not every push
+    # No healthCheckPath: the shared-password gate answers Render's external probe with 401, so a
+    # path check would fail every deploy. Render falls back to checking the port is open; the
+    # image's own HEALTHCHECK probes /hub/state over loopback for VPS use.
+    disk:
+      name: arco-data
+      mountPath: /app/_local
+      sizeGB: 20                # can grow later, never shrink
+    # domains:
+    #   - CLIENT_SLUG.arco-intel.com   # or add it in Settings -> Custom Domains, then the CNAME in DNS
+    envVars:
+      - key: ARCO_CLIENT
+        value: CLIENT_SLUG           # must match the slug; the disk is stamped with it on first boot
+      - key: DESPATCH_HOST
+        value: 0.0.0.0
+      - key: DESPATCH_PORT
+        value: "10000"          # also names the data files (archive-10000.db): never change it
+      - key: PORT
+        value: "10000"
+      - key: MISTRAL_API_KEY
+        sync: false             # asked for when the Blueprint is created; use a per-client key
+      - key: DESPATCH_ACCESS_KEY
+        generateValue: true     # the shared password; read it in the dashboard (Environment)
+      - key: DESPATCH_VERIFY_MODE
+        value: budgeted         # cap automatic web searches per sitting; on-demand verify allowed
+      - key: DESPATCH_MAX_CHECKS_PER_SESSION
+        value: "15"
+      - key: DESPATCH_MAX_SEARCHES_PER_CLAIM
+        value: "2"
+      - key: DESPATCH_VERIFY_CORPUS_FIRST
+        value: "1"              # client reference documents before paid web search
+      - key: DESPATCH_DEEP_FALLBACK
+        value: "0"              # no speculative second-stage searches
+      - key: DESPATCH_SOURCE_CACHE_MB
+        value: "24"
+      - key: ARCO_SEED_DEMO
+        value: "0"              # 1 only for a sales pilot that should show the public demo sitting
+      - key: ARCO_BACKUP_KEEP
+        value: "7"              # archives kept on the disk by `arco-data backup` (>= 1)
+      - key: ARCO_MAINTENANCE
+        value: "0"              # 1 + "Save and deploy": server off, port 10000 answers 503 to everything,
+                                # disk free for `arco-data restore|wipe` over SSH (runbook)

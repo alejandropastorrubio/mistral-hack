@@ -100,6 +100,7 @@ from despatch.translate.service import LANG_NAMES  # noqa: E402
 
 from . import catalog  # noqa: E402
 from .batch import build_briefing_event, run_batch_analysis  # noqa: E402
+from . import provenance  # noqa: E402
 from .briefing_export import render_briefing_docx, render_briefing_email, render_briefing_html  # noqa: E402
 from .jobs import ACTIVE_STATES, JobManager  # noqa: E402
 from .storage import THUMBS_DIR, ArchiveIndex, MediaStore  # noqa: E402
@@ -2410,6 +2411,7 @@ def _dossier(cfg: SessionConfig) -> dict:
     turns = sorted(st["turns"].values(), key=lambda t: (t.get("t_start") or 0, t["id"]))
     return {
         "schema": "despatch.dossier.v1",
+        "provenance": provenance.record(provenance.ANALYTICAL_DOSSIER),   # import ignores it; old dossiers lack it
         "exported_at": datetime.now(dt_timezone.utc).isoformat(),
         "session": asdict(cfg),
         "summary": _summary(cfg),
@@ -2617,6 +2619,7 @@ def _markdown_report(dossier: dict, cfg: SessionConfig) -> str:
         for t in r["transcript"]:
             who = _md_text(t["speaker"]) + (f" ({_md_text(t['party'])})" if t["party"] else "")
             out += [f"**[{t['when']}] {who}:** {_md_text(t['text'])}", ""]
+    out.append(provenance.markdown_comment(provenance.ANALYTICAL_DOSSIER))
     return "\n".join(out).rstrip() + "\n"
 
 
@@ -2654,6 +2657,7 @@ def _html_report(dossier: dict, cfg: SessionConfig) -> str:
     r = _report(dossier, cfg)
     parts = ["<!doctype html>", f'<html lang="{esc(cfg.source_language)}">', "<head>", '<meta charset="utf-8">',
              '<meta name="viewport" content="width=device-width, initial-scale=1">',
+             provenance.html_meta(provenance.ANALYTICAL_DOSSIER),
              f"<title>{esc(cfg.title)}</title>", f"<style>{_REPORT_CSS}</style>", "</head>", "<body><main>",
              f"<h1>{esc(cfg.title)}</h1>", '<ul class="meta">']
     meta = [("House", cfg.house), ("Date", cfg.date), ("Language", LANG_NAMES.get(cfg.source_language, cfg.source_language)),
