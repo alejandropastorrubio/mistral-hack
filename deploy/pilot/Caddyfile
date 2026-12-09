@@ -1,0 +1,20 @@
+# HTTPS for one client: Let's Encrypt certificate for $ARCO_DOMAIN, everything proxied to the app.
+# No access log on purpose: the first sign-in carries the shared password in the query string (?key=).
+{
+	email {$ACME_EMAIL}
+}
+
+{$ARCO_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		-Server
+	}
+	# SSE (/live/stream, /hub/stream, /live/jobs/stream) must not be buffered; websockets pass through.
+	reverse_proxy arco:10000 {
+		flush_interval -1
+	}
+}
