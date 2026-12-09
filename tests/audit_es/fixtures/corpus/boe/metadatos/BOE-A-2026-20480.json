@@ -1,0 +1,39 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": {
+  "fecha_actualizacion": "20261127T083000Z",
+  "identificador": "BOE-A-2026-20480",
+  "ambito": {
+   "codigo": "1",
+   "texto": "Estatal"
+  },
+  "departamento": {
+   "codigo": "7723",
+   "texto": "Jefatura del Estado"
+  },
+  "rango": {
+   "codigo": "1320",
+   "texto": "Real Decreto-ley"
+  },
+  "fecha_disposicion": "20261104",
+  "titulo": "Real Decreto-ley 28/2026, de 4 de noviembre, de medidas urgentes en materia de vivienda (fixture sintético).",
+  "diario": "Boletín Oficial del Estado",
+  "fecha_publicacion": "20261105",
+  "diario_numero": "268",
+  "fecha_vigencia": "20261106",
+  "vigencia_agotada": "S",
+  "estado_consolidacion": {
+   "codigo": "3",
+   "texto": "Finalizado"
+  },
+  "url_eli": "https://www.boe.es/eli/es/fixture/BOE-A-2026-20480",
+  "url_html_consolidada": "https://www.boe.es/buscar/act.php?id=BOE-A-2026-20480",
+  "numero_oficial": "28/2026",
+  "estatus_derogacion": "N",
+  "estatus_anulacion": "N"
+ }
+}

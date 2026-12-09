@@ -1,0 +1,41 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": {
+  "materias": [
+   {
+    "codigo": "671",
+    "texto": "Arrendamientos urbanos"
+   }
+  ],
+  "referencias": {
+   "anteriores": [
+    {
+     "anterior": {
+      "id_norma": "BOE-A-1994-26003",
+      "relacion": {
+       "codigo": "270",
+       "texto": "MODIFICA"
+      },
+      "texto": "el art. 10 de la Ley 29/1994, de 24 de noviembre (Ref. BOE-A-1994-26003)."
+     }
+    }
+   ],
+   "posteriores": [
+    {
+     "posterior": {
+      "id_norma": "BOE-A-2026-20526",
+      "relacion": {
+       "codigo": "210",
+       "texto": "SE DEROGA"
+      },
+      "texto": ", por Resolución de 26 de noviembre de 2026, del Congreso de los Diputados (Ref. BOE-A-2026-20526)."
+     }
+    }
+   ]
+  }
+ }
+}

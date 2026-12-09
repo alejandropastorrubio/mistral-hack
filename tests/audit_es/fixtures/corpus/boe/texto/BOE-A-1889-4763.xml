@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SYNTHETIC FIXTURE (not a recorded BOE response). Hand-written reconstruction of the S5 /texto shape for the
+     Código Civil (plan §2.2 R6/R7). Wording is placeholder text, never law. Covers: mixed prefixes a1 / art2 (R6),
+     art56 with an empty fecha_vigencia (never in force), expired blocks a127 and sprimera (fecha_caducidad only in
+     this XML, not in /texto/indice), a <strong> inciso annulled by a TC ruling next to its nota_pie (T10),
+     blockquote.noDesde99999999, and two "Primera." blocks under different headings (primera / primera-2). -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <texto>
+      <bloque id="tpreliminar" tipo="encabezado" titulo="TÍTULO PRELIMINAR">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="titulo_num">TÍTULO PRELIMINAR</p>
+          <p class="titulo_tit">De las normas jurídicas, su aplicación y eficacia</p>
+        </version>
+      </bloque>
+      <bloque id="a1" tipo="precepto" titulo="Artículo 1">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 1.</p>
+          <p class="parrafo">1. Las fuentes del ordenamiento jurídico son la ley, la costumbre y los principios generales del derecho.</p>
+          <p class="parrafo">2. Carecerán de validez las disposiciones que contradigan otra de rango superior, conforme al artículo 2.</p>
+        </version>
+      </bloque>
+      <bloque id="art2" tipo="precepto" titulo="Artículo 2">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 2.</p>
+          <p class="parrafo">1. Las leyes entrarán en vigor a los veinte días de su completa publicación, si en ellas no se dispone otra cosa.</p>
+        </version>
+      </bloque>
+      <bloque id="a9" tipo="precepto" titulo="Artículo 9">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 9.</p>
+          <p class="parrafo">1. La ley personal correspondiente a las personas físicas es la determinada por su nacionalidad<strong>, y en su defecto la del marido</strong>, conforme a lo previsto en este capítulo.</p>
+          <blockquote><p class="nota_pie">Se declara inconstitucional y nulo el inciso destacado del apartado 1, por Sentencia del TC 99/2099, de 1 de enero. <a class="refPost" href="/buscar/doc.php?id=BOE-T-2099-999">Ref. BOE-T-2099-999</a></p></blockquote>
+          <blockquote class="noDesde99999999"><p class="parrafo">Texto conservado solo a efectos informativos; no forma parte de la redacción vigente.</p></blockquote>
+        </version>
+      </bloque>
+      <bloque id="art56" tipo="precepto" titulo="Artículo 56">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 56.</p>
+          <p class="parrafo">Quienes deseen contraer matrimonio acreditarán previamente, en expediente tramitado conforme a la legislación del Registro Civil, que reúnen los requisitos de capacidad.</p>
+        </version>
+        <version id_norma="BOE-A-2015-7391" fecha_publicacion="20150703" fecha_vigencia="">
+          <p class="articulo">Artículo 56.</p>
+          <p class="parrafo">Quienes deseen contraer matrimonio acreditarán previamente, en acta o expediente tramitado conforme a la legislación del Registro Civil, que reúnen los requisitos de capacidad.</p>
+          <blockquote><p class="nota_pie">Esta redacción no llegó a entrar en vigor. <a class="refPost" href="/buscar/act.php?id=BOE-A-2015-7391">Ref. BOE-A-2015-7391</a></p></blockquote>
+        </version>
+        <version id_norma="BOE-A-2021-9233" fecha_publicacion="20210603" fecha_vigencia="20210903">
+          <p class="articulo">Artículo 56.</p>
+          <p class="parrafo">Quienes deseen contraer matrimonio acreditarán previamente, en expediente tramitado conforme a la legislación del Registro Civil, que reúnen los requisitos de capacidad, con las medidas de apoyo que procedan.</p>
+        </version>
+      </bloque>
+      <bloque id="a127" tipo="precepto" titulo="Artículo 127" fecha_caducidad="19810708">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 127.</p>
+          <p class="parrafo">El contenido de este artículo quedó sin efecto con la reforma de 1981; se conserva el bloque caducado.</p>
+        </version>
+      </bloque>
+      <bloque id="dt" tipo="encabezado" titulo="Disposiciones transitorias">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="centro_redonda">Disposiciones transitorias</p>
+        </version>
+      </bloque>
+      <bloque id="primera" tipo="precepto" titulo="Primera.">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Primera.</p>
+          <p class="parrafo">Se regirán por la legislación anterior al Código los derechos nacidos de hechos realizados bajo su régimen.</p>
+        </version>
+      </bloque>
+      <bloque id="sprimera" tipo="precepto" titulo="Primera." fecha_caducidad="19810708">
+        <version id_norma="BOE-A-1981-11198" fecha_publicacion="19810708" fecha_vigencia="19810708">
+          <p class="articulo">Primera.</p>
+          <p class="parrafo">Las disposiciones de esta reforma se aplicarán a los procedimientos iniciados con anterioridad, conforme a lo previsto en el artículo 127.</p>
+        </version>
+      </bloque>
+      <bloque id="da" tipo="encabezado" titulo="Disposiciones adicionales">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="centro_redonda">Disposiciones adicionales</p>
+        </version>
+      </bloque>
+      <bloque id="primera-2" tipo="precepto" titulo="Primera.">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Primera.</p>
+          <p class="parrafo">El Presidente del Tribunal Supremo y los de las Audiencias elevarán anualmente al Gobierno una memoria sobre la aplicación del Código.</p>
+        </version>
+      </bloque>
+    </texto>
+  </data>
+</response>

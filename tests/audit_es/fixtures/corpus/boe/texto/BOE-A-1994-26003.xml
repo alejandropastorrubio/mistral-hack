@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SYNTHETIC FIXTURE (not a recorded BOE response). Hand-written reconstruction of the S5 /texto shape for the LAU
+     (plan §2.2 R6/R7, §3.3 REF-STALE). Wording is placeholder text, never law. Covers: block ids that cannot be
+     derived from article numbers (a4-5 = Artículo 44, a2-2 = Artículo 21 bis, da-2 = Disposición adicional
+     duodécima), and a10 with three versions in one week: a repealed RDL version with an empty fecha_vigencia, then
+     the replacement RDL version. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <texto>
+      <bloque id="a10" tipo="precepto" titulo="Artículo 10. Prórroga del contrato.">
+        <version id_norma="BOE-A-1994-26003" fecha_publicacion="19941125" fecha_vigencia="19950101">
+          <p class="articulo">Artículo 10. Prórroga del contrato.</p>
+          <p class="parrafo">1. Si llegada la fecha de vencimiento del contrato ninguna de las partes hubiese notificado su voluntad de no renovarlo, el contrato se prorrogará obligatoriamente por plazos anuales hasta un máximo de tres años más.</p>
+        </version>
+        <version id_norma="BOE-A-2026-20480" fecha_publicacion="20261105" fecha_vigencia="">
+          <p class="articulo">Artículo 10. Prórroga del contrato.</p>
+          <p class="parrafo">1. Si llegada la fecha de vencimiento del contrato ninguna de las partes hubiese notificado su voluntad de no renovarlo, el contrato se prorrogará obligatoriamente por plazos anuales hasta un máximo de cinco años más.</p>
+          <blockquote><p class="nota_pie">Redacción del Real Decreto-ley derogado por Resolución del Congreso de los Diputados; no llegó a aplicarse. <a class="refPost" href="/buscar/act.php?id=BOE-A-2026-20526">Ref. BOE-A-2026-20526</a></p></blockquote>
+        </version>
+        <version id_norma="BOE-A-2026-20530" fecha_publicacion="20261119" fecha_vigencia="20261120">
+          <p class="articulo">Artículo 10. Prórroga del contrato.</p>
+          <p class="parrafo">1. Si llegada la fecha de vencimiento del contrato ninguna de las partes hubiese notificado su voluntad de no renovarlo, el contrato se prorrogará obligatoriamente por plazos anuales hasta un máximo de cuatro años más.</p>
+        </version>
+      </bloque>
+      <bloque id="a2-2" tipo="precepto" titulo="Artículo 21 bis. Solicitud de reparaciones.">
+        <version id_norma="BOE-A-2019-3244" fecha_publicacion="20190305" fecha_vigencia="20190306">
+          <p class="articulo">Artículo 21 bis. Solicitud de reparaciones.</p>
+          <p class="parrafo">El arrendatario comunicará al arrendador las reparaciones necesarias conforme a lo previsto en el artículo 21.</p>
+        </version>
+      </bloque>
+      <bloque id="a4-5" tipo="precepto" titulo="Artículo 44. Ámbito de aplicación.">
+        <version id_norma="BOE-A-1994-26003" fecha_publicacion="19941125" fecha_vigencia="19950101">
+          <p class="articulo">Artículo 44. Ámbito de aplicación.</p>
+          <p class="parrafo">Lo dispuesto en el artículo 10 se aplicará a los contratos celebrados a partir de la entrada en vigor de esta ley.</p>
+        </version>
+      </bloque>
+      <bloque id="da" tipo="encabezado" titulo="Disposiciones adicionales">
+        <version id_norma="BOE-A-1994-26003" fecha_publicacion="19941125" fecha_vigencia="19950101">
+          <p class="centro_redonda">Disposiciones adicionales</p>
+        </version>
+      </bloque>
+      <bloque id="da-2" tipo="precepto" titulo="Disposición adicional duodécima. Registro de contratos.">
+        <version id_norma="BOE-A-2023-12203" fecha_publicacion="20230525" fecha_vigencia="20230526">
+          <p class="articulo">Disposición adicional duodécima. Registro de contratos.</p>
+          <p class="parrafo">El Gobierno desarrollará reglamentariamente, en el plazo de un año, el registro de contratos de arrendamiento previsto en el artículo 44.</p>
+        </version>
+      </bloque>
+    </texto>
+  </data>
+</response>
