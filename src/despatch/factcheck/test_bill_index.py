@@ -274,7 +274,10 @@ class ColdWriteBackTests(unittest.TestCase):
 
         async def scenario():
             async with router.client() as client:
-                return await statute.legal_evidence(client, claim, None, as_of)
+                found = await statute.legal_evidence(client, claim, None, as_of)
+            # The write-back is fire and forget: let it land before the loop closes, as a long-lived server would.
+            await asyncio.gather(*statute._writes, return_exceptions=True)
+            return found
         with patch.object(__import__("despatch.factcheck.statute", fromlist=["_seed"]), "_seed",
                           {"online safety act 2023": ("ukpga", 2023, 50)}):
             return asyncio.run(scenario())

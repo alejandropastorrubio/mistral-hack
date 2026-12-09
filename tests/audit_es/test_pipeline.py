@@ -469,7 +469,13 @@ class LiveGateTest(PipelineCase):
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         live = verify.FixtureLiveSource(LIVE_FIXTURE, fetched_at=now)
         env = {**PINNED_MODELS, ledger.REVIEW_KEY_ENV: REVIEW_KEY}
-        with mock.patch.dict(os.environ, env):
+        # The live fixture holds BOE summaries up to 8 December 2026. Stage 6 reads them up to yesterday in Madrid,
+        # so the Madrid clock is pinned to the fixture's day; on any later day the run would stop as incomplete.
+        fixture_day = datetime(2026, 12, 9, 11, 0, tzinfo=timezone.utc)
+        real_madrid_now = verify.madrid_now
+        pinned = lambda now=None: real_madrid_now(now or fixture_day)  # noqa: E731
+        with mock.patch.dict(os.environ, env), mock.patch.object(verify, "madrid_now", pinned), \
+                mock.patch("despatch.audit.es.novelty.madrid_now", pinned):
             cfg.db_path.parent.mkdir(parents=True)
             P.open_db(cfg).close()
             adapters = {"mistral": _live_adapter(cfg.db_path)}
