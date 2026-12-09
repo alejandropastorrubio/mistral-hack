@@ -26,10 +26,9 @@ FLAGSHIP_IDS: tuple[str, ...] = (
 REPEAL_CODES = frozenset({"210", "211", "212", "214", "215", "216", "220", "231"})
 REPEAL_NEVER_ALONE = frozenset({"213", "217"})  # en cuanto se oponga / tácitamente (T01)
 STALE_CODES = frozenset({"270", "245", "272", "404", "406", "407", "408", "235"})
+# Relations that may fulfil a mandate. mand.py also checks their scope and date: ``270`` (SE MODIFICA) counts only when
+# scoped to the mandate's own block, and nothing published before the mandate existed counts.
 MAND_FULFIL_CODES = frozenset({"490", "440", "693", "420", "426", "427", "331", "270"})
-# Codes that evidence development of a mandate. ``270`` (SE MODIFICA) is not among them: an amendment of the mandating
-# norm fulfils nothing unless it is scoped to the mandate's own block (mand.py).
-MAND_DEVELOP_CODES = MAND_FULFIL_CODES - {"270"}
 REGL_FULFIL_CODES = frozenset({"490", "420", "426", "427"})
 CODE_CONVALIDACION = "301"
 CODE_TC = "470"
@@ -279,8 +278,7 @@ def now_iso() -> str:
 
 
 __all__ = [
-    "CODE_CONVALIDACION", "CODE_MODIFICA", "CODE_TC", "Context", "FLAGSHIP_IDS", "Flag", "MAND_DEVELOP_CODES",
-    "MAND_FULFIL_CODES",
+    "CODE_CONVALIDACION", "CODE_MODIFICA", "CODE_TC", "Context", "FLAGSHIP_IDS", "Flag", "MAND_FULFIL_CODES",
     "NUM_WORDS", "NUM_WORD_RE", "REGL_FULFIL_CODES", "REPEAL_CODES", "REPEAL_NEVER_ALONE", "STALE_CODES",
     "add_months", "block_source", "block_span", "norm_ws", "now_iso", "number_value", "parse_ymd", "sentence_at",
     "sentences", "version_meta", "working_days_between", "ymd",

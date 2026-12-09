@@ -77,6 +77,30 @@ def _exec_schema(conn: sqlite3.Connection) -> None:
         conn.executescript(sql)
     except sqlite3.OperationalError:  # FTS5 not compiled in: drop the virtual table, keep the rest
         conn.executescript(re.sub(r"CREATE VIRTUAL TABLE.*?;", "", sql, flags=re.S))
+    # Stage 1's raw S3 store (store.py, not in the §3.1 DDL): registry evidence for GRAPH packages reads it.
+    conn.execute("CREATE TABLE IF NOT EXISTS norma_analisis ("
+                 "identificador TEXT PRIMARY KEY, analisis_json TEXT NOT NULL, fetched_at TEXT NOT NULL)")
+
+
+def metadatos_record(row: dict) -> dict:
+    """The S2 ``data[0]`` record a fixture norm's columns were normalised from (same values, official paths)."""
+    rec = {k: row[k] for k in ("identificador", "titulo", "fecha_disposicion", "fecha_publicacion", "fecha_vigencia",
+                               "vigencia_agotada", "estatus_derogacion", "estatus_anulacion", "fecha_actualizacion")
+           if row.get(k) is not None}
+    rec["rango"] = {"texto": row["rango_texto"]}
+    rec["estado_consolidacion"] = {"texto": row["estado_consolidacion_texto"]}
+    return rec
+
+
+def analisis_record(relations: list[dict]) -> dict:
+    """The S3 ``data[0]`` record holding a norm's own ``relacion`` rows (R8 shape: lists under each direction)."""
+    refs: dict = {}
+    for r in relations:
+        entry = {"id_norma": r["id_norma"], "relacion": {"codigo": str(r["codigo"]), "texto": r.get("relacion_texto")},
+                 "texto": r.get("texto", "")}
+        plural = "anteriores" if r["direction"] == "anterior" else "posteriores"
+        refs.setdefault(plural, {}).setdefault(r["direction"], []).append(entry)
+    return {"referencias": refs}
 
 
 def build_db(corpus: dict, conn: sqlite3.Connection | None = None) -> sqlite3.Connection:
@@ -90,7 +114,7 @@ def build_db(corpus: dict, conn: sqlite3.Connection | None = None) -> sqlite3.Co
         fv = n.get("fecha_vigencia", fp)
         ambito = n.get("ambito", "1")
         upd = n.get("fecha_actualizacion_ymd", "20261201")
-        _insert(conn, "norma", {
+        row = {
             "identificador": ident, "fecha_actualizacion": upd + "T000000Z", "fecha_actualizacion_ymd": upd,
             "fecha_disposicion": fd, "fecha_publicacion": fp, "fecha_vigencia": fv,
             "numero_oficial": n.get("numero_oficial"), "titulo": n.get("titulo", ident),
@@ -100,8 +124,10 @@ def build_db(corpus: dict, conn: sqlite3.Connection | None = None) -> sqlite3.Co
             "estado_consolidacion_texto": n.get("estado_consolidacion", "Finalizado"),
             "estatus_derogacion": n.get("estatus_derogacion", "N"),
             "estatus_anulacion": n.get("estatus_anulacion", "N"),
-            "list_json": "{}", "metadatos_json": "{}", "fetched_at": "fixture",
-        })
+            "list_json": "{}", "fetched_at": "fixture",
+        }
+        row["metadatos_json"] = json.dumps(metadatos_record(row), ensure_ascii=False)
+        _insert(conn, "norma", row)
         for ordinal, b in enumerate(n.get("blocks", [])):
             _insert(conn, "bloque", {
                 "identificador": ident, "id_bloque": b["id"], "ordinal": ordinal, "titulo": b["titulo"],
@@ -121,6 +147,13 @@ def build_db(corpus: dict, conn: sqlite3.Connection | None = None) -> sqlite3.Co
                     "raw_xml": _raw_xml(text, v, v.get("notas")), "text": text, "notas": v.get("notas"),
                     "text_sha256": norm_hash(text),
                 })
+    # every fixture norm was swept, so each has an S3 record (empty ``referencias`` when it has no relations)
+    owners: dict[str, list[dict]] = {n["identificador"]: [] for n in corpus.get("norms", [])}
+    for r in corpus.get("relations", []):
+        owners.setdefault(r["identificador"], []).append(r)
+    for owner, rels in owners.items():
+        _insert(conn, "norma_analisis", {"identificador": owner, "fetched_at": "fixture",
+                                         "analisis_json": json.dumps(analisis_record(rels), ensure_ascii=False)})
     for r in corpus.get("relations", []):
         _insert(conn, "relacion", {
             "identificador": r["identificador"], "direction": r["direction"], "id_norma": r["id_norma"],
@@ -263,8 +296,20 @@ class GoldenGateTests(unittest.TestCase):
         tags = {t for g in self.golden_doc["goldens"] for t in g["tags"]}
         for needed in ("cc_a1_art2", "lau_a4_5", "lau_a2_2", "lau_da_2", "lgss_a2_5", "cc_primera_primera2",
                        "grouped_block", "alias_no_numero", "numero_collision", "expired_block", "null_fecha_vigencia",
-                       "same_fecha_vigencia_versions", "negative"):
+                       "same_fecha_vigencia_versions", "negative", "liva_composite", "ordinal_absent",
+                       "quoted_replacement"):
             self.assertIn(needed, tags)
+
+    def test_quoted_replacement_wording_never_resolves_against_the_amending_norm(self):
+        resolver = Resolver(self.conn, self.golden_doc["as_of"])
+        seen = 0
+        for g in self.golden_doc["goldens"]:
+            refs = parse(g["text"])
+            for ref, res in zip(refs, resolver.resolve_all(refs, g["src"], g["bloque"])):
+                if ref.context == "quoted" and ref.kind != "norma" and ref.qualifier != "external":
+                    seen += 1
+                    self.assertEqual(res.resolution, "ambiguous", (g["id"], ref.span))
+        self.assertGreater(seen, 0)
 
     def test_precision_meets_g3_bar(self):
         self.assertGreaterEqual(self.stats["precision"], 0.98, format_report(self.stats))
@@ -337,6 +382,59 @@ class GrammarTests(unittest.TestCase):
         labels = set(scope_from_texto("los arts. 5 y 6 y la disposición adicional 2"))
         self.assertLessEqual({"art:5", "art:6", "da:2"}, labels)
         self.assertIs(xrefs.relation_scope, scope_from_texto)
+
+    def test_liva_composite_references(self):
+        cases = {
+            "el artículo 20.Uno.16.º de la Ley 37/1992": ("art:20.Uno.16.º", ("art", 20, ""), "Uno", ("16.º",)),
+            "el artículo 91.uno.1.6.º": ("art:91.Uno.1.6.º", ("art", 91, ""), "Uno", ("1", "6.º")),
+            "el artículo 91.Dos.1.1.º": ("art:91.Dos.1.1.º", ("art", 91, ""), "Dos", ("1", "1.º")),
+            "el artículo 69.3.2.º": ("art:69.3.2.º", ("art", 69, ""), "3", ("2.º",)),
+            "el artículo 7.Dos": ("art:7.Dos", ("art", 7, ""), "Dos", ()),
+        }
+        for text, (label, key, apartado, sub) in cases.items():
+            with self.subTest(text=text):
+                (ref,) = parse(text)
+                self.assertEqual((ref.label, ref.key, ref.apartado, ref.subdivision), (label, key, apartado, sub))
+                self.assertEqual(text[ref.char_start:ref.char_end], ref.span)
+        refs = parse("los artículos 20.Uno.16.º y 91.Uno.1.6.º de la Ley 37/1992, de 28 de diciembre")
+        self.assertEqual([r.label for r in refs], ["art:20.Uno.16.º", "art:91.Uno.1.6.º"])
+        self.assertEqual({r.qualifier for r in refs}, {"external"})
+        (ref,) = parse("el artículo 91.Uno.1.6.º, letra b)")
+        self.assertEqual(ref.label, "art:91.Uno.1.6.º.b)")
+
+    def test_replacement_wording_is_marked_and_masked(self):
+        text = ("Uno. El artículo 9 de la Ley 4/2005 queda redactado como sigue:\n«Artículo 9.\n1. Conforme al "
+                "artículo 12 de esta ley, el Gobierno aprobará el plan.\n» 2. Sigue el mismo texto citado.»\n"
+                "Dos. Se publicará en el «Boletín Oficial del Estado» según el artículo 4.")
+        kinds = [k for k, _, _ in xrefs.replacement_spans(text)]
+        self.assertEqual(kinds, ["lead_in", "quoted"])  # the «Boletín Oficial del Estado» quote is ordinary
+        contexts = {r.span: r.context for r in parse(text)}
+        self.assertEqual(contexts["artículo 9"], "lead_in")
+        self.assertEqual(contexts["artículo 12"], "quoted")
+        self.assertEqual(contexts["artículo 4"], "")
+        masked = xrefs.mask_replacement_text(text)
+        self.assertEqual(len(masked), len(text))
+        self.assertEqual(masked.count("\n"), text.count("\n"))
+        self.assertNotIn("Gobierno aprobará", masked)
+        self.assertNotIn("Sigue el mismo", masked)  # a line-opening » continues the quote, it does not close it
+        self.assertIn("«Boletín Oficial del Estado»", masked)
+        self.assertEqual(xrefs.mask_replacement_text("Sin comillas."), "Sin comillas.")
+
+    def test_scope_never_reads_partial_wording_as_whole_norm(self):
+        from despatch.audit.es import relations
+
+        partial = ["lo indicado", "DEROGA lo indicado", "la DA 3ª", "la D.A. 3.ª", "la disp. adic. tercera",
+                   "en la forma indicada", "los preceptos indicados", "con la salvedad indicada",
+                   "lo indicado, por Resolución de 2 de marzo de 2026", "parcialmente"]
+        for texto in partial:
+            with self.subTest(texto=texto):
+                self.assertTrue(scope_from_texto(texto))
+                self.assertEqual(relations.extract_scope(texto), scope_from_texto(texto))
+        self.assertIn("da:3", scope_from_texto("la DA 3ª"))
+        self.assertIn("da:3", scope_from_texto("la D.A. 3.ª"))
+        for texto in ("", "DEROGA", ", por Resolución de 26 de noviembre de 2026"):
+            self.assertEqual(scope_from_texto(texto), [], texto)
+        self.assertEqual(scope_from_texto("la DA del registro"), [])  # folded "da" alone is no disposition
 
     def test_por_resolucion(self):
         self.assertTrue(xrefs.por_resolucion(", por Resolución de 26 de noviembre de 2026"))

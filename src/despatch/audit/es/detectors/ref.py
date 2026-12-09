@@ -92,8 +92,9 @@ def ref_ext(ctx: Context) -> Iterator[Flag]:
     """An external target norm has ``estatus_derogacion=S``, ``vigencia_agotada=S`` or ``estatus_anulacion=S``.
 
     Never fires on ``external`` resolutions (EU acts, norms outside the corpus, T19), on references made inside a
-    derogatory disposition or a sentence that itself repeals (citing the repealed norm is the point there), or on
-    ambiguous references. ``vigencia_agotada=S`` on a budget law is marked for the T17 check.
+    derogatory disposition or a sentence that itself repeals (citing the repealed norm is the point there), on
+    amending clauses and the wording they quote (``context`` ``lead_in`` / ``quoted``), or on ambiguous references.
+    ``vigencia_agotada=S`` on a budget law is marked for the T17 check.
     """
     _mark_scanned(ctx, "REF-EXT")
     texts = {(v["identificador"], v["id_bloque"]): v for v in ctx.versions()}
@@ -102,6 +103,10 @@ def ref_ext(ctx: Context) -> Iterator[Flag]:
         if row.resolution not in ("ok", "null", "derogado") or not tgt or tgt == row.src_identificador:
             continue
         if row.ref.qualifier not in ("external", "anaphoric") and row.ref.kind != "norma":
+            continue
+        if row.ref.context in ("quoted", "lead_in"):
+            # an amending clause names the norm it amends, and the wording it inserts belongs to that norm: a later
+            # repeal of either is no defect of the (spent) amending provision
             continue
         meta = ctx.norma(tgt)
         if not meta:

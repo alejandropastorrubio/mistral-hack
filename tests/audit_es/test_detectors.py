@@ -128,11 +128,10 @@ class FixtureCaseTests(unittest.TestCase):
                 self.assertEqual([f.flag_id for f in a], [f.flag_id for f in b])
                 self.assertEqual(len({f.flag_id for f in a}), len(a))
 
-    def test_packages_build_for_text_backed_flags(self) -> None:
-        try:
-            from despatch.audit.es import packages
-        except ImportError as exc:  # pragma: no cover - sibling module owned elsewhere
-            self.skipTest(f"packages unavailable: {exc}")
+    def test_every_positive_flag_builds_a_package(self) -> None:
+        """No exemption: block flags package their text, registry flags (METADATA_ONLY) their stored S2/S3 records."""
+        from despatch.audit.es import packages
+
         for family, data, case in _cases():
             if case["expect"] == 0:
                 continue
@@ -140,11 +139,10 @@ class FixtureCaseTests(unittest.TestCase):
                 conn, flags = _run_case(data, case)
                 detectors.persist_flags(conn, flags)
                 for f in flags:
-                    try:
-                        packages.build_package(conn, f.flag_id, data["as_of"])
-                    except packages.PackageError as exc:
-                        # Known limitation: relation/metadata-only flags carry no block text to package.
-                        self.assertIn(f.detector, METADATA_ONLY, f"{f.flag_id}: {exc}")
+                    pkg = packages.build_package(conn, f.flag_id, data["as_of"])
+                    self.assertTrue(pkg.sources, f.flag_id)
+                    if f.detector in packages.REGISTRY_DETECTORS and f.payload()["source"].get("id_bloque") is None:
+                        self.assertTrue(all(s.kind == packages.REGISTRY_KIND for s in pkg.sources), f.flag_id)
 
 
 class RunEntryPointTests(unittest.TestCase):

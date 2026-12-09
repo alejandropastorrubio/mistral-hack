@@ -6,10 +6,10 @@ import re
 from datetime import date, timedelta
 from typing import Iterator
 
-from ..xrefs import MONTHS, block_key_from_title, fold
+from ..xrefs import MONTHS, block_key_from_title, fold, mask_replacement_text, parse
 from ._base import (
-    MAND_FULFIL_CODES, NUM_WORD_RE, NUM_WORDS, REGL_FULFIL_CODES, Context, Flag, add_months, block_span, norm_ws,
-    parse_ymd, sentences, ymd,
+    CODE_MODIFICA, MAND_FULFIL_CODES, NUM_WORD_RE, NUM_WORDS, REGL_FULFIL_CODES, Context, Flag, add_months, block_span,
+    norm_ws, parse_ymd, sentences, ymd,
 )
 
 FAMILY = "MAND"
@@ -31,7 +31,9 @@ _FROM_PUBLICATION = re.compile(r"(?:desde|a partir de|siguiente a)\s+(?:la|su)\s
 
 
 def _mandates(text: str) -> Iterator[tuple[int, int, re.Match, str]]:
-    f = fold(text)
+    # Wording an amending norm quotes («…» after "queda redactado como sigue") is a mandate of the amended norm,
+    # not of this one: it is blanked, so its sentences never match (offsets are kept).
+    f = fold(mask_replacement_text(text))
     for s, e in sentences(text):
         sent = f[s:e]
         if _CORTES.search(sent):
@@ -50,6 +52,56 @@ def _all_versions(ctx: Context, ident: str, bloque: str) -> list[dict]:
         (ident, bloque))
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def _scope_blocks(ctx: Context, r: dict) -> tuple[set[str], bool]:
+    """Blocks of the mandating norm a relation's ``texto`` names, and whether it names any article/disposition at
+    all. ``texto`` is relative to the norm acted on, so every reference is resolved inside it."""
+    refs = [x for x in parse(r["texto"]) if x.kind in ("articulo", "disposicion")]
+    blocks = set()
+    for ref in refs:
+        res = ctx.resolver.resolve_in_norm(ref, r["object"])
+        if res.tgt_bloque:
+            blocks.add(res.tgt_bloque)
+    return blocks, bool(refs)
+
+
+def _pub(ctx: Context, identificador: str) -> str:
+    meta = ctx.norma(identificador) or {}
+    return (meta.get("fecha_publicacion") or meta.get("fecha_disposicion") or "")[:8]
+
+
+def _fulfilment(ctx: Context, v: dict, codes: frozenset[str], since: str | None = None,
+                introduced_by: str | None = None) -> tuple[list[dict], list[dict]]:
+    """Relations on the mandating norm that may fulfil a mandate in block ``v``, and those ignored (with why).
+
+    * scope: a relation naming articles/dispositions counts only if one of them is ``v``'s block; one naming none
+      (whole norm, or a part the grammar cannot place) counts, except a ``270`` modification, which counts only
+      when scoped to ``v``'s block — amending another article of the norm fulfils nothing;
+    * date: a relation whose acting norm was published before the mandate existed (``since``) or after D, or the
+      norm that introduced the mandate itself (``introduced_by``), fulfils nothing. An undated actor counts.
+    """
+    used, ignored = [], []
+    for r in ctx.relations_on(v["identificador"], codes):
+        ev = {k: r[k] for k in ("identificador", "direction", "id_norma", "codigo", "texto", "actor")}
+        blocks, named = _scope_blocks(ctx, r)
+        pub = _pub(ctx, r["actor"])
+        why = None
+        if named and v["id_bloque"] not in blocks:
+            why = "scope_other_block"
+        elif r["codigo"] == CODE_MODIFICA and not named:
+            why = "modification_not_scoped_to_block"
+        elif introduced_by and r["actor"] == introduced_by:
+            why = "introduced_the_mandate"
+        elif pub and since and pub < since:
+            why = "predates_mandate"
+        elif pub and pub > ctx.as_of:
+            why = "after_audit_date"
+        if why:
+            ignored.append({**ev, "actor_fecha_publicacion": pub or None, "ignored": why})
+        else:
+            used.append({**ev, "actor_fecha_publicacion": pub or None})
+    return used, ignored
 
 
 def mand_overdue(ctx: Context) -> Iterator[Flag]:
@@ -92,13 +144,16 @@ def mand_overdue(ctx: Context) -> Iterator[Flag]:
                 term = {"fixed_date": ymd(deadline)}
             if not as_of or deadline >= as_of:
                 continue
-            fulfil = ctx.relations_on(v["identificador"], MAND_FULFIL_CODES)
+            since = (first.get("fecha_publicacion") or first.get("fecha_vigencia") or "")[:8] or None
+            introduced_by = first.get("id_norma") if first.get("id_norma") != v["identificador"] else None
+            fulfil, ignored = _fulfilment(ctx, v, MAND_FULFIL_CODES, since, introduced_by)
             if fulfil:
                 continue
             ev = {"sentence": sentence, "term": term, "deadline": ymd(deadline),
                   "first_version": {"seq": first.get("seq"), "id_norma": first.get("id_norma"),
                                     "fecha_vigencia": first.get("fecha_vigencia"), "fecha_publicacion": first.get("fecha_publicacion")},
-                  "fulfilment_codes_checked": sorted(MAND_FULFIL_CODES), "fulfilment_relations": []}
+                  "fulfilment_codes_checked": sorted(MAND_FULFIL_CODES), "fulfilment_relations": [],
+                  "relations_ignored": ignored}
             yield Flag("MAND-OVERDUE", FAMILY, LANE, "P1", {"identificador": v["identificador"], "id_bloque": v["id_bloque"]},
                        [], ev, [block_span(v, s, e)], defective="source",
                        identity=(v["identificador"], v["id_bloque"], sentence),
@@ -116,11 +171,12 @@ def mand_regl(ctx: Context) -> Iterator[Flag]:
     for v in ctx.versions():
         ctx.mark("MAND-REGL", {v["identificador"]})
         text = v["text"] or ""
-        f = fold(text)
+        f = fold(mask_replacement_text(text))
         hits = list(_REGL.finditer(f))
         if not hits:
             continue
-        if ctx.relations_on(v["identificador"], REGL_FULFIL_CODES):
+        fulfil, ignored = _fulfilment(ctx, v, REGL_FULFIL_CODES)
+        if fulfil:
             continue
         seen = set()
         for m in hits:
@@ -131,7 +187,7 @@ def mand_regl(ctx: Context) -> Iterator[Flag]:
             seen.add(sentence)
             yield Flag("MAND-REGL", FAMILY, LANE, "P3", {"identificador": v["identificador"], "id_bloque": v["id_bloque"]},
                        [], {"sentence": sentence, "phrase": text[m.start():m.end()],
-                            "fulfilment_codes_checked": sorted(REGL_FULFIL_CODES)},
+                            "fulfilment_codes_checked": sorted(REGL_FULFIL_CODES), "relations_ignored": ignored},
                        [block_span(v, s, e)], defective="source", identity=(v["identificador"], v["id_bloque"], sentence),
                        rank_date=v["fecha_vigencia"] or "")
 
