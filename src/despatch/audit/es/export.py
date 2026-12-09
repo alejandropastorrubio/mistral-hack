@@ -87,7 +87,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import quote as urlquote
 from urllib.parse import urlsplit
 
-from . import config, ledger, models
+from . import config, ledger, models, reverify
 from .models import CATEGORIES, SEVERITY_RANK, FindingRecord, Quote, quote_sha256, receipt_digest
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -131,7 +131,7 @@ BOE_DEEP_LINK_RE = re.compile(
     r"^https://www\.boe\.es/buscar/act\.php\?id=(?P<id>BOE-[A-Z]-\d{4}-\d{1,6})&p=(?P<p>\d{8})&tn=1#(?P<bloque>[A-Za-z0-9_-]+)$")
 PENDING_RE = re.compile(r"\[PENDIENTE[^\]]*\]")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
-ELLIPSES = ("[...]", "[…]")
+ELLIPSIS = "[...]"   # guard_verdict's only ellipsis rule; other spellings verbatim in the source are text
 REASON_CODE_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
 LANE_ORDER = ("statute", "detector", "bill")
 STAGE_COUNT_KEYS = ("in", "survived", "possibly_fixed", "discarded", "confirmed", "rejected")
@@ -332,6 +332,8 @@ class Published:
     status: str
     norma: dict | None
     bloque: dict | None
+    verification: object = None          # effective Verification: the signed one, or its fresh re-verification
+    reverified: bool = False
 
 
 def _norm_info(conn: sqlite3.Connection, identificador: str) -> dict | None:
@@ -363,8 +365,13 @@ REGISTRY_URL_RE = re.compile(
     r"^https://www\.boe\.es/datosabiertos/api/legislacion-consolidada/id/(?P<id>BOE-[A-Z]-\d{4}-\d{1,6})"
     r"/(?P<endpoint>metadatos|analisis)(?:#(?P<selector>[^#\s]+))?$")
 REGISTRY_SELECTOR_RE = re.compile(r"^(?:anteriores|posteriores|(?:anterior|posterior):BOE-[A-Z]-\d{4}-\d{1,6}:\w{1,8}:\d{1,4})$")
-REGISTRY_LABEL = "Dato del registro oficial del BOE (metadatos), no es una cita del texto de la norma"
+REGISTRY_LABEL = "Dato del registro oficial del BOE (metadatos o análisis), no es una cita del texto de la norma"
 REGISTRY_LINK = "Registro oficial del BOE ↗"
+# A quoted text superseded after the audit date (Stage 5 ``superseded_since_audit``); copy.es.json may override
+# these under ``tarjeta.verificado_historico`` / ``sustituido_desde`` / ``sin_texto_vigente``.
+VERIFIED_HISTORIC = "Verificado el {fecha} contra el texto en vigor en la fecha de la auditoría ({fecha_auditoria})"
+SUPERSEDED_NOTE = "Este texto ya no es el vigente: una nueva redacción está en vigor desde el {fecha}."
+SUPERSEDED_EXPIRED_NOTE = "Este texto ya no es el vigente: el precepto ha perdido su vigencia."
 
 
 def registry_parts(url: str) -> dict | None:
@@ -461,7 +468,7 @@ def check_quote(quote: Quote, receipts: list, now: datetime, conn: sqlite3.Conne
 
     problems = []
     text = quote.text or ""
-    if any(e in text for e in ELLIPSES):
+    if ELLIPSIS in text:
         problems.append(f"{where}: quote contains an ellipsis ([...])")
     if not _quote_long_enough(text):
         problems.append(f"{where}: quote is too short")
@@ -570,6 +577,35 @@ def completion_problems(conn: sqlite3.Connection, run_id: str, *, release: bool)
     return problems
 
 
+def _main_db_path(conn: sqlite3.Connection) -> Path | None:
+    for row in conn.execute("PRAGMA database_list").fetchall():
+        if row[1] == "main" and row[2]:
+            return Path(row[2])
+    return None
+
+
+def request_log_problems(conn: sqlite3.Connection, run_id: str, db_path: Path | None, *, release: bool) -> list[str]:
+    """G7 for a live export, before anything is swapped in: the run's own request log
+    (``live_source.run_log_path`` beside its database) must show only https requests to allowlisted hosts, all of
+    this run. A broken log refuses any live export; a release also needs the log to exist and record requests (a
+    live run always fetches), while a draft of a database built without the pipeline may have none."""
+    from .live_source import G7Violation, check_request_log, run_log_path
+    path = Path(db_path) if db_path is not None else _main_db_path(conn)
+    if path is None:
+        return ["G7: the run's database file is unknown, so its request log cannot be checked"] if release else []
+    log = run_log_path(path, run_id)
+    if not log.exists():
+        return [f"G7: no request log {log} for run {run_id!r}; a release needs the run's own request evidence"] \
+            if release else []
+    try:
+        summary = check_request_log(log, run_id=run_id, hosts=config.allowed_hosts("mvp"))
+    except G7Violation as exc:
+        return [f"G7: {exc}"]
+    if release and not summary["requests"]:
+        return [f"G7: request log {log} records no request for run {run_id!r}"]
+    return []
+
+
 def load_published(conn: sqlite3.Connection, run_id: str, now: datetime, *, min_precision: float) -> tuple[list[Published], list[str]]:
     problems = [f"G1 {p}" for p in ledger.check_invariants(conn, run_id, complete=True, full_review=True)]
     if problems:
@@ -609,14 +645,20 @@ def load_published(conn: sqlite3.Connection, run_id: str, now: datetime, *, min_
         if v is None:
             problems.append(f"{where}: no Stage 5 verification")
             continue
-        if not _within(_parse_ts(v.verified_at), now):
-            problems.append(f"{where}: verified at {v.verified_at}, not within 24 h before export (G2)")
+        # G2 freshness: the signed verification, or the latest re-verification attestation bound to this signed row
+        # (reverify.py). Content (quotes, links, receipts, digests) is always the signed record's.
+        eff = reverify.effective_verification(conn, stored, now)
+        problems.extend(eff.problems)
+        fv = eff.verification
+        if not _within(_parse_ts(fv.verified_at), now):
+            problems.append(f"{where}: verified at {fv.verified_at}, not within 24 h before export (G2); "
+                            "run `python -m despatch.audit.es reverify` for unchanged signed evidence")
         if receipt_digest(f.finding_id, f.quotes, v.receipts) != v.receipt_digest:
             problems.append(f"{where}: receipt digest does not match the current quotes and receipts")
         defective = False
         for n, q in enumerate(f.quotes, start=1):
-            q_problems, receipt = check_quote(q, v.receipts, now, conn, f"{where} quote {n}",
-                                              registry_checks=getattr(v, "registry_checks", None))
+            q_problems, receipt = check_quote(q, fv.receipts, now, conn, f"{where} quote {n}",
+                                              registry_checks=getattr(fv, "registry_checks", None))
             problems.extend(q_problems)
             defective = defective or bool(receipt is not None and receipt.defective)
         if not defective:
@@ -630,7 +672,8 @@ def load_published(conn: sqlite3.Connection, run_id: str, now: datetime, *, min_
             bloque = _block_info(conn, boe.identificador, boe.id_bloque) if boe.id_bloque else None
         fixed = record.possibly_fixed or any(s.status == "possibly_fixed" for k, s in state.stages.items() if k in (5, 6))
         status = "en_tramitacion" if record.pending_bill else "posiblemente_corregido" if fixed else "abierto"
-        out.append(Published(record=record, lane=lane, status=status, norma=norma, bloque=bloque))
+        out.append(Published(record=record, lane=lane, status=status, norma=norma, bloque=bloque, verification=fv,
+                             reverified=eff.attestation is not None))
     out.sort(key=lambda p: (SEVERITY_RANK[p.record.finding.severity], p.record.finding.finding_id))
     return out, problems
 
@@ -638,16 +681,33 @@ def load_published(conn: sqlite3.Connection, run_id: str, now: datetime, *, min_
 # ---------------------------------------------------------------------------------------------------- data
 
 
+def superseded_since_audit(record: FindingRecord) -> list[dict]:
+    """The quoted BOE texts that were in force on the audit date but are no longer the text in force (Stage 5
+    ``corrections`` of kind ``superseded_since_audit``): the card must not present them as current law."""
+    v = record.verification
+    out = []
+    for c in (v.corrections if v else []):
+        if c.get("kind") == "superseded_since_audit":
+            out.append({k: c.get(k) for k in ("identificador", "id_bloque", "audit_date", "checked_on",
+                                              "fecha_vigencia_at_audit", "fecha_vigencia_now", "fecha_caducidad")})
+    return out
+
+
 def public_entry(p: Published, copy: dict, run_id: str, fixture: bool) -> dict:
-    f, v = p.record.finding, p.record.verification
+    f, v = p.record.finding, (p.verification or p.record.verification)
     receipts = {(r.url, r.quote_sha256): r for r in v.receipts}
     quotes = []
     for q in f.quotes:
         r = receipts.get((q.url, quote_sha256(q.text)))
         registry = bool(r and r.source_kind == "boe_registry")
+        parts = registry_parts(q.url) if registry else None
         quotes.append({
+            # A registry locator's fragment names an entry of the record; it is no public address. The public url
+            # is the real, fragment-free record (the same as deep_link), the entry selector is kept apart.
             "text": q.text, "lang": q.lang, "source": "registry" if registry else quote_kind(q.deep_link),
-            "evidence": "registry_metadata" if registry else "quotation", "url": q.url, "deep_link": q.deep_link,
+            "evidence": "registry_metadata" if registry else "quotation",
+            "url": parts["record_url"] if parts else q.url, "deep_link": q.deep_link,
+            "registry_entry": parts["selector"] if parts else None,
             "identificador": q.identificador, "id_bloque": q.id_bloque, "seq": q.seq,
             "fecha_vigencia": q.fecha_vigencia, "fecha_publicacion": q.fecha_publicacion,
             "defective": bool(r and r.defective), "fetched_at": r.fetched_at if r else None,
@@ -670,6 +730,8 @@ def public_entry(p: Published, copy: dict, run_id: str, fixture: bool) -> dict:
         "status": p.status, "status_label": copy["estados"][p.status],
         "pending_bill": bool(p.record.pending_bill),
         "verified_at": v.verified_at, "verified_date": v.verified_date, "verified_version": v.verified_version,
+        "reverified": p.reverified, "audit_date": p.record.audit_date,
+        "superseded_since_audit": superseded_since_audit(p.record),
         "receipt_digest": v.receipt_digest, "attribution": attribution,
     }
 
@@ -889,11 +951,23 @@ class Renderer:
                 f'rel="external noopener noreferrer">{esc(link_text)}</a></figcaption></figure>')
         traps = ", ".join(entry["traps_checked"])
         traps_html = self.rich(c["comprobadas"], trampas=traps) if traps else esc(c["sin_trampas"])
-        verified = self.rich(c["verificado"], fecha=fmt_day(_parse_ts(entry["verified_at"])))
         vv = entry.get("verified_version") or {}
+        superseded = entry.get("superseded_since_audit") or []
+        if superseded:
+            # The quoted text was the law on the audit date, not today: never "verificado contra el texto vigente".
+            verified = self.rich(c.get("verificado_historico", VERIFIED_HISTORIC),
+                                 fecha_auditoria=fmt_ymd(entry.get("audit_date")),
+                                 fecha=fmt_day(_parse_ts(entry["verified_at"])))
+        else:
+            verified = self.rich(c["verificado"], fecha=fmt_day(_parse_ts(entry["verified_at"])))
         if vv.get("fecha_vigencia"):
             verified = Markup(f'{verified} ({self.rich(c["en_vigor_desde"], fecha=fmt_ymd(vv["fecha_vigencia"]))})')
-        extra = f'  <p class="card-note">{esc(c["en_tramitacion"])}</p>' if entry["pending_bill"] else ""
+        notes = [f'  <p class="card-note">{esc(c["en_tramitacion"])}</p>'] if entry["pending_bill"] else []
+        for s in superseded:
+            note = (self.rich(c.get("sustituido_desde", SUPERSEDED_NOTE), fecha=fmt_ymd(s["fecha_vigencia_now"]))
+                    if s.get("fecha_vigencia_now") else esc(c.get("sin_texto_vigente", SUPERSEDED_EXPIRED_NOTE)))
+            notes.append(f'  <p class="card-note card-superseded">{note}</p>')
+        extra = "\n".join(notes)
         attribution = [f'    <p class="attribution attribution-quote">{esc(ATTR_QUOTE)} · '
                        f'<a href="{esc(BOE_HOME)}" rel="external noopener noreferrer">{esc(self.copy["atribucion"]["enlace_texto"])}</a></p>',
                        f'    <p class="attribution attribution-derived">{esc(ATTR_DERIVED)}</p>']
@@ -1357,6 +1431,8 @@ def export_site(db: Path | str | sqlite3.Connection, out_dir: Path | str | None 
 
         published, problems = load_published(conn, run_id, now, min_precision=min_precision)
         problems = completion_problems(conn, run_id, release=release) + problems
+        if mode == "live":
+            problems = request_log_problems(conn, run_id, db_path, release=release) + problems
         budget = config.audit_budget_usd()
         spent = ledger.spent_usd(conn)
         if spent > budget * BUDGET_HARD_FACTOR + 1e-9:

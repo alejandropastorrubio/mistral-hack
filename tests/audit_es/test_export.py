@@ -129,7 +129,8 @@ def build_db(
         row.update(decision=decision, reason=reason, reviewer=reviewer, reviewed_at="2026-12-08T10:00:00Z")
     csv_path = path.parent / f"review-{run_id}.csv"
     ledger.write_review_csv(csv_path, rows)
-    ledger.sign_review_csv(csv_path, run_id=run_id, signed_by=reviewer, key=REVIEW_KEY, signed_at="2026-12-08T10:00:00Z")
+    ledger.sign_review_csv(csv_path, run_id=run_id, signed_by=reviewer, key=REVIEW_KEY,
+                           signed_at="2026-12-08T10:00:00Z")
     ledger.import_review_csv(conn, run_id, csv_path, key=REVIEW_KEY)
     return conn
 
@@ -208,6 +209,17 @@ def record_pipeline(conn: sqlite3.Connection, run_id: str = LIVE_RUN, **statuses
             (run_id, stage, "live", statuses.get(stage, "done")),
         )
     conn.commit()
+
+
+def write_request_log(db: Path, run_id: str = LIVE_RUN, *, hosts: tuple[str, ...] = ("www.boe.es",)) -> Path:
+    """The run's G7 request log (``live_source.run_log_path``), as the live pipeline writes it."""
+    from despatch.audit.es.live_source import run_log_path
+    log = run_log_path(db, run_id)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps({"run_id": run_id, "stage": "verify", "url": f"https://{h}/datosabiertos/api/x", "host": h,
+                         "status": 200, "outcome": "ok", "cached": False}) for h in hosts]
+    log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return log
 
 
 def filled_legal_copy(tmp: Path) -> Path:
@@ -525,13 +537,15 @@ class GateTests(ExportTestCase):
         self.assertRefused(r"snapshot but no detection")
         self.assertFalse(self.out.exists())
         # Detection that ran and flagged nothing is a legitimate, empty result.
-        conn.execute("CREATE TABLE coverage (run_id TEXT NOT NULL, detector TEXT NOT NULL, identificador TEXT NOT NULL, "
-                     "checked_at TEXT NOT NULL, PRIMARY KEY (run_id, detector, identificador))")
+        conn.execute("CREATE TABLE coverage (run_id TEXT NOT NULL, detector TEXT NOT NULL, "
+                     "identificador TEXT NOT NULL, checked_at TEXT NOT NULL, "
+                     "PRIMARY KEY (run_id, detector, identificador))")
         conn.execute("INSERT INTO coverage VALUES (?, 'REF-NULL', 'BOE-A-2099-90001', '20261208')", (LIVE_RUN,))
         conn.commit()
         self.assertEqual(self.export().published, [])
         # Where the pipeline recorded its stages, every one up to the review must be done.
-        for stage, status in (("detect", "running"), ("final", "incomplete"), ("review", "waiting"), ("verify", "failed")):
+        for stage, status in (("detect", "running"), ("final", "incomplete"), ("review", "waiting"),
+                              ("verify", "failed")):
             with self.subTest(stage=stage, status=status):
                 record_pipeline(conn, **{stage: status})
                 self.assertRefused(rf"pipeline stage '{stage}' is {status}")
@@ -653,7 +667,8 @@ class RegistryEvidenceTests(ExportTestCase):
         copy = export.load_copy(ROOT / "site/es-ley/copy.es.json")
         entry = export.public_entry(export.Published(record=record, lane="detector", status="abierto", norma=None,
                                                      bloque=None), copy, LIVE_RUN, False)
-        self.assertEqual((entry["quotes"][0]["source"], entry["quotes"][0]["evidence"]), ("registry", "registry_metadata"))
+        self.assertEqual((entry["quotes"][0]["source"], entry["quotes"][0]["evidence"]),
+                         ("registry", "registry_metadata"))
         renderer = export.Renderer(copy, mode="live", release=False, run_id=LIVE_RUN, now=NOW,
                                    templates=ROOT / "site/es-ley/templates")
         card = renderer.card(entry)
@@ -661,6 +676,25 @@ class RegistryEvidenceTests(ExportTestCase):
         self.assertIn(export.REGISTRY_LABEL, card)
         self.assertIn(f'href="{REGISTRY}/metadatos"', card)
         self.assertNotIn("<blockquote", card)
+
+    def test_public_registry_links_are_fragment_free_real_records(self):
+        conn = self.build()
+        record = ledger.finding_for_item(conn, LIVE_RUN, "FLAG-D-001")
+        selector = "anterior:BOE-A-2099-90002:210:0"
+        q, r, _ = registry_evidence("analisis", selector)
+        record = record.model_copy(update={
+            "finding": record.finding.model_copy(update={"quotes": [q]}),
+            "verification": record.verification.model_copy(update={"receipts": [r]})})
+        copy = export.load_copy(ROOT / "site/es-ley/copy.es.json")
+        entry = export.public_entry(export.Published(record=record, lane="detector", status="abierto", norma=None,
+                                                     bloque=None), copy, LIVE_RUN, False)
+        quote = entry["quotes"][0]
+        self.assertEqual((quote["url"], quote["deep_link"]), (f"{REGISTRY}/analisis", f"{REGISTRY}/analisis"))
+        self.assertEqual(quote["registry_entry"], selector)          # the entry, kept apart from any address
+        self.assertNotIn("#", json.dumps([quote["url"], quote["deep_link"]]))
+        renderer = export.Renderer(copy, mode="live", release=False, run_id=LIVE_RUN, now=NOW,
+                                   templates=ROOT / "site/es-ley/templates")
+        self.assertNotIn(f"#{selector}", renderer.card(entry))
 
     @unittest.skipUnless("boe_registry" in str(QuoteReceipt.model_fields["source_kind"].annotation),
                          "models.QuoteReceipt does not accept boe_registry receipts yet")
@@ -693,18 +727,21 @@ class CoverageTests(ExportTestCase):
             detector, ident = flags.get(item["item_id"], ("REF-DER", "BOE-A-2099-99999"))
             conn.execute("INSERT INTO flag VALUES (?,?,?,?,?)", (item["item_id"], item["lane"], detector, "P2",
                                                                  json.dumps({"source": {"identificador": ident}})))
-        conn.execute("CREATE TABLE coverage (run_id TEXT NOT NULL, detector TEXT NOT NULL, identificador TEXT NOT NULL, "
-                     "checked_at TEXT NOT NULL, PRIMARY KEY (run_id, detector, identificador))")
+        conn.execute("CREATE TABLE coverage (run_id TEXT NOT NULL, detector TEXT NOT NULL, "
+                     "identificador TEXT NOT NULL, checked_at TEXT NOT NULL, "
+                     "PRIMARY KEY (run_id, detector, identificador))")
         for detector, ident in (("REF-NULL", "BOE-A-2099-90002"), ("REF-NULL", "BOE-A-2099-90001"),
                                 ("TEXT-ORG", "BOE-A-2099-90001"), ("REF-DER", "BOE-A-2099-90001")):
             conn.execute("INSERT INTO coverage VALUES (?,?,?,?)", (LIVE_RUN, detector, ident, "2026-12-08T07:00:00Z"))
         conn.commit()
         self.export()
         neg = json.loads((self.out / "data/negativos.json").read_text(encoding="utf-8"))
-        self.assertEqual([(c["detector"], c["identificador"]) for c in neg["coverage"]], [("REF-NULL", "BOE-A-2099-90002")])
+        self.assertEqual([(c["detector"], c["identificador"]) for c in neg["coverage"]],
+                         [("REF-NULL", "BOE-A-2099-90002")])
         self.assertEqual([(c["detector"], c["identificador"], [r["reason"] for r in c["reasons"]])
                           for c in neg["coverage_not_examined"]],
-                         [("REF-NULL", "BOE-A-2099-90001", ["tier_cap"]), ("TEXT-ORG", "BOE-A-2099-90001", ["duplicate"])])
+                         [("REF-NULL", "BOE-A-2099-90001", ["tier_cap"]),
+                          ("TEXT-ORG", "BOE-A-2099-90001", ["duplicate"])])
         page = self.html("negativos/index.html")
         self.assertIn("data-not-examined", page)
         self.assertIn("No afirmamos que estas normas estén libres de defectos", page)
@@ -931,6 +968,7 @@ class ModeTests(ExportTestCase):
         self.assertIn('class="btn is-pending"', self.html("hallazgos/index.html"))
 
         record_pipeline(conn)
+        write_request_log(self.db)
         self.export(release=True, copy_path=filled_legal_copy(self.tmp))
         legal = self.html("aviso-legal/index.html")
         self.assertNotIn("PENDIENTE", legal)
@@ -948,6 +986,46 @@ class ModeTests(ExportTestCase):
         copy_path = self.tmp / "copy.es.json"
         copy_path.write_text(json.dumps(copy, ensure_ascii=False), encoding="utf-8")
         self.assertRefused(r"cita_literal must be exactly", copy_path=copy_path)
+
+
+class RequestLogGateTests(ExportTestCase):
+    """G7 in the standalone export: the run's request log is checked before any file is swapped in."""
+
+    def test_a_breached_log_refuses_and_keeps_the_previous_site(self):
+        conn = self.build()
+        self.export()
+        before = read_tree(self.out)
+        write_request_log(self.db, hosts=("www.boe.es", "www.congreso.es"))
+        self.assertRefused(r"G7: .*www\.congreso\.es")
+        record_pipeline(conn)
+        self.assertRefused(r"G7: ", release=True, copy_path=filled_legal_copy(self.tmp))
+        self.assertEqual(read_tree(self.out), before)
+
+    def test_an_unparseable_or_foreign_run_log_refuses(self):
+        self.build()
+        log = write_request_log(self.db)
+        log.write_text(log.read_text(encoding="utf-8") + "not json\n", encoding="utf-8")
+        self.assertRefused(r"G7: .*not a log entry")
+        log.write_text(log.read_text(encoding="utf-8").replace("not json\n", "").replace(LIVE_RUN, "mvp-other"),
+                       encoding="utf-8")
+        self.assertRefused(r"G7: .*run_id 'mvp-other' is not")
+
+    def test_a_release_needs_the_log_and_a_draft_of_a_hand_built_db_does_not(self):
+        conn = self.build()
+        self.export()                                    # draft without a log: legacy, hand-built databases
+        record_pipeline(conn)
+        self.assertRefused(r"G7: no request log", release=True, copy_path=filled_legal_copy(self.tmp))
+        write_request_log(self.db)
+        self.export(release=True, copy_path=filled_legal_copy(self.tmp))
+
+    def test_the_log_is_found_through_an_open_connection(self):
+        conn = self.build()
+        write_request_log(self.db, hosts=("www.congreso.es",))
+        with mock.patch.object(export, "datetime", wraps=datetime) as source_clock:
+            source_clock.now.return_value = NOW
+            with self.assertRaisesRegex(export.ExportError, "refused") as ctx:
+                export.export_site(conn, self.out)
+        self.assertIn("G7", "\n".join(ctx.exception.problems))
 
 
 class OutputDirectoryTests(ExportTestCase):

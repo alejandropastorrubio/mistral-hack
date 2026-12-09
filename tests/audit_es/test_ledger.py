@@ -317,7 +317,8 @@ class RunScopedRecordsTest(unittest.TestCase):
         self.assertEqual(ledger.review_rows(self.conn, self.RUN_A), rows_a)
         self.assertEqual(ledger.finding_for_item(self.conn, self.RUN_A, "a").finding.title_es, "Remisión rota (enero)")
         self.assertEqual(ledger.load_finding(self.conn, rec_a.finding.finding_id).run_id, self.RUN_B)
-        self.assertEqual(ledger.load_finding(self.conn, rec_a.finding.finding_id, run_id=self.RUN_A).finding.severity, "S1")
+        in_run_a = ledger.load_finding(self.conn, rec_a.finding.finding_id, run_id=self.RUN_A)
+        self.assertEqual(in_run_a.finding.severity, "S1")
 
         result_a, _ = self.review(self.RUN_A, "confirmed")
         result_b, rows_b = self.review(self.RUN_B, "rejected", "no es un defecto")

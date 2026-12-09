@@ -546,6 +546,7 @@ class StoredRecord:
     review: dict | None
     origin: str
     saved_at: str
+    intact: bool = True          # the stored JSON still hashes to ``record_sha256`` (nothing edited in place)
 
 
 def _canonical(record: FindingRecord) -> bytes:
@@ -568,7 +569,7 @@ def _stored(row) -> StoredRecord:
     (record_id, run_id, lane, item_id, stage, attempt, status, raw, sha, review, origin, saved_at) = row
     return StoredRecord(int(record_id), run_id, lane, item_id, int(stage), int(attempt), status,
                         FindingRecord.model_validate_json(raw), sha, json.loads(review) if review else None, origin,
-                        saved_at)
+                        saved_at, hashlib.sha256(raw.encode("utf-8")).hexdigest() == sha)
 
 
 _RECORD_COLUMNS = ("record_id, run_id, lane, item_id, stage, attempt, status, finding_json, record_sha256, review_json, "
@@ -659,7 +660,13 @@ def review_binding_problems(conn: sqlite3.Connection, run_id: str, lane: str, it
     problems = []
     if stored.status != outcome:
         problems.append(f"{item_id} ({lane}): reviewed record says {stored.status}, the ledger says {outcome}")
+    if not stored.intact or stored.origin != "saved":
+        problems.append(f"{item_id} ({lane}): the signed record row is not the canonical saved one "
+                        f"(origin {stored.origin}, stored bytes {'intact' if stored.intact else 'altered'})")
     record = stored.record
+    if record.attempt != attempt:
+        problems.append(f"{item_id} ({lane}): the signed record is attempt {record.attempt}, not the reviewed "
+                        f"attempt {attempt}")
     if (record.run_id, record.item_id, record.finding.lane) != (run_id, item_id, lane):
         problems.append(f"{item_id} ({lane}): reviewed record belongs to {record.run_id}/{record.item_id}")
     if not stored.review or stored.review.get("finding_digest") != finding_digest(record):

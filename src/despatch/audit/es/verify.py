@@ -45,19 +45,20 @@ import hashlib
 import json
 import re
 import sqlite3
-import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from dataclasses import asdict
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, Iterable, Protocol
+from typing import Any, Iterable
 from urllib.parse import urldefrag
 
 from despatch.factcheck.worker import (MAX_QUOTE_CHARS, MIN_QUOTE_CHARS, QUOTE_REPAIR_NOTE, _quote_long_enough,
                                        _quote_matches, _strip_html, _trim_quote)
 
 from . import config, xmltext
+from .live_source import (ACT_MAX_BYTES, ACT_TIMEOUT_S, ALLOWED_HOSTS, ENDPOINTS, HttpLiveSource, LiveDoc, LiveSource,
+                          LiveSourceError, ProgrammingError, utc_iso)
 from .sources import aeat
 from .models import (FindingRecord, Quote, QuoteReceipt, RepairOutput, Verification, quote_sha256,
                      receipt_digest)
@@ -70,12 +71,9 @@ try:
 except Exception:  # pragma: no cover - no tz database
     MADRID = timezone(timedelta(hours=1))
 
-ACT_MAX_BYTES = 8 * 1024 * 1024
-ACT_TIMEOUT_S = 20.0
 NOT_YET_IN_FORCE = "[No vigente aún]"
 CORRECTION_OR_CHANGE_CODES = {"201", "202", "203", "204", "270"}
 SUPERSESSION_KINDS = ("superseded_since_audit",)
-EXTRA_ELLIPSES = ("[…]", "(...)", "(…)")   # audit-only, stricter than guard_verdict (§2.5: never "[...]")
 
 # ---------------------------------------------------------------- the guard (parity with guard_verdict)
 
@@ -84,9 +82,9 @@ def guard_quote(url: str, quote: str, valid: dict[str, str]) -> tuple[str | None
     """``(drop_reason or None, quote_to_publish)``, exactly as ``guard_verdict`` judges one ``Source``.
 
     ``valid`` maps the URLs a quote may cite to their plain text. Order and reasons match ``worker.guard_verdict``:
-    unknown_url, ellipsis, too_short, no_match, then a >600-character quote is trimmed to a verbatim prefix ending
-    on a word boundary, or dropped as too_long. After that, the audit adds one stricter rule of its own: other
-    ellipsis spellings (``[…]``, ``(...)``) are also dropped as ellipsis.
+    unknown_url, ellipsis (a literal ``[...]``), too_short, no_match, then a >600-character quote is trimmed to a
+    verbatim prefix ending on a word boundary, or dropped as too_long. Nothing else: other ellipsis spellings
+    (``[…]``, ``(...)``) are published when they are verbatim in the source, and an omission is caught by no_match.
     """
     if url not in valid:
         return "unknown_url", quote
@@ -102,15 +100,13 @@ def guard_quote(url: str, quote: str, valid: dict[str, str]) -> tuple[str | None
         if trimmed is None or not _quote_matches(trimmed, valid[url]):
             return "too_long", quote
         text = trimmed
-    if any(mark in quote for mark in EXTRA_ELLIPSES):
-        return "ellipsis", quote
     return None, text
 
 
 def evidence_backed(quote: str, corpus: str, *, min_chars: int = MIN_QUOTE_CHARS) -> bool:
     """A trap's or a rebuttal's evidence: present, no ellipsis, long enough, verbatim (normalised) in ``corpus``."""
     quote = (quote or "").strip()
-    if not quote or "[...]" in quote or any(mark in quote for mark in EXTRA_ELLIPSES):
+    if not quote or "[...]" in quote:
         return False
     if len(quote) < min_chars:
         return False
@@ -146,159 +142,10 @@ def parse_block_xml(data: bytes | str, id_bloque: str) -> dict:
 # ---------------------------------------------------------------- live sources
 
 
-@dataclass
-class LiveDoc:
-    url: str
-    status: int
-    body: bytes
-    fetched_at: str
-    truncated: bool = False
-
-    @property
-    def sha256(self) -> str:
-        return hashlib.sha256(self.body).hexdigest()
-
-    def text(self) -> str:
-        return self.body.decode("utf-8", errors="replace")
-
-    def json(self) -> Any:
-        return json.loads(self.body.decode("utf-8"))
-
-
-class LiveSourceError(RuntimeError):
-    """Network, timeout or 5xx after retries: an infrastructure failure, never an outcome."""
-
-
-class ProgrammingError(RuntimeError):
-    """A request the API can never satisfy (R4: JSON asked of an XML-only endpoint, a host off the allowlist)."""
-
-
-class LiveSource(Protocol):
-    def block_xml(self, identificador: str, id_bloque: str) -> LiveDoc: ...
-    def indice(self, identificador: str) -> LiveDoc: ...
-    def analisis(self, identificador: str) -> LiveDoc: ...
-    def metadatos(self, identificador: str) -> LiveDoc: ...      # S2, registry evidence only
-    def act_page(self, identificador: str, p: str) -> LiveDoc: ...
-    def external_page(self, url: str) -> LiveDoc: ...
-    def sumario(self, yyyymmdd: str) -> LiveDoc: ...
-
-
-def utc_iso(now: datetime | None = None) -> str:
-    return (now or datetime.now(timezone.utc)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-# URL template and the config.ACCEPT_BY_ENDPOINT key (R4: Accept per endpoint, from config's single table).
-ENDPOINTS = {
-    "block": (API_BLOCK_URL, "bloque"),
-    "indice": (config.BOE_CONSOLIDADA + "/id/{identificador}/texto/indice", "indice"),
-    "analisis": (packages.API_ANALISIS_URL, "analisis"),
-    "metadatos": (packages.API_METADATOS_URL, "metadatos"),
-    "sumario": (config.BOE_API + "/boe/sumario/{day}", "sumario"),
-    "act": (config.BOE_BASE + "/buscar/act.php?id={identificador}&p={p}&tn=1", "act_html"),
-    "external": (None, "aeat_html"),
-}
-ALLOWED_HOSTS = config.allowed_hosts("mvp")
+# The transport (``LiveDoc``, the errors, the ``LiveSource`` protocol and the real ``HttpLiveSource`` over the shared
+# Stage 1 ``HttpFetcher``) lives in ``live_source``; it is re-exported here so every stage catches the same
+# exception classes and ``verify.HttpLiveSource`` keeps working.
 USER_AGENT = config.USER_AGENT
-
-
-class HttpLiveSource:
-    """The real Stage 5 client: ``config.check_url_allowed`` on every URL, Accept from ``config.accept_for``,
-    ``config.USER_AGENT``, ≤ 5 req/s, backoff on 5xx, streamed ``act.php`` with an 8 MB cap and a 20 s budget.
-    ``log`` keeps ``(url, status, at)`` for gate G7. ``boe_client.py`` can replace it: any ``LiveSource`` works."""
-
-    def __init__(self, client: Any = None, *, min_interval_s: float = 1.0 / config.MAX_REQUESTS_PER_SECOND,
-                 retries: int = 3, allowed_hosts: Iterable[str] = ALLOWED_HOSTS, act_max_bytes: int = ACT_MAX_BYTES,
-                 act_timeout_s: float = ACT_TIMEOUT_S):
-        self._client = client
-        self.min_interval_s = min_interval_s
-        self.retries = retries
-        self.allowed_hosts = frozenset(allowed_hosts)
-        if any(config.is_blocked_host(h) for h in self.allowed_hosts):
-            raise ProgrammingError("blocked hosts may never be allowlisted (§2.4)")
-        self.act_max_bytes = act_max_bytes
-        self.act_timeout_s = act_timeout_s
-        self.log: list[tuple[str, int, str]] = []
-        self._last = 0.0
-
-    def _http(self):
-        if self._client is None:
-            import httpx
-            self._client = httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=False, timeout=30.0)
-        return self._client
-
-    def _get(self, url: str, endpoint: str, *, cap: int | None = None, timeout: float | None = None) -> LiveDoc:
-        config.check_url_allowed(url, self.allowed_hosts)   # raises HostNotAllowedError: never an infra failure
-        accept = config.accept_for(endpoint)
-        delay = 0.5
-        for attempt in range(self.retries):
-            wait = self.min_interval_s - (time.monotonic() - self._last)
-            if wait > 0:
-                time.sleep(wait)
-            self._last = time.monotonic()
-            try:
-                with self._http().stream("GET", url, headers={"Accept": accept},
-                                         timeout=timeout or 30.0) as resp:
-                    chunks, size, truncated = [], 0, False
-                    started = time.monotonic()
-                    for chunk in resp.iter_bytes():
-                        chunks.append(chunk)
-                        size += len(chunk)
-                        if cap is not None and size >= cap:
-                            truncated = True
-                            break
-                        if timeout is not None and time.monotonic() - started > timeout:
-                            raise LiveSourceError(f"{url}: exceeded {timeout:g} s")
-                    body = b"".join(chunks)[: cap or None]
-                    status = resp.status_code
-            except LiveSourceError:
-                raise
-            except Exception as exc:  # transport errors
-                self.log.append((url, -1, utc_iso()))
-                if attempt + 1 == self.retries:
-                    raise LiveSourceError(f"{url}: {type(exc).__name__}: {exc}") from exc
-                time.sleep(delay)
-                delay *= 2
-                continue
-            self.log.append((url, status, utc_iso()))
-            if status == 400 and config.MIME_400_MESSAGE in body.decode("utf-8", errors="replace"):
-                raise ProgrammingError(f"{url}: Accept {accept} not supported (R4)")
-            if status >= 500:
-                if attempt + 1 == self.retries:
-                    raise LiveSourceError(f"{url}: HTTP {status}")
-                time.sleep(delay)
-                delay *= 2
-                continue
-            return LiveDoc(url, status, body, utc_iso(), truncated)
-        raise LiveSourceError(f"{url}: no response")
-
-    def block_xml(self, identificador, id_bloque):
-        tpl, endpoint = ENDPOINTS["block"]
-        return self._get(tpl.format(identificador=identificador, id_bloque=id_bloque), endpoint)
-
-    def indice(self, identificador):
-        tpl, endpoint = ENDPOINTS["indice"]
-        return self._get(tpl.format(identificador=identificador), endpoint)
-
-    def analisis(self, identificador):
-        tpl, endpoint = ENDPOINTS["analisis"]
-        return self._get(tpl.format(identificador=identificador), endpoint)
-
-    def metadatos(self, identificador):
-        tpl, endpoint = ENDPOINTS["metadatos"]
-        return self._get(tpl.format(identificador=identificador), endpoint)
-
-    def sumario(self, yyyymmdd):
-        tpl, endpoint = ENDPOINTS["sumario"]
-        return self._get(tpl.format(day=yyyymmdd), endpoint)
-
-    def act_page(self, identificador, p):
-        tpl, endpoint = ENDPOINTS["act"]
-        return self._get(tpl.format(identificador=identificador, p=p), endpoint, cap=self.act_max_bytes,
-                         timeout=self.act_timeout_s)
-
-    def external_page(self, url):
-        return self._get(urldefrag(url)[0], ENDPOINTS["external"][1], cap=self.act_max_bytes,
-                         timeout=self.act_timeout_s)
 
 
 class FixtureLiveSource:
@@ -380,30 +227,34 @@ def indice_dates(payload) -> dict[str, str | None]:
     return out
 
 
+def analisis_records(payload) -> list[dict]:
+    """The S3 record(s) of a live ``/analisis`` payload: ``data[]`` (one object or a list, R8) of the envelope, or
+    the record itself when the payload is already ``data[0]`` (what Stage 1 stored)."""
+    if isinstance(payload, dict):
+        items = as_list(payload["data"]) if "data" in payload else [payload]
+    else:
+        items = as_list(payload)
+    return [item for item in items if isinstance(item, dict)]
+
+
+def analisis_references(payload, direction: str) -> list[dict]:
+    """``{id_norma, relacion_codigo, relacion_texto, texto}`` of every ``direction`` (``anterior``/``posterior``)
+    reference, read by ``relations.iter_references``: the one parser Stage 1 used to store ``relacion``, so the
+    nested (``posteriores[].posterior[]``) and flat (``posteriores[{id_norma, relacion, texto}]``) official
+    shapes are read identically at every stage."""
+    from . import relations   # relations imports boe_client; keep verify importable without it at module load
+    return [{"id_norma": ref["id_norma"], "relacion_codigo": ref["relacion_codigo"],
+             "relacion_texto": ref["relacion_texto"], "texto": ref["texto"]}
+            for record in analisis_records(payload) for ref in relations.iter_references(record)
+            if ref["direction"] == direction]
+
+
 def analisis_posteriores(payload) -> list[dict]:
-    out = []
-    for data in as_list(payload.get("data") if isinstance(payload, dict) else payload):
-        for refs in as_list(data.get("referencias") if isinstance(data, dict) else None):
-            for post in as_list(refs.get("posteriores") if isinstance(refs, dict) else None):
-                for item in as_list(post.get("posterior") if isinstance(post, dict) else None):
-                    if isinstance(item, dict):
-                        rel = item.get("relacion") or {}
-                        out.append({"id_norma": item.get("id_norma"), "relacion_codigo": str(rel.get("codigo") or ""),
-                                    "relacion_texto": rel.get("texto"), "texto": item.get("texto")})
-    return out
+    return analisis_references(payload, "posterior")
 
 
 def analisis_anteriores(payload) -> list[dict]:
-    out = []
-    for data in as_list(payload.get("data") if isinstance(payload, dict) else payload):
-        for refs in as_list(data.get("referencias") if isinstance(data, dict) else None):
-            for ant in as_list(refs.get("anteriores") if isinstance(refs, dict) else None):
-                for item in as_list(ant.get("anterior") if isinstance(ant, dict) else None):
-                    if isinstance(item, dict):
-                        rel = item.get("relacion") or {}
-                        out.append({"id_norma": item.get("id_norma"), "relacion_codigo": str(rel.get("codigo") or ""),
-                                    "relacion_texto": rel.get("texto"), "texto": item.get("texto")})
-    return out
+    return analisis_references(payload, "anterior")
 
 
 # ---------------------------------------------------------------- act.php anchors
@@ -1083,7 +934,7 @@ __all__ = [
     "ACT_MAX_BYTES", "ACT_TIMEOUT_S", "ALLOWED_HOSTS", "ENDPOINTS", "NOT_YET_IN_FORCE", "USER_AGENT",
     "DeepLinkChecker", "FixtureLiveSource", "HttpLiveSource", "LinkRequest", "LinkResult", "LiveDoc", "LiveSource",
     "BadPayloadError", "LiveSourceError", "ProgrammingError",
-    "analisis_anteriores", "analisis_posteriores", "anchor_text", "as_list", "evidence_backed", "guard_quote",
+    "analisis_anteriores", "analisis_posteriores", "analisis_records", "analisis_references", "anchor_text", "as_list", "evidence_backed", "guard_quote",
     "indice_dates", "madrid_now", "parse_block_xml", "receipts_fresh", "manual_section", "registry_record",
-    "run_stage5", "verify_receipts", "ymd8",
+    "run_stage5", "utc_iso", "verify_receipts", "ymd8",
 ]

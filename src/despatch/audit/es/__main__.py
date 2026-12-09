@@ -13,6 +13,12 @@ network call; stage 7 waits for the CSV signed by the reviewing lawyer:
     uv run --no-sync python -m despatch.audit.es sign-review --csv <filled.csv> --run-id mvp-20261210 --signed-by AB
     uv run --no-sync python -m despatch.audit.es run --live --as-of 20261210 --review-csv <filled.csv>
 
+If the review took longer than the 24 h freshness window (G2), re-check the signed evidence without touching the
+signed records and without any model call; only content-identical evidence is attested, anything else fails
+closed and needs a normal rerun and a new review:
+
+    uv run --no-sync python -m despatch.audit.es reverify --live --as-of 20261210
+
 Single stages: ``ingest | detect | read | sceptic | verify | final | review`` take the same options as ``run``.
 ``status`` and ``ledger`` read a run; ``export`` is the standalone site export (``export --help``).
 
@@ -146,6 +152,43 @@ def cmd_sign_review(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def reverify_command(cfg: P.RunConfig, *, live=None, lane: str | None = None, now=None) -> dict:
+    """Live re-verification of a run's signed findings (``reverify.reverify_run``), logged to the run's G7 request
+    log and checked against it afterwards. ``live`` injects a ``LiveSource`` (tests: offline transports)."""
+    from . import config, reverify
+    from .live_source import G7Violation, HttpLiveSource, check_request_log
+    if cfg.mode != "live":
+        raise P.PipelineError("reverify re-checks a real signed review against BOE/AEAT; a fixture review is simulated")
+    if not Path(cfg.db_path).exists():
+        raise P.PipelineError(f"no database at {cfg.db_path}: nothing was signed for run {cfg.run_id!r}")
+    log_path = P.request_log_path(cfg)
+    if live is None:
+        live = HttpLiveSource(allowed_hosts=config.allowed_hosts("mvp"), log_path=log_path,
+                              log_context={"run_id": cfg.run_id, "stage": "reverify"})
+    conn = P.open_db(cfg)
+    try:
+        report = reverify.reverify_run(conn, cfg.run_id, live=live, lane=lane, now=now)
+    except reverify.ReverifyError as exc:
+        raise P.PipelineError(str(exc)) from exc
+    finally:
+        conn.close()
+        try:
+            check_request_log(log_path, run_id=cfg.run_id, hosts=config.allowed_hosts("mvp"))
+        except G7Violation as exc:
+            raise P.PipelineError(f"G7: {exc}") from exc
+    return report.to_dict()
+
+
+def cmd_reverify(args: argparse.Namespace) -> int:
+    report = reverify_command(build_config(args), lane=args.lane)
+    _print_json(report)
+    if report["failed"]:
+        _log(f"{report['failed']} finding(s) failed re-verification (evidence changed or unavailable): they are "
+             "not publishable; rerun the pipeline and review them again")
+        return EXIT_REFUSED
+    return EXIT_OK
+
+
 def cmd_fixtures_refresh(args: argparse.Namespace) -> int:
     from . import config
     files = P.build_live_fixture(args.corpus or config.FIXTURE_CORPUS_DIR, P.FIXTURE_DIR / "live")
@@ -202,6 +245,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--run-id", required=True)
     p.add_argument("--signed-by", required=True, help="reviewer's initials")
     p.set_defaults(func=cmd_sign_review)
+
+    p = sub.add_parser("reverify", help="re-check the evidence of signed findings live (no model call); attests "
+                                        "only content-identical evidence, for an export after the 24 h window")
+    _mode_args(p)
+    p.add_argument("--lane", choices=("statute", "detector", "bill"), help="only this lane")
+    p.set_defaults(func=cmd_reverify)
 
     p = sub.add_parser("fixtures-refresh", help="rebuild tests/audit_es/fixtures/pipeline/live/ from the synthetic corpus (dev)")
     p.add_argument("--corpus", type=Path, help="corpus directory (default: tests/audit_es/fixtures/corpus)")

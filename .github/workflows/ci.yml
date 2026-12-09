@@ -22,3 +22,5 @@ jobs:
       - run: uv lock --check
       - run: uv sync --frozen --no-install-package pyaudio ${{ matrix.install.args }}
       - run: uv run --no-sync --with ruff python scripts/check.py
+        env:
+          MISTRAL_API_KEY: x

@@ -36,6 +36,17 @@ CASES = [
     ("html_in_quote", URL, "Los <strong>plazos</strong> se computarán conforme", TEXT),
     ("long_trimmed_to_prefix", URL, LONG_WORDS, LONG_WORDS + " fin"),
     ("long_without_boundary", URL, LONG_TOKEN, LONG_TOKEN),
+    # Other ellipsis spellings are ordinary text: published when verbatim in the source, an omission otherwise.
+    ("unicode_bracket_ellipsis_verbatim", URL, "Los plazos se computarán […] artículo 12",
+     "Los plazos se computarán […] artículo 12 de la Ley"),
+    ("paren_ellipsis_verbatim", URL, "Los plazos se computarán (...) artículo 12",
+     "Los plazos se computarán (...) artículo 12 de la Ley"),
+    ("paren_unicode_ellipsis_verbatim", URL, "Los plazos se computarán (…) artículo 12",
+     "Los plazos se computarán (…) artículo 12 de la Ley"),
+    ("unicode_bracket_ellipsis_omission", URL, "Los plazos se computarán […] artículo 12", TEXT),
+    ("paren_ellipsis_omission", URL, "Los plazos se computarán (...) artículo 12", TEXT),
+    ("literal_ellipsis_verbatim_in_source", URL, "Los plazos se computarán [...] artículo 12",
+     "Los plazos se computarán [...] artículo 12 de la Ley"),
 ]
 
 
@@ -84,12 +95,16 @@ class GuardParityTest(unittest.TestCase):
         self.assertLessEqual(len(published), MAX_QUOTE_CHARS)
         self.assertTrue(LONG_WORDS.startswith(published) and published.endswith("palabra"))
 
-    def test_audit_is_stricter_on_other_ellipsis_spellings(self):
-        for mark in ("[…]", "(...)", "(…)"):
-            quote = f"Los plazos se computarán {mark} artículo 12"
-            source = f"Los plazos se computarán {mark} artículo 12 de la Ley"
-            self.assertIsNone(worker_result(URL, quote, source)[0])          # the fact-checker accepts these
-            self.assertEqual(guard_quote(URL, quote, {URL: source})[0], "ellipsis")
+    def test_ellipsis_rules_match_guard_verdict(self):
+        reasons = {name: guard_quote(url, quote, {URL: text})[0] for name, url, quote, text in CASES}
+        for name in ("unicode_bracket_ellipsis_verbatim", "paren_ellipsis_verbatim", "paren_unicode_ellipsis_verbatim"):
+            self.assertIsNone(reasons[name], name)                         # verbatim source text is publishable
+        self.assertEqual(reasons["unicode_bracket_ellipsis_omission"], "no_match")   # an omission never matches
+        self.assertEqual(reasons["paren_ellipsis_omission"], "no_match")
+        self.assertEqual(reasons["literal_ellipsis_verbatim_in_source"], "ellipsis")  # [...] is always refused
+        self.assertTrue(evidence_backed("Los plazos se computarán (…) artículo 12", "Los plazos se computarán (…) "
+                                        "artículo 12 de la Ley"))
+        self.assertFalse(evidence_backed("Los plazos se computarán (…) artículo 12", TEXT))
 
     def test_helpers_are_imported_not_copied(self):
         from despatch.audit.es import verify

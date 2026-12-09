@@ -30,7 +30,9 @@ For a live run, first confirm the static host, the Spanish lawyer reviewing the 
 uv run --no-sync python -m despatch.audit.es run --live --as-of YYYYMMDD
 ```
 
-Replace `YYYYMMDD` with the audit date. The live run prepares a review CSV at Stage 7 and prints the command for resuming after the lawyer signs it. The exporter builds static files locally. Public hosting is a separate human decision.
+Replace `YYYYMMDD` with the audit date. Stage 7 writes a CSV and prints its path and run ID. The lawyer records a decision for every surviving finding and signs the completed file with `sign-review`. The reviewer and the import process use the shared secret `DESPATCH_AUDIT_REVIEW_KEY` to authenticate the CSV. The reviewer’s initials identify the signer in the audit ledger.
+
+Resume the same run with `--review-csv PATH` to import the signed decisions. If the 24-hour evidence window expires, `reverify --live --as-of YYYYMMDD` rechecks the official sources for the signed findings. An unchanged finding can use the new verification time while retaining its signed content. A material change requires renewed review. The exporter builds static files locally under `site/es-ley/data/`. Uploading them to the chosen host is a separate decision.
 
 ## 1. Executive summary, Arco positioning and the lead-engine thesis
 
@@ -1212,7 +1214,7 @@ All test modules are `unittest.TestCase` based (§7.6).
 | **W1: Stage 1** | 4–16 | `ingest list` (12,506 rows confirmed), `sweep` (25,012 calls, ≥ 83.4 min), `texts --flagship` (20 norms, 10,578 blocks); S8 dictionary; `xmltext.py`; `xrefs.py` plus **100 goldens**; AEAT adapter | Snapshot row written with 10,578 / 167; xref precision ≥ 98 % on 100 goldens (G3); every flagship ID shows `estatus_derogacion=N` |
 | **W2: Stage 2** | 12–28 | The active v1 detectors (§3.3) with tiers and caps; triage written to the ledger | Every **active v1** detector has ≥ 3 positive and ≥ 3 negative fixtures; invariant holds for stage 2 |
 | **W3: Stages 3–6** | 24–44 | Packages, the reader, the sceptic with the 20 traps, `verify.py` (live, deduplicated `act.php`, 8 MB cap, quote-in-div), `novelty.py`, Negative Findings | Invariants hold for stages 3–6; guard parity green; cumulative cost ≤ `AUDIT_BUDGET_USD` ($200) |
-| **W4: review and site** | 40–60 | Lawyer review (CSV from `export.py --review`, imported back as stage 7 rows); `site/es-ley/` pages; legal copy; deep dives 1–3 and the reserve themes drafted | Precision ≥ 95 % (G4) on stage 7 rows; deep-dive kill criteria evaluated |
+| **W4: review and site** | 40–60 | Lawyer review (CSV from `export --review-csv PATH --run-id RUN`, imported back as stage 7 rows); `site/es-ley/` pages; legal copy; deep dives 1–3 and the reserve themes drafted | Precision ≥ 95 % (G4) on stage 7 rows; deep-dive kill criteria evaluated |
 | **W5: launch** | 56–72 | Static deployment; all launch gates run; press kit (deep dives 1–3 plus `/metodo`) | All gates green (§8.3); a go decision recorded (§9.3) |
 
 W1 and W2 overlap on purpose: detectors are built against fixtures while the sweep runs.

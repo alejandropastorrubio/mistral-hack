@@ -146,10 +146,12 @@ class SweepTest(unittest.TestCase):
             novelty.corrigenda_sweep(StubBOE(), since="20991207", until="20991207", norms=NORMS)   # a Monday
 
     def test_bounds_and_cache_never_fake_a_complete_sweep(self):
-        day = {"20991201": sumario(*({"identificador": f"BOE-A-2099-{n}", "titulo": "Orden."} for n in range(8000, 8005)))}
+        items = ({"identificador": f"BOE-A-2099-{n}", "titulo": "Orden."} for n in range(8000, 8005))
+        day = {"20991201": sumario(*items)}
+        analises = {f"BOE-A-2099-{n}": analisis() for n in range(8000, 8005)}
         cache = novelty.MemorySweepCache()
         with self.assertRaisesRegex(LiveSourceError, "bound of 3"):
-            novelty.corrigenda_sweep(StubBOE(sumarios=day, analises={f"BOE-A-2099-{n}": analisis() for n in range(8000, 8005)}),
+            novelty.corrigenda_sweep(StubBOE(sumarios=day, analises=analises),
                                      since="20991201", until="20991201", norms=NORMS, cache=cache, max_fetches=3)
         resumed = StubBOE(sumarios={}, analises={f"BOE-A-2099-{n}": analisis() for n in range(8000, 8005)})
         self.assertEqual(novelty.corrigenda_sweep(resumed, since="20991201", until="20991201", norms=NORMS, cache=cache,
