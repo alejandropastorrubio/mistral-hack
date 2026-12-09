@@ -1,5 +1,6 @@
-"""Hindsight leak suite (plan 4.5, PR 2 connectors): with `as_of = D`, nothing published, commenced or rewritten
-after D reaches the evidence handed to the editor. Bills, stage sittings and decisions join in PR 3."""
+"""Hindsight leak suite (plan 4.5): with `as_of = D`, nothing published, commenced or rewritten after D reaches the
+evidence handed to the editor. PR 2 covers Acts, SIs and BOE norms; PR 3 adds Bill prints, stage sittings, amendments
+and their decisions (`BillHindsightTests`)."""
 
 import asyncio
 import dataclasses
@@ -260,6 +261,126 @@ class CacheTests(unittest.TestCase):
         self.assertNotIn(RETRO_SENTENCE, early.item["text"])
         self.assertEqual(router.paths.count(BOE_API), 1)
         self.assertEqual(router.paths.count(f"{BOE_API}/id/{LEY12}/texto/bloque/a1-10"), 2)
+
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# PR 3: Bill prints, amendments and decisions
+
+
+def bill_sitting(sid: str, day: str):
+    from despatch.factcheck.statute_fixtures import BILL_TITLE
+    from despatch.live.sessions import SessionConfig
+
+    return SessionConfig(id=sid, title="Bill debate", house="House of Lords", date=day, clip_start_utc=f"{day}T10:00:00Z",
+                         video="x.mp4", parliamentlive_event=None, chair="", government_parties=(),
+                         briefing=f"Debate on the {BILL_TITLE}.")
+
+
+THIRD_READING = 21054
+COMMITTEE = 20758
+
+
+def third_reading_amendments():
+    """Derived from the probed Report amendment: tabled for Third Reading (sat 2026-07-20) against clause 7."""
+    from despatch.factcheck.statute_fixtures import amendment_detail, fixture_json
+
+    item = dict(fixture_json("bills_amendments_4125_20891.json")["items"][17])  # amendmentId 10036750, EditBillBody
+    item.update({"amendmentId": 20000001, "billStageId": THIRD_READING, "clause": 7, "marshalledListText": "3",
+                 "decision": "Agreed"})
+    detail = amendment_detail(20000001, THIRD_READING, clause=7, number="3", decision="Agreed",
+                              text="Clause 7, page 5, line 2, leave out \u201csix months\u201d and insert \u201cthree months\u201d")
+    return {THIRD_READING: [item]}, {20000001: detail}
+
+
+class BillHindsightTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        reset_state()
+
+    async def preload(self, cfg, **routes):
+        from despatch.factcheck.statute import preload
+        from despatch.factcheck.statute_fixtures import bill_routes
+
+        router = Router(bill_routes(**routes))
+        async with router.client() as client:
+            return await preload.preload_session(cfg, None, client)
+
+    def amendment_items(self, cfg, day, quote="Clause 7 of this Bill sets a six month review."):
+        from despatch.factcheck.asof import AsOf
+        from despatch.factcheck.statute import bill_evidence
+
+        items = bill_evidence.bill_items({"id": "c", "session": cfg.id, "quote": quote}, cfg,
+                                         AsOf(day, False, "date"), jurisdiction="uk")
+        return [item for item in items if item["legal"]["legal_kind"] == "amendment"]
+
+    async def test_a_d2_preload_never_leaks_its_amendments_or_decisions_into_a_d1_replay(self):
+        from despatch.factcheck.statute import index
+
+        from despatch.factcheck.statute_fixtures import fixture_json
+
+        amendments, details = third_reading_amendments()
+        lords_only = [pub for pub in fixture_json("bills_publications_4125.json")["publications"]
+                      if pub["house"] == "Lords"]   # so that D3 (the next day) still reads HL Bill 40
+        d2 = bill_sitting("d2", "2026-07-20")
+        await self.preload(d2, amendments=amendments, details=details, publications=lords_only)
+        d1 = bill_sitting("d1", "2026-07-17")
+        index.upsert_session_bill(d1.id, "bill:uk:4125", title="Civil Aviation Bill", source="auto",
+                                  status="resolved", jurisdiction="uk", detail={"bill_id": "4125"})
+        self.assertEqual(self.amendment_items(d1, "2026-07-17"), [], "tabled for a stage that had not sat by D1")
+        [on_d2] = self.amendment_items(d2, "2026-07-20")
+        self.assertIn("tabled; not decided by 2026-07-20", on_d2["label"])   # decided that day: not before it
+        self.assertIsNone(on_d2["legal"]["decision"])
+        index.upsert_session_bill("d3", "bill:uk:4125", title="Civil Aviation Bill", source="auto", status="resolved",
+                                  jurisdiction="uk", detail={"bill_id": "4125"})
+        [after] = self.amendment_items(bill_sitting("d3", "2026-07-21"), "2026-07-21")
+        self.assertIn("agreed to on 2026-07-20", after["label"])
+        self.assertEqual((after["legal"]["decision"], after["legal"]["decision_raw"]), ("agreed to", "Agreed"))
+        # Only an explicit, unique amendment-paper membership admits it earlier; its decision stays hidden. The proof
+        # is recorded on the observation it was verified against (D2's) and only when dated on or before its sitting.
+        [observed] = index.read(lambda conn: [dict(row) for row in conn.execute(
+            "SELECT * FROM amendment WHERE amendment_id='20000001'")], [])
+        self.assertEqual(index.record_paper_membership([{**observed, "paper_date": "2026-07-15"}]), 1)
+        [early] = self.amendment_items(d1, "2026-07-17")
+        self.assertIsNone(early["legal"]["decision"])
+        self.assertEqual(early["date"], "2026-07-15")
+
+    async def test_mid_stage_replay_hides_amendments_and_never_guesses_a_decision_sitting(self):
+        from despatch.factcheck.statute import index
+
+        mid = bill_sitting("committee-mid", "2026-06-17")
+        status = await self.preload(mid)
+        self.assertEqual(status["resolved"][0]["stage"], "Committee stage")
+        self.assertEqual(index.session_bills(mid.id)[0]["print_id"], "api:4125:66343:8253")   # HL Bill 1
+        quote = "Clause 1 of this Bill lets the Secretary of State make regulations."
+        self.assertEqual(self.amendment_items(mid, "2026-06-17", quote), [], "the stage was still sitting")
+        after = bill_sitting("committee-after", "2026-06-19")
+        index.upsert_session_bill(after.id, "bill:uk:4125", title="Civil Aviation Bill", source="auto",
+                                  status="resolved", jurisdiction="uk", detail={"bill_id": "4125"})
+        found = self.amendment_items(after, "2026-06-19", quote)
+        self.assertTrue(found)
+        for item in found:  # two Committee sittings: which one decided each amendment is unknown, so never shown
+            self.assertIsNone(item["legal"]["decision"])
+            self.assertIn("tabled; not decided by 2026-06-19", item["label"])
+
+    async def test_report_amendments_never_attach_to_the_print_they_were_not_tabled_against(self):
+        cfg = bill_sitting("third", "2026-07-20")
+        await self.preload(cfg)
+        quote = "Clause 1 of this Bill lets the Secretary of State make regulations."
+        # Report (2026-07-13) amendments were tabled against HL Bill 1; the print on 2026-07-20 is HL Bill 40.
+        self.assertEqual(self.amendment_items(cfg, "2026-07-20", quote), [])
+
+    async def test_a_print_dated_after_the_sitting_is_never_evidence(self):
+        from despatch.factcheck.statute import bill_evidence
+        from despatch.factcheck.asof import AsOf
+
+        cfg = bill_sitting("before-print", "2026-07-12")
+        await self.preload(cfg)
+        claim = {"id": "c", "session": cfg.id, "quote": "Clause 7 of this Bill sets a review."}
+        items = bill_evidence.bill_items(claim, cfg, AsOf("2026-07-12", False, "date"), jurisdiction="uk")
+        # HL Bill 40 (displayDate 2026-07-13) did not exist yet: the clause comes from HL Bill 1.
+        self.assertEqual({item["legal"]["print_id"] for item in items}, {"api:4125:66343:8253"})
+        self.assertEqual(items[0]["legal"]["print_date"], "2026-05-14")
+        self.assertNotIn("67252", " ".join(item["url"] for item in items))
 
 
 if __name__ == "__main__":

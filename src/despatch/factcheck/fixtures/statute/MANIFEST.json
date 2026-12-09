@@ -450,6 +450,105 @@
    "original_bytes": 1735,
    "cap": "boe_search",
    "note": "two Estatal Ley 12/2023 hits"
+  },
+  {
+   "file": "bills_bill_4125.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125",
+   "fetched": "2026-12-09",
+   "original_bytes": 1913,
+   "cap": "bills_json",
+   "note": "sponsor photo/page URLs dropped"
+  },
+  {
+   "file": "bills_stages_4125.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Stages?Take=50",
+   "fetched": "2026-12-09",
+   "original_bytes": 2970,
+   "cap": "bills_json",
+   "note": "whitespace only"
+  },
+  {
+   "file": "bills_search_civil_aviation.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills?SearchTerm=Civil%20Aviation",
+   "fetched": "2026-12-09",
+   "original_bytes": 2172,
+   "cap": "bills_json",
+   "note": "whitespace only"
+  },
+  {
+   "file": "bills_search_two_matches.json",
+   "kind": "derived",
+   "source": "derived from bills_search_civil_aviation.json",
+   "fetched": "2026-12-09",
+   "original_bytes": 2172,
+   "cap": "bills_json",
+   "note": "second exact shortTitle match (billId 4999) originating in the Commons"
+  },
+  {
+   "file": "bills_publications_4125.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Publications",
+   "fetched": "2026-12-09",
+   "original_bytes": 64844,
+   "cap": "bills_json",
+   "note": "subset of publications: Lords prints with files, Commons prints with links only, amendment papers, written evidence; type descriptions dropped"
+  },
+  {
+   "file": "bills_amendments_4125_20891.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Stages/20891/Amendments?Take=20",
+   "fetched": "2026-12-09",
+   "original_bytes": 21360,
+   "cap": "bills_json",
+   "note": "sponsor photos/pages dropped; first page of 74 (served by Skip/Take in tests)"
+  },
+  {
+   "file": "bills_amendments_4125_20758.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Stages/20758/Amendments?Take=200",
+   "fetched": "2026-12-09",
+   "original_bytes": 128101,
+   "cap": "bills_json",
+   "note": "Lords Committee stage (sittings 2026-06-16 and 2026-06-18): items for clauses 1 and 4 only"
+  },
+  {
+   "file": "bills_amendment_10036750.json",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Bills/4125/Stages/20891/Amendments/10036750",
+   "fetched": "2026-12-09",
+   "original_bytes": 1387,
+   "cap": "bills_json",
+   "note": "sponsor photo/page URLs dropped"
+  },
+  {
+   "file": "akn_bill_4125_hl40_trimmed.xml",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Publications/67252/Documents/8626/Download (HL Bill 40, as amended on Report)",
+   "fetched": "2026-12-09",
+   "original_bytes": 423906,
+   "cap": "akn",
+   "note": "clauses 1, 7 and 11 (11 holds a quoted new section 34A), schedule 1 paragraphs 1-2; GUIDs, eIds of inline/intro/content elements, cover page, preface, preamble and conclusions dropped"
+  },
+  {
+   "file": "bills_paper_67195_report_trimmed.pdf",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Publications/67195/Documents/8592/Download (HL Bill 1-R-I, Marshalled list for Report, 2026-07-09)",
+   "fetched": "2026-12-09",
+   "original_bytes": 695453,
+   "cap": "bills_paper",
+   "note": "pages 1, 7 (amendments 17-19) and 28 (colophon: printed date and paper reference) of 28 kept with pypdf; embedded font programs dropped (ToUnicode maps kept, so the extracted text is unchanged); content streams recompressed"
+  },
+  {
+   "file": "bills_paper_67214_report_supplementary_trimmed.pdf",
+   "kind": "probe",
+   "source": "https://bills-api.parliament.uk/api/v1/Publications/67214/Documents/8596/Download (HL Bill 1-R-I(a), Amendment for Report, supplementary, 2026-07-10)",
+   "fetched": "2026-12-09",
+   "original_bytes": 93416,
+   "cap": "bills_paper",
+   "note": "both pages kept; embedded font programs dropped (ToUnicode maps kept, so the extracted text is unchanged); content streams recompressed"
   }
  ]
 }

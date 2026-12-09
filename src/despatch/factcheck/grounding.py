@@ -15,6 +15,7 @@ import hashlib
 import json
 import logging
 import re
+import threading
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from io import BytesIO
@@ -106,6 +107,11 @@ def _session_dir(session_id: str, docs_dir: Path | None = None) -> Path:
     return base / safe_session_slug(session_id)
 
 
+# Every read-modify-write of a sitting's `index.json` holds this lock: a Bill print and a generic document uploaded
+# at the same moment never lose each other's record.
+_index_lock = threading.RLock()
+
+
 def _read_index(folder: Path) -> list[dict]:
     index_path = folder / "index.json"
     if not index_path.is_file():
@@ -139,51 +145,84 @@ def add_document(
     date: str | None = None,
     url: str | None = None,
     docs_dir: Path | None = None,
+    extra: dict | None = None,
+    replace_ids=(),
 ) -> dict:
-    """Persist an extracted reference document for `session_id` and return its metadata record."""
+    """Persist an extracted reference document for `session_id` and return its metadata record.
+
+    `extra` adds fields to the record: a Bill print carries `kind: "bill"` and its `bill` metadata. Its text is kept
+    for the Desk, but general retrieval never reads it: its clauses are served, structured, from the statute index.
+    `replace_ids` leave in the same index write that adds this record, so a replacement never needs a free slot and a
+    failed upload never loses the record it was replacing.
+    """
     clean_text = re.sub(r"\n{3,}", "\n\n", str(text or "")).strip()[:MAX_DOC_CHARS]
     if len(clean_text) < 20:
         raise ValueError("Reference document text is too short (minimum 20 characters).")
     clean_label = re.sub(r"\s+", " ", str(label or filename or "Reference document")).strip()[:160]
     folder = _session_dir(session_id, docs_dir)
-    existing = _read_index(folder)
-    if len(existing) >= MAX_DOCS_PER_SESSION:
-        raise ValueError(f"Maximum of {MAX_DOCS_PER_SESSION} reference documents per sitting reached.")
-
-    digest = hashlib.sha1(f"{clean_label}\0{clean_text[:2000]}".encode("utf-8")).hexdigest()[:12]
-    doc_id = f"doc_{digest}"
-    slug = safe_session_slug(session_id)
-    resolved_url = _valid_http_url(url) or f"https://docs.arco.local/{slug}/{doc_id}"
-    record = {
-        "id": doc_id,
-        "label": clean_label,
-        "filename": Path(filename).name if filename else "",
-        "publisher": re.sub(r"\s+", " ", str(publisher or "Reference document")).strip()[:100] or "Reference document",
-        "date": str(date).strip()[:32] if date else None,
-        "url": resolved_url,
-        "source_type": "reference",
-        "chars": len(clean_text),
-        "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    }
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{doc_id}.txt").write_text(clean_text, encoding="utf-8")
-    updated = [item for item in existing if item.get("id") != doc_id] + [record]
-    _write_index(folder, updated)
+    replacing = set(replace_ids or ())
+    with _index_lock:
+        existing = _read_index(folder)
+        digest = hashlib.sha1(f"{clean_label}\0{clean_text[:2000]}".encode("utf-8")).hexdigest()[:12]
+        doc_id = f"doc_{digest}"
+        kept = [item for item in existing if item.get("id") != doc_id and item.get("id") not in replacing]
+        if len(kept) >= MAX_DOCS_PER_SESSION:
+            raise ValueError(cap_message())
+        slug = safe_session_slug(session_id)
+        resolved_url = _valid_http_url(url) or f"https://docs.arco.local/{slug}/{doc_id}"
+        record = {
+            "id": doc_id,
+            "label": clean_label,
+            "filename": Path(filename).name if filename else "",
+            "publisher": re.sub(r"\s+", " ", str(publisher or "Reference document")).strip()[:100] or "Reference document",
+            "date": str(date).strip()[:32] if date else None,
+            "url": resolved_url,
+            "source_type": "reference",
+            "chars": len(clean_text),
+            "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            **{key: value for key, value in (extra or {}).items() if key not in {"id", "url", "chars", "uploaded_at"}},
+        }
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{doc_id}.txt").write_text(clean_text, encoding="utf-8")
+        _write_index(folder, kept + [record])   # the new record and the ones it replaces swap in one write
+    for old in replacing - {doc_id}:
+        (folder / f"{old}.txt").unlink(missing_ok=True)
     return record
+
+
+def cap_message() -> str:
+    return f"Maximum of {MAX_DOCS_PER_SESSION} reference documents per sitting reached."
+
+
+def documents_free(session_id: str, *, replacing=(), docs_dir: Path | None = None) -> bool:
+    """Whether one more document fits (the ones it would replace do not count)."""
+    with _index_lock:
+        existing = _read_index(_session_dir(session_id, docs_dir))
+    return len([item for item in existing if item.get("id") not in set(replacing)]) < MAX_DOCS_PER_SESSION
 
 
 def delete_document(session_id: str, doc_id: str, *, docs_dir: Path | None = None) -> bool:
     """Remove a reference document by id. Returns True if a document was deleted."""
     folder = _session_dir(session_id, docs_dir)
-    existing = _read_index(folder)
-    kept = [item for item in existing if item.get("id") != doc_id]
-    if len(kept) == len(existing):
-        return False
-    _write_index(folder, kept)
+    with _index_lock:
+        existing = _read_index(folder)
+        kept = [item for item in existing if item.get("id") != doc_id]
+        if len(kept) == len(existing):
+            return False
+        _write_index(folder, kept)
     txt = folder / f"{doc_id}.txt"
     if txt.is_file():
         txt.unlink(missing_ok=True)
     return True
+
+
+def read_record(session_id: str, doc_id: str, *, docs_dir: Path | None = None) -> dict | None:
+    """The metadata record of one reference document, or None."""
+    return next((item for item in _read_index(_session_dir(session_id, docs_dir)) if item.get("id") == doc_id), None)
+
+
+def is_bill_record(record: dict | None) -> bool:
+    return bool(record) and record.get("kind") == "bill" and isinstance(record.get("bill"), dict)
 
 
 def read_document_text(session_id: str, doc_id: str, *, docs_dir: Path | None = None) -> tuple[dict, str] | None:
@@ -224,7 +263,8 @@ def session_evidence(
     document is kept even in a replay: the analyst attached it to this sitting as its ground truth.
     """
     folder = _session_dir(session_id, docs_dir)
-    records = _read_index(folder)
+    # A Bill print's unstructured text never competes here: its clauses come structured from the statute index.
+    records = [record for record in _read_index(folder) if not is_bill_record(record)]
     cutoff = as_of.date if isinstance(as_of, AsOf) else None
     if cutoff:
         records = [r for r in records if not ((dated := iso_date(r.get("date"), prefix=True)) and dated > cutoff)]

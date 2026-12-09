@@ -116,6 +116,12 @@ body.desk-open .app { display: none; }
 .ref-docs-list .ref-doc-meta { display: flex; align-items: baseline; min-width: 0; flex: 1; }
 .ref-docs-list button { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
 .ref-docs-list button:hover { color: var(--false); background: rgba(0, 0, 0, .04); }
+.ref-bill-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; cursor: pointer; }
+.ref-bill-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 5px; margin-bottom: 8px; }
+.ref-bill-fields .seg-hint { grid-column: 1 / -1; margin: 0; }
+.ref-docs-list .ref-doc-badge { font-style: normal; font-size: 11px; font-weight: 600; color: var(--green); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; margin-right: 6px; flex: none; }
+.ref-docs-list button.ref-doc-kind { font-size: 12px; white-space: nowrap; flex: none; }
+.ref-docs-list button.ref-doc-kind:hover { color: var(--ink); }
 
 .upload-progress { display: flex; flex-direction: column; gap: 6px; }
 .upload-progress-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }

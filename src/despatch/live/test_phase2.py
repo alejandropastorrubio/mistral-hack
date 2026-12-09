@@ -25,6 +25,19 @@ from despatch.live.storage import ArchiveIndex, MediaStore
 from despatch.live.turns import Identity, Segment, TurnBuilder, is_unknown_speaker_key
 
 
+
+# Offline suite: the pre-sitting Bills API warm-up (on by default in production) is deliberately off here, so no
+# runtime this module starts can reach the network. The Bill tests switch it on explicitly, against fixtures.
+_BILL_PRELOAD_OFF = patch("despatch.factcheck.statute.preload.ENABLED", False)
+
+
+def setUpModule():
+    _BILL_PRELOAD_OFF.start()
+
+
+def tearDownModule():
+    _BILL_PRELOAD_OFF.stop()
+
 def _base_kwargs(**overrides) -> dict:
     base = dict(
         id="2026-12-01-test",

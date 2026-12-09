@@ -272,10 +272,20 @@
               <summary><span data-i18n="desk.ref_docs_title">Reference documents (ground truth)</span><b class="ref-docs-count" id="ref-docs-count" hidden></b></summary>
               <div>
                 <p class="seg-hint" data-i18n="desk.ref_docs_hint">Attach bills, amendments, filings or briefing books (PDF, TXT, MD, HTML). Claims are checked against these first before external search.</p>
+                <label class="ref-bill-toggle"><input type="checkbox" id="ref-docs-bill"> <span data-i18n="desk.ref_docs_is_bill">This upload is a Bill print</span></label>
+                <div class="ref-bill-fields" id="ref-docs-bill-fields" hidden>
+                  <label class="field"><span data-i18n="desk.ref_docs_bill_title">Bill title</span> <input id="ref-docs-bill-title" maxlength="200"></label>
+                  <label class="field"><span data-i18n="desk.ref_docs_bill_id">Bills API id (optional)</span> <input id="ref-docs-bill-id" maxlength="12" inputmode="numeric"></label>
+                  <label class="field"><span data-i18n="desk.ref_docs_bill_print">Print (for example HL Bill 40)</span> <input id="ref-docs-bill-print" maxlength="120"></label>
+                  <label class="field"><span data-i18n="desk.ref_docs_bill_date">Published on</span> <input type="date" id="ref-docs-bill-date"></label>
+                  <label class="field"><span data-i18n="desk.ref_docs_bill_url">Official URL</span> <input type="url" id="ref-docs-bill-url" maxlength="500"></label>
+                  <p class="seg-hint" data-i18n="desk.ref_docs_bill_hint">Its clauses are indexed and checked as printed on this date. AKN XML, HTML, PDF or TXT, up to 10 MB and 300 pages.</p>
+                </div>
                 <div class="ref-docs-bar">
                   <label class="desk-btn" for="ref-docs-file" data-i18n="desk.ref_docs_add">Attach documents</label>
                   <input type="file" id="ref-docs-file" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm" hidden>
                 </div>
+                <p class="status-line" id="ref-docs-status" aria-live="polite"></p>
                 <ul class="ref-docs-list" id="ref-docs-list"></ul>
               </div>
             </details>

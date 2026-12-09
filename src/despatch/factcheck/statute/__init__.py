@@ -24,7 +24,7 @@ import httpx
 from despatch.factcheck.asof import AsOf, coerce_as_of
 from despatch.factcheck.cache import ByteLRU
 
-from . import boe, uk_legislation
+from . import bill_evidence, boe, index, uk_legislation
 from .cite import CitationRef, refs_for_claim
 
 logger = logging.getLogger("despatch.factcheck.statute")
@@ -142,6 +142,44 @@ def _active_bills(session) -> list[dict]:
     return [dict(bill) for bill in bills if isinstance(bill, dict)]
 
 
+def _spoken_title(ref: CitationRef) -> str:
+    return " ".join(str(ref.title or "").casefold().split())
+
+
+async def _cold_get(key: str, instrument_key: str, as_of: str) -> tuple[bool, dict | None]:
+    try:
+        return await asyncio.to_thread(index.get_statute, key, instrument_key, as_of)
+    except Exception as error:  # noqa: BLE001 - a missing or locked index is a cold miss, never a claim failure
+        logger.info("Statute cold read skipped (%s)", type(error).__name__)
+        return False, None
+
+
+MAX_PENDING_WRITES = 16
+_writes: set[asyncio.Task] = set()
+
+
+def _cold_put(key: str, instrument_key: str, as_of: str, item: dict | None, jurisdiction: str) -> None:
+    """Write a resolved provision back to SQLite in the background (fire and forget, at most `MAX_PENDING_WRITES`
+    pending; beyond that it is skipped). Never awaited by the claim: a slow or locked index can neither delay nor
+    cancel the fetch that already succeeded, and it never touches the Bill generation (Bill caches stay warm)."""
+    if len(_writes) >= MAX_PENDING_WRITES:
+        logger.info("Statute write-back skipped (queue full)")
+        return
+    try:
+        task = asyncio.get_running_loop().create_task(_put(key, instrument_key, as_of, item, jurisdiction))
+    except RuntimeError:
+        return
+    _writes.add(task)
+    task.add_done_callback(_writes.discard)
+
+
+async def _put(key: str, instrument_key: str, as_of: str, item: dict | None, jurisdiction: str) -> None:
+    try:
+        await asyncio.to_thread(index.put_statute, key, instrument_key, as_of, item, jurisdiction=jurisdiction)
+    except Exception as error:  # noqa: BLE001
+        logger.info("Statute write-back skipped (%s)", type(error).__name__)
+
+
 async def _resolve(client: httpx.AsyncClient, ref: CitationRef, as_of: str, deadline: float, resolved: set) -> list[dict]:
     if ref.jurisdiction == "uk":
         key = resolve_uk(ref)
@@ -155,6 +193,16 @@ async def _resolve(client: httpx.AsyncClient, ref: CitationRef, as_of: str, dead
             if cached:
                 resolved.add(("admitted", *instrument))
             return [cached] if cached else []
+        # Cold SQLite write-back (shared across processes): exactly this instrument, path, as_passed, date and spoken
+        # title; the per-claim safeguards (definition heading, admitted bookkeeping) run again on every hit.
+        cold_key = index.statute_key("uk", "/".join(ref.path), int(ref.as_passed), int(ref.definition), _spoken_title(ref))
+        hit, cached = await _cold_get(cold_key, instrument[1], as_of)
+        if hit and not (cached and ref.definition
+                        and not _INTERPRETATION_HEADING.search(cached["text"].split("\n", 1)[0])):
+            hot[cache_key] = cached
+            if cached:
+                resolved.add(("admitted", *instrument))
+            return [cached] if cached else []
         outcome = await uk_legislation.fetch_provision(client, ref, key, ref.title or "", as_of, today=_today(),
                                                        deadline=deadline,
                                                        expect_title=None if (ref.title or "").startswith("S.I. ") else ref.title)
@@ -162,6 +210,7 @@ async def _resolve(client: httpx.AsyncClient, ref: CitationRef, as_of: str, dead
             outcome = uk_legislation.ProvisionOutcome("skip", "not_interpretation")
         if outcome.kind in {"ok", "absent"}:
             hot[cache_key] = outcome.item if outcome.kind == "ok" else None
+            _cold_put(cold_key, instrument[1], as_of, hot[cache_key], "uk")
         if outcome.kind != "ok":
             logger.info("Statute provision not admitted (%s/%s): %s %s", outcome.kind, outcome.reason, key, ref.path)
             return []
@@ -173,6 +222,12 @@ async def _resolve(client: httpx.AsyncClient, ref: CitationRef, as_of: str, dead
         instruments = [("es", ref.instrument, ref.number)]
         resolved.add(instruments[0])
         cache_key = ("es", ref.instrument, ref.number, ref.path, ref.as_passed, as_of)
+        cold_key = index.statute_key("es", "/".join(ref.path), int(ref.as_passed), _spoken_title(ref))
+        cold_instrument = f"{ref.instrument}/{ref.number}"
+        if cache_key not in hot:
+            hit, cached = await _cold_get(cold_key, cold_instrument, as_of)
+            if hit:
+                hot[cache_key] = cached
         if cache_key in hot:
             cached = hot[cache_key]
             if cached:
@@ -185,6 +240,7 @@ async def _resolve(client: httpx.AsyncClient, ref: CitationRef, as_of: str, dead
             resolved.add(instruments[-1])
         if outcome.kind in {"ok", "absent"}:
             hot[cache_key] = outcome.item if outcome.kind == "ok" else None
+            _cold_put(cold_key, cold_instrument, as_of, hot[cache_key], "es")
         if outcome.kind != "ok":
             logger.info("BOE block not admitted (%s/%s): %s %s", outcome.kind, outcome.reason, ref.number, ref.path)
             return []
@@ -225,10 +281,10 @@ def _slices(item: dict) -> list[dict]:
         chunks.append((current_at, current))
     base, _, fragment = item["url"].partition("#")
     found = []
-    for index, (_, chunk) in enumerate(chunks, start=1):
-        found.append({**item, "url": f"{base}#{fragment}-slice-{index}", "text": chunk,
-                      "label": f"{item['label']} [part {index}/{len(chunks)}]"[:300],
-                      "legal": {**item["legal"], "slice": index}})
+    for number, (_, chunk) in enumerate(chunks, start=1):
+        found.append({**item, "url": f"{base}#{fragment}-slice-{number}", "text": chunk,
+                      "label": f"{item['label']} [part {number}/{len(chunks)}]"[:300],
+                      "legal": {**item["legal"], "slice": number}})
     span = (item.get("legal") or {}).get("pinpoint_span")
     if span:
         cited = next((index for index, (at, chunk) in enumerate(chunks) if at <= span[0] < at + len(chunk) + 1), None)
@@ -317,7 +373,7 @@ def drop_current_variants(items: list[dict], resolved: set, as_of: AsOf | str | 
 
 async def legal_evidence(client: httpx.AsyncClient | None, claim: dict, session, as_of: AsOf | str | None, *,
                          turn: str | dict = "", budget_s: float | None = None, pack=None,
-                         resolved: set | None = None) -> list[dict]:
+                         resolved: set | None = None, bills: str = "official") -> list[dict]:
     """Legal evidence items for a claim, within one hard budget; `[]` whenever anything is uncertain. Never raises
     (except cancellation): the claim path must not depend on this connector.
 
@@ -325,14 +381,14 @@ async def legal_evidence(client: httpx.AsyncClient | None, claim: dict, session,
     for `drop_current_variants`."""
     try:
         return await _legal_evidence(client, claim, session, as_of, turn=turn, budget_s=budget_s, pack=pack,
-                                     resolved=resolved if resolved is not None else set())
+                                     resolved=resolved if resolved is not None else set(), bills=bills)
     except Exception as error:  # noqa: BLE001 - fail closed to "no legal evidence"
         logger.warning("Legal evidence failed: %s", type(error).__name__)
         return []
 
 
-async def _legal_evidence(client, claim, session, as_of, *, turn, budget_s, pack, resolved: set) -> list[dict]:
-    if not ENABLED or client is None or not isinstance(claim, dict):
+async def _legal_evidence(client, claim, session, as_of, *, turn, budget_s, pack, resolved: set, bills: str) -> list[dict]:
+    if not ENABLED or not isinstance(claim, dict):
         return []
     jurisdiction = str(getattr(pack, "code", None) or getattr(session, "country", None) or "uk").lower()
     if jurisdiction not in {"uk", "es"}:
@@ -342,25 +398,30 @@ async def _legal_evidence(client, claim, session, as_of, *, turn, budget_s, pack
         return []
     if isinstance(turn, dict):
         turn = str(turn.get("text") or "")
-    try:
-        candidates = refs_for_claim(claim, session, _active_bills(session), turn=turn, jurisdiction=jurisdiction,
-                                    limit=None)
-    except Exception as error:  # the parser must never break the claim path
-        logger.warning("Citation parse failed: %s", type(error).__name__)
-        return []
     refs = []
-    for ref in candidates:  # unfetchable refs (Bill clauses, unknown titles, title-only) never take a slot
-        ref = _definition_ref(ref, claim) or ref
-        if fetchable(ref, as_of):
-            refs.append(ref)
-        if len(refs) >= MAX_ITEMS:
-            break
-    if not refs:
-        return []
+    if client is not None:
+        try:
+            candidates = refs_for_claim(claim, session, _active_bills(session), turn=turn, jurisdiction=jurisdiction,
+                                        limit=None)
+        except Exception as error:  # the parser must never break the claim path
+            logger.warning("Citation parse failed: %s", type(error).__name__)
+            candidates = []
+        for ref in candidates:  # unfetchable refs (Bill clauses, unknown titles, title-only) never take a slot
+            ref = _definition_ref(ref, claim) or ref
+            if fetchable(ref, as_of):
+                refs.append(ref)
+            if len(refs) >= MAX_ITEMS:
+                break
     budget = LIVE_BUDGET_S if budget_s is None else budget_s
     loop = asyncio.get_running_loop()
     deadline = loop.time() + budget
     tasks = [asyncio.create_task(_resolve(client, ref, as_of.date, deadline, resolved)) for ref in refs]
+    bill_task = None
+    if bills != "none" and getattr(session, "id", None):
+        bill_task = asyncio.create_task(asyncio.to_thread(_bill_items, claim, session, as_of, turn, jurisdiction, bills))
+        tasks.append(bill_task)
+    if not tasks:
+        return []
     try:
         await asyncio.wait(tasks, timeout=budget)
     finally:
@@ -373,12 +434,66 @@ async def _legal_evidence(client, claim, session, as_of, *, turn, budget_s, pack
     dropped = sum(1 for task in tasks if task.cancelled())
     if dropped:
         logger.info("%s: legal evidence budget (%.1fs) spent; %d lookup(s) dropped", claim.get("id"), budget, dropped)
-    items: list[dict] = []
+    statute_items: list[dict] = []
     for task in tasks:
-        if task.cancelled():
+        if task is bill_task or task.cancelled():
             continue
         if task.exception() is not None:
             logger.warning("Legal lookup failed: %s", type(task.exception()).__name__)
             continue
-        items.extend(task.result())
-    return cap_items(items)
+        statute_items.extend(task.result())
+    bill_found: list[dict] = []
+    if bill_task is not None and not bill_task.cancelled():
+        if bill_task.exception() is not None:
+            logger.warning("Bill evidence failed: %s", type(bill_task.exception()).__name__)
+        else:
+            bill_found, needs_warm = bill_task.result()
+            if needs_warm and client is not None:
+                from . import preload
+
+                preload.ensure(session, client)  # scheduled in the background, never awaited here
+    return cap_items(order_legal(statute_items, bill_found))
+
+
+def order_legal(statute_items: list[dict], bill_found: list[dict]) -> list[dict]:
+    """Exact Bill clauses and cited statute provisions first; then amendments and heading matches (plan 2.4)."""
+    exact = [item for item in bill_found if item["legal"].get("legal_kind") == "bill" and item["legal"].get("match") == "ref"]
+    rest = [item for item in bill_found if item not in exact]
+    return exact + statute_items + rest
+
+
+def _bill_items(claim, session, as_of: AsOf, turn: str, jurisdiction: str, only: str) -> tuple[list[dict], bool]:
+    """(items, needs_warm): SQLite only (runs in a thread). `needs_warm` when nothing was found and this index has
+    never warmed the sitting (no lease row: a fresh or rebuilt index), so `preload.ensure` may schedule a warm-up."""
+    found = bill_evidence.bill_items(claim, session, as_of, turn=turn, jurisdiction=jurisdiction, only=only)
+    return found, (not found and index.lease(session.id) is None)
+
+
+def reference_bill_evidence(claim: dict, session, as_of: AsOf | str | None, *, turn: str | dict = "") -> list[dict]:
+    """Bill clauses from prints the operator uploaded (or synced) for this sitting: `source_type="reference"`, priority
+    -1, every legal field set. Capped like any legal evidence. Never raises; SQLite only (call it in a thread)."""
+    try:
+        jurisdiction = str(getattr(session, "country", None) or "uk").lower()
+        if not ENABLED or jurisdiction not in {"uk", "es"} or not getattr(session, "id", None):
+            return []
+        as_of = coerce_as_of(as_of, claim) if not isinstance(as_of, AsOf) else as_of
+        if not as_of.date:
+            return []
+        if isinstance(turn, dict):
+            turn = str(turn.get("text") or "")
+        return cap_items(bill_evidence.bill_items(claim, session, as_of, turn=str(turn or ""),
+                                                  jurisdiction=jurisdiction, only="reference"))
+    except Exception as error:  # noqa: BLE001 - fail closed to "no Bill evidence"
+        logger.warning("Reference Bill evidence failed: %s", type(error).__name__)
+        return []
+
+
+def merge_legal(reference_items: list[dict], legal: list[dict]) -> list[dict]:
+    """One shared cap (3 items, 8,000 / 20,000 characters) over operator Bill clauses (first) and connector items."""
+    seen: set[str] = set()
+    unique = []
+    for item in [*reference_items, *legal]:
+        if item["url"] not in seen:
+            seen.add(item["url"])
+            unique.append(item)
+    return cap_items(unique)

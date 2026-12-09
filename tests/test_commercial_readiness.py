@@ -18,6 +18,19 @@ from despatch.hub.store import Hub
 from despatch.live import server
 from despatch.live.sessions import SessionConfig
 
+
+# Offline suite: the pre-sitting Bills API warm-up (on by default in production) is deliberately off here, so no
+# runtime this module starts can reach the network. The Bill tests switch it on explicitly, against fixtures.
+_BILL_PRELOAD_OFF = patch("despatch.factcheck.statute.preload.ENABLED", False)
+
+
+def setUpModule():
+    _BILL_PRELOAD_OFF.start()
+
+
+def tearDownModule():
+    _BILL_PRELOAD_OFF.stop()
+
 ROOT = Path(__file__).resolve().parents[1]
 
 

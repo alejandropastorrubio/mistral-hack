@@ -842,8 +842,9 @@ async def run_deep_editor(mistral, payload: str) -> Verdict:
     return Verdict.model_validate_json(response_text(response.choices[0].message.content))
 
 
-LEGAL_PAYLOAD_KEYS = ("provision", "legal_status", "valid_from", "valid_to", "unapplied_effects", "vacatio_gap",
-                      "retrospective_effect", "context_only", "as_passed", "version", "pinpoint_unverified")
+LEGAL_PAYLOAD_KEYS = ("provision", "legal_kind", "legal_status", "valid_from", "valid_to", "unapplied_effects",
+                      "vacatio_gap", "retrospective_effect", "context_only", "as_passed", "version",
+                      "pinpoint_unverified", "print_date", "decision")
 
 
 def payload_for(claim: dict, turn: dict | None, evidence: list[dict], as_of: AsOf | str | None = None) -> str:
@@ -869,7 +870,8 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
     if not isinstance(as_of, AsOf):
         as_of = effective_as_of(claim, session) if as_of is None else coerce_as_of(as_of, claim)
     # BYO reference documents for the sitting, held to the same cutoff as every other retrieval path.
-    ref_evidence = await reference_evidence(claim, as_of)
+    ref_evidence = await reference_evidence(claim, as_of, session=session, turn=turn)
+    ref_docs, ref_legal = split_reference(ref_evidence)
     # Clause-exact legal evidence: within its own hard live budget, concurrent with discovery, in its own slots.
     turn_text = (turn or {}).get("text", "") if isinstance(turn, dict) else ""
     resolved: set = set()
@@ -878,15 +880,15 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
     try:
         if retriever == "web":
             candidates = prefetched if prefetched is not None else await (exa.deep_search(client, claim, as_of=as_of) if exa.enabled() else deep_search(mistral, claim, as_of=as_of))
-            legal = await legal_task
-            primary = list(ref_evidence) + legal
+            legal = statute.merge_legal(ref_legal, await legal_task)  # one shared cap of 3 legal items
+            primary = list(ref_docs) + legal
         else:
             candidates, library_docs, votes, divisions = await asyncio.gather(
                 gov_search(client, claim, as_of), library.library_evidence(client, fetch_cached, claim, as_of=as_of),
                 parliament_votes(client, claim, as_of), library.divisions(client, claim, as_of))
-            legal = await legal_task
+            legal = statute.merge_legal(ref_legal, await legal_task)  # one shared cap of 3 legal items
             # Reference documents first (priority -1), then divisions and votes, legal provisions, library documents.
-            primary = list(ref_evidence) + divisions + ([votes] if votes else []) + legal + library_docs
+            primary = list(ref_docs) + divisions + ([votes] if votes else []) + legal + library_docs
     finally:
         await drain(legal_task)  # cancelled and awaited on any error or cancellation: never left running
     discovery_done = time.perf_counter()
@@ -907,7 +909,7 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
     if retriever == "web":
         # Reference documents first (priority -1), then whole legal provisions (never windowed, so a quote never
         # crosses a "[...]" seam), then web excerpts.
-        evidence = [doc for doc in primary if not doc.get("legal")] + legal + [
+        evidence = editor_order([doc for doc in primary if not doc.get("legal")], legal, limit=None) + [
             {**source, "text": relevant_excerpt(source["text"], claim, width=1800, maximum=5)} for source in found[:8]]
         payload = payload_for(claim, turn, evidence, as_of)
         proposed = await run_deep_editor(mistral, payload)
@@ -917,7 +919,7 @@ async def investigate(client: httpx.AsyncClient, mistral, claim: dict, turn: dic
             result = guard_verdict(await run_deep_editor(mistral, payload + QUOTE_REPAIR_NOTE), evidence)
     else:
         non_legal = [doc for doc in primary if not doc.get("legal")]
-        evidence = non_legal[:6] + legal + [{**source, "text": relevant_excerpt(source["text"], claim, width=1000, maximum=2)} for source in found[:6 if extra else 2]]
+        evidence = editor_order(non_legal, legal, limit=6) + [{**source, "text": relevant_excerpt(source["text"], claim, width=1000, maximum=2)} for source in found[:6 if extra else 2]]
         if quick:
             result = guard_verdict(await run_fast_editor(mistral, payload_for(claim, turn, evidence, as_of)), evidence)
             logger.info("%s timings quick editor=%.2fs status=%s", claim.get("id"), time.perf_counter() - fetched_done, result.status)
@@ -1047,11 +1049,37 @@ def deferred_check(check: dict) -> bool:
     return bool(check.get("budget_capped") or check.get("on_demand_ready"))
 
 
-async def reference_evidence(claim: dict, as_of: AsOf | None) -> list[dict]:
-    """The sitting's BYO reference documents, excerpted off the event loop and held to the evidence cutoff."""
+async def reference_evidence(claim: dict, as_of: AsOf | None, *, session=None, turn: dict | str | None = None) -> list[dict]:
+    """The sitting's BYO reference documents, excerpted off the event loop and held to the evidence cutoff.
+
+    Clauses of a Bill print the operator uploaded come first (structured from the statute index, with their legal
+    provenance; the print's unstructured text never enters this list), then the generic documents."""
     if not claim.get("session"):
         return []
-    return await asyncio.to_thread(grounding.session_evidence, claim["session"], claim, as_of=as_of)
+    session = session if session is not None else session_config(claim["session"])
+    turn_text = (turn or {}).get("text", "") if isinstance(turn, dict) else str(turn or "")
+    bills = await asyncio.to_thread(statute.reference_bill_evidence, claim, session, as_of, turn=turn_text) \
+        if session is not None else []
+    docs = await asyncio.to_thread(grounding.session_evidence, claim["session"], claim, as_of=as_of)
+    return bills + docs
+
+
+def editor_order(non_legal: list[dict], legal: list[dict], *, limit: int | None) -> list[dict]:
+    """What the editor reads first: the sitting's reference documents, then the operator's Bill clauses (priority -1,
+    in their own legal slots), then the other non-legal sources (`limit` counts non-legal documents only, so a Bill
+    clause never takes a document's slot nor the reverse), then the remaining legal provisions."""
+    docs = non_legal if limit is None else non_legal[:limit]
+    lead = 0
+    while lead < len(docs) and docs[lead].get("source_type") == "reference":
+        lead += 1
+    operator = [item for item in legal if item.get("priority") == -1]
+    rest = [item for item in legal if item.get("priority") != -1]
+    return docs[:lead] + operator + docs[lead:] + rest
+
+
+def split_reference(ref_evidence: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(generic reference documents, operator Bill clauses carrying legal provenance)."""
+    return [item for item in ref_evidence if not item.get("legal")], [item for item in ref_evidence if item.get("legal")]
 
 
 def transient_failure(check: dict) -> bool:
@@ -1078,7 +1106,8 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
     pack_as_of = AsOf(cutoff, as_of.live, as_of.source) if cutoff else as_of
 
     # Corpus-first BYO ground truth: evaluate uploaded reference documents before paying for web searches.
-    ref_evidence = await reference_evidence(claim, pack_as_of)
+    ref_evidence = await reference_evidence(claim, pack_as_of, session=session, turn=turn)
+    ref_docs, ref_legal = split_reference(ref_evidence)
     if ref_evidence and CORPUS_FIRST:
         await report_sources(ref_evidence)
         ref_payload = payload_for(claim, turn, ref_evidence, as_of)
@@ -1126,6 +1155,7 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         legal = await legal_task if legal_task is not None else []  # never raises; bounded by its own budget
     finally:
         await drain(legal_task)  # cancelled and awaited if discovery failed or the claim was cancelled
+    legal = statute.merge_legal(ref_legal, legal)  # one shared cap of 3 legal items, operator Bill clauses first
     discovery_done = time.perf_counter()
 
     unique = {}
@@ -1152,7 +1182,7 @@ async def check_pack_claim(client, mistral, claim, turn, report_sources, *, pack
         asyncio.sleep(0, result=item) if item.get("text") else fetch_cached(client, {**item, "country": pack.code}, as_of=as_of)
         for item in docs
     ))
-    evidence = list(ref_evidence)
+    evidence = list(ref_docs)
     seen_urls = {entry["url"] for entry in evidence}
     for item in legal:  # whole provisions with pre-filled text: never re-fetched, never windowed
         if item["url"] not in seen_urls:

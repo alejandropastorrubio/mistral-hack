@@ -157,12 +157,24 @@
     importDossier,
     verifyClaim: (sessionId, claimId) => postJson(`/live/claims/${enc(claimId)}/verify${qs({ session: sessionId })}`, {}),
     listReferenceDocs: (sessionId) => get(`/live/sessions/${enc(sessionId)}/docs`),
-    uploadReferenceDoc: (sessionId, payloadOrFile) => {
+    // The sitting's Bills at its cutoff: resolved prints, publications awaiting an upload (with choices), unresolved.
+    sessionBills: (sessionId) => get(`/live/sessions/${enc(sessionId)}/bills`),
+    // `bill` marks the upload as a Bill print ({title, bill_id, print_label, published_on, canonical_url, and optionally
+    // house and publication_id: an explicit binding to one observed publication}): the same reference list, indexed
+    // clause by clause by the server.
+    uploadReferenceDoc: (sessionId, payloadOrFile, bill = null) => {
       if (isMultipart(payloadOrFile)) {
         let body = payloadOrFile;
         if (!(typeof FormData !== "undefined" && payloadOrFile instanceof FormData)) {
           body = new FormData();
           body.append("file", payloadOrFile, payloadOrFile.name || "reference.txt");
+        }
+        if (bill && typeof bill === "object") {
+          body.append("kind", "bill");
+          for (const key of ["jurisdiction", "bill_id", "title", "print_label", "published_on", "canonical_url", "house", "publication_id"]) {
+            const value = String(bill[key] ?? "").trim();
+            if (value) body.append(key, value);
+          }
         }
         return call(`/live/sessions/${enc(sessionId)}/docs`, { method: "POST", body });
       }

@@ -13,7 +13,8 @@ from __future__ import annotations
 import functools
 import json
 import re
-from dataclasses import asdict, dataclass, field, fields
+import threading
+from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date as _date
 from pathlib import Path
 
@@ -64,6 +65,31 @@ def _iso_date_or_none(value) -> str | None:
         return _date.fromisoformat(value.strip()).isoformat()
     except ValueError:
         return None
+
+
+_BILL_KEYS = ("jurisdiction", "bill_id", "title", "house", "stage", "via")
+
+
+def normalize_bills(value) -> tuple:
+    """Manual Bill bindings as a tuple of small dicts of strings; anything malformed is dropped, never raised on."""
+    if not isinstance(value, (list, tuple)):
+        return ()
+    found = []
+    for entry in value[:20]:
+        if not isinstance(entry, dict):
+            continue
+        item = {}
+        for key in _BILL_KEYS:
+            raw = entry.get(key)
+            if isinstance(raw, (str, int)) and not isinstance(raw, bool) and str(raw).strip():
+                item[key] = " ".join(str(raw).split())[:200]
+            else:
+                item[key] = None
+        if item["jurisdiction"]:
+            item["jurisdiction"] = item["jurisdiction"].lower()
+        if item["bill_id"] or item["title"]:
+            found.append(item)
+    return tuple(found)
 
 
 FORMATS = (None, "parliament", "debate", "briefing", "press_conference", "interview", "panel", "monologue")
@@ -123,9 +149,13 @@ class SessionConfig:
     # The real sitting date of an old recording (ISO YYYY-MM-DD), when it differs from `date` (the import date).
     # Fact-checks never use evidence published after it. Anything that is not a valid ISO date becomes None.
     as_of: str | None = None
+    # Bills bound by hand on the Desk (a Bill print upload, or an explicit binding): ({"jurisdiction", "bill_id",
+    # "title", "house", "stage", "via"}, ...). Auto-resolved Bills never land here: they live in the statute index.
+    bills: tuple = ()
 
     def __post_init__(self):
         object.__setattr__(self, "as_of", _iso_date_or_none(self.as_of))
+        object.__setattr__(self, "bills", normalize_bills(self.bills))
         if self.voice_policy not in (None, "open", "closed"):
             raise ValueError(f"voice_policy must be 'open', 'closed' or None, not {self.voice_policy!r}")
         if self.format not in FORMATS:
@@ -183,6 +213,7 @@ class SessionConfig:
                 "format": self.format, "layout": self.layout,
                 "lane_labels": list(self.lane_labels) if self.lane_labels is not None else None,
                 "workspace_id": self.workspace_id, "source_kind": self.source_kind, "as_of": self.as_of,
+                "bills": [{key: bill.get(key) for key in ("jurisdiction", "bill_id", "title")} for bill in self.bills],
                 "briefing": self.briefing, "context_bias": list(self.context_bias)}
 
     def participant(self, name: str) -> dict | None:
@@ -198,8 +229,20 @@ class SessionConfig:
         return VIDEO_DIR / self.video
 
     def save(self):
+        if not self.imported and self.id in BUILT_IN:
+            # A built-in sitting keeps its definition in code; only its Desk-editable fields persist, as an override
+            # that `all_sessions` applies on load (so a manual Bill binding survives a restart).
+            folder = IMPORTED / "overrides"
+            folder.mkdir(parents=True, exist_ok=True)
+            data = {name: getattr(self, name) for name in OVERRIDE_FIELDS}
+            temp = folder / f".{self.id}.json.tmp"
+            temp.write_text(json.dumps(data, indent=2))
+            temp.replace(folder / f"{self.id}.json")
+            return
         IMPORTED.mkdir(parents=True, exist_ok=True)
-        (IMPORTED / f"{self.id}.json").write_text(json.dumps(asdict(self), indent=2))
+        temp = IMPORTED / f".{self.id}.json.tmp"
+        temp.write_text(json.dumps(asdict(self), indent=2))
+        temp.replace(IMPORTED / f"{self.id}.json")
 
 
 _orig_session_init = SessionConfig.__init__
@@ -455,6 +498,8 @@ def load_imported() -> dict[str, SessionConfig]:
                 data["lane_labels"] = tuple(data["lane_labels"])
             if "as_of" in data:
                 data["as_of"] = _iso_date_or_none(data["as_of"])  # never let a bad cutoff drop the session
+            if "bills" in data:
+                data["bills"] = normalize_bills(data["bills"])  # nor a malformed Bill binding
             cfg = SessionConfig(**data)
             out[cfg.id] = cfg
         except (ValueError, TypeError, KeyError):
@@ -462,5 +507,46 @@ def load_imported() -> dict[str, SessionConfig]:
     return out
 
 
+OVERRIDE_FIELDS = ("bills",)
+
+
+def load_overrides() -> dict[str, SessionConfig]:
+    """Built-in sittings with their persisted Desk overrides applied (malformed overrides are ignored)."""
+    out = dict(BUILT_IN)
+    folder = IMPORTED / "overrides"
+    for sid, cfg in BUILT_IN.items():
+        path = folder / f"{sid}.json"
+        if not path.is_file():
+            continue
+        try:
+            raw = json.loads(path.read_text())
+            changes = {name: normalize_bills(raw.get(name)) for name in OVERRIDE_FIELDS
+                       if isinstance(raw, dict) and name in raw}
+            out[sid] = replace(cfg, **changes)
+        except (OSError, ValueError, TypeError):
+            continue
+    return out
+
+
 def all_sessions() -> dict[str, SessionConfig]:
-    return {**BUILT_IN, **load_imported()}
+    return {**load_overrides(), **load_imported()}
+
+
+# Serialises every read-replace-save of a sitting's config (Desk settings, Bill bindings): two writers never save
+# from the same stale copy. Saving a built-in sitting writes its override to `_local/sessions`, which
+# `all_sessions` loads over the built-in one, so a manual edit survives a restart.
+CONFIG_LOCK = threading.RLock()
+
+
+def update_config(session_id: str, change) -> SessionConfig | None:
+    """`change(current) -> new | current`, applied to the sitting's config as it is on disk now, under
+    `CONFIG_LOCK`; saved when it changed. Returns the config in force afterwards (None for an unknown sitting)."""
+    with CONFIG_LOCK:
+        current = all_sessions().get(session_id)
+        if current is None:
+            return None
+        new = change(current)
+        if new is not None and new is not current and new != current:
+            new.save()
+            return new
+        return current

@@ -471,6 +471,50 @@ def _bill_from_sitting(active_bills, jurisdiction: str) -> _Title | None:
                   str(chosen.get("bill_id")) if chosen.get("bill_id") is not None else None)
 
 
+_ES_BILL_AFTER = re.compile(
+    r"^(?:\s*(?:,|\.|apartado|párrafo|parrafo|letra|\d+|[a-zñ]\)|\(|\)))*\s*,?\s*(?:del|de\s+la|de\s+este|de\s+esta|de\s+nuestro|"
+    r"de\s+nuestra)\s+(?:propio\s+|propia\s+)?(?:proyecto(?:\s+de\s+ley)?|proposici[oó]n(?:\s+de\s+ley)?|iniciativa|"
+    r"texto\s+(?:que|del\s+proyecto|de\s+la\s+proposici[oó]n))\b", re.IGNORECASE)
+_ES_BILL_BEFORE = re.compile(
+    r"\b(?:el|este|del|la|esta|nuestro|nuestra)\s+(?:proyecto(?:\s+de\s+ley)?|proposici[oó]n(?:\s+de\s+ley)?|iniciativa)"
+    r"\s*,?\s*(?:en\s+)?su\s*$", re.IGNORECASE)
+
+
+def _es_bill_wording(text: str, found) -> bool:
+    """Whether a bare Spanish article is said to be the Bill's: "el artículo 3 del proyecto (de ley)", "...de la
+    proposición", "...de esta iniciativa", or "el proyecto, en su artículo 3"."""
+    return bool(_ES_BILL_AFTER.match(text[found.end:found.end + 80])
+                or _ES_BILL_BEFORE.search(text[max(0, found.start - 80):found.start]))
+
+
+def active_titles(text: str, active_bills, jurisdiction: str) -> list[_Title]:
+    """The sitting's own Bills, located verbatim (case-insensitive, any whitespace) in `text`. The UK "[HL]" marker
+    is optional; the Bill id rides along so a clause binds to exactly that Bill."""
+    found: list[_Title] = []
+    for bill in active_bills or ():
+        if not isinstance(bill, dict) or str(bill.get("jurisdiction") or jurisdiction) != jurisdiction:
+            continue
+        title = " ".join(str(bill.get("title") or "").split())
+        bare = re.sub(r"\s*\[HL\]$", "", title, flags=re.IGNORECASE)
+        if len(bare) < 6 or len(bare.split()) < 2:
+            continue
+        pattern = (r"(?<![\w])" + r"\s+".join(re.escape(word) for word in bare.split())
+                   + r"(?:\s*\[HL\])?(?![\w])")
+        bill_id = bill.get("bill_id")
+        for match in re.finditer(pattern, text, re.IGNORECASE):
+            found.append(_Title(match.start(), match.end(), "bill", title, None,
+                                str(bill_id) if bill_id not in (None, "") else None))
+    return found
+
+
+def _with_active(titles: list[_Title], active: list[_Title]) -> list[_Title]:
+    if not active:
+        return titles
+    kept = [title for title in titles if not any(_overlaps((title.start, title.end), (item.start, item.end))
+                                                 for item in active)]
+    return sorted(kept + active, key=lambda item: item.start)
+
+
 def _grammar(jurisdiction: str):
     return (uk_titles, uk_provisions) if jurisdiction == "uk" else (es_titles, es_provisions)
 
@@ -493,12 +537,13 @@ def refs_for_claim(claim: dict, session=None, active_bills=(), turn: str = "", *
             if term and find_titles(term) and not _located(term, texts):
                 logger.info("Citation candidate dropped (note_unlocated): %r", term[:120])
     argument = str(claim.get("argument") or "")
-    argument_titles = find_titles(argument) if argument else []
+    argument_titles = _with_active(find_titles(argument), active_titles(argument, active_bills, jurisdiction)) \
+        if argument else []
     explicit: list[CitationRef] = []
     sitting: list[CitationRef] = []
     titled_only: list[CitationRef] = []
     for origin, text in texts:
-        titles = find_titles(text)
+        titles = _with_active(find_titles(text), active_titles(text, active_bills, jurisdiction))
         named = _named_mentions(text, titles, jurisdiction)
         provisions = find_provisions(text, titles)
         bound_titles = set()
@@ -526,7 +571,10 @@ def refs_for_claim(claim: dict, session=None, active_bills=(), turn: str = "", *
                 if ref:
                     explicit.append(ref)
                 continue
-            if jurisdiction == "uk" and found.kind in {"clause", "section"}:
+            # A bare UK "clause N" can only be a Bill's; a bare Spanish "artículo N" is usually the Constitution or a
+            # law, so it binds to the sitting's Bill only when the speaker says it is the Bill's ("del proyecto").
+            if (jurisdiction == "uk" and found.kind in {"clause", "section"}) or (
+                    jurisdiction == "es" and found.kind in {"article", "disposicion"} and _es_bill_wording(text, found)):
                 bill = _bill_from_sitting(active_bills, jurisdiction)
                 if bill is not None:
                     ref = _ref(jurisdiction, found, bill, text, "sitting_bill", as_passed)

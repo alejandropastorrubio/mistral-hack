@@ -25,6 +25,19 @@ from despatch.live.jobs import JobManager
 from despatch.live.sessions import SessionConfig
 from despatch.live.storage import ArchiveIndex, MediaStore
 
+
+# Offline suite: the pre-sitting Bills API warm-up (on by default in production) is deliberately off here, so no
+# runtime this module starts can reach the network. The Bill tests switch it on explicitly, against fixtures.
+_BILL_PRELOAD_OFF = patch("despatch.factcheck.statute.preload.ENABLED", False)
+
+
+def setUpModule():
+    _BILL_PRELOAD_OFF.start()
+
+
+def tearDownModule():
+    _BILL_PRELOAD_OFF.stop()
+
 VIDEO = "upload_batch.wav"
 LONG_A = "Good evening and welcome to tonight's debate on the national budget."
 LONG_B = "Thank you very much, I am delighted to be here to defend these plans."
@@ -292,6 +305,87 @@ class RunBatchTests(_BatchCase):
         (self.video_dir / VIDEO).unlink()
         with self.assertRaises(FileNotFoundError):
             await batch.run_batch_analysis(rt, client=_client()[0])
+
+
+class BillPreloadWaitTests(_BatchCase):
+    """The batch waits (bounded) for the Bill warm-up after transcription; the warm-up never aborts the batch."""
+
+    def batch_client(self):
+        return _client(SimpleNamespace(segments=[_seg_obj(0.0, 6.0, "speaker_1", LONG_A)], text=""))[0]
+
+    async def test_waits_after_transcription_and_before_analysis(self):
+        rt = self.runtime()
+        order: list[str] = []
+        done = asyncio.Event()
+
+        async def warm_up():
+            order.append("preload-start")
+            await done.wait()
+            order.append("preload-done")
+
+        rt.bills_ready = asyncio.create_task(warm_up())
+        original = batch.transcribe_chunks
+
+        async def transcribe(*args, **kwargs):
+            found = await original(*args, **kwargs)
+            order.append("transcribed")
+            asyncio.get_running_loop().call_later(0.05, done.set)
+            return found
+
+        analyse = rt.analyse.side_effect
+
+        async def analysed(turn):
+            order.append("analyse")
+            return await analyse(turn)
+        rt.analyse.side_effect = analysed
+        with patch.object(batch, "transcribe_chunks", transcribe):
+            await self.run_batch(rt, FakeMedia([60.0]), self.batch_client())
+        self.assertEqual(order[:4], ["preload-start", "transcribed", "preload-done", "analyse"])
+
+    async def test_a_slow_preload_is_waited_for_at_most_the_budget_and_keeps_running(self):
+        rt = self.runtime()
+        rt.bills_ready = asyncio.create_task(asyncio.sleep(30))
+        started = time.perf_counter()
+        await batch.wait_for_bills(rt, timeout=0.05)
+        self.assertLess(time.perf_counter() - started, 2)
+        self.assertFalse(rt.bills_ready.done(), "shielded: the warm-up carries on in the background")
+        rt.bills_ready.cancel()
+
+    async def test_a_cancelled_or_failed_preload_never_aborts_the_batch(self):
+        rt = self.runtime()
+        rt.bills_ready = asyncio.create_task(asyncio.sleep(30))
+        await asyncio.sleep(0)
+        rt.bills_ready.cancel()
+        await batch.wait_for_bills(rt, timeout=1)
+
+        async def boom():
+            raise RuntimeError("Bills API down")
+        rt.bills_ready = asyncio.create_task(boom())
+        await batch.wait_for_bills(rt, timeout=1)
+        result, _ = await self.run_batch(rt, FakeMedia([60.0]), self.batch_client())
+        self.assertEqual(result["turns"], 1)
+
+    async def test_runtime_start_spawns_the_preload_only_when_enabled(self):
+        rt = self.runtime()
+        with patch.object(server.bill_preload, "ENABLED", True), \
+                patch.object(server.bill_preload, "preload_session", AsyncMock(return_value={})) as warm:
+            await rt.start()
+            await rt.bills_ready
+        warm.assert_awaited_once_with(rt.cfg, rt.feed, rt.http)
+        other = self.runtime()
+        await other.start()
+        self.assertIsNone(other.bills_ready)
+
+    async def test_cancelling_the_batch_while_it_waits_propagates(self):
+        rt = self.runtime()
+        rt.bills_ready = asyncio.create_task(asyncio.sleep(30))
+        waiter = asyncio.create_task(batch.wait_for_bills(rt, timeout=10))
+        await asyncio.sleep(0.01)
+        waiter.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await waiter
+        self.assertFalse(rt.bills_ready.done(), "the shared warm-up is not cancelled with the batch")
+        rt.bills_ready.cancel()
 
 
 class ParseTranscriptionTests(unittest.TestCase):

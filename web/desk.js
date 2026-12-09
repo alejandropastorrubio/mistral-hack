@@ -577,6 +577,7 @@
         <div class="field">
           <span>${ui("desk.ref_docs_title")}</span>
           <small class="seg-hint">${ui("desk.ref_docs_hint")}</small>
+          ${billFieldsHtml("edit-ref-docs")}
           <div class="ref-docs-bar">
             <label class="desk-btn" for="edit-ref-docs-file">${ui("desk.ref_docs_add")}</label>
             <input type="file" id="edit-ref-docs-file" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm" hidden>
@@ -604,7 +605,11 @@
         list.innerHTML = `<li class="seg-hint">${ui("desk.ref_docs_empty")}</li>`;
         return;
       }
-      list.innerHTML = docs.map((d) => `<li><span class="ref-doc-meta"><b>${esc(d.label || d.filename || d.id)}</b><span>${fmtNum(d.chars || 0)} chars</span></span><button type="button" data-del-doc="${esc(d.id)}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`).join("");
+      list.innerHTML = docs.map((d) => {
+        const bill = d.kind === "bill" && d.bill ? d.bill : null;
+        const size = bill ? ui("desk.ref_docs_bill_clauses", { n: fmtNum(bill.clauses || 0) }) : `${fmtNum(d.chars || 0)} chars`;
+        return `<li${bill ? ' data-bill="1"' : ""}><span class="ref-doc-meta">${bill ? billBadge() : ""}<b>${esc(d.label || d.filename || d.id)}</b><span>${size}</span></span><button type="button" data-del-doc="${esc(d.id)}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`;
+      }).join("");
     };
     const loadEditDocs = async () => {
       const res = await api.listReferenceDocs?.(id)?.catch?.(() => null);
@@ -612,18 +617,33 @@
       renderEditDocs(res?.ok ? res.data?.docs : []);
     };
     loadEditDocs();
+    loadBillChoices("edit-ref-docs", id);
+    $("edit-ref-docs-bill")?.addEventListener("change", () => syncBillToggle("edit-ref-docs"));
+    $("edit-ref-docs-bill-pub")?.addEventListener("change", () => fillFromChoice("edit-ref-docs"));
     $("edit-ref-docs-file")?.addEventListener("change", async (ev) => {
-      const files = [...(ev.target.files || [])];
+      let files = [...(ev.target.files || [])];
       try { ev.target.value = ""; } catch { /* ignore */ }
       if (!files.length) return;
-      setStatus("sheet-status", T("desk.ref_docs_uploading"));
-      for (const file of files) {
-        const res = await api.uploadReferenceDoc?.(id, file)?.catch?.(() => null);
-        if (!res?.ok) setStatus("sheet-status", T("desk.ref_docs_failed", { name: file.name }), "error");
+      const bill = readBillMeta("edit-ref-docs");
+      if (bill?.problem) {
+        setStatus("sheet-status", bill.problem, "error");
+        return;
       }
+      if (bill) files = files.slice(0, 1);   // one print per Bill upload
+      setStatus("sheet-status", T("desk.ref_docs_uploading"));
+      let failed = false;
+      for (const file of files) {
+        const res = await api.uploadReferenceDoc?.(id, file, bill ? bill.meta : null)?.catch?.(() => null);
+        if (!res?.ok) {
+          failed = true;
+          setStatus("sheet-status", uploadError(file, res), "error");
+        }
+      }
+      if (bill && !failed) resetBillForm("edit-ref-docs");
       if ($("edit-ref-docs-list")) {
-        setStatus("sheet-status", "");
+        if (!failed) setStatus("sheet-status", "");
         await loadEditDocs();
+        if (bill) await loadBillChoices("edit-ref-docs", id);
       }
     });
     $("edit-ref-docs-list")?.addEventListener("click", async (ev) => {
@@ -1001,7 +1021,7 @@
     form.append("briefing", opts.briefing);
     form.append("question", opts.question);
     form.append("context_bias", JSON.stringify(opts.context_bias));
-    form.append("mode", mode);
+    form.append("mode", creationMode(mode));
     const ctl = typeof AbortController === "function" ? new AbortController() : null;
     state.upload = ctl || {};
     const btn = $("up-btn"), cancel = $("up-cancel");
@@ -1040,6 +1060,102 @@
     await afterCreated(session, mode, res.data, "up-status");
   }
 
+  // ------------------------------------------------------------------ Bill prints in the reference documents panel
+  // One panel, one upload: a document marked as a Bill print carries its metadata and the server indexes its clauses.
+  const DOC_ACCEPT = ".pdf,.txt,.md,.markdown,.html,.htm";
+  const BILL_ACCEPT = ".xml,.pdf,.txt,.html,.htm";
+  const billMeta = new WeakMap();   // staged File -> Bill metadata
+  function billBadge() {
+    return `<em class="ref-doc-badge">${ui("desk.ref_docs_bill_badge")}</em>`;
+  }
+  function billFieldsHtml(prefix) {
+    return `<label class="ref-bill-toggle"><input type="checkbox" id="${prefix}-bill"> <span>${ui("desk.ref_docs_is_bill")}</span></label>
+          <div class="ref-bill-fields" id="${prefix}-bill-fields" hidden>
+            <label class="field"><span>${ui("desk.ref_docs_bill_title")}</span> <input id="${prefix}-bill-title" maxlength="200"></label>
+            <label class="field"><span>${ui("desk.ref_docs_bill_id")}</span> <input id="${prefix}-bill-id" maxlength="12" inputmode="numeric"></label>
+            <label class="field"><span>${ui("desk.ref_docs_bill_print")}</span> <input id="${prefix}-bill-print" maxlength="120"></label>
+            <label class="field"><span>${ui("desk.ref_docs_bill_date")}</span> <input type="date" id="${prefix}-bill-date"></label>
+            <label class="field"><span>${ui("desk.ref_docs_bill_url")}</span> <input type="url" id="${prefix}-bill-url" maxlength="500"></label>
+            <label class="field" id="${prefix}-bill-pub-row" hidden><span>${ui("desk.ref_docs_bill_pub")}</span> <select id="${prefix}-bill-pub"><option value="">${ui("desk.ref_docs_bill_pub_none")}</option></select></label>
+            <small class="seg-hint">${ui("desk.ref_docs_bill_hint")}</small>
+          </div>`;
+  }
+  function syncBillToggle(prefix) {
+    const on = !!$(`${prefix}-bill`)?.checked;
+    const fields = $(`${prefix}-bill-fields`);
+    if (fields) fields.hidden = !on;
+    const input = $(`${prefix}-file`);
+    if (input) {
+      input.setAttribute("accept", on ? BILL_ACCEPT : DOC_ACCEPT);
+      if (on) input.removeAttribute("multiple");
+      else input.setAttribute("multiple", "");
+    }
+  }
+  // null when the upload is not marked as a Bill; else {meta} or {problem} (the same rules the server enforces).
+  function readBillMeta(prefix) {
+    if (!$(`${prefix}-bill`)?.checked) return null;
+    const value = (key) => String($(`${prefix}-bill-${key}`)?.value || "").trim();
+    const meta = { title: value("title"), bill_id: value("id"), print_label: value("print"),
+      published_on: value("date"), canonical_url: value("url") };
+    const choice = (billChoices.get(prefix) || [])[Number($(`${prefix}-bill-pub`)?.value)];
+    if ($(`${prefix}-bill-pub`)?.value !== "" && choice) {
+      // An explicit binding to one observed publication of this Bill (the server checks it is one, for this sitting).
+      Object.assign(meta, { publication_id: choice.publication_id, house: choice.house || "", bill_id: meta.bill_id || choice.bill_id || "" });
+    }
+    const ok = (meta.title || meta.bill_id) && /^\d{4}-\d{2}-\d{2}$/.test(meta.published_on)
+      && /^https:\/\/[^\s/]+\.[^\s]+$/i.test(meta.canonical_url);
+    return ok ? { meta } : { problem: T("desk.ref_docs_bill_missing") };
+  }
+  function resetBillForm(prefix) {
+    const box = $(`${prefix}-bill`);
+    if (box) box.checked = false;
+    for (const key of ["title", "id", "print", "date", "url", "pub"]) {
+      const input = $(`${prefix}-bill-${key}`);
+      if (input) input.value = "";
+    }
+    syncBillToggle(prefix);
+  }
+  // The publications this sitting still needs a print for (`GET /live/sessions/{id}/bills`), offered in the same panel:
+  // choosing one binds the upload to it explicitly (date, house and URL prefilled). With exactly one, it is preselected,
+  // so the simple path is deterministic; with none chosen, the server binds by exact URL or print number, or not at all.
+  const billChoices = new Map();   // prefix -> [{bill_id, title, publication_id, house, display_date, url, print}]
+  async function loadBillChoices(prefix, sessionId) {
+    const res = await API()?.sessionBills?.(sessionId)?.catch?.(() => null);
+    const bills = res?.ok ? res.data?.bills || {} : {};
+    const cutoff = bills.as_of || "";
+    const choices = [];
+    for (const item of bills.needs_upload || []) {
+      for (const pub of item.choices || []) {
+        choices.push({ bill_id: item.bill_id ? String(item.bill_id) : "", title: item.title || "", publication_id: String(pub.publication_id || ""),
+          house: pub.house || item.house || "", url: pub.url || "", print: pub.title || "",
+          // A later listing date can't establish when the operator's copy was published.
+          display_date: cutoff && pub.display_date > cutoff ? "" : (pub.display_date || "") });
+      }
+    }
+    const usable = choices.filter((c) => c.publication_id && c.bill_id);
+    billChoices.set(prefix, usable);
+    const pick = $(`${prefix}-bill-pub`), row = $(`${prefix}-bill-pub-row`);
+    if (!pick || !row) return usable;
+    pick.innerHTML = `<option value="">${ui("desk.ref_docs_bill_pub_none")}</option>` + usable.map((c, idx) =>
+      `<option value="${idx}">${esc([c.title, c.print, c.house, c.display_date].filter(Boolean).join(" · "))}</option>`).join("");
+    row.hidden = !usable.length;
+    if (usable.length === 1) { pick.value = "0"; fillFromChoice(prefix); }
+    return usable;
+  }
+  function fillFromChoice(prefix) {
+    const choice = (billChoices.get(prefix) || [])[Number($(`${prefix}-bill-pub`)?.value)];
+    if (!choice || $(`${prefix}-bill-pub`)?.value === "") return;
+    const fill = { title: choice.title, id: choice.bill_id, print: choice.print, date: choice.display_date, url: choice.url };
+    for (const [key, value] of Object.entries(fill)) {
+      const input = $(`${prefix}-bill-${key}`);
+      if (input) input.value = value;
+    }
+  }
+  function uploadError(file, res) {
+    const reason = res?.data?.error ? ` ${res.data.error}` : "";
+    return `${T("desk.ref_docs_failed", { name: file.name })}${reason}`;
+  }
+
   // ------------------------------------------------------------------ staged reference documents (BYO ground truth)
   function renderStagedRefDocs() {
     const list = $("ref-docs-list");
@@ -1053,7 +1169,42 @@
       list.innerHTML = "";
       return;
     }
-    list.innerHTML = state.refDocs.map((f, idx) => `<li><span class="ref-doc-meta"><b>${esc(f.name)}</b><span>${fmtBytes(f.size || 0)}</span></span><button type="button" data-remove-ref="${idx}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`).join("");
+    list.innerHTML = state.refDocs.map((f, idx) => {
+      const bill = billMeta.has(f);
+      return `<li${bill ? ' data-bill="1"' : ""}><span class="ref-doc-meta">${bill ? billBadge() : ""}<b>${esc(f.name)}</b><span>${fmtBytes(f.size || 0)}</span></span><button type="button" class="ref-doc-kind" data-bill-ref="${idx}">${ui(bill ? "desk.ref_docs_unmark_bill" : "desk.ref_docs_mark_bill")}</button><button type="button" data-remove-ref="${idx}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`;
+    }).join("");
+  }
+  // Reclassify a queued document: a Bill print takes the metadata in the Bill fields (kept with the file until it is
+  // uploaded); a Bill marked by mistake goes back to being a plain reference document.
+  function toggleStagedBill(idx) {
+    const file = state.refDocs[idx];
+    if (!file) return;
+    if (billMeta.has(file)) {
+      billMeta.delete(file);
+      renderStagedRefDocs();
+      return;
+    }
+    if (!/\.(xml|pdf|txt|html?)$/i.test(file.name || "")) {
+      setStatus("ref-docs-status", T("desk.ref_docs_bill_type"), "error");
+      return;
+    }
+    const bill = readBillMeta("ref-docs");
+    if (!bill) {
+      const box = $("ref-docs-bill");
+      if (box) box.checked = true;
+      syncBillToggle("ref-docs");
+      setStatus("ref-docs-status", T("desk.ref_docs_mark_hint"));
+      $("ref-docs-bill-title")?.focus?.();
+      return;
+    }
+    if (bill.problem) {
+      setStatus("ref-docs-status", bill.problem, "error");
+      return;
+    }
+    billMeta.set(file, bill.meta);
+    setStatus("ref-docs-status", "");
+    resetBillForm("ref-docs");
+    renderStagedRefDocs();
   }
   function addStagedRefDocs(files) {
     for (const file of [...(files || [])]) {
@@ -1069,10 +1220,14 @@
     renderStagedRefDocs();
     if (statusId) setStatus(statusId, T("desk.ref_docs_uploading"));
     for (const file of queued) {
-      const res = await api.uploadReferenceDoc(sessionId, file).catch(() => null);
-      if (!res?.ok) toast(T("desk.ref_docs_failed", { name: file.name }), "alert");
+      const res = await api.uploadReferenceDoc(sessionId, file, billMeta.get(file) || null).catch(() => null);
+      if (!res?.ok) toast(uploadError(file, res), "alert");
     }
   }
+
+  // A batch analysis must read the staged reference documents (Bill prints included): with any staged, the sitting is
+  // created without its job, and `afterCreated` uploads them before it starts the batch.
+  const creationMode = (mode) => (mode === "batch" && state.refDocs.length ? "live" : mode);
 
   // A recording is on the server: upload any staged ground-truth docs, then open (live) or run batch analysis.
   async function afterCreated(session, mode, data, statusId) {
@@ -1199,7 +1354,7 @@
     }
     const payload = {
       url, title: ($("url-title")?.value || "").trim(), source_language: $("url-lang")?.value || "en", country: $("url-country")?.value || "",
-      ...analysisOptions(), mode,
+      ...analysisOptions(), mode: creationMode(mode),
     };
     const res = await api.importUrl(payload).catch(() => null);
     if (!res?.ok || !res.data?.id) {
@@ -1530,11 +1685,27 @@
     if ($("tab-create")) $("tab-create").onclick = submitTab;
 
     // reference documents (BYO ground truth)
+    $("ref-docs-bill")?.addEventListener("change", () => syncBillToggle("ref-docs"));
     $("ref-docs-file")?.addEventListener("change", (ev) => {
-      addStagedRefDocs(ev.target.files);
+      const files = [...(ev.target.files || [])];
       try { ev.target.value = ""; } catch { /* ignore */ }
+      const bill = readBillMeta("ref-docs");
+      if (bill?.problem) {
+        setStatus("ref-docs-status", bill.problem, "error");
+        return;
+      }
+      setStatus("ref-docs-status", "");
+      if (bill && files[0]) {
+        billMeta.set(files[0], bill.meta);   // staged with its metadata; uploaded once the sitting exists
+        addStagedRefDocs([files[0]]);
+        resetBillForm("ref-docs");
+        return;
+      }
+      addStagedRefDocs(files);
     });
     $("ref-docs-list")?.addEventListener("click", (ev) => {
+      const kind = ev.target.closest("[data-bill-ref]");
+      if (kind) { toggleStagedBill(Number(kind.dataset.billRef)); return; }
       const btn = ev.target.closest("[data-remove-ref]");
       if (!btn) return;
       const idx = Number(btn.dataset.removeRef);

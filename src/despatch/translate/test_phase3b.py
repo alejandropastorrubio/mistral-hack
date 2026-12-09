@@ -51,6 +51,19 @@ from despatch.translate.schema import numeric_field_pairs
 from despatch.translate.service import verify_translation_numbers
 
 
+
+# Offline suite: the pre-sitting Bills API warm-up (on by default in production) is deliberately off here, so no
+# runtime this module starts can reach the network. The Bill tests switch it on explicitly, against fixtures.
+_BILL_PRELOAD_OFF = patch("despatch.factcheck.statute.preload.ENABLED", False)
+
+
+def setUpModule():
+    _BILL_PRELOAD_OFF.start()
+
+
+def tearDownModule():
+    _BILL_PRELOAD_OFF.stop()
+
 def _mock_mistral_response(payload: dict | str) -> SimpleNamespace:
     text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
     return SimpleNamespace(

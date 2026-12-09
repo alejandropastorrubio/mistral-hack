@@ -36,6 +36,7 @@ CAPS = {
     "boe_search": 256 * 1024,
     "bills_json": 2 * 1024 * 1024,
     "akn": 4 * 1024 * 1024,
+    "bills_paper": 1536 * 1024,   # a Lords amendment paper PDF (the largest probed marshalled list is 1.28 MB)
 }
 
 LEGISLATION_HOST = "www.legislation.gov.uk"

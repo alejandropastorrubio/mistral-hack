@@ -86,6 +86,10 @@ SNAPSHOT_UK_EDITOR_RULES = (
     "a date, a vote count, who did what. Be decisive when such a fact is clearly settled by a source. "
     "Predictions ('no backstop means no deal'), intentions, motives, characterisations ('puts our Union first') and claims "
     "about what people want or feel are context at most, even if a source agrees with them. "
+    "Bill text states what is proposed, not the law. Check what the speaker says the Bill does against the printed "
+    "clause. Tabled amendments are proposals unless a recorded decision is supplied. 'May' confers a power; "
+    "'must'/'shall' imposes a duty. A fair political summary of a clause is context, not misleading. Misleading "
+    "requires the clause to state something materially different. "
 )
 
 SNAPSHOT_VERDICT_FORMAT = (
