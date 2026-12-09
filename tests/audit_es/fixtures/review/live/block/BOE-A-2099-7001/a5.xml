@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+  <bloque id="a5" tipo="precepto" titulo="Artículo 5">
+    <version id_norma="BOE-A-2099-7001" fecha_publicacion="20990101" fecha_vigencia="20990101"><p class="articulo">Artículo 5. Plazos.</p><p class="parrafo">1. Los plazos se computarán en días hábiles.</p></version>
+    <version id_norma="BOE-A-2099-7004" fecha_publicacion="20990520" fecha_vigencia="20990601"><p class="articulo">Artículo 5. Plazos.</p><p class="parrafo">1. Los plazos se computarán conforme a lo previsto en el artículo 12 de la Ley 91/2099, de 2 de enero.</p><p class="parrafo">2. El plazo de presentación será de dos meses.</p><blockquote><p class="nota_pie">Se modifica por la Ley 93/2099, de 15 de mayo. Ref. BOE-A-2099-7004</p></blockquote></version>
+  </bloque>
+  </data>
+</response>

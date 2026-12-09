@@ -1,0 +1,72 @@
+{
+ "_fixture": "SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law.",
+ "data": {
+  "sumario": {
+   "diario": [
+    {
+     "numero": "296",
+     "seccion": [
+      {
+       "codigo": "1",
+       "departamento": [
+        {
+         "codigo": "7723",
+         "epigrafe": [
+          {
+           "item": [
+            {
+             "identificador": "BOE-A-2026-21001",
+             "titulo": "Real Decreto-ley 31/2026, de 7 de diciembre, de medidas (fixture).",
+             "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21001",
+             "url_pdf": {
+              "texto": "https://www.boe.es/boe/fixture/BOE-A-2026-21001.pdf"
+             },
+             "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21001"
+            },
+            {
+             "identificador": "BOE-A-2026-21002",
+             "titulo": "Corrección de errores de la Ley 99/2026, de 30 de septiembre (fixture).",
+             "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21002",
+             "url_pdf": {
+              "texto": "https://www.boe.es/boe/fixture/BOE-A-2026-21002.pdf"
+             },
+             "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21002"
+            }
+           ],
+           "nombre": "Arrendamientos urbanos"
+          }
+         ],
+         "nombre": "JEFATURA DEL ESTADO"
+        },
+        {
+         "codigo": "9999",
+         "item": [
+          {
+           "identificador": "BOE-A-2026-21003",
+           "titulo": "Orden HAC/1/2026, por la que se aprueban modelos (fixture).",
+           "url_html": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21003",
+           "url_pdf": {
+            "texto": "https://www.boe.es/boe/fixture/BOE-A-2026-21003.pdf"
+           },
+           "url_xml": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-21003"
+          }
+         ],
+         "nombre": "MINISTERIO DE HACIENDA"
+        }
+       ],
+       "nombre": "I. Disposiciones generales"
+      }
+     ]
+    }
+   ],
+   "metadatos": {
+    "fecha_publicacion": "20261208",
+    "publicacion": "BOE"
+   }
+  }
+ },
+ "status": {
+  "code": "200",
+  "text": "ok"
+ }
+}

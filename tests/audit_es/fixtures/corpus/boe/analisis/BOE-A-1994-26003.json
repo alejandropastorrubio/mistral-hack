@@ -1,0 +1,62 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": {
+  "materias": [
+   {
+    "codigo": "671",
+    "texto": "Arrendamientos urbanos"
+   }
+  ],
+  "notas": {
+   "texto": "Véanse las sucesivas redacciones del art. 10 (fixture)."
+  },
+  "referencias": [
+   {
+    "anteriores": {
+     "anterior": {
+      "id_norma": "BOE-A-1964-23062",
+      "relacion": {
+       "codigo": "210",
+       "texto": "DEROGA"
+      },
+      "texto": "el Decreto 4104/1964, de 24 de diciembre (Ref. BOE-A-1964-23062)."
+     }
+    },
+    "posteriores": [
+     {
+      "posterior": [
+       {
+        "id_norma": "BOE-A-2026-20480",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "el art. 10, por Real Decreto-ley 28/2026, de 4 de noviembre (Ref. BOE-A-2026-20480)."
+       },
+       {
+        "id_norma": "BOE-A-2026-20530",
+        "relacion": {
+         "codigo": "270",
+         "texto": "SE MODIFICA"
+        },
+        "texto": "el art. 10, por Real Decreto-ley 30/2026, de 18 de noviembre (Ref. BOE-A-2026-20530)."
+       },
+       {
+        "id_norma": "BOE-A-2023-12203",
+        "relacion": {
+         "codigo": "407",
+         "texto": "SE AÑADE"
+        },
+        "texto": "la disposición adicional duodécima, por Ley 12/2023, de 24 de mayo (Ref. BOE-A-2023-12203)."
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

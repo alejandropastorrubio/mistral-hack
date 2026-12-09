@@ -1,0 +1,41 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "fecha_actualizacion": "20261201T080000Z",
+   "identificador": "BOE-A-2015-11724",
+   "ambito": {
+    "codigo": "1",
+    "texto": "Estatal"
+   },
+   "departamento": {
+    "codigo": "8970",
+    "texto": "Ministerio de Empleo y Seguridad Social"
+   },
+   "rango": {
+    "codigo": "1330",
+    "texto": "Real Decreto Legislativo"
+   },
+   "fecha_disposicion": "20151030",
+   "titulo": "Real Decreto Legislativo 8/2015, de 30 de octubre, texto refundido de la Ley General de la Seguridad Social (fixture).",
+   "diario": "Boletín Oficial del Estado",
+   "fecha_publicacion": "20151031",
+   "diario_numero": "261",
+   "fecha_vigencia": "20160102",
+   "vigencia_agotada": "N",
+   "estado_consolidacion": {
+    "codigo": "2",
+    "texto": "Desactualizado"
+   },
+   "url_eli": "https://www.boe.es/eli/es/fixture/BOE-A-2015-11724",
+   "url_html_consolidada": "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11724",
+   "numero_oficial": "8/2015",
+   "estatus_derogacion": "N",
+   "estatus_anulacion": "N"
+  }
+ ]
+}

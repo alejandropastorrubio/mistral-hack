@@ -16,17 +16,23 @@ class RepoInvariantTests(unittest.TestCase):
         lines = {line.strip() for line in ignore.splitlines() if line.strip() and not line.strip().startswith("#")}
         self.assertIn(".env", lines)
         self.assertTrue("_local/" in lines or "_local" in lines)
+        self.assertIn("site/es-ley/data/", lines)
 
     def test_no_tracked_env_or_local_artifacts_or_hardcoded_api_keys(self):
         tracked = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).splitlines()
         self.assertNotIn(".env", tracked)
         self.assertFalse(any(p.startswith("_local/") for p in tracked), "tracked file under _local/")
-        secret_re = re.compile(r"MISTRAL_API_KEY\s*=\s*['\"]?[A-Za-z0-9_\-]{20,}")
+        self.assertFalse(any(p.startswith("site/es-ley/data/") for p in tracked), "tracked audit export")
+        secret_re = re.compile(r"(?:MISTRAL|ANTHROPIC)_API_KEY\s*=\s*['\"]?[A-Za-z0-9_\-]{20,}")
         for rel in tracked:
             path = ROOT / rel
             if path.suffix in {".py", ".js", ".html", ".css", ".json", ".toml", ".sh", ".zsh", ".yml", ".yaml"}:
                 content = path.read_text(encoding="utf-8", errors="ignore")
                 self.assertIsNone(secret_re.search(content), f"possible API key literal in {rel}")
+
+    def test_audit_tests_are_discoverable(self):
+        suite = unittest.TestLoader().discover(str(ROOT / "tests/audit_es"), top_level_dir=str(ROOT / "tests"))
+        self.assertGreater(suite.countTestCases(), 0)
 
     def test_brand_lever_and_assets_exist(self):
         brand_js = (ROOT / "web" / "brand.js").read_text(encoding="utf-8")

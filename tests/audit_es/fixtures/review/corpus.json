@@ -1,0 +1,284 @@
+{
+ "_comment": "Invented norms (BOE-A-2099-70xx) and text. Blocks and versions are loaded from live/block/*.xml through xmltext, so the snapshot and the live payloads agree byte for byte.",
+ "run_id": "rv-2099",
+ "audit_date": "20991201",
+ "snapshot": {
+  "started_at": "2099-12-01T08:00:00Z",
+  "corpus_count": 3,
+  "list_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "flagship_blocks": 4,
+  "flagship_expired_blocks": 0
+ },
+ "normas": [
+  {
+   "identificador": "BOE-A-2099-7001",
+   "titulo": "Ley 90/2099, de 1 de enero, de pruebas",
+   "numero_oficial": "90/2099",
+   "rango_texto": "Ley",
+   "ambito_texto": "Estatal",
+   "departamento_texto": "Jefatura del Estado",
+   "fecha_disposicion": "20990101",
+   "fecha_publicacion": "20990101",
+   "fecha_vigencia": "20990101",
+   "vigencia_agotada": "N",
+   "estado_consolidacion_texto": "Finalizado",
+   "estatus_derogacion": "N",
+   "estatus_anulacion": "N"
+  },
+  {
+   "identificador": "BOE-A-2099-7002",
+   "titulo": "Ley 91/2099, de 2 de enero, de procedimiento",
+   "numero_oficial": "91/2099",
+   "rango_texto": "Ley",
+   "ambito_texto": "Estatal",
+   "departamento_texto": "Jefatura del Estado",
+   "fecha_disposicion": "20990101",
+   "fecha_publicacion": "20990101",
+   "fecha_vigencia": "20990101",
+   "vigencia_agotada": "N",
+   "estado_consolidacion_texto": "Finalizado",
+   "estatus_derogacion": "N",
+   "estatus_anulacion": "N"
+  },
+  {
+   "identificador": "BOE-A-2099-7003",
+   "titulo": "Ley 92/2099, de 3 de enero, de ensayo",
+   "numero_oficial": "92/2099",
+   "rango_texto": "Ley",
+   "ambito_texto": "Estatal",
+   "departamento_texto": "Jefatura del Estado",
+   "fecha_disposicion": "20990101",
+   "fecha_publicacion": "20990101",
+   "fecha_vigencia": "20990101",
+   "vigencia_agotada": "N",
+   "estado_consolidacion_texto": "Desactualizado",
+   "estatus_derogacion": "N",
+   "estatus_anulacion": "N"
+  }
+ ],
+ "relaciones": [
+  {
+   "identificador": "BOE-A-2099-7001",
+   "direction": "posterior",
+   "id_norma": "BOE-A-2099-7004",
+   "relacion_codigo": "270",
+   "relacion_texto": "SE MODIFICA",
+   "texto": "el art. 5, por Ley 93/2099, de 15 de mayo",
+   "scope_json": "[\"a5\"]",
+   "por_resolucion": 0
+  },
+  {
+   "identificador": "BOE-A-2099-7002",
+   "direction": "posterior",
+   "id_norma": "BOE-A-2099-7010",
+   "relacion_codigo": "210",
+   "relacion_texto": "SE DEROGA",
+   "texto": "el art. 12, por Ley 95/2099, de 10 de febrero",
+   "scope_json": "[\"a12\"]",
+   "por_resolucion": 0
+  }
+ ],
+ "blocks": [
+  [
+   "BOE-A-2099-7001",
+   "a5"
+  ],
+  [
+   "BOE-A-2099-7001",
+   "a6"
+  ],
+  [
+   "BOE-A-2099-7002",
+   "a12"
+  ],
+  [
+   "BOE-A-2099-7003",
+   "a1"
+  ]
+ ],
+ "external_docs": [
+  {
+   "page": "https://sede.agenciatributaria.gob.es/Sede/Ayuda/99Manual/100.html",
+   "anchor": "a1VgnVCM1000001",
+   "doc_id": "aeat_renta_2099:/Sede/Ayuda/99Manual/100.html#a1VgnVCM1000001",
+   "source": "aeat_renta_2099"
+  }
+ ],
+ "flags": [
+  {
+   "flag_id": "F1",
+   "lane": "statute",
+   "detector": "REF-DER",
+   "tier": "P1",
+   "payload": {
+    "source": {
+     "identificador": "BOE-A-2099-7001",
+     "id_bloque": "a5"
+    },
+    "targets": [
+     {
+      "identificador": "BOE-A-2099-7002",
+      "id_bloque": "a12"
+     }
+    ],
+    "spans": [
+     {
+      "identificador": "BOE-A-2099-7001",
+      "id_bloque": "a5",
+      "seq": 1,
+      "char_start": 60,
+      "char_end": 120
+     }
+    ],
+    "evidence": {
+     "marker": "(Derogado)",
+     "target_seq": 1
+    }
+   }
+  },
+  {
+   "flag_id": "F2",
+   "lane": "statute",
+   "detector": "REF-DER",
+   "tier": "P1",
+   "payload": {
+    "source": {
+     "identificador": "BOE-A-2099-7003",
+     "id_bloque": "a1"
+    },
+    "targets": [
+     {
+      "identificador": "BOE-A-2099-7002",
+      "id_bloque": "a12"
+     }
+    ],
+    "spans": [
+     {
+      "identificador": "BOE-A-2099-7003",
+      "id_bloque": "a1",
+      "seq": 0,
+      "char_start": 22,
+      "char_end": 90
+     }
+    ],
+    "evidence": {
+     "marker": "(Derogado)"
+    }
+   }
+  },
+  {
+   "flag_id": "F3",
+   "lane": "statute",
+   "detector": "TEXT-DUP",
+   "tier": "P3",
+   "payload": {
+    "source": {
+     "identificador": "BOE-A-2099-7001",
+     "id_bloque": "a6"
+    },
+    "spans": [
+     {
+      "identificador": "BOE-A-2099-7001",
+      "id_bloque": "a6",
+      "seq": 0,
+      "char_start": 0,
+      "char_end": 20
+     }
+    ],
+    "evidence": {
+     "repeated": "de la"
+    }
+   }
+  },
+  {
+   "flag_id": "F4",
+   "lane": "statute",
+   "detector": "REF-DER",
+   "tier": "P1",
+   "payload": {
+    "source": {
+     "identificador": "BOE-A-2099-7001",
+     "id_bloque": "a6"
+    },
+    "targets": [
+     {
+      "identificador": "BOE-A-2099-7002",
+      "id_bloque": "a12"
+     }
+    ],
+    "spans": [
+     {
+      "identificador": "BOE-A-2099-7001",
+      "id_bloque": "a6",
+      "seq": 0,
+      "char_start": 22,
+      "char_end": 100
+     }
+    ],
+    "evidence": {
+     "marker": "(Derogado)"
+    }
+   }
+  },
+  {
+   "flag_id": "F5",
+   "lane": "statute",
+   "detector": "GUIA-NUM",
+   "tier": "P1",
+   "payload": {
+    "external": {
+     "doc_id": "aeat_renta_2099:/Sede/Ayuda/99Manual/100.html#a1VgnVCM1000001"
+    },
+    "targets": [
+     {
+      "identificador": "BOE-A-2099-7001",
+      "id_bloque": "a5",
+      "as_of": "20991231"
+     }
+    ],
+    "defective": "external",
+    "spans": [
+     {
+      "doc_id": "aeat_renta_2099:/Sede/Ayuda/99Manual/100.html#a1VgnVCM1000001",
+      "char_start": 0,
+      "char_end": 60
+     }
+    ],
+    "evidence": {
+     "manual": "tres meses",
+     "law": "dos meses"
+    }
+   }
+  },
+  {
+   "flag_id": "F6",
+   "lane": "statute",
+   "detector": "REF-NULL",
+   "tier": "P1",
+   "payload": {
+    "source": {
+     "identificador": "BOE-A-2099-7001",
+     "id_bloque": "a5"
+    },
+    "targets": [
+     {
+      "identificador": "BOE-A-2099-7002",
+      "id_bloque": "a99"
+     }
+    ],
+    "spans": [
+     {
+      "identificador": "BOE-A-2099-7001",
+      "id_bloque": "a5",
+      "seq": 1,
+      "char_start": 0,
+      "char_end": 10
+     }
+    ],
+    "evidence": {
+     "resolution": "null"
+    }
+   }
+  }
+ ]
+}

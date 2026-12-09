@@ -1,0 +1,160 @@
+{
+  "_provenance": "SYNTHETIC CONTROLS for F1 REF. Hand-written sentences and block skeletons, not BOE text. The base uses the real LPAC identificador (flagship) with placeholder content; other identificadores are in the never-issued 9xxxx range. Each case = base + its fragment; 'expect' is the exact number of flags of 'detector'.",
+  "as_of": "20261208",
+  "base": {
+    "norms": [
+      {"identificador": "BOE-A-2015-10565", "rango": "Ley", "numero_oficial": "39/2015", "fecha_disposicion": "20151001",
+       "fecha_publicacion": "20151002", "fecha_vigencia": "20161002", "titulo": "Ley 39/2015 [sintética]", "ambito": "1",
+       "blocks": [
+         {"id": "a14", "titulo": "Artículo 14", "structure": ["1", "2:a-e", "3"]},
+         {"id": "a21", "titulo": "Artículo 21", "structure": ["1", "2", "3", "4", "5", "6"]},
+         {"id": "a30", "titulo": "Artículo 30", "text": "Artículo 30. Cómputo.\n1. Contenido sintético.\n2. Contenido sintético.\n3. (Suprimido)\n4. Contenido sintético."},
+         {"id": "a47", "titulo": "Artículo 47", "text": "Artículo 47.\n(Derogado)"},
+         {"id": "as127a130", "titulo": "Artículos 127 a 130", "text": "Artículos 127 a 130.\n(Derogados)"},
+         {"id": "a99", "titulo": "Artículo 99", "caducidad": "20200101", "structure": ["1"]},
+         {"id": "dd", "titulo": "Disposición derogatoria única", "structure": ["1", "2"]}
+       ]},
+      {"identificador": "BOE-A-1992-90030", "rango": "Ley", "numero_oficial": "30/1992", "fecha_disposicion": "19921126", "titulo": "Ley 30/1992 [sintética]", "estatus_derogacion": "S"},
+      {"identificador": "BOE-A-2015-10566", "rango": "Ley", "numero_oficial": "40/2015", "fecha_disposicion": "20151001", "titulo": "Ley 40/2015 [sintética]"},
+      {"identificador": "BOE-A-2012-90040", "rango": "Ley", "numero_oficial": "2/2012", "fecha_disposicion": "20120629", "titulo": "Ley 2/2012, de Presupuestos Generales del Estado para el año 2012 [sintética]", "vigencia_agotada": "S"},
+      {"identificador": "BOE-A-2015-90050", "rango": "Real Decreto", "numero_oficial": "900/2015", "fecha_disposicion": "20151009", "titulo": "Real Decreto 900/2015 [sintético, anulado]", "estatus_anulacion": "S"},
+      {"identificador": "BOE-A-2002-90002", "rango": "Ley", "numero_oficial": "1/2002", "fecha_disposicion": "20020311", "ambito": "2", "titulo": "Ley 1/2002 [sintética, autonómica]"},
+      {"identificador": "BOE-A-2002-90003", "rango": "Ley", "numero_oficial": "1/2002", "fecha_disposicion": "20020405", "ambito": "2", "titulo": "Ley 1/2002 [sintética, autonómica]"}
+    ]
+  },
+  "cases": [
+    {"id": "ref-null-pos-apartado", "detector": "REF-NULL", "expect": 1, "match": {"evidence.resolution.reason": "apartado_absent"},
+     "why": "apartado 4 of an article with apartados 1-3",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5. Representación.\nLo dispuesto en el artículo 14.4 se aplicará a los representantes."}]}]}},
+    {"id": "ref-null-pos-suffix", "detector": "REF-NULL", "expect": 1, "match": {"evidence.resolution.reason": "block_absent"},
+     "why": "artículo 52 bis does not exist; never falls back to a derived ID",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe estará a lo dispuesto en el artículo 52 bis."}]}]}},
+    {"id": "ref-null-pos-disposition", "detector": "REF-NULL", "expect": 1,
+     "why": "disposición transitoria novena is absent",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nLos expedientes se tramitarán según la disposición transitoria novena."}]}]}},
+    {"id": "ref-null-pos-expired-target", "detector": "REF-NULL", "expect": 1, "match": {"evidence.resolution.resolution": "caducado"},
+     "why": "live reference to an expired block (fecha_caducidad <= D, R7)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nEl plazo será el previsto en el artículo 99."}]}]}},
+    {"id": "ref-null-pos-letter", "detector": "REF-NULL", "expect": 1, "match": {"evidence.resolution.reason": "letra_absent"},
+     "why": "letter g) of an apartado lettered a)-e)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nQuedan obligados los sujetos de la letra g) del apartado 2 del artículo 14."}]}]}},
+    {"id": "ref-null-neg-valid", "detector": "REF-NULL", "expect": 0, "why": "apartado exists",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará el artículo 14.2 y la letra e) del apartado 2 del artículo 14."}]}]}},
+    {"id": "ref-null-neg-ambiguous", "detector": "REF-NULL", "expect": 0, "why": "numero_oficial collision without date or ámbito match is ambiguous and never flagged",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSerá de aplicación el artículo 77 de la Ley 1/2002."}]}]}},
+    {"id": "ref-null-neg-expired-source", "detector": "REF-NULL", "expect": 0, "why": "an expired source block is not in force and is not read",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a98", "titulo": "Artículo 98", "caducidad": "20200101", "text": "Artículo 98.\nSe aplicará el artículo 14.9."}]}]}},
+    {"id": "ref-null-neg-null-vigencia", "detector": "REF-NULL", "expect": 0, "why": "a version with empty fecha_vigencia is never in force (R7)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a6", "titulo": "Artículo 6", "versions": [
+       {"fv": "20161002", "fp": "20151002", "text": "Artículo 6.\nContenido sintético sin remisiones."},
+       {"fv": null, "fp": "20261020", "id_norma": "BOE-A-2026-90202", "text": "Artículo 6.\nSe aplicará el artículo 14.9."}]}]}]}},
+    {"id": "ref-null-neg-relative", "detector": "REF-NULL", "expect": 0, "why": "relative references resolve as ambiguous",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nEn los supuestos del apartado 7 del artículo anterior, se reducirá el plazo."}]}]}},
+
+    {"id": "ref-der-pos-block", "detector": "REF-DER", "expect": 1, "match": {"evidence.resolution.marker": "(Derogado)"},
+     "why": "target block's in-force version is only '(Derogado)'",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nLa nulidad se regirá por el artículo 47."}]}]}},
+    {"id": "ref-der-pos-apartado", "detector": "REF-DER", "expect": 1, "match": {"evidence.resolution.reason": "apartado_repeal_marker"},
+     "why": "apartado 3 is '(Suprimido)'",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nLos plazos por horas se computarán conforme al artículo 30.3."}]}]}},
+    {"id": "ref-der-pos-grouped", "detector": "REF-DER", "expect": 1, "match": {"targets.0.id_bloque": "as127a130"},
+     "why": "article inside the grouped block as127a130 '(Derogados)'",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará la regla del artículo 128."}]}]}},
+    {"id": "ref-der-neg-sibling", "detector": "REF-DER", "expect": 0, "why": "apartado 4 of the same article is in force",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará el artículo 30.4."}]}]}},
+    {"id": "ref-der-neg-note-only", "detector": "REF-DER", "expect": 0, "why": "a marker inside an editorial nota is not law",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a48", "titulo": "Artículo 48", "structure": ["1", "2"], "notas": "El apartado 3 figura como (Derogado) en la redacción anterior."},
+       {"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nLa anulabilidad se regirá por el artículo 48."}]}]}},
+    {"id": "ref-der-neg-future-repeal", "detector": "REF-DER", "expect": 0, "why": "the repeal version only enters into force after D (T05)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a49", "titulo": "Artículo 49", "versions": [
+         {"fv": "20161002", "fp": "20151002", "structure": ["1", "2"]},
+         {"fv": "20270101", "fp": "20261201", "id_norma": "BOE-A-2026-90203", "text": "Artículo 49.\n(Derogado)"}]},
+       {"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nLos límites serán los del artículo 49."}]}]}},
+
+    {"id": "ref-ext-pos-derogada", "detector": "REF-EXT", "expect": 1, "match": {"evidence.target_status.estatus_derogacion": "S"},
+     "why": "cites a norm with estatus_derogacion=S outside any repeal clause",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nLos convenios se ajustarán a lo dispuesto en la Ley 30/1992, de 26 de noviembre."}]}]}},
+    {"id": "ref-ext-pos-budget", "detector": "REF-EXT", "expect": 1, "match": {"evidence.t17_budget_law": true},
+     "why": "vigencia_agotada=S on a budget law fires and is marked for the T17 check",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nLas cuantías serán las del artículo 3 de la Ley 2/2012."}]}]}},
+    {"id": "ref-ext-pos-anulada", "detector": "REF-EXT", "expect": 1, "match": {"evidence.target_status.estatus_anulacion": "S"},
+     "why": "cites a norm with estatus_anulacion=S",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nEl registro se llevará conforme al Real Decreto 900/2015, de 9 de octubre."}]}]}},
+    {"id": "ref-ext-neg-repeal-clause", "detector": "REF-EXT", "expect": 0, "why": "citing the repealed norm inside the derogatory disposition is the point of it",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "dd", "titulo": "Disposición derogatoria única", "text": "Disposición derogatoria única.\n1. Queda derogada la Ley 30/1992, de 26 de noviembre."}]}]}},
+    {"id": "ref-ext-neg-eu", "detector": "REF-EXT", "expect": 0, "why": "EU acts resolve as external and never fire (T19)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará la Directiva 95/46/CE y el Reglamento (UE) 2016/679."}]}]}},
+    {"id": "ref-ext-neg-in-force", "detector": "REF-EXT", "expect": 0, "why": "target in force",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe estará a la Ley 40/2015, de 1 de octubre."}]}]}},
+    {"id": "ref-ext-neg-transitional-sentence", "detector": "REF-EXT", "expect": 0, "why": "the citing sentence itself declares the repeal",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [{"id": "dt", "titulo": "Disposición transitoria primera", "text": "Disposición transitoria primera.\nLos procedimientos iniciados antes de que quedara derogada la Ley 30/1992 se regirán por la normativa anterior."}]}]}},
+
+    {"id": "ref-stale-pos-apartados", "detector": "REF-STALE", "expect": 1, "match": {"evidence.changes.0.relaciones.0": "270"},
+     "why": "target gained an apartado after the citing text entered into force, through a 270",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a12", "titulo": "Artículo 12", "versions": [
+         {"fv": "20161002", "fp": "20151002", "structure": ["1", "2", "3"]},
+         {"fv": "20200101", "fp": "20191201", "id_norma": "BOE-A-2019-90060", "structure": ["1", "2", "3", "4"]}]},
+       {"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará el artículo 12."}]}],
+       "relations": [{"identificador": "BOE-A-2015-10565", "direction": "posterior", "id_norma": "BOE-A-2019-90060", "codigo": "270", "texto": "art. 12"}]}},
+    {"id": "ref-stale-pos-letters", "detector": "REF-STALE", "expect": 1, "match": {"evidence.changes.0.relaciones.0": "407"},
+     "why": "a letter added through 407 SE AÑADE",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a12", "titulo": "Artículo 12", "versions": [
+         {"fv": "20161002", "fp": "20151002", "structure": ["1:a-c"]},
+         {"fv": "20210601", "fp": "20210520", "id_norma": "BOE-A-2021-90061", "structure": ["1:a-d"]}]},
+       {"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nLos supuestos del apartado 1 del artículo 12 se aplicarán de oficio."}]}],
+       "relations": [{"identificador": "BOE-A-2021-90061", "direction": "anterior", "id_norma": "BOE-A-2015-10565", "codigo": "407", "texto": "art. 12.1.d)"}]}},
+    {"id": "ref-stale-pos-removed", "detector": "REF-STALE", "expect": 1, "match": {"evidence.counts_now.apartados": 2},
+     "why": "an apartado removed through 235 SE SUPRIME",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a12", "titulo": "Artículo 12", "versions": [
+         {"fv": "20161002", "fp": "20151002", "structure": ["1", "2", "3"]},
+         {"fv": "20230301", "fp": "20230228", "id_norma": "BOE-A-2023-90062", "structure": ["1", "2"]}]},
+       {"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nEn los términos del artículo 12."}]}],
+       "relations": [{"identificador": "BOE-A-2015-10565", "direction": "posterior", "id_norma": "BOE-A-2023-90062", "codigo": "235", "texto": "art. 12.3"}]}},
+    {"id": "ref-stale-neg-wording-only", "detector": "REF-STALE", "expect": 0, "why": "hash changed but the apartado/letter counts did not",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a12", "titulo": "Artículo 12", "versions": [
+         {"fv": "20161002", "fp": "20151002", "text": "Artículo 12.\n1. Texto original.\n2. Texto original."},
+         {"fv": "20200101", "fp": "20191201", "id_norma": "BOE-A-2019-90060", "text": "Artículo 12.\n1. Texto nuevo.\n2. Texto nuevo."}]},
+       {"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará el artículo 12."}]}],
+       "relations": [{"identificador": "BOE-A-2015-10565", "direction": "posterior", "id_norma": "BOE-A-2019-90060", "codigo": "270", "texto": "art. 12"}]}},
+    {"id": "ref-stale-neg-no-relation", "detector": "REF-STALE", "expect": 0, "why": "counts changed but no text-changing relation links the change",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a12", "titulo": "Artículo 12", "versions": [
+         {"fv": "20161002", "fp": "20151002", "structure": ["1", "2", "3"]},
+         {"fv": "20200101", "fp": "20191201", "id_norma": "BOE-A-2019-90060", "structure": ["1", "2", "3", "4"]}]},
+       {"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará el artículo 12."}]}],
+       "relations": [{"identificador": "BOE-A-2015-10565", "direction": "posterior", "id_norma": "BOE-A-2019-90060", "codigo": "330", "texto": "CITA"}]}},
+    {"id": "ref-stale-neg-rdl-churn", "detector": "REF-STALE", "expect": 0, "why": "RDL → Resolución → original text: the hash returns to its earlier value",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a12", "titulo": "Artículo 12", "versions": [
+         {"fv": "20161002", "fp": "20151002", "structure": ["1", "2", "3"]},
+         {"fv": "20261020", "fp": "20261019", "id_norma": "BOE-A-2026-90063", "structure": ["1", "2"]},
+         {"fv": "20261127", "fp": "20261127", "id_norma": "BOE-A-2026-90064", "structure": ["1", "2", "3"]}]},
+       {"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará el artículo 12."}]}],
+       "relations": [
+         {"identificador": "BOE-A-2015-10565", "direction": "posterior", "id_norma": "BOE-A-2026-90063", "codigo": "270", "texto": "art. 12"},
+         {"identificador": "BOE-A-2015-10565", "direction": "posterior", "id_norma": "BOE-A-2026-90064", "codigo": "270", "texto": "art. 12"}]}},
+    {"id": "ref-stale-neg-source-newer", "detector": "REF-STALE", "expect": 0, "why": "the citing text entered into force after the change",
+     "corpus": {"norms": [{"identificador": "BOE-A-2015-10565", "blocks": [
+       {"id": "a12", "titulo": "Artículo 12", "versions": [
+         {"fv": "20161002", "fp": "20151002", "structure": ["1", "2", "3"]},
+         {"fv": "20200101", "fp": "20191201", "id_norma": "BOE-A-2019-90060", "structure": ["1", "2", "3", "4"]}]},
+       {"id": "a5", "titulo": "Artículo 5", "versions": [
+         {"fv": "20161002", "fp": "20151002", "text": "Artículo 5.\nContenido sintético."},
+         {"fv": "20210101", "fp": "20201215", "id_norma": "BOE-A-2020-90065", "text": "Artículo 5.\nSe aplicará el artículo 12."}]}]}],
+       "relations": [{"identificador": "BOE-A-2015-10565", "direction": "posterior", "id_norma": "BOE-A-2019-90060", "codigo": "270", "texto": "art. 12"}]}},
+    {"id": "ref-null-neg-liva-ordinal", "detector": "REF-NULL", "expect": 0, "why": "artículo 20.Uno.16.º resolves to the ordinal item 16.º of apartado Uno (M4)", "corpus": {"norms": [{"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228", "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]", "blocks": [{"id": "a20", "titulo": "Artículo 20", "text": "Artículo 20. Exenciones.\nUno. Estarán exentas las siguientes operaciones:\n1.º Contenido sintético.\n2.º Contenido sintético.\n16.º Contenido sintético.\nDos. Contenido sintético."}, {"id": "a91", "titulo": "Artículo 91", "text": "Artículo 91. Tipos reducidos.\nUno. Se aplicará el tipo del 10 por ciento a:\n1. Las entregas de:\n1.º Contenido sintético.\n6.º Contenido sintético.\n2. Las prestaciones de servicios:\n1.º Contenido sintético.\nDos. Contenido sintético."}]}, {"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará la exención del artículo 20.Uno.16.º de la Ley 37/1992, de 28 de diciembre."}]}]}},
+    {"id": "ref-null-pos-liva-ordinal", "detector": "REF-NULL", "expect": 1, "match": {"evidence.resolution.reason": "ordinal_absent", "evidence.label": "art:20.Uno.17.º", "targets.0.id_bloque": "a20"}, "why": "artículo 20.Uno.17.º: apartado Uno has no item 17.º (M4)", "corpus": {"norms": [{"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228", "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]", "blocks": [{"id": "a20", "titulo": "Artículo 20", "text": "Artículo 20. Exenciones.\nUno. Estarán exentas las siguientes operaciones:\n1.º Contenido sintético.\n2.º Contenido sintético.\n16.º Contenido sintético.\nDos. Contenido sintético."}, {"id": "a91", "titulo": "Artículo 91", "text": "Artículo 91. Tipos reducidos.\nUno. Se aplicará el tipo del 10 por ciento a:\n1. Las entregas de:\n1.º Contenido sintético.\n6.º Contenido sintético.\n2. Las prestaciones de servicios:\n1.º Contenido sintético.\nDos. Contenido sintético."}]}, {"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nSe aplicará la exención del artículo 20.Uno.17.º de la Ley 37/1992, de 28 de diciembre."}]}]}},
+    {"id": "ref-null-neg-liva-number-ordinal", "detector": "REF-NULL", "expect": 0, "why": "artículo 91.Uno.1.6.º: apartado Uno, número 1, item 6.º exists (M4)", "corpus": {"norms": [{"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228", "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]", "blocks": [{"id": "a20", "titulo": "Artículo 20", "text": "Artículo 20. Exenciones.\nUno. Estarán exentas las siguientes operaciones:\n1.º Contenido sintético.\n2.º Contenido sintético.\n16.º Contenido sintético.\nDos. Contenido sintético."}, {"id": "a91", "titulo": "Artículo 91", "text": "Artículo 91. Tipos reducidos.\nUno. Se aplicará el tipo del 10 por ciento a:\n1. Las entregas de:\n1.º Contenido sintético.\n6.º Contenido sintético.\n2. Las prestaciones de servicios:\n1.º Contenido sintético.\nDos. Contenido sintético."}]}, {"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nTributarán al tipo del artículo 91.Uno.1.6.º de la Ley 37/1992, de 28 de diciembre."}]}]}},
+    {"id": "ref-null-pos-liva-number-ordinal", "detector": "REF-NULL", "expect": 1, "match": {"evidence.resolution.reason": "ordinal_absent", "evidence.label": "art:91.Uno.2.6.º"}, "why": "artículo 91.Uno.2.6.º: número 2 of apartado Uno only has item 1.º (M4)", "corpus": {"norms": [{"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228", "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]", "blocks": [{"id": "a20", "titulo": "Artículo 20", "text": "Artículo 20. Exenciones.\nUno. Estarán exentas las siguientes operaciones:\n1.º Contenido sintético.\n2.º Contenido sintético.\n16.º Contenido sintético.\nDos. Contenido sintético."}, {"id": "a91", "titulo": "Artículo 91", "text": "Artículo 91. Tipos reducidos.\nUno. Se aplicará el tipo del 10 por ciento a:\n1. Las entregas de:\n1.º Contenido sintético.\n6.º Contenido sintético.\n2. Las prestaciones de servicios:\n1.º Contenido sintético.\nDos. Contenido sintético."}]}, {"identificador": "BOE-A-2015-10565", "blocks": [{"id": "a5", "titulo": "Artículo 5", "text": "Artículo 5.\nTributarán al tipo del artículo 91.Uno.2.6.º de la Ley 37/1992, de 28 de diciembre."}]}]}},
+    {"id": "ref-null-neg-quoted-wording", "detector": "REF-NULL", "expect": 0, "why": "'artículo 77 de esta ley' inside wording quoted into the LIVA is the LIVA's article, never the LPAC's (M2)", "corpus": {"norms": [{"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228", "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]", "blocks": [{"id": "a20", "titulo": "Artículo 20", "text": "Artículo 20. Exenciones.\nUno. Estarán exentas las siguientes operaciones:\n1.º Contenido sintético.\n2.º Contenido sintético.\n16.º Contenido sintético.\nDos. Contenido sintético."}, {"id": "a91", "titulo": "Artículo 91", "text": "Artículo 91. Tipos reducidos.\nUno. Se aplicará el tipo del 10 por ciento a:\n1. Las entregas de:\n1.º Contenido sintético.\n6.º Contenido sintético.\n2. Las prestaciones de servicios:\n1.º Contenido sintético.\nDos. Contenido sintético."}]}, {"identificador": "BOE-A-2015-10565", "blocks": [{"id": "df-1", "titulo": "Disposición final primera", "text": "Disposición final primera.\nEl artículo 20 de la Ley 37/1992 queda redactado como sigue:\n«Artículo 20.\nConforme al artículo 77 de esta ley, estarán exentas las operaciones.»"}]}]}},
+    {"id": "ref-null-pos-after-quoted-wording", "detector": "REF-NULL", "expect": 1, "match": {"evidence.label": "art:78"}, "why": "positive control: the LPAC's own reference after the closing » is still read", "corpus": {"norms": [{"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228", "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]", "blocks": [{"id": "a20", "titulo": "Artículo 20", "text": "Artículo 20. Exenciones.\nUno. Estarán exentas las siguientes operaciones:\n1.º Contenido sintético.\n2.º Contenido sintético.\n16.º Contenido sintético.\nDos. Contenido sintético."}, {"id": "a91", "titulo": "Artículo 91", "text": "Artículo 91. Tipos reducidos.\nUno. Se aplicará el tipo del 10 por ciento a:\n1. Las entregas de:\n1.º Contenido sintético.\n6.º Contenido sintético.\n2. Las prestaciones de servicios:\n1.º Contenido sintético.\nDos. Contenido sintético."}]}, {"identificador": "BOE-A-2015-10565", "blocks": [{"id": "df-1", "titulo": "Disposición final primera", "text": "Disposición final primera.\nEl artículo 20 de la Ley 37/1992 queda redactado como sigue:\n«Artículo 20.\nConforme al artículo 77 de esta ley, estarán exentas las operaciones.»\nLo anterior se entiende sin perjuicio del artículo 78 de esta ley."}]}]}},
+    {"id": "ref-ext-neg-amending-lead-in", "detector": "REF-EXT", "expect": 0, "why": "the amending clause names the (since repealed) Ley 30/1992 it amended: no defect of the spent provision (M2)", "corpus": {"norms": [{"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228", "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]", "blocks": [{"id": "a20", "titulo": "Artículo 20", "text": "Artículo 20. Exenciones.\nUno. Estarán exentas las siguientes operaciones:\n1.º Contenido sintético.\n2.º Contenido sintético.\n16.º Contenido sintético.\nDos. Contenido sintético."}, {"id": "a91", "titulo": "Artículo 91", "text": "Artículo 91. Tipos reducidos.\nUno. Se aplicará el tipo del 10 por ciento a:\n1. Las entregas de:\n1.º Contenido sintético.\n6.º Contenido sintético.\n2. Las prestaciones de servicios:\n1.º Contenido sintético.\nDos. Contenido sintético."}]}, {"identificador": "BOE-A-2015-10565", "blocks": [{"id": "df-1", "titulo": "Disposición final primera", "text": "Disposición final primera.\nEl artículo 3 de la Ley 30/1992, de 26 de noviembre, queda redactado como sigue:\n«Artículo 3.\nContenido sintético.»"}]}]}},
+    {"id": "ref-ext-neg-quoted-citation", "detector": "REF-EXT", "expect": 0, "why": "a citation inside wording quoted into another law belongs to that law (M2)", "corpus": {"norms": [{"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228", "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]", "blocks": [{"id": "a20", "titulo": "Artículo 20", "text": "Artículo 20. Exenciones.\nUno. Estarán exentas las siguientes operaciones:\n1.º Contenido sintético.\n2.º Contenido sintético.\n16.º Contenido sintético.\nDos. Contenido sintético."}, {"id": "a91", "titulo": "Artículo 91", "text": "Artículo 91. Tipos reducidos.\nUno. Se aplicará el tipo del 10 por ciento a:\n1. Las entregas de:\n1.º Contenido sintético.\n6.º Contenido sintético.\n2. Las prestaciones de servicios:\n1.º Contenido sintético.\nDos. Contenido sintético."}]}, {"identificador": "BOE-A-2015-10565", "blocks": [{"id": "df-1", "titulo": "Disposición final primera", "text": "Disposición final primera.\nEl artículo 20 de la Ley 37/1992 queda redactado como sigue:\n«Artículo 20.\nSe estará a lo dispuesto en la Ley 30/1992, de 26 de noviembre.»"}]}]}}
+  ]
+}

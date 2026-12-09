@@ -1,0 +1,49 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "bloque": [
+    {
+     "id": "ti",
+     "titulo": "TÍTULO I",
+     "fecha_actualizacion": "20061129",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/ti"
+    },
+    {
+     "id": "a1",
+     "titulo": "Artículo 1. Naturaleza del Impuesto.",
+     "fecha_actualizacion": "20061129",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/a1"
+    },
+    {
+     "id": "a24",
+     "titulo": "Artículo 24. Gastos deducibles de los rendimientos del capital inmobiliario.",
+     "fecha_actualizacion": "20261125",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/a24"
+    },
+    {
+     "id": "a99",
+     "titulo": "Artículo 99. Obligación de practicar retenciones e ingresos a cuenta.",
+     "fecha_actualizacion": "20141128",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/a99"
+    },
+    {
+     "id": "da",
+     "titulo": "Disposiciones adicionales",
+     "fecha_actualizacion": "20061129",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/da"
+    },
+    {
+     "id": "daprimera",
+     "titulo": "Disposición adicional primera. Desarrollo reglamentario.",
+     "fecha_actualizacion": "20061129",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/daprimera"
+    }
+   ]
+  }
+ ]
+}

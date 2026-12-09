@@ -1,0 +1,18 @@
+<article class="card severity-${severity_class}" id="${finding_id}" data-finding="${finding_id}" data-categoria="${category}" data-gravedad="${severity}" data-norma="${norma_id}" data-carril="${lane}">
+  <p class="card-meta">${fixture_tag}<a class="card-id" href="${detail_href}">${finding_id}</a> · <span class="card-category">${category_label}</span> · <span class="card-severity">${severity_label}</span> · <span class="card-scope">${scope}</span></p>
+  <p class="card-norm">${norm_line}</p>
+  <${heading} class="card-title">${title}</${heading}>
+${quotes}
+  <dl class="card-facts">
+    <div><dt>${label_matters}</dt><dd>${explanation}</dd></div>
+    <div><dt>${label_traps}</dt><dd>${traps}</dd></div>
+    <div><dt>${label_origin}</dt><dd>${origin}</dd></div>
+    <div><dt>${label_status}</dt><dd>${status}</dd></div>
+  </dl>
+  <p class="card-verified">${verified}</p>
+${extra}
+  <div class="card-attribution">
+${attribution}
+  </div>
+  <p class="card-actions">${actions}</p>
+</article>

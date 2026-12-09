@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="da-2" tipo="precepto" titulo="Disposición adicional duodécima. Registro de contratos.">
+        <version id_norma="BOE-A-2023-12203" fecha_publicacion="20230525" fecha_vigencia="20230526">
+          <p class="articulo">Disposición adicional duodécima. Registro de contratos.</p>
+          <p class="parrafo">El Gobierno desarrollará reglamentariamente, en el plazo de un año, el registro de contratos de arrendamiento previsto en el artículo 44.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

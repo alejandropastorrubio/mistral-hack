@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+  <bloque id="a1" tipo="precepto" titulo="Artículo 1">
+    <version id_norma="BOE-A-2099-7003" fecha_publicacion="20990101" fecha_vigencia="20990101"><p class="articulo">Artículo 1. Remisión.</p><p class="parrafo">Se aplicará lo dispuesto en el artículo 12 de la Ley 91/2099, de 2 de enero.</p></version>
+  </bloque>
+  </data>
+</response>

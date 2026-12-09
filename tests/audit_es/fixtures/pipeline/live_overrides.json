@@ -1,0 +1,17 @@
+{
+  "_simulated": "Deliberate differences between the snapshot and the SIMULATED live responses, applied by pipeline.build_live_fixture after it derives tests/audit_es/fixtures/pipeline/live/ from the synthetic corpus. Each one demonstrates a Stage 5 check on the offline run. Never quote as law.",
+  "edits": [
+    {
+      "file": "act/BOE-A-2006-20764/20061129.html",
+      "find": "salvo lo dispuesto en el apartado 3 del artículo 101.",
+      "replace": "salvo lo dispuesto en el artículo 101 bis.",
+      "why": "Stage 5 deep-link check (G10): the simulated act.php page no longer holds the quoted wording inside anchor a99, so the REF-NULL finding on LIRPF a99 is discarded (deep_link:quote_not_in_anchor) for both p candidates."
+    },
+    {
+      "file": "act/BOE-A-2006-20764/20070101.html",
+      "find": "salvo lo dispuesto en el apartado 3 del artículo 101.",
+      "replace": "salvo lo dispuesto en el artículo 101 bis.",
+      "why": "Same change on the fecha_vigencia fallback page (p=20070101), so the fallback cannot rescue the link."
+    }
+  ]
+}

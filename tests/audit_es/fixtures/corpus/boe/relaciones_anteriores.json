@@ -1,0 +1,153 @@
+{
+ "_fixture": "SYNTHETIC FIXTURE (not a recorded BOE response): hand-written from the shapes in docs/spain-ai-law-review-plan.md §2.2; codes/labels/wording are placeholders unless the plan states them.",
+ "status": {
+  "code": "200",
+  "text": "ok"
+ },
+ "data": [
+  {
+   "codigo": "201",
+   "texto": "CORRIGE errores"
+  },
+  {
+   "codigo": "202",
+   "texto": "CORRIGE erratas"
+  },
+  {
+   "codigo": "203",
+   "texto": "(etiqueta de fixture 203; tomar la real de S8)"
+  },
+  {
+   "codigo": "204",
+   "texto": "(etiqueta de fixture 204; tomar la real de S8)"
+  },
+  {
+   "codigo": "210",
+   "texto": "DEROGA"
+  },
+  {
+   "codigo": "211",
+   "texto": "(etiqueta de fixture 211; tomar la real de S8)"
+  },
+  {
+   "codigo": "212",
+   "texto": "(etiqueta de fixture 212; tomar la real de S8)"
+  },
+  {
+   "codigo": "213",
+   "texto": "DEROGA en cuanto se oponga"
+  },
+  {
+   "codigo": "214",
+   "texto": "(etiqueta de fixture 214; tomar la real de S8)"
+  },
+  {
+   "codigo": "215",
+   "texto": "(etiqueta de fixture 215; tomar la real de S8)"
+  },
+  {
+   "codigo": "216",
+   "texto": "(etiqueta de fixture 216; tomar la real de S8)"
+  },
+  {
+   "codigo": "217",
+   "texto": "DEROGA tácitamente"
+  },
+  {
+   "codigo": "220",
+   "texto": "(etiqueta de fixture 220; tomar la real de S8)"
+  },
+  {
+   "codigo": "230",
+   "texto": "DEJA SIN EFECTO"
+  },
+  {
+   "codigo": "231",
+   "texto": "(etiqueta de fixture 231; tomar la real de S8)"
+  },
+  {
+   "codigo": "235",
+   "texto": "SUPRIME"
+  },
+  {
+   "codigo": "245",
+   "texto": "(etiqueta de fixture 245; tomar la real de S8)"
+  },
+  {
+   "codigo": "270",
+   "texto": "MODIFICA"
+  },
+  {
+   "codigo": "272",
+   "texto": "(etiqueta de fixture 272; tomar la real de S8)"
+  },
+  {
+   "codigo": "301",
+   "texto": "CONVALIDA"
+  },
+  {
+   "codigo": "330",
+   "texto": "CITA"
+  },
+  {
+   "codigo": "331",
+   "texto": "EN RELACIÓN"
+  },
+  {
+   "codigo": "404",
+   "texto": "(etiqueta de fixture 404; tomar la real de S8)"
+  },
+  {
+   "codigo": "406",
+   "texto": "AMPLÍA"
+  },
+  {
+   "codigo": "407",
+   "texto": "AÑADE"
+  },
+  {
+   "codigo": "408",
+   "texto": "(etiqueta de fixture 408; tomar la real de S8)"
+  },
+  {
+   "codigo": "420",
+   "texto": "(etiqueta de fixture 420; tomar la real de S8)"
+  },
+  {
+   "codigo": "426",
+   "texto": "(etiqueta de fixture 426; tomar la real de S8)"
+  },
+  {
+   "codigo": "427",
+   "texto": "(etiqueta de fixture 427; tomar la real de S8)"
+  },
+  {
+   "codigo": "440",
+   "texto": "DE CONFORMIDAD"
+  },
+  {
+   "codigo": "470",
+   "texto": "DECLARA"
+  },
+  {
+   "codigo": "480",
+   "texto": "DECLARA la vigencia"
+  },
+  {
+   "codigo": "490",
+   "texto": "DESARROLLA"
+  },
+  {
+   "codigo": "530",
+   "texto": "Cuestión"
+  },
+  {
+   "codigo": "552",
+   "texto": "Recurso"
+  },
+  {
+   "codigo": "693",
+   "texto": "DICTA"
+  }
+ ]
+}

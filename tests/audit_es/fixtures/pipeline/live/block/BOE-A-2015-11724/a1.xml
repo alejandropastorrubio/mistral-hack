@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a1" tipo="precepto" titulo="Artículo 1. Objeto de esta ley.">
+        <version id_norma="BOE-A-2015-11724" fecha_publicacion="20151031" fecha_vigencia="20160102">
+          <p class="articulo">Artículo 1. Objeto de esta ley.</p>
+          <p class="parrafo">Esta ley regula el sistema de la Seguridad Social, sin perjuicio de lo previsto en los artículos 127 a 130 y en el artículo 249 quater.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

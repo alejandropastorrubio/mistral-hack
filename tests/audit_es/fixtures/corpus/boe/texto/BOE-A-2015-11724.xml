@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SYNTHETIC FIXTURE (not a recorded BOE response). Hand-written reconstruction of the S5 /texto shape for the LGSS
+     (plan §2.2 R6/R7). Wording is placeholder text, never law. Covers: the grouped block as127a130 whose in-force
+     version is "(Derogados)", a "(Sin contenido)" block, block a2-5 whose titulo has a trailing space
+     ("Artículo 249 quater ") and whose versions are NOT in chronological document order. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <texto>
+      <bloque id="a1" tipo="precepto" titulo="Artículo 1. Objeto de esta ley.">
+        <version id_norma="BOE-A-2015-11724" fecha_publicacion="20151031" fecha_vigencia="20160102">
+          <p class="articulo">Artículo 1. Objeto de esta ley.</p>
+          <p class="parrafo">Esta ley regula el sistema de la Seguridad Social, sin perjuicio de lo previsto en los artículos 127 a 130 y en el artículo 249 quater.</p>
+        </version>
+      </bloque>
+      <bloque id="a3" tipo="precepto" titulo="Artículo 3.">
+        <version id_norma="BOE-A-2015-11724" fecha_publicacion="20151031" fecha_vigencia="20160102">
+          <p class="articulo">Artículo 3. Irrenunciabilidad de los derechos.</p>
+          <p class="parrafo">Será nulo todo pacto por el que los trabajadores renuncien a los derechos que les confiere esta ley.</p>
+        </version>
+        <version id_norma="BOE-A-2021-21652" fecha_publicacion="20211229" fecha_vigencia="20220101">
+          <p class="articulo">Artículo 3.</p>
+          <p class="parrafo">(Sin contenido)</p>
+          <blockquote><p class="nota_pie">Se deja sin contenido por el art. 1.1 de la Ley 21/2021, de 28 de diciembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2021-21652">Ref. BOE-A-2021-21652</a></p></blockquote>
+        </version>
+      </bloque>
+      <bloque id="as127a130" tipo="precepto" titulo="Artículos 127 a 130.">
+        <version id_norma="BOE-A-2015-11724" fecha_publicacion="20151031" fecha_vigencia="20160102">
+          <p class="articulo">Artículos 127 a 130.</p>
+          <p class="parrafo">Las prestaciones previstas en esta sección se reconocerán en los términos que establezcan las normas de desarrollo.</p>
+        </version>
+        <version id_norma="BOE-A-2022-22128" fecha_publicacion="20221224" fecha_vigencia="20230101">
+          <p class="articulo">Artículos 127 a 130.</p>
+          <p class="parrafo">(Derogados)</p>
+          <blockquote><p class="nota_pie">Se derogan por la disposición derogatoria única.1 de la Ley 31/2022, de 23 de diciembre. <a class="refPost" href="/buscar/act.php?id=BOE-A-2022-22128">Ref. BOE-A-2022-22128</a></p></blockquote>
+        </version>
+      </bloque>
+      <bloque id="a2-5" tipo="precepto" titulo="Artículo 249 quater ">
+        <version id_norma="BOE-A-2023-12345" fecha_publicacion="20231220" fecha_vigencia="20240101">
+          <p class="articulo">Artículo 249 quater. Cuantía de la prestación.</p>
+          <p class="parrafo">La cuantía de la prestación será equivalente al 70 por ciento de la base reguladora.</p>
+        </version>
+        <version id_norma="BOE-A-2023-6967" fecha_publicacion="20230317" fecha_vigencia="20230401">
+          <p class="articulo">Artículo 249 quater. Cuantía de la prestación.</p>
+          <p class="parrafo">La cuantía de la prestación será equivalente al 60 por ciento de la base reguladora.</p>
+        </version>
+      </bloque>
+    </texto>
+  </data>
+</response>

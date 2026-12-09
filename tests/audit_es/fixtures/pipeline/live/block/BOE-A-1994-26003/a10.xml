@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a10" tipo="precepto" titulo="Artículo 10. Prórroga del contrato.">
+        <version id_norma="BOE-A-1994-26003" fecha_publicacion="19941125" fecha_vigencia="19950101">
+          <p class="articulo">Artículo 10. Prórroga del contrato.</p>
+          <p class="parrafo">1. Si llegada la fecha de vencimiento del contrato ninguna de las partes hubiese notificado su voluntad de no renovarlo, el contrato se prorrogará obligatoriamente por plazos anuales hasta un máximo de tres años más.</p>
+        </version>
+        <version id_norma="BOE-A-2026-20480" fecha_publicacion="20261105" fecha_vigencia="">
+          <p class="articulo">Artículo 10. Prórroga del contrato.</p>
+          <p class="parrafo">1. Si llegada la fecha de vencimiento del contrato ninguna de las partes hubiese notificado su voluntad de no renovarlo, el contrato se prorrogará obligatoriamente por plazos anuales hasta un máximo de cinco años más.</p>
+          <blockquote><p class="nota_pie">Redacción del Real Decreto-ley derogado por Resolución del Congreso de los Diputados; no llegó a aplicarse. <a class="refPost" href="/buscar/act.php?id=BOE-A-2026-20526">Ref. BOE-A-2026-20526</a></p></blockquote>
+        </version>
+        <version id_norma="BOE-A-2026-20530" fecha_publicacion="20261119" fecha_vigencia="20261120">
+          <p class="articulo">Artículo 10. Prórroga del contrato.</p>
+          <p class="parrafo">1. Si llegada la fecha de vencimiento del contrato ninguna de las partes hubiese notificado su voluntad de no renovarlo, el contrato se prorrogará obligatoriamente por plazos anuales hasta un máximo de cuatro años más.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

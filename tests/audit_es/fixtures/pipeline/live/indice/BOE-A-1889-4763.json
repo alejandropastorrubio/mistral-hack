@@ -1,0 +1,79 @@
+{
+ "_fixture": "SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law.",
+ "data": [
+  {
+   "bloque": [
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "tpreliminar",
+     "titulo": "TÍTULO PRELIMINAR",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/tpreliminar"
+    },
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "a1",
+     "titulo": "Artículo 1",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/a1"
+    },
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "art2",
+     "titulo": "Artículo 2",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/art2"
+    },
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "a9",
+     "titulo": "Artículo 9",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/a9"
+    },
+    {
+     "fecha_actualizacion": "20210603",
+     "id": "art56",
+     "titulo": "Artículo 56",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/art56"
+    },
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "a127",
+     "titulo": "Artículo 127",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/a127"
+    },
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "dt",
+     "titulo": "Disposiciones transitorias",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/dt"
+    },
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "primera",
+     "titulo": "Primera.",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/primera"
+    },
+    {
+     "fecha_actualizacion": "19810708",
+     "id": "sprimera",
+     "titulo": "Primera.",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/sprimera"
+    },
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "da",
+     "titulo": "Disposiciones adicionales",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/da"
+    },
+    {
+     "fecha_actualizacion": "18890725",
+     "id": "primera-2",
+     "titulo": "Primera.",
+     "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/bloque/primera-2"
+    }
+   ]
+  }
+ ],
+ "status": {
+  "code": "200",
+  "text": "ok"
+ }
+}

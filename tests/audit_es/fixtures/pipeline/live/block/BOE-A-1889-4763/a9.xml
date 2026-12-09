@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="a9" tipo="precepto" titulo="Artículo 9">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 9.</p>
+          <p class="parrafo">1. La ley personal correspondiente a las personas físicas es la determinada por su nacionalidad<strong>, y en su defecto la del marido</strong>, conforme a lo previsto en este capítulo.</p>
+          <blockquote><p class="nota_pie">Se declara inconstitucional y nulo el inciso destacado del apartado 1, por Sentencia del TC 99/2099, de 1 de enero. <a class="refPost" href="/buscar/doc.php?id=BOE-T-2099-999">Ref. BOE-T-2099-999</a></p></blockquote>
+          <blockquote class="noDesde99999999"><p class="parrafo">Texto conservado solo a efectos informativos; no forma parte de la redacción vigente.</p></blockquote>
+        </version>
+      </bloque>
+  </data>
+</response>

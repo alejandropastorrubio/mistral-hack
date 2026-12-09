@@ -6,12 +6,21 @@ on:
 
 jobs:
   check:
+    name: check (${{ matrix.install.name }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        install:
+          - { name: default, args: "" }
+          - { name: audit, args: "--group audit" }
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: uv sync --no-install-package pyaudio
+      - run: uv lock --check
+      - run: uv sync --frozen --no-install-package pyaudio ${{ matrix.install.args }}
       - run: uv run --no-sync --with ruff python scripts/check.py
+        env:
+          MISTRAL_API_KEY: x

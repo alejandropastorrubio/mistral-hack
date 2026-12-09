@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law. -->
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <bloque id="art2" tipo="precepto" titulo="Artículo 2">
+        <version id_norma="BOE-A-1889-4763" fecha_publicacion="18890725" fecha_vigencia="18890516">
+          <p class="articulo">Artículo 2.</p>
+          <p class="parrafo">1. Las leyes entrarán en vigor a los veinte días de su completa publicación, si en ellas no se dispone otra cosa.</p>
+        </version>
+      </bloque>
+  </data>
+</response>

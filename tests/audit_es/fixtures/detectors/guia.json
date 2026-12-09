@@ -1,0 +1,98 @@
+{
+  "_provenance": "SYNTHETIC CONTROLS for F5 GUIA. Manual sections are invented sentences in AEAT style (not quoted from the AEAT manuals); statute blocks use the real LIRPF/LIVA identificadores with placeholder text and invented figures. The manual map mirrors sources/aeat.py (aeat_renta_2025 → LIRPF, tax year 2025; aeat_iva_2026 → LIVA, 2026).",
+  "as_of": "20261208",
+  "options": {"guia_manuals": {"aeat_renta_2025": {"identificador": "BOE-A-2006-20764", "tax_year": 2025},
+                               "aeat_iva_2026": {"identificador": "BOE-A-1992-28740", "tax_year": 2026}}},
+  "base": {
+    "norms": [
+      {"identificador": "BOE-A-2006-20764", "rango": "Ley", "numero_oficial": "35/2006", "fecha_disposicion": "20061128",
+       "fecha_publicacion": "20061129", "fecha_vigencia": "20070101", "titulo": "Ley 35/2006 [sintética]",
+       "blocks": [
+         {"id": "a19", "titulo": "Artículo 19", "text": "Artículo 19. Rendimiento neto del trabajo.\n1. Contenido sintético.\n2. Tendrán la consideración de gastos deducibles:\na) Las cotizaciones a la Seguridad Social.\nf) Otros gastos distintos de los anteriores, por cuantía de 2.000 euros anuales.\n3. Contenido sintético."},
+         {"id": "a32", "titulo": "Artículo 32", "text": "Artículo 32.\n1. La reducción será del 5 por 100 del rendimiento neto."},
+         {"id": "a38", "titulo": "Artículo 38", "text": "Artículo 38.\n1. La reinversión deberá efectuarse en un plazo de dos años."},
+         {"id": "a51", "titulo": "Artículo 51", "text": "Artículo 51.\n1. El límite será la cuantía que establezca la Ley de Presupuestos Generales del Estado."},
+         {"id": "a81bis", "titulo": "Artículo 81 bis", "versions": [
+           {"fv": "20070101", "fp": "20061129", "structure": ["1", "2"]},
+           {"fv": "20240101", "fp": "20231220", "id_norma": "BOE-A-2023-90601", "text": "Artículo 81 bis.\n(Derogado)"}]},
+         {"id": "a82", "titulo": "Artículo 82", "versions": [
+           {"fv": "20070101", "fp": "20061129", "structure": ["1", "2"]},
+           {"fv": "20260101", "fp": "20251220", "id_norma": "BOE-A-2025-90602", "text": "Artículo 82.\n(Derogado)"}]}
+       ]},
+      {"identificador": "BOE-A-1992-28740", "rango": "Ley", "numero_oficial": "37/1992", "fecha_disposicion": "19921228",
+       "fecha_publicacion": "19921229", "fecha_vigencia": "19930101", "titulo": "Ley 37/1992 [sintética]",
+       "blocks": [
+         {"id": "a91", "titulo": "Artículo 91", "versions": [
+           {"fv": "19930101", "fp": "19921229", "text": "Artículo 91.\n1. Se aplicará el tipo del 10 por ciento."},
+           {"fv": "20250101", "fp": "20241220", "id_norma": "BOE-A-2024-90603", "text": "Artículo 91.\n1. Se aplicará el tipo del 10 por ciento a las entregas.\n2. Contenido sintético añadido."}]}
+       ]}
+    ]
+  },
+  "cases": [
+    {"id": "num-pos-amount", "detector": "GUIA-NUM", "expect": 1, "match": {"evidence.mismatched.0.value": "2500", "targets.0.as_of": "20251231"},
+     "why": "manual threshold differs from every number in the cited block",
+     "corpus": {"external_docs": [{"doc_id": "renta#s1", "source": "aeat_renta_2025", "text": "Otros gastos. De acuerdo con el artículo 19.2 f) de la Ley del IRPF, se deducirán otros gastos por importe de 2.500 euros anuales."}]}},
+    {"id": "num-pos-percentage", "detector": "GUIA-NUM", "expect": 1, "match": {"evidence.mismatched.0.unit": "pct"},
+     "corpus": {"external_docs": [{"doc_id": "renta#s2", "source": "aeat_renta_2025", "text": "Reducción. Según el artículo 32 de la Ley del IRPF, la reducción es del 7 por 100 del rendimiento neto."}]}},
+    {"id": "num-pos-term", "detector": "GUIA-NUM", "expect": 1, "match": {"evidence.mismatched.0.unit": "time"},
+     "corpus": {"external_docs": [{"doc_id": "renta#s3", "source": "aeat_renta_2025", "text": "Reinversión. Conforme al artículo 38 de la Ley 35/2006, la reinversión debe hacerse en 6 meses."}]}},
+    {"id": "num-pos-tax-year-version", "detector": "GUIA-NUM", "expect": 1, "match": {"evidence.law_versions.a19.seq": 0},
+     "why": "T15: the 2025 manual is compared with the 2025 version (2.000), not with the 2026 one (2.500)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2006-20764", "blocks": [{"id": "a19", "titulo": "Artículo 19", "versions": [
+       {"fv": "20070101", "fp": "20061129", "text": "Artículo 19.\n2. Tendrán la consideración de gastos deducibles:\nf) Otros gastos por cuantía de 2.000 euros anuales."},
+       {"fv": "20260101", "fp": "20251220", "id_norma": "BOE-A-2025-90604", "text": "Artículo 19.\n2. Tendrán la consideración de gastos deducibles:\nf) Otros gastos por cuantía de 2.500 euros anuales."}]}]}],
+                "external_docs": [{"doc_id": "renta#s4", "source": "aeat_renta_2025", "text": "Otros gastos. Según el artículo 19.2 f) de la Ley del IRPF, el importe es de 2.500 euros anuales."}]}},
+    {"id": "num-neg-match", "detector": "GUIA-NUM", "expect": 0,
+     "corpus": {"external_docs": [{"doc_id": "renta#n1", "source": "aeat_renta_2025", "text": "Otros gastos. De acuerdo con el artículo 19.2 f) de la Ley del IRPF, se deducirán 2.000 euros anuales."}]}},
+    {"id": "num-neg-delegated", "detector": "GUIA-NUM", "expect": 0, "why": "T16: the law delegates the figure to the LPGE",
+     "corpus": {"external_docs": [{"doc_id": "renta#n2", "source": "aeat_renta_2025", "text": "Límite. Conforme al artículo 51 de la Ley del IRPF, el límite asciende a 8.000 euros."}]}},
+    {"id": "num-neg-unqualified", "detector": "GUIA-NUM", "expect": 0, "why": "'artículo 19' without a norm is never assumed to be the LIRPF",
+     "corpus": {"external_docs": [{"doc_id": "renta#n3", "source": "aeat_renta_2025", "text": "Según el artículo 19, el límite es de 9.999 euros."}]}},
+    {"id": "num-neg-other-sentence", "detector": "GUIA-NUM", "expect": 0, "why": "the amount is not next to the citation",
+     "corpus": {"external_docs": [{"doc_id": "renta#n4", "source": "aeat_renta_2025", "text": "Véase el artículo 19.2 f) de la Ley del IRPF. Ejemplo: un contribuyente percibe 30.000 euros."}]}},
+    {"id": "num-neg-citation-numbers", "detector": "GUIA-NUM", "expect": 0, "why": "numbers inside the citation itself are not figures",
+     "corpus": {"external_docs": [{"doc_id": "renta#n5", "source": "aeat_renta_2025", "text": "Gastos deducibles. Están regulados en el artículo 19.2 de la Ley 35/2006, de 28 de noviembre."}]}},
+
+    {"id": "ref-pos-letter", "detector": "GUIA-REF", "expect": 1, "match": {"evidence.resolution.reason": "letra_absent"},
+     "corpus": {"external_docs": [{"doc_id": "renta#r1", "source": "aeat_renta_2025", "text": "Gastos de defensa jurídica: artículo 19.2 h) de la Ley del IRPF."}]}},
+    {"id": "ref-pos-repealed", "detector": "GUIA-REF", "expect": 1, "match": {"evidence.resolution.resolution": "derogado"},
+     "why": "cites an article repealed (2024) before the tax year",
+     "corpus": {"external_docs": [{"doc_id": "renta#r2", "source": "aeat_renta_2025", "text": "Deducción por maternidad: artículo 81 bis de la Ley del IRPF."}]}},
+    {"id": "ref-pos-absent", "detector": "GUIA-REF", "expect": 1, "match": {"evidence.resolution.reason": "block_absent"},
+     "corpus": {"external_docs": [{"doc_id": "renta#r3", "source": "aeat_renta_2025", "text": "Régimen especial: artículo 7 ter de la Ley del IRPF."}]}},
+    {"id": "ref-neg-valid", "detector": "GUIA-REF", "expect": 0, "corpus": {"external_docs": [{"doc_id": "renta#q1", "source": "aeat_renta_2025", "text": "Cotizaciones: artículo 19.2 a) de la Ley del IRPF."}]}},
+    {"id": "ref-neg-repealed-after-year", "detector": "GUIA-REF", "expect": 0, "why": "T15: repealed only from 2026; in force for tax year 2025",
+     "corpus": {"external_docs": [{"doc_id": "renta#q2", "source": "aeat_renta_2025", "text": "Deducción: artículo 82 de la Ley del IRPF."}]}},
+    {"id": "ref-neg-unqualified", "detector": "GUIA-REF", "expect": 0, "corpus": {"external_docs": [{"doc_id": "renta#q3", "source": "aeat_renta_2025", "text": "Véase el artículo 999 y siguientes."}]}},
+    {"id": "ref-neg-reglamento", "detector": "GUIA-REF", "expect": 0, "why": "a Reglamento citation is not the statute",
+     "corpus": {"external_docs": [{"doc_id": "renta#q4", "source": "aeat_renta_2025", "text": "Véase el artículo 7 ter del Reglamento del IRPF."}]}},
+
+    {"id": "pair-pos-changed-in-window", "detector": "GUIA-PAIR", "expect": 1, "match": {"evidence.changes.0.fecha_vigencia": "20240101"},
+     "why": "amended (not repealed) in 2024; a repealed citation is GUIA-REF's case, not a pairing",
+     "corpus": {"norms": [{"identificador": "BOE-A-2006-20764", "blocks": [{"id": "a20", "titulo": "Artículo 20", "versions": [
+       {"fv": "20070101", "fp": "20061129", "structure": ["1"]},
+       {"fv": "20240101", "fp": "20231220", "id_norma": "BOE-A-2023-90601", "structure": ["1", "2"]}]}]}],
+                "external_docs": [{"doc_id": "renta#p1", "source": "aeat_renta_2025", "text": "Reducción: artículo 20 de la Ley del IRPF."}]}},
+    {"id": "pair-neg-repealed", "detector": "GUIA-PAIR", "expect": 0, "why": "repealed before the tax year: reported by GUIA-REF instead",
+     "corpus": {"external_docs": [{"doc_id": "renta#o4", "source": "aeat_renta_2025", "text": "Deducción por maternidad: artículo 81 bis de la Ley del IRPF."}]}},
+    {"id": "pair-pos-window-start", "detector": "GUIA-PAIR", "expect": 1, "why": "change exactly on 1 January two years before (window start inclusive)",
+     "corpus": {"norms": [{"identificador": "BOE-A-2006-20764", "blocks": [{"id": "a20", "titulo": "Artículo 20", "versions": [
+       {"fv": "20070101", "fp": "20061129", "structure": ["1"]},
+       {"fv": "20230101", "fp": "20221222", "id_norma": "BOE-A-2022-90605", "structure": ["1", "2"]}]}]}],
+                "external_docs": [{"doc_id": "renta#p2", "source": "aeat_renta_2025", "text": "Reducción: artículo 20 de la Ley del IRPF."}]}},
+    {"id": "pair-pos-iva", "detector": "GUIA-PAIR", "expect": 1, "match": {"targets.0.identificador": "BOE-A-1992-28740"},
+     "corpus": {"external_docs": [{"doc_id": "iva#p3", "source": "aeat_iva_2026", "text": "Tipo reducido: artículo 91 de la Ley del IVA."}]}},
+    {"id": "pair-neg-old-change", "detector": "GUIA-PAIR", "expect": 0,
+     "corpus": {"norms": [{"identificador": "BOE-A-2006-20764", "blocks": [{"id": "a20", "titulo": "Artículo 20", "versions": [
+       {"fv": "20070101", "fp": "20061129", "structure": ["1"]},
+       {"fv": "20190101", "fp": "20181222", "id_norma": "BOE-A-2018-90606", "structure": ["1", "2"]}]}]}],
+                "external_docs": [{"doc_id": "renta#o1", "source": "aeat_renta_2025", "text": "Reducción: artículo 20 de la Ley del IRPF."}]}},
+    {"id": "pair-neg-after-law-date", "detector": "GUIA-PAIR", "expect": 0, "why": "the 2026 change is outside the 2025 manual's window",
+     "corpus": {"external_docs": [{"doc_id": "renta#o2", "source": "aeat_renta_2025", "text": "Deducción: artículo 82 de la Ley del IRPF."}]}},
+    {"id": "pair-neg-same-hash", "detector": "GUIA-PAIR", "expect": 0, "why": "a new version with identical text is churn, not a change",
+     "corpus": {"norms": [{"identificador": "BOE-A-2006-20764", "blocks": [{"id": "a20", "titulo": "Artículo 20", "versions": [
+       {"fv": "20070101", "fp": "20061129", "structure": ["1"]},
+       {"fv": "20240101", "fp": "20231222", "id_norma": "BOE-A-2023-90607", "structure": ["1"]}]}]}],
+                "external_docs": [{"doc_id": "renta#o3", "source": "aeat_renta_2025", "text": "Reducción: artículo 20 de la Ley del IRPF."}]}}
+  ]
+}

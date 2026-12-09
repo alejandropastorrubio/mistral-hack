@@ -1,0 +1,355 @@
+{
+ "_fixture": "SYNTHETIC offline corpus for the Spain law audit, Stage 1. NOT recorded from BOE or AEAT: every payload is hand-written from the shapes documented in docs/spain-ai-law-review-plan.md (§2.1–§2.3, R1–R12). Identifiers of the flagship norms are real; legal wording, most relation labels, sub-codes and every BOE-A-2026-*/BOE-T-* id are placeholders. Never quote this text as law.",
+ "mime_400_file": "boe/error_400_mime.json",
+ "ingest": {
+  "page_size": 3,
+  "run_id": "fixture-run-1",
+  "started_at": "2026-12-08T09:00:00Z",
+  "as_of": "20261208",
+  "texts": [
+   "BOE-A-1889-4763",
+   "BOE-A-1994-26003",
+   "BOE-A-2006-20764",
+   "BOE-A-2015-11724"
+  ],
+  "aeat": [
+   "renta2025",
+   "iva2026"
+  ]
+ },
+ "entries": [
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?offset=0&limit=3",
+   "file": "boe/list/offset0.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?offset=3&limit=3",
+   "file": "boe/list/offset3.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?offset=6&limit=3",
+   "file": "boe/list/offset6_empty.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?from=20261208&to=20261208&offset=0&limit=3",
+   "file": "boe/list/sync_20261208_offset0.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada?from=20261208&to=20261208&offset=3&limit=3",
+   "file": "boe/list/sync_20261208_offset3_empty.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/metadatos",
+   "file": "boe/metadatos/BOE-A-1889-4763.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/analisis",
+   "file": "boe/analisis/BOE-A-1889-4763.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/metadatos",
+   "file": "boe/metadatos/BOE-A-1994-26003.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/analisis",
+   "file": "boe/analisis/BOE-A-1994-26003.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/metadatos",
+   "file": "boe/metadatos/BOE-A-2006-20764.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/analisis",
+   "file": "boe/analisis/BOE-A-2006-20764.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/metadatos",
+   "file": "boe/metadatos/BOE-A-2015-11724.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/analisis",
+   "file": "boe/analisis/BOE-A-2015-11724.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2026-20480/metadatos",
+   "file": "boe/metadatos/BOE-A-2026-20480.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2026-20480/analisis",
+   "file": "boe/analisis/BOE-A-2026-20480.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/indice",
+   "file": "boe/indice/BOE-A-2006-20764.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto",
+   "file": "boe/texto/BOE-A-2006-20764.xml",
+   "status": 200,
+   "content_type": "application/xml",
+   "accepts": [
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2006-20764",
+   "file": "boe/diario/BOE-A-2006-20764.xml",
+   "status": 200,
+   "content_type": "application/xml"
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto/indice",
+   "file": "boe/indice/BOE-A-1889-4763.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto",
+   "file": "boe/texto/BOE-A-1889-4763.xml",
+   "status": 200,
+   "content_type": "application/xml",
+   "accepts": [
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-1889-4763",
+   "file": "boe/diario/BOE-A-1889-4763.xml",
+   "status": 200,
+   "content_type": "application/xml"
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto/indice",
+   "file": "boe/indice/BOE-A-2015-11724.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11724/texto",
+   "file": "boe/texto/BOE-A-2015-11724.xml",
+   "status": 200,
+   "content_type": "application/xml",
+   "accepts": [
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2015-11724",
+   "file": "boe/diario/BOE-A-2015-11724.xml",
+   "status": 200,
+   "content_type": "application/xml"
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/texto/indice",
+   "file": "boe/indice/BOE-A-1994-26003.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1994-26003/texto",
+   "file": "boe/texto/BOE-A-1994-26003.xml",
+   "status": 200,
+   "content_type": "application/xml",
+   "accepts": [
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-1994-26003",
+   "file": "boe/diario/BOE-A-1994-26003.xml",
+   "status": 200,
+   "content_type": "application/xml"
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/a24",
+   "file": "boe/bloque/BOE-A-2006-20764_a24.xml",
+   "status": 200,
+   "content_type": "application/xml",
+   "accepts": [
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/datos-auxiliares/relaciones-anteriores",
+   "file": "boe/relaciones_anteriores.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/datos-auxiliares/relaciones-posteriores",
+   "file": "boe/relaciones_posteriores.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/boe/sumario/20261208",
+   "file": "boe/sumario/20261208_list.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/boe/sumario/20261209",
+   "file": "boe/sumario/20261209_dict.json",
+   "status": 200,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://www.boe.es/datosabiertos/api/boe/sumario/20261206",
+   "file": "boe/sumario/20261206_404.json",
+   "status": 404,
+   "content_type": "application/json",
+   "accepts": [
+    "application/json",
+    "application/xml"
+   ]
+  },
+  {
+   "url": "https://sede.agenciatributaria.gob.es/Sede/Ayuda/25Manual/100.html",
+   "file": "aeat/renta2025_100.html",
+   "status": 200,
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/26manual/IVA.html",
+   "file": "aeat/iva2026_index.html",
+   "status": 200,
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/26manual/IVA/capitulo-01.html",
+   "file": "aeat/iva2026_capitulo-01.html",
+   "status": 200,
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://sede.agenciatributaria.gob.es/Sede/ayuda/26manual/IVA/capitulo-02.html",
+   "file": "aeat/iva2026_capitulo-02.html",
+   "status": 200,
+   "content_type": "text/html; charset=utf-8"
+  }
+ ]
+}

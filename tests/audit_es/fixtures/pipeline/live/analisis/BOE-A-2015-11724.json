@@ -1,0 +1,55 @@
+{
+ "_fixture": "SIMULATED live response for the offline fixture pipeline, derived from the SYNTHETIC corpus in tests/audit_es/fixtures/corpus. Not recorded from BOE or AEAT. Never quote as law.",
+ "data": [
+  {
+   "materias": {
+    "materia": [
+     {
+      "codigo": "6416",
+      "texto": "Seguridad Social"
+     },
+     {
+      "codigo": "5520",
+      "texto": "Prestaciones"
+     }
+    ]
+   },
+   "referencias": {
+    "anteriores": {
+     "anterior": [
+      {
+       "id_norma": "BOE-A-1994-14960",
+       "relacion": {
+        "codigo": "210",
+        "texto": "DEROGA"
+       },
+       "texto": "el Real Decreto Legislativo 1/1994, de 20 de junio (Ref. BOE-A-1994-14960)."
+      },
+      {
+       "id_norma": "BOE-A-2015-11430",
+       "relacion": {
+        "codigo": "331",
+        "texto": "EN RELACIÓN"
+       },
+       "texto": "con el Real Decreto Legislativo 2/2015 (Ref. BOE-A-2015-11430)."
+      }
+     ]
+    },
+    "posteriores": {
+     "posterior": {
+      "id_norma": "BOE-A-2022-22128",
+      "relacion": {
+       "codigo": "210",
+       "texto": "SE DEROGA"
+      },
+      "texto": "los arts. 127 a 130, por Ley 31/2022, de 23 de diciembre (Ref. BOE-A-2022-22128)."
+     }
+    }
+   }
+  }
+ ],
+ "status": {
+  "code": "200",
+  "text": "ok"
+ }
+}

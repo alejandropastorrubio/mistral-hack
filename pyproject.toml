@@ -19,6 +19,12 @@ dependencies = [
     "httpx>=0.28,<0.29",
 ]
 
+[dependency-groups]
+audit = [
+    "defusedxml>=0.7.1",
+    "anthropic>=0.40",
+    "pydantic>=2.14",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]
@@ -32,6 +38,7 @@ line-length = 120
 select = ["F", "E9", "W", "E501"]
 
 [tool.ruff.lint.per-file-ignores]
+"src/despatch/audit/**/*.py" = ["E501"]
 "src/despatch/analysis/*.py" = ["E501"]
 "src/despatch/factcheck/*.py" = ["E501"]
 "src/despatch/graph/*.py" = ["E501"]
