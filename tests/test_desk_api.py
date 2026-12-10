@@ -1109,3 +1109,179 @@ class BillUploadTests(_Desk):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpeakerIdentityDeskTests(_Desk):
+    def setUp(self):
+        super().setUp()
+        self.cfg = self.add_session("identity-uk", video="coffey.mp4")
+        self.url = f"/live/sessions/{self.cfg.id}/turns/t_1/identity"
+        self.turn = _turn(self.cfg.id, "t_1", 0, 25, speaker="Unidentified speaker", key="cluster:speaker_0")
+        self.other = {**self.turn, "id": "t_2", "t_start": 26, "t_end": 40}
+        self.hub.publish([self.turn, self.other,
+                          _claim(self.cfg.id, "c_1", "t_1", "one", speaker="Unidentified speaker",
+                                 key="cluster:speaker_0")])
+        self.person = {"name": "Baroness Coffey", "member_id": 4098, "date": "2025-09-19",
+                       "house": "Lords", "quotes": ["support from gps has fallen"]}
+        self.lookup = {"action": "lookup", "date": "2025-09-19", "house": "Lords"}
+
+    def test_confirmation_and_undo_are_scoped_to_the_reviewed_turn(self):
+        with patch.object(server.hansard_identity, "candidate", AsyncMock(return_value=self.person)):
+            token = self.client.post(self.url, json=self.lookup).json()["token"]
+        state = self.hub.sessions[self.cfg.id]
+        self.assertEqual(state.turns["t_1"]["speaker"], "Unidentified speaker")
+        self.assertEqual(self.client.post(self.url, json={"action": "confirm", "token": "expired"}).status_code, 409)
+        self.assertEqual(self.client.post(self.url, json={"action": "confirm", "token": token,
+                                                         "name": "Another person"}).status_code, 200)
+        self.assertEqual(state.turns["t_1"]["member_id"], 4098)
+        self.assertEqual(state.claims["c_1"]["speaker"], "Baroness Coffey")
+        self.assertEqual(state.turns["t_2"]["speaker"], "Unidentified speaker")
+        self.assertEqual(self.client.post(self.url, json={"action": "undo", "token": token}).status_code, 200)
+        self.assertEqual(state.claims["c_1"]["speaker_key"], "cluster:speaker_0")
+        self.assertNotIn("identity_evidence", state.turns["t_1"])
+
+    def test_stale_lookups_cannot_confirm_a_replaced_turn(self):
+        with patch.object(server.hansard_identity, "candidate", AsyncMock(return_value=self.person)):
+            token = self.client.post(self.url, json=self.lookup).json()["token"]
+        self.hub.publish([{**self.turn, "text": "This is a new pass with a different transcript."}])
+        self.assertEqual(self.client.post(self.url, json={"action": "confirm", "token": token}).status_code, 409)
+
+    def test_absent_match_preserves_the_anonymous_turn(self):
+        with patch.object(server.hansard_identity, "candidate", AsyncMock(return_value=None)):
+            self.assertEqual(self.client.post(self.url, json=self.lookup).json(), {"candidate": None})
+        self.assertEqual(self.client.post(self.url, json={**self.lookup, "date": "yesterday"}).status_code, 400)
+
+
+class RecordedTurnReviewTests(_Desk):
+    def setUp(self):
+        super().setUp()
+        self.cfg = self.add_session("recorded-panel", video="url_panel.mp4", country="es")
+        self.sid = self.cfg.id
+        self.rt = server.Runtime(self.cfg, None)
+        server.runtimes[self.sid] = self.rt
+        self.url = f"/live/sessions/{self.sid}/turns/panel_1/identity"
+        self.turn = _turn(
+            self.sid,
+            "panel_1",
+            15.7,
+            30.3,
+            speaker="Speaker 1",
+            key="cluster:speaker_1",
+            side="unknown",
+            party=None,
+            name_source="unknown",
+            text="Palabras del turno.",
+        )
+        self.rt.publish(dict(self.turn))
+        self.rt.publish({**self.turn, "id": "panel_2", "t_start": 38, "t_end": 47})
+        self.rt.publish(_claim(self.sid, "c1", "panel_1", "Palabras", speaker="Speaker 1", key="cluster:speaker_1"))
+        self.state = self.hub.sessions[self.sid]
+
+    def expected(self):
+        return {k: self.state.turns["panel_1"].get(k) for k in ("speaker_key", "text", "t_start", "t_end", "revision")}
+
+    def decide(self, name):
+        return self.client.post(self.url, json={"action": "recording", "expected": self.expected(), "name": name})
+
+    def test_spoken_introduction_requires_review_and_stays_on_its_turn(self):
+        from despatch.live.reader import TurnReading
+        quote = "My name is Anna Smith"
+        turn = {**self.turn, "text": quote + " and I want to ask about the deficit."}
+        self.rt.publish(turn)
+        reading = TurnReading.model_construct(introduced_name="Anna Smith", introduced_org=None, introduced_quote=quote)
+        hint = self.rt._maybe_publish_self_intro(turn["speaker_key"], reading, turn, [])
+        self.assertEqual(hint, {"source": "self_intro", "name": "Anna Smith", "quote": quote})
+        self.assertIsNone(reading.introduced_name)
+        self.assertNotIn(turn["speaker_key"], self.rt.speaker_profiles)
+        self.assertEqual(self.state.turns["panel_1"]["speaker"], "Speaker 1")
+        self.assertNotIn("identity_suggestions", self.state.turns["panel_2"])
+
+    def test_voice_match_is_only_a_hint_on_an_external_recording(self):
+        from despatch.live.batch import build_turns
+
+        self.rt.voices = {"Persona sugerida": "wav"}
+        [(event, _)] = asyncio.run(
+            build_turns(
+                self.rt,
+                [
+                    {
+                        "start": 0,
+                        "end": 6,
+                        "text": "Bienvenidos al debate de esta mañana.",
+                        "speaker": "Persona sugerida",
+                    }
+                ],
+                6,
+            )
+        )
+        self.assertEqual((event["speaker"], event["name_source"]), ("Speaker 1", "unknown"))
+        self.assertEqual(event["identity_suggestions"], [{"source": "voice_reference", "name": "Persona sugerida"}])
+
+    def test_caption_confirmation_claims_keep_and_undo(self):
+        from despatch.live import batch, camera
+        from despatch.translate.export import speaker_label
+
+        frames = AsyncMock(return_value=b"image")
+        visible = {"speaking_visible": True, "chyron": {"name": "Ana Ruiz", "confidence": 0.99}}
+        stale = self.expected()
+        with (
+            patch.dict("os.environ", {"DESPATCH_VIDEO_VISION": "1", "MISTRAL_API_KEY": "x"}),
+            patch.object(batch, "_frame", frames),
+            patch.object(camera, "locate_video", AsyncMock(return_value=visible)) as read,
+        ):
+            self.assertEqual(self.client.post(self.url, json={"action": "read_caption", "at": 30.3}).status_code, 400)
+            answer = self.client.post(self.url, json={"action": "read_caption", "at": 15.7}).json()
+        read.assert_awaited_once_with([b"image"] * 3, who=None)
+        self.assertTrue(all(15.7 <= c.args[1] < 30.3 for c in frames.await_args_list))
+        self.assertEqual(answer["suggestion"]["name"], "Ana Ruiz")
+        self.assertEqual(answer["turn"]["speaker"], "Speaker 1")
+        self.assertEqual(
+            speaker_label(answer["turn"], {"cluster:speaker_1": {"name": "Somebody else"}}, self.cfg, "es"),
+            "Hablante 1",
+        )
+        self.assertEqual(self.state.claims["c1"]["speaker"], "Speaker 1")
+        self.assertEqual(
+            self.client.post(self.url, json={"action": "recording", "expected": stale, "name": "Old"}).status_code, 409
+        )
+        self.assertEqual(self.decide("   ").status_code, 400)
+        result = self.decide("Ana Ruiz").json()["turn"]
+        self.assertEqual(self.state.claims["c1"]["speaker"], "Ana Ruiz")
+        self.assertEqual(self.state.turns["panel_2"]["speaker"], "Speaker 1")
+        self.rt.publish(dict(self.turn))
+        self.assertEqual(self.state.turns["panel_1"]["speaker"], "Ana Ruiz")
+        self.rt.publish(_claim(self.sid, "late", "panel_1", "Otra cita"))
+        self.assertEqual(self.state.claims["late"]["speaker_key"], result["speaker_key"])
+        self.assertEqual(
+            self.client.post(self.url, json={"action": "undo", "token": result["identity_review_id"]}).status_code, 200
+        )
+        self.assertEqual(self.state.claims["late"]["speaker"], "Speaker 1")
+        kept = self.decide(None).json()["turn"]
+        self.assertEqual((kept["speaker"], kept["identity_evidence"]["name"]), ("Speaker 1", None))
+        self.assertIsNone(self.rt.suggest_turn_identity(self.turn, answer["suggestion"]))
+        self.assertEqual(self.client.post(self.url, json={"action": "undo", "token": "wrong"}).status_code, 409)
+        self.assertEqual(
+            self.client.post(self.url, json={"action": "undo", "token": kept["identity_review_id"]}).status_code, 200
+        )
+        self.assertIn(answer["suggestion"], self.state.turns["panel_1"]["identity_suggestions"])
+
+    def test_no_caption_or_unavailable_reader_does_not_prevent_manual_review(self):
+        from despatch.live import batch, camera
+
+        with (
+            patch.dict("os.environ", {"DESPATCH_VIDEO_VISION": "1", "MISTRAL_API_KEY": "x"}),
+            patch.object(batch, "_frame", AsyncMock(return_value=b"image")),
+            patch.object(
+                camera,
+                "locate_video",
+                AsyncMock(
+                    side_effect=[
+                        {"speaking_visible": False, "chyron": {"name": "Other person", "confidence": 0.99}},
+                        RuntimeError(),
+                    ]
+                ),
+            ),
+        ):
+            ask = {"action": "read_caption", "at": 20}
+            self.assertIsNone(self.client.post(self.url, json=ask).json()["suggestion"])
+            self.assertEqual(self.client.post(self.url, json=ask).status_code, 502)
+        self.assertEqual(self.decide(None).status_code, 200)

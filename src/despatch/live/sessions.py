@@ -18,6 +18,8 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date as _date
 from pathlib import Path
 
+from .feeds import is_lords
+
 ROOT = Path(__file__).resolve().parents[3]
 VIDEO_DIR = ROOT / "_local/video"
 IMPORTED = ROOT / "_local/sessions"
@@ -195,6 +197,10 @@ class SessionConfig:
             return "url"
         return "upload"
 
+    @property
+    def review_recorded_speakers(self) -> bool:
+        return bool(self.video) and self.source_kind in ("url", "upload") and self.effective_voice_policy == "open"
+
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
@@ -203,6 +209,7 @@ class SessionConfig:
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "uk_commons": self.uk_commons, "start_at": self.start_at, "imported": self.imported,
                 "available": self.mic or self.tab_audio or bool(self.video and (VIDEO_DIR / self.video).exists()),
+                "review_recorded_speakers": self.review_recorded_speakers,
                 "mic": self.mic, "tab_audio": self.tab_audio, "preset": self.preset,
                 "participants": [dict(p) for p in self.participants], "script": list(self.script),
                 "source_language": self.source_language, "audio_language": self.audio_language,
@@ -472,6 +479,13 @@ def load_imported() -> dict[str, SessionConfig]:
             data = {k: v for k, v in data.items() if k in _CONFIG_FIELDS}
             if "voice_refs" in data:
                 data["voice_refs"] = {k: tuple(v) for k, v in (data["voice_refs"] or {}).items()}
+            # Older Parliamentlive imports applied Commons defaults in both chambers.
+            if data.get("parliamentlive_event") and is_lords(data.get("house") or "") and data.get("uk_commons", True):
+                data["uk_commons"] = False
+                if data.get("chair") in ("Mr Speaker", "John Bercow", "Lindsay Hoyle"):
+                    data["chair"] = "Lord Speaker"
+                if data.get("voice_refs", {}).get("Mr Speaker") == BERCOW:
+                    del data["voice_refs"]["Mr Speaker"]
             if "government_parties" in data:
                 data["government_parties"] = tuple(data["government_parties"] or ())
             for name in ("stance_labels", "vote_keywords", "context_bias", "output_languages", "script"):

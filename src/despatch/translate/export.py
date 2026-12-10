@@ -21,15 +21,19 @@ MODES = ("original", "translated", "bilingual")
 
 _LABELS = {
     "en": {"transcript": "Transcript", "unavailable": "translation unavailable; original text",
+           "numbered": "Speaker {n}",
            "unknown": "Unidentified speaker", "unknown_commons": "Unidentified member",
            "original": "original", "translated": "translation", "bilingual": "bilingual"},
     "es": {"transcript": "Transcripción", "unavailable": "traducción no disponible; texto original",
+           "numbered": "Hablante {n}",
            "unknown": "Orador sin identificar", "unknown_commons": "Interviniente sin identificar",
            "original": "original", "translated": "traducción", "bilingual": "bilingüe"},
     "ru": {"transcript": "Стенограмма", "unavailable": "перевод недоступен; исходный текст",
+           "numbered": "Выступающий {n}",
            "unknown": "Неопознанный выступающий", "unknown_commons": "Неопознанный участник",
            "original": "оригинал", "translated": "перевод", "bilingual": "двуязычная версия"},
     "zh": {"transcript": "逐字稿", "unavailable": "翻译暂不可用；原文",
+           "numbered": "发言人 {n}",
            "unknown": "未识别发言人", "unknown_commons": "未识别发言人",
            "original": "原文", "translated": "译文", "bilingual": "双语"},
 }
@@ -56,6 +60,9 @@ def speaker_label(turn: dict, speakers: dict[str, dict], cfg=None, lang: str = "
     """'Name (Party)' as the dashboard shows it, including self-introduced voices."""
     key = turn.get("speaker_key")
     if _is_unknown_key(key):
+        if getattr(cfg, "review_recorded_speakers", False):
+            number = re.fullmatch(r"Speaker (\d+)", turn.get("speaker") or "")
+            return _labels(lang)["numbered"].format(n=number[1]) if number else _labels(lang)["unknown"]
         # only an anonymous voice cluster can carry a self-introduced name
         profile = (speakers.get(key) or {}) if str(key or "").startswith("cluster:") else {}
         name = profile.get("display_name") or profile.get("name")

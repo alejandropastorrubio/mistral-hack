@@ -1693,3 +1693,88 @@ test("a queued document can be reclassified as a Bill print, and a batch waits f
   assert.deepEqual(order, [["upload", "live"], ["doc", "bill", "Civil Aviation Bill"], ["doc", null, null], ["analyse"]],
     "the sitting is created without its job; the documents go first, then the batch starts");
 });
+
+test("Desk compares a turn with the parliamentary portrait and confirms only after operator review", async () => {
+  const sessions = ARCHIVE(), s = sessions[1];
+  Object.assign(s, { video: "/media/example.mp4", country: "uk" });
+  const route = "/live/sessions/" + s.id + "/turns/t_1/identity";
+  const calls = [];
+  const page = await boot({ sessions, routes: {
+    "GET /live/state": () => ({body: {turns: [{id: "t_1", speaker_key: "cluster:1",
+      t_start: 4, t_end: 30, text: "The recorded words."}], speakers: []}}),
+    ["POST " + route]: req => {
+      const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+      calls.push(body);
+      if (body.action !== "lookup") return {body: {confirmed: "Baroness Coffey"}};
+      return {body: {candidate: {name: "Baroness Coffey", portrait: "https://members-api.parliament.uk/api/Members/4098/Portrait",
+        profile: "https://members.parliament.uk/member/4098/portrait", source: "https://hansard.parliament.uk/",
+        quotes: ["one phrase", "another phrase"]}, token: "reviewed-turn"}};
+    },
+  }});
+  page.click(page.$("archive-content").querySelector(`[data-menu="${s.id}"]`));
+  page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="edit"]'));
+  const panel = page.$("identity-panel");
+  panel.open = true;
+  await panel.ontoggle();
+  page.$("identity-turn").value = "t_1";
+  assert.equal(page.$("identity-date").value, "", "a URL or upload date cannot date a parliamentary debate");
+  page.$("identity-date").value = "2025-09-19";
+  page.$("identity-house").value = "Lords";
+  page.$("identity-house").onchange();
+  await page.$("identity-lookup").onclick();
+  assert.equal(calls.length, 1);
+  assert.equal(page.$("identity-preview").querySelector("video").getAttribute("src"), "/media/example.mp4#t=4,30");
+  assert.match(page.$("identity-result").querySelector("img").getAttribute("src"), /4098/);
+  await page.$("identity-confirm").onclick({currentTarget: page.$("identity-confirm")});
+  assert.deepEqual(calls[1], {action: "confirm", token: "reviewed-turn"});
+  await page.$("identity-undo").onclick();
+  assert.deepEqual(calls[2], {action: "undo", token: "reviewed-turn"});
+});
+
+test("An external panel recording keeps hints separate from confirmed turn and quote attribution", async () => {
+  const sessions = ARCHIVE(), s = sessions[1];
+  Object.assign(s, {video: "/media/panel.mp4", country: "es", review_recorded_speakers: true});
+  const original = {id:"panel_2", speaker:"Speaker 2", speaker_key:"cluster:speaker_5", revision:3,
+    t_start:15.7, t_end:30.3, text:"The next question."};
+  const calls = [];
+  let turn = {...original};
+  const page = await boot({sessions, routes:{
+    "GET /live/state": () => ({body:{turns:[turn], speakers:[]}}),
+    ["POST /live/sessions/" + s.id + "/turns/panel_2/identity"]: req => {
+      const data = JSON.parse(req.body);
+      calls.push(data);
+      if (data.action === "read_caption") {
+        const suggestion = {source:"chyron", name:"Ana Ruiz", at:data.at};
+        turn = {...turn, revision:4, identity_suggestions:[suggestion]};
+        return {body:{turn, suggestion}};
+      }
+      if (data.action === "recording") turn = {...turn, speaker:data.name || original.speaker,
+        identity_review_id:"turn-token", identity_evidence:{name:data.name}};
+      if (data.action === "undo") turn = {...original};
+      return {body:{turn}};
+    }
+  }});
+  page.click(page.$("archive-content").querySelector(`[data-menu="${s.id}"]`));
+  page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="edit"]'));
+  const panel = page.$("identity-panel");
+  panel.open = true;
+  await panel.ontoggle();
+  assert.equal(page.$("identity-house"), null);
+  assert.equal(page.$("identity-video").getAttribute("src"), "/media/panel.mp4#t=15.7,30.3");
+  page.$("identity-video").currentTime = 23;
+  const caption = page.$("identity-caption");
+  await caption.onclick({currentTarget:caption});
+  assert.deepEqual(calls, [{action:"read_caption", at:23}]);
+  assert.equal(page.$("identity-manual").value, "");
+  page.$("identity-hints").querySelector("[data-hint]").onclick();
+  assert.equal(page.$("identity-manual").value, "Ana Ruiz");
+  await page.$("identity-save").onclick();
+  assert.deepEqual(calls[1], {action:"recording", name:"Ana Ruiz", expected:{
+    speaker_key:original.speaker_key, text:original.text, t_start:15.7, t_end:30.3, revision:4}});
+  assert.equal(page.$("identity-recording").hidden, true);
+  await page.$("identity-undo").onclick();
+  await page.$("identity-keep").onclick();
+  assert.deepEqual(calls[2], {action:"undo", token:"turn-token"});
+  assert.equal(calls[3].name, null);
+  assert.equal(page.$("identity-recording").hidden, true);
+});

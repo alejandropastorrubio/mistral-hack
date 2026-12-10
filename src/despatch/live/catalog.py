@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from . import sessions as _sessions
-from .feeds import ParliamentLiveLog
+from .feeds import ParliamentLiveLog, is_lords
 from .sessions import (
     BERCOW,
     COUNTRY_TIMEZONES,
@@ -82,23 +82,27 @@ async def search(client: httpx.AsyncClient, day: str, house: str = "", business:
         thumb = re.search(r"asset/" + eid + r"_[^\"]*time=([^\"&]+)\"[^>]*alt=\"([^\"]*)\"", res.text)
         if thumb:
             start = thumb.group(1)
-            out.append({"id": eid, "title": html.unescape(thumb.group(2)), "house": house or "",
+            title = html.unescape(thumb.group(2))
+            chamber = title if title in ("House of Commons", "House of Lords") else house
+            out.append({"id": eid, "title": title, "house": chamber,
                         "when": start[11:16] + " UTC", "start": start})
     return out
 
 
-async def video_start(event_id: str) -> datetime:
-    """UTC time of second 0 of the event's video (yt-dlp metadata)."""
+async def video_metadata(event_id: str) -> tuple[datetime, str]:
+    """UTC time of second zero and the broadcaster's event title."""
     proc = await asyncio.create_subprocess_exec(
-        str(ROOT / ".venv/bin/yt-dlp"), "--print", "timestamp", f"{BASE}/Event/Index/{event_id}",
+        str(ROOT / ".venv/bin/yt-dlp"), "--print", "%(timestamp)s\t%(title)s", f"{BASE}/Event/Index/{event_id}",
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     out, _ = await proc.communicate()
-    return datetime.fromtimestamp(int(out.decode().strip().splitlines()[-1]), tz=timezone.utc)
+    timestamp, title = out.decode().strip().splitlines()[-1].split("\t", 1)
+    return datetime.fromtimestamp(int(timestamp), tz=timezone.utc), title
 
 
 async def agenda(client: httpx.AsyncClient, event_id: str) -> dict:
-    start = await video_start(event_id)
-    log = await ParliamentLiveLog(event_id, start.isoformat()).load(client)
+    start, title = await video_metadata(event_id)
+    house = title if title in ("House of Lords", "House of Commons") else ""
+    log = await ParliamentLiveLog(event_id, start.isoformat(), house).load(client)
     items, current = [], None
     for e in log.entries:
         if e.kind == "item" and re.match(r"^(Q\d+|T\d+)\.", e.label):
@@ -114,7 +118,8 @@ async def agenda(client: httpx.AsyncClient, event_id: str) -> dict:
         items[-1]["end_t"] = log.entries[-1].t + 60
     # keep business items, drop numbered oral questions folded into their heading
     shown = [i for i in items if i["speakers"]]
-    return {"event": event_id, "video_start": start.isoformat(), "timezone": "Europe/London", "items": shown}
+    return {"event": event_id, "title": title, "house": house, "video_start": start.isoformat(),
+            "timezone": "Europe/London", "items": shown}
 
 
 def speaker_on(day: str) -> tuple[str, tuple | None]:
@@ -410,12 +415,14 @@ class Importer:
             if proc.returncode != 0 or not (VIDEO_DIR / video).exists():
                 raise RuntimeError("the download failed")
             day = begin.date().isoformat()
-            chair, chair_voice = speaker_on(day)
+            lords = is_lords(house or title)
+            house = house or ("House of Lords" if lords else "House of Commons")
+            chair, chair_voice = ("Lord Speaker", None) if lords else speaker_on(day)
             cfg = SessionConfig(
-                id=sid, title=title, house=house or "House of Commons", date=day,
+                id=sid, title=title, house=house, date=day,
                 clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video,
                 parliamentlive_event=event_id, chair=chair, government_parties=government_on(day),
-                briefing=f"{house or 'House of Commons'}, {begin:%A %d %B %Y}. Business: {title}.",
+                uk_commons=not lords, briefing=f"{house}, {begin:%A %d %B %Y}. Business: {title}.",
                 voice_refs={"Mr Speaker": chair_voice} if chair_voice else {}, imported=True)
             cfg.save()
             await self._session_ready(cfg, "live", job)

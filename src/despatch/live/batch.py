@@ -251,7 +251,8 @@ def make_builder(rt, on_open, on_close) -> TurnBuilder:
                           moderator=None if cfg.uk_commons else cfg.chair, speaker_cues=cfg.speaker_cues,
                           cjk_silence_gap=0, voice_policy=cfg.effective_voice_policy,
                           participant_roles={p["name"]: p["role"] for p in cfg.participants if p.get("role")},
-                          unknown_label="Unidentified member" if cfg.uk_commons else "Unidentified speaker")
+                          unknown_label="Unidentified member" if cfg.uk_commons else "Unidentified speaker",
+                          voice_numbers=getattr(rt, "voice_numbers", None))
     builder.script = list(cfg.script)
     return builder
 
@@ -401,7 +402,8 @@ def _portrait_candidates(rt, closed: list[tuple[dict, Turn]]) -> list[tuple[str,
 async def _portrait(rt, camera, source: Path, workdir: Path, speaker_id: str, who: str | None, ev: dict) -> bool:
     mid = (ev["t_start"] + ev["t_end"]) / 2
     paths, frames = [], []
-    for i, t in enumerate((mid - 0.45, mid, mid + 0.45)):
+    radius = min(0.45, (ev["t_end"] - ev["t_start"]) / 4)
+    for i, t in enumerate((mid - radius, mid, mid + radius)):
         path = workdir / f"frame_{face_filename(speaker_id)}_{i}.jpg"
         data = await _frame(source, max(0.0, t), path)
         if data:
@@ -411,20 +413,20 @@ async def _portrait(rt, camera, source: Path, workdir: Path, speaker_id: str, wh
         return False
     server = _server()
     exclude = []
-    if server is not None and hasattr(server, "_other_speaker_faces"):
+    if not rt.cfg.review_recorded_speakers and server is not None and hasattr(server, "_other_speaker_faces"):
         try:
             exclude = server._other_speaker_faces(rt, speaker_id)
         except Exception as error:
             log.debug("no excluded faces for %s: %s", speaker_id, error)
     found = await camera.locate_video(frames, who=who, **({"exclude": exclude} if exclude else {}))
-    if is_unknown_speaker_key(speaker_id) and found.get("chyron"):
+    if not rt.cfg.review_recorded_speakers and is_unknown_speaker_key(speaker_id) and found.get("chyron"):
         # a chyron naming someone already known proves the camera shows them, not this anonymous voice
         cleaned = camera.clean_chyron(found["chyron"])
         if (cleaned and cleaned["confidence"] >= camera.CHYRON_MIN_CONFIDENCE
                 and name_key(cleaned["name"]) in rt._known_name_keys()):
             found = {**found, "speaking_visible": False, "seat": None, "best_frame": None}
-    if found.get("chyron"):
-        rt._maybe_publish_chyron(speaker_id, found["chyron"])
+    if len(frames) >= 2 and found.get("speaking_visible") and found.get("chyron"):
+        rt._maybe_publish_chyron(speaker_id, found["chyron"], turn=ev, at=mid)
     seat = found.get("seat")
     if not (found.get("speaking_visible") and seat):
         return False
@@ -534,7 +536,7 @@ def build_briefing_material(rt, events: list[dict]) -> tuple[str, list[dict]]:
         claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
         speaker, party = t["speaker"], t.get("party") or ""
         named = st["speakers"].get(t.get("speaker_key") or "") if is_unknown_speaker_key(t.get("speaker_key")) else None
-        if named and named.get("name"):      # an unidentified voice that introduced itself
+        if named and named.get("name") and not rt.cfg.review_recorded_speakers:
             speaker, party = named["name"], named.get("party") or ""
         lines.append(f"[{hhmm(t['t_start'])}] {speaker}{' (' + t['role'] + ')' if t.get('role') else ''}, {party}")
         if ins.get("headline"):

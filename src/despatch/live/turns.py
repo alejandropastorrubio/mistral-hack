@@ -99,7 +99,7 @@ class TurnBuilder:
                  on_open, on_close, *, participant_parties=None, moderator=None, speaker_cues=(),
                  cjk_silence_gap: float | None = None, cjk_flush_chars: int | None = None,
                  voice_policy: str = "open", participant_roles: dict[str, str] | None = None,
-                 unknown_label: str = "Unidentified member"):
+                 unknown_label: str = "Unidentified member", voice_numbers: dict[str, int] | None = None):
         if voice_policy not in ("open", "closed"):
             raise ValueError(f"voice_policy must be 'open' or 'closed', not {voice_policy!r}")
         self.session = session
@@ -107,6 +107,7 @@ class TurnBuilder:
         self.participant_parties = participant_parties or {}
         self.participant_roles = participant_roles or {}
         self.unknown_label = unknown_label
+        self.voice_numbers = voice_numbers
         self.moderator = moderator
         self.speaker_cues = speaker_cues
         self.feed = feed
@@ -160,10 +161,20 @@ class TurnBuilder:
         return Identity(name=name, kind="chair" if "speaker" in voice_key else "member", source="voice")
 
     def unidentified(self, seg: Segment) -> Identity:
+        if self.voice_numbers is not None and seg.voice:
+            cluster = seg.voice
+            if seg.voice in self._voice_names:
+                cluster = f"ref_{sorted(self._voice_names).index(seg.voice)}"
+            number = self.voice_numbers.get(cluster)
+            if number is None:
+                number = max(self.voice_numbers.values(), default=0) + 1
+                self.voice_numbers[cluster] = number
+            return Identity(name=f"Speaker {number}", kind="unknown", source="none", cluster_id=cluster)
         return Identity(name=self.unknown_label, kind="unknown", source="none", cluster_id=seg.voice)
 
     def chair(self) -> Identity:
-        return Identity(name="Mr Speaker", kind="chair", source="annunciator")
+        name = "Lord Speaker" if getattr(self.feed, "lords", False) else "Mr Speaker"
+        return Identity(name=name, kind="chair", source="annunciator")
 
     def resolve(self, seg: Segment, now: float, commit: bool = True) -> Identity:
         if self.script and self.assign:
@@ -175,6 +186,8 @@ class TurnBuilder:
                                 role="moderator" if moderator else self.participant_roles.get(name),
                                 party=self.participant_parties.get(name))
         official = self.feed.holder_at(seg.t, now) if self.feed else None
+        if self.voice_numbers is not None and not official:
+            return self.unidentified(seg)
         vk = self._voice_key(seg.voice)
         if self.feed and official is None:
             # Nobody holds the floor: a division, its result or a point of order. The chair speaks.
@@ -415,7 +428,12 @@ class TurnBuilder:
 
     def event(self, turn: Turn, reason: str = "") -> dict:
         who = turn.who
+        suggestions = []
+        if self.voice_numbers is not None and who.kind == "unknown":
+            for name in dict.fromkeys(s.voice for s in turn.segments if s.voice in self._voice_names):
+                suggestions.append({"name": name, "source": "voice_reference"})
         return {"type": "turn", "id": turn.id, "session": self.session, "speaker": who.name,
+                **({"identity_suggestions": suggestions} if suggestions else {}),
                 "party": "Speaker" if who.kind == "chair" and not self.moderator else who.party, "member_id": who.member_id,
                 "name_source": {
                     "annunciator": "annunciator",

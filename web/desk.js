@@ -558,6 +558,173 @@
     load({ existingOnly: true });
   }
 
+  function identityPanel(s) {
+    const recording = s.review_recorded_speakers;
+    if ((!recording && s.country !== "uk") || !s.video || s.mic || s.tab_audio) return "";
+    return `<details id="identity-panel"><summary>${ui(recording ? "desk.voice_review" : "desk.id_review")}</summary>
+      <label class="field"><span>${ui("desk.id_turn")}</span><select id="identity-turn"></select></label>
+      <div id="identity-preview" class="identity-media"></div>
+      ${recording ? `<div id="identity-recording">
+        <div id="identity-hints"></div>
+        <button type="button" class="desk-btn" id="identity-caption">${ui("desk.voice_read")}</button>
+        <label class="field"><span>${ui("desk.voice_name")}</span><input id="identity-manual" maxlength="100"></label>
+        <button type="button" class="desk-btn" id="identity-save">${ui("desk.id_confirm")}</button>
+        <button type="button" class="desk-btn" id="identity-keep">${ui("desk.voice_keep")}</button>
+      </div>` : ""}
+      ${s.country === "uk" ? `<details id="identity-parliament"><summary>${ui("desk.id_lookup")}</summary>
+        <p class="seg-hint">${ui("desk.id_hint")}</p>
+        <label class="field"><span>${ui("desk.id_date")}</span><input type="date" id="identity-date" value="${esc(s.as_of || (s.source_kind === "parliamentlive" || s.source_kind === "builtin" ? s.date : "") || "")}"></label>
+        <label class="field"><span>${ui("desk.id_house")}</span><select id="identity-house">
+        <option value="">—</option><option value="Commons">House of Commons</option><option value="Lords">House of Lords</option></select></label>
+        <label class="field"><span>${ui("desk.id_member")}</span><input id="identity-name" maxlength="100"></label>
+        <button type="button" class="desk-btn" id="identity-lookup">${ui("desk.id_lookup")}</button></details>` : ""}
+      <div id="identity-result" aria-live="polite"></div></details>`;
+  }
+
+  function wireIdentity(s, api) {
+    const panel = $("identity-panel");
+    if (!panel) return;
+    const turn = $("identity-turn"), day = $("identity-date"), house = $("identity-house");
+    const result = $("identity-result"), search = $("identity-lookup"), manual = $("identity-manual");
+    const preview = $("identity-preview");
+    let turns = [], generation = 0;
+    const selected = () => turns.find(t => t.id === turn.value);
+    const active = request => panel.isConnected && request === generation;
+    const ask = (t, data) => api.reviewIdentity(s.id, t.id, data).catch(() => null);
+    const legacyVoice = t => s.review_recorded_speakers && ["voice_reference", "voice_paired"].includes(t?.name_source);
+    const label = t => {
+      if (legacyVoice(t)) return T("speaker.unidentified_speaker");
+      const n = /^Speaker (\d+)$/.exec(t.speaker || "");
+      return n ? T("desk.voice_number", {n: n[1]}) : t.speaker || T("speaker.unidentified_speaker");
+    };
+    function invalidate() {
+      generation++;
+      if (manual) $("identity-caption").disabled = !selected() || selected().t_end <= selected().t_start;
+      result.textContent = "";
+      if (search) search.disabled = !selected() || !!selected().identity_review_id || !day.value || !house.value;
+    }
+    function renderHints(t) {
+      if (!manual) return;
+      const hints = [...(t?.identity_suggestions || [])];
+      if (legacyVoice(t) && t.speaker) hints.push({name:t.speaker, source:"voice_reference"});
+      $("identity-hints").innerHTML = hints.map((h, i) => {
+        const evidence = h.source === "chyron" ? [fmtClock(h.at), h.role, h.org].filter(Boolean).join(" · ") : h.quote || "";
+        return `<p><button type="button" class="desk-btn" data-hint="${i}">${esc(T("desk.voice_possible", {name:h.name}))}</button>
+          <small>${ui("desk.voice_" + h.source)} ${esc(evidence)}</small></p>`;
+      }).join("");
+      for (const button of $("identity-hints").querySelectorAll("[data-hint]")) {
+        button.onclick = () => {
+          const h = hints[Number(button.dataset.hint)];
+          manual.value = h.name;
+          $("identity-save").disabled = false;
+          if (Number.isFinite(h.at) && $("identity-video")) $("identity-video").currentTime = h.at;
+        };
+      }
+    }
+    function render() {
+      invalidate();
+      const t = selected();
+      const reviewed = !!t?.identity_review_id;
+      if (manual) {
+        $("identity-recording").hidden = !t || reviewed;
+        manual.value = "";
+        $("identity-save").disabled = true;
+        $("identity-keep").disabled = !t;
+        $("identity-caption").disabled = !t || t.t_end <= t.t_start;
+        renderHints(t);
+      }
+      if ($("identity-parliament")) $("identity-parliament").hidden = !t || reviewed;
+      preview.innerHTML = t ? `<div><video id="identity-video" controls preload="metadata"
+        src="${esc(s.video)}#t=${Number(t.t_start)},${Number(t.t_end)}"></video>
+        <p>${esc(label(t))} · ${esc(fmtClock(t.t_start))}–${esc(fmtClock(t.t_end))}</p><blockquote>${esc(t.text)}</blockquote></div>` : "";
+      if (!reviewed) return;
+      result.innerHTML = `<p>${esc(t.identity_evidence?.name === null ? T("desk.voice_kept") : t.speaker)}</p>
+        <button type="button" class="desk-btn" id="identity-undo">${ui("desk.id_undo")}</button>`;
+      $("identity-undo").onclick = async () => {
+        const req = ++generation;
+        const res = await ask(t, {action:"undo", token:t.identity_review_id});
+        if (!active(req)) return;
+        if (!res?.ok) { result.textContent = T("desk.id_error"); return; }
+        delete t.identity_review_id; delete t.identity_evidence;
+        Object.assign(t, res.data.turn || t.identity_previous || {});
+        render();
+      };
+    }
+    turn.onchange = render;
+    if (day) {
+      day.onchange = house.onchange = invalidate;
+      $("identity-name").oninput = invalidate;
+    }
+    async function load() {
+      const req = ++generation, last = turn.value;
+      const response = await api.fetchState(s.id, "").catch(() => null);
+      if (!active(req)) return;
+      if (!response?.ok) { result.textContent = T("desk.id_error"); return; }
+      const named = new Set((response.data.speakers || []).filter(p => p.name && !["self_intro", "chyron"].includes(p.source)).map(p => p.id));
+      turns = (response.data.turns || []).filter(t => t.identity_review_id ||
+        (s.review_recorded_speakers && ["voice_reference", "voice_paired"].includes(t.name_source)) ||
+        ((!t.speaker_key || t.speaker_key === "unknown" || t.speaker_key.startsWith("cluster:")) && !t.member_id && !named.has(t.speaker_key)));
+      turn.innerHTML = turns.map(t => `<option value="${esc(t.id)}">${esc(fmtClock(t.t_start))} · ${esc(t.text.slice(0,90))}</option>`).join("");
+      turn.value = turns.some(t => t.id === last) ? last : turns[0]?.id || "";
+      render();
+      if (!turns.length) result.textContent = T("desk.id_no_turns");
+    }
+    panel.ontoggle = () => panel.open ? load() : undefined;
+    if (manual) {
+      manual.oninput = () => { invalidate(); $("identity-save").disabled = !manual.value.trim(); };
+      const decide = async name => {
+        const t = selected();
+        if (!t) return;
+        const req = ++generation;
+        const expected = Object.fromEntries(["speaker_key", "text", "t_start", "t_end", "revision"].map(k => [k, t[k] ?? null]));
+        const res = await ask(t, {action:"recording", name, expected});
+        if (!active(req)) return;
+        if (!res?.ok) { await load(); result.textContent = T("desk.id_error"); return; }
+        Object.assign(t, res.data.turn);
+        render();
+      };
+      $("identity-save").onclick = () => manual.value.trim() && decide(manual.value.trim());
+      $("identity-keep").onclick = () => decide(null);
+      $("identity-caption").onclick = async ev => {
+        const t = selected(); if (!t) return;
+        const req = ++generation, button = ev.currentTarget;
+        button.disabled = true;
+        const pos = $("identity-video")?.currentTime;
+        const at = pos >= t.t_start && pos < t.t_end ? pos : t.t_start;
+        const res = await ask(t, {action:"read_caption", at});
+        if (!active(req)) return;
+        button.disabled = false;
+        if (!res?.ok) { result.textContent = T("desk.id_error"); return; }
+        if (res.data.turn) Object.assign(t, res.data.turn);
+        renderHints(t);
+        result.textContent = res.data.suggestion ? "" : T("desk.voice_no_caption");
+      };
+    }
+    if (search) search.onclick = async () => {
+      const t = selected(); if (!t) return;
+      const req = ++generation;
+      search.disabled = true; result.textContent = T("desk.id_searching");
+      const res = await ask(t, {action:"lookup", date:day.value, house:house.value, name:$("identity-name").value.trim()});
+      if (!active(req)) return;
+      search.disabled = false;
+      const c = res?.data?.candidate;
+      if (!c) { result.textContent = T(res?.ok ? "desk.id_none" : "desk.id_error"); return; }
+      result.innerHTML = `<p><b>${esc(c.name)}</b> · <a target="_blank" rel="noopener" href="${esc(c.source)}">${c.quotes.length ? "Hansard" : "UK Parliament"}</a></p>
+        <div class="identity-media"><a target="_blank" rel="noopener" href="${esc(c.profile)}"><img src="${esc(c.portrait)}" alt="${esc(c.name)}"><span>UK Parliament · ${ui("desk.id_credit")}</span></a></div>
+        ${c.quotes.length ? `<p lang="en">${c.quotes.map(q => esc(q)).join(" · ")}</p>` : ""}
+        <button class="desk-btn" type="button" id="identity-confirm">${ui("desk.id_confirm")}</button>`;
+      $("identity-confirm").onclick = async ev => {
+        ev.currentTarget.disabled = true;
+        const confirmed = await ask(t, {action:"confirm", token:res.data.token});
+        if (!active(req)) return;
+        if (!confirmed?.ok) { result.textContent = T("desk.id_error"); return; }
+        Object.assign(t, confirmed.data.turn || {speaker:confirmed.data.confirmed, identity_review_id:res.data.token});
+        render();
+      };
+    };
+    render();
+  }
+
   function openEdit(id) {
     const s = sessionById(id);
     const api = API();
@@ -584,6 +751,7 @@
           </div>
           <ul class="ref-docs-list" id="edit-ref-docs-list"></ul>
         </div>
+        ${identityPanel(s)}
         <div class="danger-zone"><p><b>${ui("archive.danger_zone")}</b></p>
           <button type="button" class="desk-btn danger" data-action="reset" data-id="${esc(id)}">${ui("archive.action_reset")}</button>
           ${s.imported ? `<button type="button" class="desk-btn danger" data-action="delete" data-id="${esc(id)}">${ui("archive.action_delete")}</button>` : ""}</div>`,
@@ -591,6 +759,7 @@
         <button type="button" class="desk-btn" data-sheet-close>${ui("archive.cancel")}</button>
         <button type="button" class="desk-btn primary" id="edit-save">${ui("archive.edit_save")}</button>`,
     }));
+    wireIdentity(s, api);
     const segBox = $("edit-layout");
     segBox.onclick = (ev) => {
       const b = ev.target.closest("[data-value]");

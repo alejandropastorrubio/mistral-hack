@@ -98,6 +98,7 @@ from despatch.translate import (  # noqa: E402
 from despatch.translate.export import FORMATS as EXPORT_FORMATS, MODES as EXPORT_MODES, format_transcript  # noqa: E402
 from despatch.translate.service import LANG_NAMES  # noqa: E402
 
+from . import hansard_identity
 from . import catalog  # noqa: E402
 from .batch import build_briefing_event, run_batch_analysis  # noqa: E402
 from . import provenance  # noqa: E402
@@ -403,6 +404,7 @@ class Runtime:
         self.divisions_done: set[str] = set()
         self.jobs: set[asyncio.Task] = set()
         self.voices = voice_library(cfg)
+        self.voice_numbers = {} if cfg.review_recorded_speakers else None
         self.coverage: list[list[float]] = []
         self.topic_claims: dict[str, int] = {}
         self.topic_running: set[str] = set()
@@ -413,11 +415,27 @@ class Runtime:
         self.stats = {"asr_lag": None, "analysis_s": None, "insight_s": None, "profile_s": None,
                       "turns": 0, "claims": 0, "listening": False, "position": None}
         self.stream_task: asyncio.Task | None = None
+        self.identity_reviews: dict[str, tuple[dict, dict, str]] = {}
         self.bills_ready: asyncio.Task | None = None   # the pre-sitting Bill warm-up (never awaited on a claim)
 
     # -- plumbing ------------------------------------------------------------------
     def publish(self, event: dict):
         event.setdefault("session", self.cfg.id)
+        if event["type"] == "turn" and self.cfg.review_recorded_speakers:
+            state = hub.sessions.get(self.cfg.id)
+            previous = state.turns.get(event["id"]) if state else None
+            if previous and all(event.get(k) == previous.get(k) for k in ("t_start", "t_end", "text")):
+                if previous.get("identity_review_id"):
+                    for k in (*previous["identity_previous"], "identity_review_id", "identity_previous", "identity_evidence"):
+                        event[k] = previous.get(k)
+                if saved := previous.get("identity_suggestions"):
+                    new = event.get("identity_suggestions") or []
+                    event["identity_suggestions"] = (saved + [hint for hint in new if hint not in saved])[:12]
+        if event["type"] == "claim":
+            current = hub.sessions.get(self.cfg.id)
+            turn = current.turns.get(event.get("turn_id")) if current else None
+            if turn and turn.get("identity_review_id") and turn.get("identity_evidence"):
+                event.update({k: turn.get(k) for k in ("speaker", "speaker_key", "member_id", "party", "side")})
         if event["type"] in EPHEMERAL:
             bus.send(event)
             return
@@ -443,6 +461,12 @@ class Runtime:
         turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
         for t in turns:
             self.analyzer.observe(t)
+            if self.voice_numbers is not None:
+                original = t.get("identity_previous") or t
+                key = original.get("speaker_key") or ""
+                number = re.fullmatch(r"Speaker (\d+)", original.get("speaker") or "")
+                if key.startswith("cluster:") and number:
+                    self.voice_numbers[key.removeprefix("cluster:")] = int(number[1])
         self.turns = turns
         self.count = max((int(t["id"].split("_")[-1]) for t in turns if t["id"].split("_")[-1].isdigit()), default=0)
         self.coverage = coverage_of(turns)
@@ -482,7 +506,9 @@ class Runtime:
         self.spawn(self.recheck())
         if self.cfg.parliamentlive_event:
             try:
-                self.feed = await ParliamentLiveLog(self.cfg.parliamentlive_event, self.cfg.clip_start_utc).load(self.http)
+                self.feed = await ParliamentLiveLog(
+                    self.cfg.parliamentlive_event, self.cfg.clip_start_utc, self.cfg.house
+                ).load(self.http)
                 log.info("%s: official log with %d entries", self.cfg.id, len(self.feed.entries))
             except httpx.HTTPError as error:
                 log.warning("no official log (%s); identity from voices only", error)
@@ -651,20 +677,43 @@ class Runtime:
                 keys |= {key, name_key(profile.get("name"))}
         return keys - {""}
 
+    def suggest_turn_identity(self, turn: dict, suggestion: dict) -> dict | None:
+        """Keep evidence on the turn that produced it, including after a server restart."""
+        state = hub.sessions.get(self.cfg.id)
+        current = state.turns.get(turn["id"]) if state else None
+        if not current or current.get("identity_review_id") or not is_unknown_speaker_key(current.get("speaker_key")):
+            return None
+        if any(current.get(k) != turn.get(k) for k in ("speaker_key", "text", "t_start", "t_end")):
+            return None
+        suggestions = current.get("identity_suggestions", [])
+        if suggestion not in suggestions:
+            if len(suggestions) >= 12:
+                return None
+            self.publish({**current, "identity_suggestions": [*suggestions, suggestion]})
+            updated = state.turns[turn["id"]]
+            if suggestion not in updated.get("identity_suggestions", []):
+                return None
+            self.turns = [updated if t["id"] == turn["id"] else t for t in self.turns]
+        return suggestion
+
     def _maybe_publish_self_intro(self, speaker_key: str | None, reading: TurnReading, turn: dict,
                                   previous: list[dict]) -> dict | None:
-        """An unidentified voice that introduced itself (or was called on by name) gets a name on its card.
-        Only an anonymous voice cluster, only once, never over a known identity and never as someone known."""
+        """Save a verified introduction as a turn hint on an open recording or a profile on another source."""
         def drop():
             reading.introduced_name = reading.introduced_org = reading.introduced_quote = None
 
-        if not (isinstance(speaker_key, str) and speaker_key.startswith("cluster:")):
+        if not ((isinstance(speaker_key, str) and speaker_key.startswith("cluster:"))
+                or (self.cfg.review_recorded_speakers and is_unknown_speaker_key(speaker_key))):
             drop()
             return None
         name, org = verify_self_introduction(reading, turn, previous)
         if not name:
             drop()
             return None
+        if self.cfg.review_recorded_speakers:
+            hint = {"source": "self_intro", "name": name, "quote": reading.introduced_quote}
+            drop()
+            return self.suggest_turn_identity(turn, hint)
         existing = self.speaker_profiles.get(speaker_key) or {}
         if existing.get("name") or existing.get("source") in ("annunciator", "voice", "voice_paired", "broadcast_cue", "script"):
             return None
@@ -679,17 +728,22 @@ class Runtime:
         reading.introduced_name, reading.introduced_org = name, org
         return event
 
-    def _maybe_publish_chyron(self, speaker_key: str | None, chyron: dict | None) -> dict | None:
-        """A TV lower-third read off the recording names an anonymous voice cluster. Same rules as a
-        self-introduction: only a cluster, only a confident caption, never over a name the voice already has
-        and never as someone already known in this sitting. A photo-only profile has no name yet: it may be named."""
+    def _maybe_publish_chyron(self, speaker_key: str | None, chyron: dict | None, *,
+                              turn: dict | None = None, at: float | None = None) -> dict | None:
+        """Attach a confident lower third to its recorded turn or name a cluster on other sources."""
         from . import camera
-        if not (isinstance(speaker_key, str) and speaker_key.startswith("cluster:")):
+        if not ((isinstance(speaker_key, str) and speaker_key.startswith("cluster:"))
+                or (self.cfg.review_recorded_speakers and is_unknown_speaker_key(speaker_key))):
             return None
         cleaned = camera.clean_chyron(chyron)
         if not cleaned or cleaned["confidence"] < camera.CHYRON_MIN_CONFIDENCE:
             return None
         name, role, org = cleaned["name"], cleaned["role"], cleaned["org"]
+        if self.cfg.review_recorded_speakers:
+            if turn is None or at is None or not turn["t_start"] <= at < turn["t_end"]:
+                return None
+            return self.suggest_turn_identity(turn, {"source": "chyron", "name": name, "at": at,
+                                                     "role": role, "org": org})
         existing = self.speaker_profiles.get(speaker_key) or {}
         if existing.get("name") or existing.get("source") in ("annunciator", "voice", "voice_paired", "broadcast_cue",
                                                                 "script", "self_intro"):
@@ -740,7 +794,7 @@ class Runtime:
     # -- turns ---------------------------------------------------------------------
     async def on_open(self, turn: Turn):
         self.spawn(self.ensure_profile(turn.who))
-        if not self.cfg.uk_commons:
+        if not self.cfg.uk_commons and not self.feed:
             self.publish({"type": "floor", "kind": turn.who.kind, "name": turn.who.name,
                           "role": turn.who.role, "party": turn.who.party, "t": turn.t_start, "source": turn.who.source})
 
@@ -844,7 +898,7 @@ class Runtime:
             # unidentified voices are not one person: never borrow their history
             own = [] if unknown else [t for t in prior if t["speaker_key"] == speaker_key]
             existing = self.speaker_profiles.get(speaker_key or "")
-            already_named = bool(existing and existing.get("name"))
+            already_named = bool(existing and existing.get("name")) and not self.cfg.review_recorded_speakers
             try:
                 if unknown and already_named:
                     # a voice that introduced itself earlier: its name in the headline, its key left as it is
@@ -890,7 +944,8 @@ class Runtime:
                            moderator=None if self.cfg.uk_commons else self.cfg.chair, speaker_cues=self.cfg.speaker_cues,
                            voice_policy=self.cfg.effective_voice_policy,
                            participant_roles={p["name"]: p["role"] for p in self.cfg.participants if p.get("role")},
-                           unknown_label="Unidentified member" if self.cfg.uk_commons else "Unidentified speaker")
+                           unknown_label="Unidentified member" if self.cfg.uk_commons else "Unidentified speaker",
+                           voice_numbers=self.voice_numbers)
         builder.script = list(self.cfg.script)
         return builder
 
@@ -2075,7 +2130,7 @@ async def video_locate(request: Request):
         return JSONResponse({"error": "video vision is off"}, status_code=503)
     name = body.get("name")
     who = None if is_unknown_speaker_key(speaker_id) or not isinstance(name, str) else name.strip()[:120] or None
-    exclude = _other_speaker_faces(rt, speaker_id)
+    exclude = [] if rt.cfg.review_recorded_speakers else _other_speaker_faces(rt, speaker_id)
     try:
         found = await camera.locate_video(frames, who=who, **({"exclude": exclude} if exclude else {}))
     except Exception as error:
@@ -2087,7 +2142,9 @@ async def video_locate(request: Request):
         if (cleaned and cleaned["confidence"] >= camera.CHYRON_MIN_CONFIDENCE
                 and name_key(cleaned["name"]) in rt._known_name_keys()):
             found = {**found, "speaking_visible": False, "seat": None, "best_frame": None}
-    applied = rt._maybe_publish_chyron(speaker_id, found["chyron"]) if found.get("chyron") else None
+    applied = None
+    if len(frames) >= 2 and found.get("speaking_visible") and found.get("chyron"):
+        applied = rt._maybe_publish_chyron(speaker_id, found["chyron"])
     log.info("video: %s -> %s excl=%d match=%s mouth=%s q=%.2f chyron=%s (%.1f s)", speaker_id, found["seat"],
              len(exclude), found.get("matches_excluded"), found.get("mouth_moving"),
              found.get("photo_quality") or 0.0, bool(applied), found["seconds"])
@@ -2111,6 +2168,141 @@ async def chapters(session: str = DEFAULT):
 
 
 # -- finding other sittings on parliamentlive.tv --------------------------------------------
+@api.post("/live/sessions/{session_id}/turns/{turn_id}/identity")
+async def review_turn_identity(session_id: str, turn_id: str, request: Request):
+    """Review a recorded turn using its media, local hints or a UK parliamentary contribution."""
+    from datetime import date
+    from uuid import uuid4
+
+    cfg = all_sessions().get(session_id)
+    if not cfg or not cfg.video or (cfg.country != "uk" and not cfg.review_recorded_speakers):
+        return JSONResponse({"error": "Recording or turn unavailable"}, status_code=404)
+    rt = await runtime(session_id)
+    body = await _json_body(request)
+    if not body:
+        return JSONResponse({"error": "Invalid request"}, status_code=400)
+    state = hub.sessions.get(session_id)
+    turn = state.turns.get(turn_id) if state else None
+    if not turn:
+        return JSONResponse({"error": "Recording or turn unavailable"}, status_code=404)
+    action = body.get("action")
+    reviewed = turn.get("identity_evidence")
+    undo = action == "undo" and turn.get("identity_review_id") and reviewed
+    if action == "undo" and not undo:
+        return JSONResponse({"error": "No review to undo"}, status_code=409)
+    key = turn.get("speaker_key")
+    anonymous = is_unknown_speaker_key(key) and not turn.get("member_id") and (
+        key or (turn.get("name_source") == "unknown" or not turn.get("speaker")))
+    profile = rt.speaker_profiles.get(key, {})
+    authoritative = profile.get("name") and profile.get("source") not in ("self_intro", "chyron")
+    legacy_voice = cfg.review_recorded_speakers and turn.get("name_source") in ("voice_reference", "voice_paired")
+    if not undo and (reviewed or not (anonymous or legacy_voice) or (authoritative and not legacy_voice)):
+        return JSONResponse({"error": "Speaker already identified"}, status_code=409)
+    if action == "read_caption" and cfg.review_recorded_speakers:
+        from tempfile import TemporaryDirectory
+        from . import batch, camera
+
+        at = body.get("at")
+        start, end = turn["t_start"], turn["t_end"]
+        if type(at) not in (int, float) or not start <= at < end:
+            return JSONResponse({"error": "Select a frame inside the turn"}, status_code=400)
+        if os.getenv("DESPATCH_VIDEO_VISION", "1") == "0" or not (camera._client or os.getenv("MISTRAL_API_KEY")):
+            return JSONResponse({"error": "Video reading unavailable"}, status_code=503)
+        span = min(0.8, (end - start) * .8)
+        first = max(start, min(at - span / 2, end - span - (end - start) * .01))
+        with TemporaryDirectory() as folder:
+            frames = []
+            for i in range(3):
+                frame = await batch._frame(cfg.video_path, first + span * i / 2, Path(folder) / f"{i}.jpg")
+                if frame:
+                    frames.append(frame)
+        if len(frames) < 2:
+            return {"suggestion": None}
+        try:
+            found = await asyncio.wait_for(camera.locate_video(frames, who=None), timeout=20)
+        except Exception as error:
+            log.warning("recording caption unavailable: %s", type(error).__name__)
+            return JSONResponse({"error": "Video reading unavailable"}, status_code=502)
+        if hub.sessions.get(session_id) is not state or state.turns.get(turn_id) is not turn:
+            return JSONResponse({"error": "Turn changed"}, status_code=409)
+        hint = rt._maybe_publish_chyron(key, found.get("chyron"), turn=turn, at=at) if found.get("speaking_visible") else None
+        return {"suggestion": hint, "turn": state.turns[turn_id]}
+    if action in ("confirm", "undo", "recording"):
+        if undo:
+            if body.get("token") != turn.get("identity_review_id"):
+                return JSONResponse({"error": "Turn changed"}, status_code=409)
+            speaker = turn["identity_previous"]
+            updated = {k: v for k, v in turn.items() if k not in ("identity_review_id", "identity_evidence", "identity_previous")}
+            updated.update(speaker)
+        else:
+            if action == "recording":
+                if not cfg.review_recorded_speakers:
+                    return JSONResponse({"error": "Not an open recording"}, status_code=400)
+                expected = {k: turn.get(k) for k in ("speaker_key", "text", "t_start", "t_end", "revision")}
+                if body.get("expected") != expected:
+                    return JSONResponse({"error": "Turn changed"}, status_code=409)
+                name = body.get("name")
+                if name is not None and (not isinstance(name, str) or not 1 <= len(name.strip()) <= 100
+                                         or not name.strip().isprintable()):
+                    return JSONResponse({"error": "Invalid speaker name"}, status_code=400)
+                if "name" not in body:
+                    return JSONResponse({"error": "Missing decision"}, status_code=400)
+                token = uuid4().hex
+                name = name.strip() if name else None
+                found = {"source": "recording", "name": name, "t_start": turn["t_start"], "t_end": turn["t_end"]}
+                speaker = {"speaker": name or (turn["speaker"] if anonymous else "Unidentified speaker"),
+                           "name_source": "operator" if name else "unknown", "member_id": None,
+                           "speaker_key": f"operator-{token}" if name else key if anonymous else "unknown"}
+                if legacy_voice:
+                    speaker.update(party=None, role=None, constituency=None, side="unknown")
+            else:
+                stored = rt.identity_reviews.get(turn_id)
+                if not stored or stored[0] is not turn or stored[2] != body.get("token"):
+                    return JSONResponse({"error": "Review this turn again"}, status_code=409)
+                _, found, token = stored
+                speaker = {"speaker": found["name"], "member_id": found["member_id"], "name_source": "operator",
+                           "speaker_key": f"uk-member-{found['member_id']}"}
+            updated = {**turn, **speaker, "identity_evidence": found, "identity_review_id": token,
+                       "identity_previous": {k: turn.get(k) for k in speaker}}
+        attribution = {k: updated.get(k) for k in ("speaker", "speaker_key", "member_id", "party", "side")}
+        events = [updated, *({**c, **attribution} for c in state.claims.values() if c.get("turn_id") == turn_id)]
+        for event in events:
+            revisions.stamp(event, cfg.source_language)
+        hub.publish(events)
+        rt.turns = [updated if t["id"] == turn_id else t for t in rt.turns]
+        rt.analyzer.observe(updated)
+        rt.identity_reviews.pop(turn_id, None)
+        return {"confirmed": None if undo else updated["speaker"], "turn": updated}
+
+    if cfg.country != "uk" or body.get("action") != "lookup" or body.get("house") not in hansard_identity.HOUSES:
+        return JSONResponse({"error": "Select the parliamentary chamber"}, status_code=400)
+    try:
+        day = date.fromisoformat(body.get("date", ""))
+        if day > date.today():
+            raise ValueError
+    except (ValueError, TypeError):
+        return JSONResponse({"error": "Invalid sitting date"}, status_code=400)
+    try:
+        name = body.get("name", "")
+        if not isinstance(name, str) or len(name) > 100:
+            return JSONResponse({"error": "Invalid member name"}, status_code=400)
+        if name.strip():
+            found = await hansard_identity.directory_candidate(rt.http, name.strip(), day, body["house"])
+        else:
+            found = await hansard_identity.candidate(rt.http, turn["text"], day, body["house"])
+    except (httpx.HTTPError, ValueError, TypeError, KeyError):
+        return JSONResponse({"error": "Parliamentary source unavailable"}, status_code=502)
+    if found is None:
+        return {"candidate": None}
+    if hub.sessions.get(session_id) is not state or state.turns.get(turn_id) is not turn:
+        return JSONResponse({"error": "Turn changed"}, status_code=409)
+    token = uuid4().hex
+    if len(rt.identity_reviews) >= 64:
+        rt.identity_reviews.pop(next(iter(rt.identity_reviews)))
+    rt.identity_reviews[turn_id] = turn, found, token
+    return {"candidate": found, "token": token}
+
+
 @api.get("/live/catalog/recent")
 async def catalog_recent():
     try:
@@ -2506,7 +2698,7 @@ def _report(dossier: dict, cfg: SessionConfig) -> dict:
         name = str(item.get("speaker") or "")
         key = item.get("speaker_key") or ""
         named = speakers.get(key) if is_unknown_speaker_key(key) else None
-        if named and named.get("name"):
+        if named and named.get("name") and not cfg.review_recorded_speakers:
             name = str(named["name"])
         return name or "Unidentified speaker"
 

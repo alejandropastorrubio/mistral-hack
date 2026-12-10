@@ -26,6 +26,16 @@ PROCEDURE = re.compile(r"^(Division( result)?|Point of [Oo]rder|Business stateme
                        r"Urgent [Qq]uestion|Ministerial [Ss]tatement|Adjournment|Ten Minute Rule.*|Prayers)$")
 MEMBER = re.compile(r"^(?P<name>.+?)(?: MP)?(?:, (?P<role>[^()]+?))? \((?P<constituency>[^()]+), (?P<party>[^,()]+(?: \([^()]+\))?)\)$")
 HONORIFIC = re.compile(r"^(Rt Hon\.? |The Rt Hon\.? )")
+PEER = re.compile(
+    r"(?P<name>(?:The )?(?:Lord|Baroness|Viscount(?:ess)?|Earl|Countess|Duke|Duchess|"
+    r"Marquess|Marchioness|Baron|Bishop|Archbishop) [\w'’.-]+(?: [\w'’.-]+)*)"
+    r"(?:, (?P<role>.+))? \((?P<party>[^(),]+)\)"
+)
+LORDS_CHAIR = re.compile(r"(?:The )?(?:(?:Deputy )?Lord Speaker|(?:Deputy |Senior Deputy )?Chair(?:man)? of Committees)\.?")
+
+
+def is_lords(house: str) -> bool:
+    return house.strip().casefold() in ("lords", "house of lords")
 
 
 def utc(value: str) -> datetime:
@@ -51,8 +61,15 @@ class FloorEntry:
         return out
 
 
-def parse_label(label: str) -> dict:
+def parse_label(label: str, *, lords: bool = False) -> dict:
     label = re.sub(r"\s+", " ", label).strip()
+    if lords:
+        if LORDS_CHAIR.fullmatch(label):
+            return {"kind": "chair", "name": label.rstrip(".")}
+        peer = PEER.fullmatch(label)
+        if peer and not peer["name"].endswith((" Bill", " Order", " Act", " Regulations")):
+            return {"kind": "member", **peer.groupdict()}
+        return {"kind": "procedure" if PROCEDURE.fullmatch(label) else "item"}
     if re.match(r"^(Mr|Madam) (Deputy )?Speaker$", label) or label.startswith(("Chairman of Ways", "Deputy Speaker")):
         return {"kind": "chair", "name": label}
     if PROCEDURE.match(label):
@@ -108,10 +125,11 @@ class FloorFeed:
 class ParliamentLiveLog(FloorFeed):
     """Speaker log of a parliamentlive.tv event: archived, or live (call `refresh` every few seconds)."""
 
-    def __init__(self, event_id: str, clip_start_utc: str):
+    def __init__(self, event_id: str, clip_start_utc: str, house: str = "Commons"):
         super().__init__()
         self.event_id = event_id
         self.start = utc(clip_start_utc)
+        self.lords = is_lords(house)
 
     async def load(self, client: httpx.AsyncClient) -> "ParliamentLiveLog":
         res = await client.get(f"https://parliamentlive.tv/Event/Logs/{self.event_id}", timeout=20)
@@ -119,10 +137,27 @@ class ParliamentLiveLog(FloorFeed):
         rows = re.findall(r'data-time="([^"]+)".*?<header class="stack-item">(.*?)</header>', res.text, re.S)
         entries = []
         for stamp, body in rows:
-            label = html.unescape(re.sub(r"<[^>]+>", " ", body))
-            label = re.sub(r"\s+", " ", label).strip()
             t = (utc(stamp) - self.start).total_seconds()
-            entries.append(FloorEntry(t=t, utc=stamp, label=label, **parse_label(label)))
+            # Lords compound headers put the business or office and the speaker on separate lines.
+            parts = re.split(r"<br\s*/?>", body, flags=re.I) if self.lords else [body]
+            labels = [" ".join(html.unescape(re.sub(r"<[^>]+>", " ", part)).split()) for part in parts]
+            labels = [label for label in labels if label]
+            if not labels:
+                continue
+            label = labels[-1]
+            identity = parse_label(label, lords=self.lords)
+            heading = " ".join(labels[:-1])
+            if heading and identity["kind"] == "member":
+                if LORDS_CHAIR.fullmatch(heading):
+                    identity.update(kind="chair", role=heading.rstrip("."))
+                elif heading in ("Bill Sponsor", "Government Whip", "Opposition Whip"):
+                    identity["role"] = identity["role"] or heading
+                else:
+                    entries.append(FloorEntry(t=t, utc=stamp, label=heading, **parse_label(heading, lords=True)))
+            elif heading:
+                label = " ".join(labels)
+                identity = parse_label(label, lords=self.lords)
+            entries.append(FloorEntry(t=t, utc=stamp, label=label, **identity))
         self.entries = sorted(entries, key=lambda e: e.t)
         return self
 

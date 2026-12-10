@@ -1458,8 +1458,15 @@ class VideoEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(rt._maybe_publish_self_intro("cluster:speaker_1", _intro("Bob Jones", None, "Bob Jones"),
                                                        _cluster_turn("Bob Jones. A question."), []))
 
+    def test_one_frame_cannot_establish_who_is_speaking(self):
+        rt = self.sitting()
+        res, _ = self.locate("cluster:speaker_1", self.found(), frames=FRAMES[:1])
+        self.assertFalse(res.json()["chyron_applied"])
+        self.assertEqual(rt.published, [])
+
     def test_chyron_safety(self):
         cases = [
+            ("reaction shot with caption", "cluster:speaker_1", {**self.found(), "speaking_visible": False}, {}, {}),
             ("low confidence", "cluster:speaker_1", self.found(confidence=0.79), {}, {}),
             ("junk name", "cluster:speaker_1", self.found(name="LIVE"), {}, {}),
             ("enrolled voice", "мариязахарова", self.found(name="Мария Захарова"), {ZAKHAROVA: "x.wav"}, {}),

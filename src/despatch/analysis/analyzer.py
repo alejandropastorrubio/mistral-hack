@@ -217,7 +217,7 @@ def _is_speaker(turn: dict) -> bool:
     """La presidencia: Mr/Madam Speaker y los Deputy Speakers."""
     name = (turn.get("speaker") or "").strip()
     return turn.get("party") == "Speaker" or (
-        bool(_SPEAKER_RE.search(name)) and not name.lower().startswith("unknown")
+        bool(_SPEAKER_RE.search(name)) and not name.lower().startswith(("unknown", "unidentified"))
     )
 
 

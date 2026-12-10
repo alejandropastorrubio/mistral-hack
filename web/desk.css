@@ -355,3 +355,9 @@ body.desk-open .app { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .dossier-card, .sheet, .palette, .drop-veil { animation: none; transition: none; }
 }
+
+#identity-panel summary { cursor: pointer; }
+.identity-media { display: flex; align-items: start; gap: .75rem; flex-wrap: wrap; }
+.identity-media video { width: min(100%, 20rem); }
+.identity-media a { display: grid; gap: .25rem; font-size: .8rem; }
+.identity-media img { width: 7rem; height: 9rem; object-fit: contain; }

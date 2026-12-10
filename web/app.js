@@ -167,6 +167,9 @@
     const stored = S.speakers.get(key);
     const base = fallback ? { name: fallback.speaker || fallback.name, party: fallback.party, role: fallback.role,
       constituency: fallback.constituency, kind: fallback.side === "chair" ? "chair" : "member" } : null;
+    if (CFG?.review_recorded_speakers && isUnknownKey(key)) {
+      return { ...base, photo: stored?.photo };
+    }
     // a stored profile wins field by field: a photo-only profile keeps the turn's name and party
     const p = stored ? (base ? { ...base, ...stored } : stored) : base;
     const participant = participantFor(key, p?.name);
@@ -179,6 +182,10 @@
   // for the scorecard, the stance groups and the briefing tallies (isUnknownKey)
   function introducedName(p, key) {
     if (!String(key).startsWith("cluster:")) return "";
+    if (CFG?.review_recorded_speakers) {
+      const label = /^Speaker (\d+)$/.exec(p?.name || "");
+      return label ? t("desk.voice_number", {n: label[1]}) : "";
+    }
     const stored = S.speakers.get(key);
     return stored?.display_name || stored?.name || (p?.source === "self_intro" ? p.display_name || p.name : "") || "";
   }

@@ -180,7 +180,7 @@ class RunBatchTests(_BatchCase):
                          [LONG_A, LONG_B, "A new voice in the second part of the recording."])
         self.assertEqual([t["speaker_key"] for t in turns],
                          ["cluster:c0_speaker_1", "cluster:c0_speaker_2", "cluster:c1_speaker_1"])   # per chunk
-        self.assertEqual({t["speaker"] for t in turns}, {"Unidentified speaker"})
+        self.assertEqual([t["speaker"] for t in turns], ["Speaker 1", "Speaker 2", "Speaker 3"])
         self.assertEqual(result, {"session": rt.cfg.id, "turns": 3, "claims": 3, "briefing": True})
 
         # Voxtral was asked for diarized segments in the sitting's language, with its context terms
@@ -242,7 +242,7 @@ class RunBatchTests(_BatchCase):
         self.assertEqual([t["role"] for t in closed], ["candidate", "candidate"])
         self.assertEqual({t["name_source"] for t in closed}, {"voice_paired"})
         opened = outcomes["open"]
-        self.assertEqual([t["speaker"] for t in opened], ["Unidentified speaker"] * 2)
+        self.assertEqual([t["speaker"] for t in opened], ["Speaker 1", "Speaker 2"])
         self.assertEqual([t["speaker_key"] for t in opened], ["cluster:speaker_1", "cluster:speaker_2"])
         self.assertEqual({t["side"] for t in opened}, {"unknown"})
         self.briefing.assert_not_awaited()

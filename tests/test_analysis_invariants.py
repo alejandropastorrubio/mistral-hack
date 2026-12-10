@@ -44,6 +44,7 @@ class AnalysisInvariantTests(unittest.TestCase):
         long_text = " ".join(["word"] * 20)
         self.assertFalse(should_analyse({"speaker": "Mr Speaker", "party": "Speaker", "text": long_text}))
         self.assertFalse(should_analyse({"speaker": "Madam Deputy Speaker", "party": None, "text": long_text}))
+        self.assertTrue(should_analyse({"speaker": "Unidentified speaker", "party": None, "text": long_text}))
         self.assertFalse(
             should_analyse({"speaker": "Kemi Badenoch", "party": "Conservative", "text": "Prime Minister."})
         )
