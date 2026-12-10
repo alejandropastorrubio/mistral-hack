@@ -466,16 +466,22 @@ class LiveGateTest(PipelineCase):
 
     def test_live_path_never_confirms_by_itself(self):
         cfg = self.live_cfg()
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        live = verify.FixtureLiveSource(LIVE_FIXTURE, fetched_at=now)
         env = {**PINNED_MODELS, ledger.REVIEW_KEY_ENV: REVIEW_KEY}
         # The live fixture holds BOE summaries up to 8 December 2026. Stage 6 reads them up to yesterday in Madrid,
         # so the Madrid clock is pinned to the fixture's day; on any later day the run would stop as incomplete.
         fixture_day = datetime(2026, 12, 9, 11, 0, tzinfo=timezone.utc)
+        live = verify.FixtureLiveSource(LIVE_FIXTURE, fetched_at=fixture_day.isoformat())
+        # Export checks the same 24-hour receipt window using its own UTC clock.
+        class ExportClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return fixture_day.astimezone(tz) if tz is not None else fixture_day.replace(tzinfo=None)
+
         real_madrid_now = verify.madrid_now
         pinned = lambda now=None: real_madrid_now(now or fixture_day)  # noqa: E731
         with mock.patch.dict(os.environ, env), mock.patch.object(verify, "madrid_now", pinned), \
-                mock.patch("despatch.audit.es.novelty.madrid_now", pinned):
+                mock.patch("despatch.audit.es.novelty.madrid_now", pinned), \
+                mock.patch("despatch.audit.es.export.datetime", ExportClock):
             cfg.db_path.parent.mkdir(parents=True)
             P.open_db(cfg).close()
             adapters = {"mistral": _live_adapter(cfg.db_path)}
