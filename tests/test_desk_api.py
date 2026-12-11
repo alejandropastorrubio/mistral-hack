@@ -1285,3 +1285,56 @@ class RecordedTurnReviewTests(_Desk):
             self.assertIsNone(self.client.post(self.url, json=ask).json()["suggestion"])
             self.assertEqual(self.client.post(self.url, json=ask).status_code, 502)
         self.assertEqual(self.decide(None).status_code, 200)
+
+
+class VideoHighlightsTests(_Desk):
+    def test_existing_debate_yields_playable_grounded_highlights_without_a_new_analysis(self):
+        cfg = self.add_session("debate-highlights", video="debate.mp4")
+        demo = Path(__file__).resolve().parents[1] / "src/despatch/factcheck/demo_2019/replay.jsonl"
+        self.hub.publish([{**json.loads(line), "session": cfg.id} for line in demo.read_text().splitlines()])
+        path = f"/live/sessions/{cfg.id}/highlights"
+        result = self.client.get(path)
+        self.assertEqual(result.status_code, 200)
+        moments = result.json()["moments"]
+        self.assertEqual(len(moments), 6)
+        self.assertEqual(self.client.get(path).json()["moments"], moments)
+        self.assertTrue({"supported", "misleading"}.issubset({m["kind"] for m in moments}))
+        for i, m in enumerate(moments):
+            turn = self.hub.sessions[cfg.id].turns[m["turn_id"]]
+            self.assertIn(m["quote"], turn["text"])
+            self.assertLessEqual(turn["t_start"], m["start"])
+            self.assertLess(m["start"], m["end"])
+            self.assertLessEqual(m["end"], turn["t_end"])
+            self.assertLessEqual(m["end"] - m["start"], 45)
+            if i:
+                self.assertLessEqual(moments[i - 1]["end"], m["start"])
+            check = self.hub.sessions[cfg.id].checks[m["claim_id"]]
+            self.assertEqual(m["sources"], check["sources"])
+            self.assertIn(m["explanation"], (check.get("conclusion"), check.get("summary")))
+
+    def test_opinions_and_incomplete_checks_have_distinct_labels_and_retractions_take_effect(self):
+        from despatch.factcheck.prechecked import fingerprint
+        cfg = self.add_session("panel-highlights", video="panel.mp4")
+        path = f"/live/sessions/{cfg.id}/highlights"
+        self.assertEqual(self.client.get(path).json()["moments"], [])
+        quote = "I want more investment in schools."
+        claim = _claim(cfg.id, "c1", "t1", quote, checkable=False, stance="proposal")
+        fact = _claim(cfg.id, "c2", "t2", "Funding rose by ten percent.")
+        self.hub.publish([_turn(cfg.id, "t1", 0, 15, text=quote), claim,
+                          _turn(cfg.id, "t2", 20, 60, text=fact["quote"]), fact,
+                          _check(cfg.id, "c2", "supported", final=False)])
+        def items():
+            return {m["claim_id"]: m for m in self.client.get(path).json()["moments"]}
+        self.assertEqual(items()["c1"]["kind"], "position")
+        self.assertEqual(items()["c1"]["sources"], [])
+        self.assertEqual(items()["c2"]["kind"], "unverified")
+        self.assertEqual(items()["c2"]["sources"], [])
+        self.hub.publish([_check(cfg.id, "c2", "contradicted", claim_fp=fingerprint(fact)[:16])])
+        self.assertEqual(items()["c2"]["kind"], "contradicted")
+        self.hub.publish([{**fact, "argument": "A different interpretation."}])
+        self.assertEqual(items()["c2"]["kind"], "unverified")
+        self.hub.publish([{"type": "claim.retract", "session": cfg.id, "id": "c2"}])
+        self.assertNotIn("c2", items())
+        self.hub.publish([{**claim, "quote": "Words that are absent from the recording."}])
+        self.assertEqual(items(), {})
+        self.assertEqual(self.client.get("/live/sessions/missing/highlights").status_code, 404)

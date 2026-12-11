@@ -242,6 +242,11 @@
     return `<a class="${cls}" href="${esc(sittingHref(s.id))}" data-open="${esc(s.id)}">${ui("archive.open")}</a>`;
   }
 
+  function highlightsButton(s, ready = false) {
+    if (!s || s.mic || s.tab_audio || !s.video || !s.available || !(ready || s.summary?.turns || s.summary?.claims)) return "";
+    return `<button type="button" class="desk-btn" data-highlights="${esc(s.id)}">${ui("desk.highlights")}</button>`;
+  }
+
   function card(s) {
     const sum = s.summary || {};
     const st = statusOf(s);
@@ -269,6 +274,7 @@
       </div>
       <div class="dossier-foot">
         ${openButton(s)}
+        ${highlightsButton(s)}
         ${s.available || sum.has_briefing ? `<button type="button" class="desk-btn" data-briefing="${esc(s.id)}">${ui("archive.briefing")}</button>` : ""}
         <span class="spacer"></span>
         <button type="button" class="overflow-btn" data-menu="${esc(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${ui("archive.more_actions", { title: s.title || s.id })}">···</button>
@@ -289,7 +295,7 @@
       <td class="num">${esc(fmtNum(Number(sum.claims) || 0))}</td>
       <td>${verdictBlock(s, false)}</td>
       <td><span class="dossier-badge" data-state="${esc(st)}">${esc(statusLabel(st))}</span></td>
-      <td class="actions">${openButton(s, "desk-btn")} <button type="button" class="overflow-btn" data-menu="${esc(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${ui("archive.more_actions", { title: s.title || s.id })}">···</button></td>
+      <td class="actions">${openButton(s, "desk-btn")} ${highlightsButton(s)} <button type="button" class="overflow-btn" data-menu="${esc(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${ui("archive.more_actions", { title: s.title || s.id })}">···</button></td>
     </tr>`;
   }
 
@@ -450,6 +456,7 @@
   function closeSheet() {
     const bd = $("sheet-backdrop");
     if (!bd || bd.hidden) return;
+    bd.querySelector("video")?.pause();
     bd.hidden = true;
     bd.innerHTML = "";
     const back = state.sheetReturn;
@@ -503,6 +510,67 @@
     if (b.flagged?.length) { L.push("", T("brief.md_flagged")); b.flagged.forEach((f, i) => L.push(`- ${f.speaker}: ${get(["flagged", i, "claim"])} ${get(["flagged", i, "why"])}`)); }
     if (b.watch_next?.length) { L.push("", T("brief.follow_up_h")); b.watch_next.forEach((_, i) => L.push(`- ${get(["watch_next", i])}`)); }
     return L.join("\n");
+  }
+
+  async function openHighlights(id) {
+    const s = sessionById(id);
+    if (!s || !safeUrl(s.video)) return;
+    $("video")?.pause();
+    const sheet = openSheet(sheetFrame({title:ui("desk.highlights"), sub:esc(s.title),
+      body:`<p role="status">${ui("archive.loading")}</p>`, foot:""}));
+    if (!sheet) return;
+    const body = $("sheet-body");
+    const res = await API().highlights(id).catch(() => null);
+    if (!sheet.isConnected) return;
+    const moments = res?.data?.moments || [];
+    if (!res?.ok || !moments.length) {
+      body.textContent = T(res?.ok ? "desk.highlight_empty" : "desk.highlight_error");
+      return;
+    }
+    const kind = m => m.kind === "position" ? T("desk.highlight_position") : m.kind === "promise"
+      ? T("desk.highlight_promise") : T(`verdict.${m.kind}`);
+    const who = m => {
+      const number = /^Speaker (\d+)$/.exec(m.speaker || "");
+      if (number) return T("desk.voice_number", {n:number[1]});
+      if (s.review_recorded_speakers && ["voice_reference", "voice_paired"].includes(m.name_source)) return T("speaker.unidentified_speaker");
+      return m.speaker || T("speaker.unidentified_speaker");
+    };
+    body.innerHTML = `<div class="highlight-current" id="highlight-current"></div>
+      <ol class="highlight-list">${moments.map((m, i) => `<li><button type="button" data-moment="${i}">
+        <time>${esc(fmtClock(m.start))}</time><span><small>${esc(kind(m))}</small>
+        <strong lang="${esc(s.source_language)}">${esc(m.title)}</strong></span></button></li>`).join("")}</ol>`;
+    const buttons = [...body.querySelectorAll("[data-moment]")];
+    function select(index, play) {
+      const m = moments[index], current = $("highlight-current");
+      current.querySelector("video")?.pause();
+      buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
+      const sources = m.sources.map(src => {
+        const href = safeUrl(src.url);
+        let link = false;
+        try {
+          const url = new URL(href);
+          link = ["http:", "https:"].includes(url.protocol) && url.hostname !== "docs.arco.local";
+        } catch { /* A source without a usable public URL still has its label and passage. */ }
+        return `<li>${link ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(src.label || href)}</a>`
+          : esc(src.label || src.url)}${src.quote ? `<blockquote>${esc(src.quote)}</blockquote>` : ""}</li>`;
+      }).join("");
+      current.innerHTML = `<video playsinline controls preload="metadata" src="${esc(s.video)}#t=${m.start},${m.end}"></video>
+        <div class="highlight-meta"><span>${esc(kind(m))}</span> · ${esc(who(m))} · ${esc(fmtClock(m.start))}–${esc(fmtClock(m.end))}</div>
+        <h3 lang="${esc(s.source_language)}">${esc(m.title)}</h3><blockquote lang="${esc(s.source_language)}">${esc(m.quote)}</blockquote>
+        ${m.explanation ? `<p>${esc(m.explanation)}</p>` : m.kind === "unverified" ? `<p>${ui("desk.highlight_unchecked")}</p>` : ""}
+        ${sources ? `<details><summary>${ui("desk.highlight_sources")} (${m.sources.length})</summary><ul>${sources}</ul></details>` : ""}
+        <a data-open="${esc(s.id)}" data-sheet-open data-t="${m.start}" href="${esc(sittingHref(s.id,m.start))}">${ui("desk.highlight_full")}</a>`;
+      const video = current.querySelector("video");
+      video.onplay = () => { if (video.currentTime < m.start || video.currentTime >= m.end) video.currentTime = m.start; };
+      video.onseeked = () => {
+        if (video.currentTime < m.start) video.currentTime = m.start;
+        if (video.currentTime > m.end) { video.pause(); video.currentTime = m.end; }
+      };
+      video.ontimeupdate = () => { if (!video.paused && video.currentTime >= m.end) video.pause(); };
+      if (play) video.play().catch(() => {}); // native controls also work when autoplay is disabled
+    }
+    buttons.forEach((b, i) => { b.onclick = () => select(i, true); });
+    select(0, false);
   }
 
   async function openBriefing(id) {
@@ -876,6 +944,7 @@
     const started = job.created_at ? (() => { try { return T("jobs.started", { time: globalThis.I18N.fmtTime(job.created_at, Intl.DateTimeFormat().resolvedOptions().timeZone).slice(0, 5) }); } catch { return ""; } })() : "";
     const buttons = [];
     if (job.session && (active || job.state === "ready")) buttons.push(`<a class="desk-btn${job.state === "ready" ? " primary" : ""}" href="${esc(sittingHref(job.session))}" data-open="${esc(job.session)}">${ui("jobs.open")}</a>`);
+    if (job.state === "ready" && steps === JOB_STEPS) buttons.push(highlightsButton(sessionById(job.session), true));
     if (active) buttons.push(`<button type="button" class="desk-btn" data-job-cancel="${esc(job.id)}">${ui("jobs.cancel")}</button>`);
     else buttons.push(`<button type="button" class="desk-btn ghost" data-job-dismiss="${esc(job.id)}">${ui("jobs.dismiss")}</button>`);
     return `<article class="job-card" role="listitem" data-state="${cardState}">
@@ -1931,6 +2000,8 @@
         openSitting(open.dataset.open, open.dataset.t);
         return;
       }
+      const highlights = ev.target.closest("[data-highlights]");
+      if (highlights) { openHighlights(highlights.dataset.highlights); return; }
       const brief = ev.target.closest("[data-briefing]");
       if (brief) { openBriefing(brief.dataset.briefing); return; }
       const menu = ev.target.closest("[data-menu]");
@@ -1993,7 +2064,7 @@
     setSessions,
     getSessions: () => state.sessions.slice(),
     refresh, refreshJobs, setLiveSession, focusIntake, setMode,
-    openBriefing, openEdit, pickDossier, importDossierFile, handleFile: setFile,
+    openBriefing, openHighlights, openEdit, pickDossier, importDossierFile, handleFile: setFile,
     statusOf, sourceKind, safeUrl, esc,
   };
   globalThis.DESPATCH_DESK = api;

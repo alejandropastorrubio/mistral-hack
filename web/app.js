@@ -1070,7 +1070,9 @@
     }
     return L.join("\n");
   }
+  $("brief-highlights").onclick = () => DESK()?.openHighlights(SESSION);
   function renderBriefing() {
+    $("brief-highlights").hidden = !(DESK() && CFG?.available && CFG.video && !CFG.mic && !CFG.tab_audio);
     const box = $("briefing");
     const b = S.briefing;
     if (!b) {

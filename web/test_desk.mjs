@@ -1778,3 +1778,41 @@ test("An external panel recording keeps hints separate from confirmed turn and q
   assert.equal(calls[3].name, null);
   assert.equal(page.$("identity-recording").hidden, true);
 });
+
+test("video highlights play a bounded excerpt with its own verdict, source and full-recording link", async () => {
+  const sessions = ARCHIVE(), s = sessions[1];
+  Object.assign(s, {video:"/media/panel.mp4", available:true, review_recorded_speakers:true});
+  s.summary.turns = 3;
+  const base = {turn_id:"t1", speaker:"Speaker 1", start:5, end:18, claim_id:"c1", kind:"position",
+    title:"Invest in schools", quote:"I want investment in schools.", explanation:"", sources:[]};
+  const checked = {...base, turn_id:"t2", start:37.5, end:56, claim_id:"c2", kind:"misleading",
+    title:"Education spending", quote:"Funding has doubled.", explanation:"The figure covers two budget years.",
+    sources:[{label:"Budget report", url:"https://www.ons.gov.uk/report", quote:"Across two years."}]};
+  const page = await boot({sessions, routes:{
+    ["GET /live/sessions/" + s.id + "/highlights"]: () => ({body:{moments:[base,checked]}}),
+  }});
+  const selector = `[data-highlights="${s.id}"]`;
+  assert.ok(page.$("archive-content").querySelector(selector));
+  const job = {id:"analysis-complete", kind:"batch_analyse", session:s.id, title:s.title,
+    updated_at:recent("2026-12-07T12:01:00Z")};
+  page.jobStream().emit({...job, state:"running", stage:"factchecking"});
+  assert.equal(page.$("jobs-strip").querySelector(selector), null);
+  page.jobStream().emit({...job, state:"ready", stage:"ready"});
+  page.click(page.$("jobs-strip").querySelector(selector));
+  await flush(8);
+  assert.match(page.$("highlight-current").textContent, /Key position/);
+  assert.doesNotMatch(page.$("highlight-current").textContent, /Budget report/);
+  page.click(page.$("sheet-body").querySelector('[data-moment="1"]'));
+  const detail = page.$("highlight-current"), video = detail.querySelector("video");
+  assert.equal(video.getAttribute("src"), "/media/panel.mp4#t=37.5,56");
+  assert.equal(video.paused, false);
+  assert.match(detail.textContent, /Misleading/);
+  assert.match(detail.textContent, /The figure covers two budget years/);
+  assert.equal(detail.querySelector("details a").getAttribute("href"), checked.sources[0].url);
+  video.currentTime = 56.2;
+  video.ontimeupdate();
+  assert.equal(video.paused, true);
+  assert.match(detail.querySelector("[data-sheet-open]").getAttribute("href"), /t=37/);
+  page.click(page.$("sheet-body").querySelector('[data-moment="0"]'));
+  assert.doesNotMatch(page.$("highlight-current").textContent, /Misleading|Budget report/);
+});

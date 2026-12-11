@@ -1278,6 +1278,16 @@ async def list_sessions():
     return {"default": DEFAULT, "sessions": [{**s.public(), "summary": _summary(s)} for s in sessions.values()]}
 
 
+@api.get("/live/sessions/{session_id}/highlights")
+async def session_highlights(session_id: str):
+    from .highlights import video_highlights
+
+    cfg = all_sessions().get(session_id)
+    if not cfg:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    return {"moments": video_highlights(hub.sessions.get(session_id)) if cfg.video and not (cfg.mic or cfg.tab_audio) else []}
+
+
 @api.get("/live/state")
 async def state(session: str = DEFAULT, lang: str | None = None):
     if not known(session):

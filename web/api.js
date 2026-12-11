@@ -132,6 +132,7 @@
     createMic: (payload) => postJson("/live/mic", payload),
     importUrl: (payload) => postJson("/live/catalog/import-url", payload),
 
+    highlights: (id) => get(`/live/sessions/${enc(id)}/highlights`),
     reviewIdentity: (id, turn, data) => postJson(`/live/sessions/${enc(id)}/turns/${enc(turn)}/identity`, data),
 
     catalogJob: (id) => get(`/live/catalog/job${qs({ id })}`),
