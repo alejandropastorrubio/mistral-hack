@@ -1058,7 +1058,7 @@ test("a blocked link import offers the tab and the upload, carrying the title, l
   await flush(10);
   const [sent] = page.req("POST", "/live/catalog/import-url");
   assert.deepEqual(JSON.parse(sent.body), { url: "https://www.youtube.com/watch?v=abc", title: "Rueda de prensa", source_language: "es",
-    country: "intl", layout: "single", briefing: "Watch the unemployment figures.", question: "", context_bias: [], mode: "batch" });
+    country: "intl", minutes: 30, layout: "single", briefing: "Watch the unemployment figures.", question: "", context_bias: [], mode: "batch" });
   assert.equal(page.req("GET", "/live/catalog/job")[0].params.get("id"), "job-1");
   const box = page.$("url-job");
   const fallback = box.querySelector(".url-fallback.blocked");
@@ -1094,6 +1094,34 @@ test("a blocked link import offers the tab and the upload, carrying the title, l
   await flush(10);
   const hint = zh.$("url-job").querySelector(".url-fallback .hint").textContent;
   assert.equal(hint, globalThis.I18N.STRINGS.zh["url_import.blocked_fallback"]);
+});
+
+test("the Link tab asks for the whole recording or a chosen stretch, showing the minute fields only for a stretch", async () => {
+  const page = await boot({
+    routes: {
+      "POST /live/catalog/import-url": () => ({ body: { id: "job-1", state: "downloading", progress: 0 } }),
+      "/live/catalog/job": () => ({ body: { id: "job-1", state: "downloading", progress: 0.1, message: "Downloading: 10%" } }),
+    },
+  });
+  page.click(page.$("intake-tab-url"));
+  const ranges = () => page.doc.querySelectorAll("[data-url-range]").map((el) => el.hidden);
+  assert.deepEqual(ranges(), [true, true]);
+  page.$("url-input").value = "https://rutube.ru/video/abc/";
+  page.change(page.$("url-span"), "all");
+  assert.deepEqual(ranges(), [true, true]);
+  page.click(page.$("url-import-btn"));
+  await flush(10);
+  assert.equal(JSON.parse(page.req("POST", "/live/catalog/import-url")[0].body).minutes, "all");
+
+  page.change(page.$("url-span"), "range");
+  assert.deepEqual(ranges(), [false, false]);
+  page.$("url-from").value = "13";
+  page.$("url-for").value = "240";
+  page.$("url-import-btn").disabled = false;
+  page.click(page.$("url-import-btn"));
+  await flush(10);
+  const body = JSON.parse(page.req("POST", "/live/catalog/import-url")[1].body);
+  assert.deepEqual([body.start_minute, body.minutes], [13, 240]);
 });
 
 test("a parliamentlive.tv link loads that day's agenda, and importing it sends the chosen item", async () => {

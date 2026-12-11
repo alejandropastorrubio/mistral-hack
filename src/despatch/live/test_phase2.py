@@ -1806,9 +1806,11 @@ class ImportUrlValidationTests(unittest.TestCase):
 class _FakeYtDlp:
     """Stands in for the yt-dlp process: prints `lines`, writes the -o file (or a partial one) and exits."""
 
-    def __init__(self, lines, code=0, write=True, partial=False):
+    def __init__(self, lines, code=0, write=True, partial=False, raw=None, chunk=None):
         self.lines, self.code, self.write, self.partial = lines, code, write, partial
+        self.raw, self.chunk = raw, chunk      # raw: exact bytes printed (e.g. ffmpeg's \r progress)
         self.cmds = []
+        self.progress = []                     # job progress seen while the output streams
 
     async def __call__(self, *cmd, **kwargs):
         self.cmds.append(cmd)
@@ -1818,16 +1820,17 @@ class _FakeYtDlp:
             (out.parent / (out.stem + ".f137.mp4")).write_bytes(b"leftover")
         if self.partial:
             (out.parent / (out.name + ".part")).write_bytes(b"half")
-        lines = [(line + "\n").encode() for line in self.lines]
+        data = self.raw if self.raw is not None else b"".join((line + "\n").encode() for line in self.lines)
+        size = self.chunk or max(1, len(data))
+        chunks = [data[i:i + size] for i in range(0, len(data), size)]
+
+        class Stdout:
+            async def read(self, n=-1):
+                return chunks.pop(0) if chunks else b""
 
         class Proc:
             returncode = self.code
-
-            def __init__(self):
-                async def gen():
-                    for line in lines:
-                        yield line
-                self.stdout = gen()
+            stdout = Stdout()
 
             async def wait(self):
                 return self.returncode
@@ -1879,8 +1882,10 @@ class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
         cmd = fake.cmds[0]
         self.assertEqual(cmd[-2:], ("--", "https://www.youtube.com/watch?v=abc"))
         self.assertIn("--no-playlist", cmd)
-        self.assertEqual(cmd[cmd.index("--download-sections") + 1], "*00:00:00-01:00:00")
+        self.assertEqual(cmd[cmd.index("--download-sections") + 1], "*00:00:00-05:00:00", "capped at 300 minutes")
         self.assertEqual(cmd[cmd.index("--max-filesize") + 1], "250M")
+        self.assertIn("--no-quiet", cmd, "--print implies --quiet, which would silence ffmpeg's progress")
+        self.assertEqual(cmd[cmd.index("-f") + 1], "bv*[height<=576]+ba/b[height<=576]/bv*+ba/b")
         cfg = sessions.all_sessions()[job["session"]]
         self.assertEqual(cfg.title, "Minister answers questions")
         self.assertEqual(cfg.house, "www.youtube.com")
@@ -1892,6 +1897,54 @@ class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
         self.assertEqual(cfg.public()["voice_policy"], "open")
         self.assertTrue(cfg.public()["available"])
         self.assertEqual(self.files(), [cfg.video])
+
+    def test_window_defaults_to_30_minutes_and_takes_a_start_or_the_whole_recording(self):
+        cases = (({}, "*00:00:00-00:30:00"),
+                 ({"minutes": 60, "start_minute": 13}, "*00:13:00-01:13:00"),
+                 ({"minutes": "all"}, "*00:00:00-05:00:00"),
+                 ({"minutes": None, "start_minute": 90}, "*01:30:00-06:30:00"))
+        for extra, section in cases:
+            with self.subTest(extra=extra):
+                fake = _FakeYtDlp(["DESPATCH_TITLE:Clip"])
+                job = self.run_import(fake, url="https://rutube.ru/video/abc/", **extra)
+                self.assertEqual(job["state"], "ready", job)
+                self.assertEqual(self.section(fake), section)
+        with patch.dict(os.environ, {"DESPATCH_MAX_IMPORT_MINUTES": "480"}):
+            fake = _FakeYtDlp(["DESPATCH_TITLE:Clip"])
+            self.run_import(fake, url="https://rutube.ru/video/abc/", minutes="all")
+            self.assertEqual(self.section(fake), "*00:00:00-08:00:00")
+
+    @staticmethod
+    def section(fake):
+        """The --download-sections of the yt-dlp call (an earlier sitting's ffmpeg work may also reach the fake)."""
+        cmd = next(c for c in fake.cmds if c[0] == "yt-dlp")
+        return cmd[cmd.index("--download-sections") + 1]
+
+    def test_rejects_a_bad_start(self):
+        for start in ("soon", float("inf"), float("nan")):
+            with self.subTest(start=start):
+                with self.assertRaises(ValueError):
+                    server.importer.start_url("https://rutube.ru/video/abc/", start_minute=start)
+
+    def test_ffmpeg_progress_counts_against_the_recordings_real_length(self):
+        """ffmpeg ends its progress lines with \r, not \n; a 4-hour recording imported whole is measured
+        against its own duration, not the 300-minute cap, and a Cyrillic title split across reads survives."""
+        title = "Итоги года с Владимиром Путиным"
+        raw = (b"[rutube] abc: Downloading m3u8 information\nDESPATCH_DURATION:14400.0\n"
+               b"size=   10kB time=00:00:01.00 bitrate=N/A\rsize= 9000kB time=01:00:00.00 bitrate=N/A\r"
+               b"size=18000kB time=02:00:00.00 bitrate=N/A\r" + f"DESPATCH_TITLE:{title}\n".encode())
+        fake = _FakeYtDlp([], raw=raw, chunk=7)
+        seen = []
+        real_notify = catalog.Importer._notify
+
+        def spy(importer, job, force=True):
+            seen.append(job["progress"])
+            return real_notify(importer, job, force=force)
+        with patch.object(catalog.Importer, "_notify", spy):
+            job = self.run_import(fake, url="https://rutube.ru/video/abc/", minutes="all")
+        self.assertEqual(job["state"], "ready", job)
+        self.assertIn(0.5, seen, "two hours of a four-hour recording is half done")
+        self.assertEqual(sessions.all_sessions()[job["session"]].title, title)
 
     def test_blocked_download_fails_with_fallback_and_cleans_up(self):
         fake = _FakeYtDlp(["[youtube] abc: Downloading webpage",

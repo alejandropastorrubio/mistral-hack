@@ -15,9 +15,11 @@
 from __future__ import annotations
 
 import asyncio
+import codecs
 import contextlib
 import html
 import ipaddress
+import math
 import os
 import re
 import shutil
@@ -154,6 +156,33 @@ def max_upload_mb() -> int:
         return max(1, int(os.getenv("DESPATCH_MAX_UPLOAD_MB", "250")))
     except ValueError:
         return 250
+
+
+def max_import_minutes() -> float:
+    """Longest stretch a link import downloads, in minutes (DESPATCH_MAX_IMPORT_MINUTES, read on every call):
+    the cap for "the whole recording" too."""
+    try:
+        return float(max(1, int(os.getenv("DESPATCH_MAX_IMPORT_MINUTES", "300"))))
+    except ValueError:
+        return 300.0
+
+
+async def _output_lines(stream, chunk: int = 65536):
+    """Non-empty lines of a process's output, split on \\n and on the \\r ffmpeg ends its progress lines with,
+    read in chunks so a long run of progress updates never trips asyncio's line-length limit."""
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="ignore")   # a title's Cyrillic may span two chunks
+    pending = ""
+    while True:
+        data = await stream.read(chunk)
+        if not data:
+            break
+        parts = re.split(r"[\r\n]", pending + decoder.decode(data))
+        pending = parts.pop()
+        for part in parts:
+            if part.strip():
+                yield part.rstrip()
+    if pending.strip():
+        yield pending.rstrip()
 
 
 def unique_session_id(base: str) -> str:
@@ -438,10 +467,13 @@ class Importer:
 
     # -- any public media URL ---------------------------------------------------------------------
     def start_url(self, url: str, *, title: str = "", source_language: str = "en", country: str = "",
-                  layout: str = "single", minutes: float = 30.0, format: str | None = None, question: str = "",
+                  layout: str = "single", minutes: float | str | None = 30.0, start_minute: float = 0.0,
+                  format: str | None = None, question: str = "",
                   stance_for: str = "", stance_against: str = "", briefing: str = "",
                   context_bias: tuple[str, ...] | list[str] = (), mode: str = "live") -> dict:
-        """Download up to `minutes` of a public video or audio page and register it as a sitting.
+        """Download `minutes` of a public video or audio page, from `start_minute`, and register it as a
+        sitting. `minutes` "all" (or None) takes the whole recording; either way at most
+        `max_import_minutes()` are downloaded.
         ValueError for an unsafe URL or an unsupported language, country, layout, format or mode.
         mode "batch" analyses the whole recording once it is saved (through `on_session_ready`)."""
         clean_url = validate_import_url(url)
@@ -460,10 +492,15 @@ class Importer:
         format = (format or "").strip().lower() or None
         if format is not None and format not in _sessions.FORMATS:
             raise ValueError(f"Unsupported format: {format}")
+        cap = max_import_minutes()
+        whole = minutes is None or (isinstance(minutes, str) and minutes.strip().lower() == "all")
         try:
-            minutes = min(60.0, max(1.0, float(minutes)))
+            asked, start = (cap if whole else float(minutes)), float(start_minute or 0)
         except (TypeError, ValueError):
-            raise ValueError(f"Invalid minutes: {minutes!r}") from None
+            raise ValueError(f"Invalid minutes: {minutes!r} from {start_minute!r}") from None
+        if not (math.isfinite(asked) and math.isfinite(start)):
+            raise ValueError(f"Invalid minutes: {minutes!r} from {start_minute!r}")
+        minutes, start_minute = min(cap, max(1.0, asked)), max(0.0, start)
         stance_for, stance_against = (stance_for or "").strip()[:60], (stance_against or "").strip()[:60]
         options = {
             "format": format or ("debate" if layout == "split" else "briefing"),
@@ -485,33 +522,44 @@ class Importer:
                "error_code": None, "fallback_hint": None}
         self.jobs[sid] = job
         self._publish_job(job, kind="import_url", title=title or host)
-        self._spawn(self._run_url(job, clean_url, title, source_language, country, layout, minutes, now, options), sid)
+        self._spawn(self._run_url(job, clean_url, title, source_language, country, layout, minutes, now, options,
+                                  start_minute=start_minute), sid)
         return job
 
-    async def _run_url(self, job, clean_url, title, source_language, country, layout, minutes, now, options=None):
+    async def _run_url(self, job, clean_url, title, source_language, country, layout, minutes, now, options=None,
+                       start_minute=0.0):
         options = options or {}
         sid = job["id"]
         video = f"url_{sid}.mp4"
         target = VIDEO_DIR / video
         tail: list[str] = []
         found_title = ""
+        begin, window = start_minute * 60, minutes * 60
+        expected = window            # seconds the section should last; shortened once yt-dlp says the duration
         try:
             _ffmpeg_on_path()
-            cmd = [_yt_dlp_bin(), "--no-playlist", "--newline", "--progress", "--no-warnings",
-                   "-f", "bv*[height<=576]+ba/bv*+ba/b", "--merge-output-format", "mp4",
+            # --print implies --quiet, which yt-dlp passes on to ffmpeg as -loglevel quiet: --no-quiet keeps
+            # ffmpeg's time= progress while it cuts the section. The format prefers <=576p even when the site
+            # only offers combined audio+video formats (Rutube), so a long recording is not fetched in 720p.
+            cmd = [_yt_dlp_bin(), "--no-playlist", "--newline", "--progress", "--no-warnings", "--no-quiet",
+                   "-f", "bv*[height<=576]+ba/b[height<=576]/bv*+ba/b", "--merge-output-format", "mp4",
                    "--max-filesize", f"{max_upload_mb()}M",
-                   "--download-sections", f"*00:00:00-{hms(minutes * 60)}",
+                   "--download-sections", f"*{hms(begin)}-{hms(begin + window)}",
+                   "--print", "before_dl:DESPATCH_DURATION:%(duration)s",
                    "--print", "after_move:DESPATCH_TITLE:%(title)s",
                    "-o", str(target), "--force-overwrites", "--", clean_url]
             VIDEO_DIR.mkdir(parents=True, exist_ok=True)
             proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
                                                         stderr=asyncio.subprocess.STDOUT)
-            async for raw in proc.stdout:
-                line = raw.decode(errors="ignore").rstrip()
-                if not line:
-                    continue
+            async for line in _output_lines(proc.stdout):
                 if line.startswith("DESPATCH_TITLE:"):
                     found_title = line[len("DESPATCH_TITLE:"):].strip()
+                    continue
+                if line.startswith("DESPATCH_DURATION:"):
+                    with contextlib.suppress(ValueError):
+                        total = float(line[len("DESPATCH_DURATION:"):])
+                        if total > begin:
+                            expected = min(window, total - begin)
                     continue
                 tail = (tail + [line])[-40:]
                 pct = re.search(r"\[download\]\s+(\d+(?:\.\d+)?)%", line)
@@ -520,7 +568,7 @@ class Importer:
                     job["progress"] = min(0.99, float(pct[1]) / 100)
                 elif at:
                     done = int(at[1]) * 3600 + int(at[2]) * 60 + int(at[3])
-                    job["progress"] = min(0.99, done / (minutes * 60))
+                    job["progress"] = min(0.99, done / max(1.0, expected))
                 else:
                     continue
                 job["message"] = f"Downloading: {int(job['progress'] * 100)}%"

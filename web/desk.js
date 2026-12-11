@@ -1500,6 +1500,21 @@
       $("url-parl-agenda").innerHTML = parlItemsHtml(u.data, u.selected);
     }, 350);
   }
+  // How much of a linked recording to download: the server caps every choice (DESPATCH_MAX_IMPORT_MINUTES).
+  function urlSpan() {
+    const span = $("url-span")?.value || "30";
+    if (span === "all") return { minutes: "all" };
+    if (span === "range") {
+      const from = Math.max(0, Number($("url-from")?.value) || 0), length = Math.max(1, Number($("url-for")?.value) || 60);
+      return { minutes: length, start_minute: from };
+    }
+    return { minutes: Number(span) || 30 };
+  }
+  function syncUrlSpan() {
+    const range = $("url-span")?.value === "range";
+    document.querySelectorAll("[data-url-range]").forEach((el) => { el.hidden = !range; });
+  }
+
   async function submitUrl() {
     const api = API();
     const btn = $("url-import-btn"), box = $("url-job");
@@ -1523,7 +1538,7 @@
     }
     const payload = {
       url, title: ($("url-title")?.value || "").trim(), source_language: $("url-lang")?.value || "en", country: $("url-country")?.value || "",
-      ...analysisOptions(), mode: creationMode(mode),
+      ...urlSpan(), ...analysisOptions(), mode: creationMode(mode),
     };
     const res = await api.importUrl(payload).catch(() => null);
     if (!res?.ok || !res.data?.id) {
@@ -1828,6 +1843,7 @@
     $("url-input")?.addEventListener("input", onUrlInput);
     $("url-input")?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); submitUrl(); } });
     if ($("url-import-btn")) $("url-import-btn").onclick = submitUrl;
+    $("url-span")?.addEventListener("change", syncUrlSpan);
     $("url-job")?.addEventListener("click", (ev) => { const b = ev.target.closest?.("[data-fallback]"); if (b) urlFallback(b.dataset.fallback); });
     $("url-parl-agenda")?.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-parl-item]");

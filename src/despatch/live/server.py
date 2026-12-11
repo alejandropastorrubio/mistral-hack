@@ -2352,7 +2352,7 @@ async def catalog_import_url(request: Request):
         job = importer.start_url(str(body.get("url") or ""), title=str(body.get("title") or ""),
                                  source_language=str(body.get("source_language") or "en"),
                                  country=str(body.get("country") or ""), layout=str(body.get("layout") or "single"),
-                                 minutes=body.get("minutes", 30.0),
+                                 minutes=body.get("minutes", 30.0), start_minute=body.get("start_minute", 0.0),
                                  format=str(body.get("format") or "") or None,
                                  question=str(body.get("question") or ""),
                                  stance_for=str(body.get("stance_for") or ""),

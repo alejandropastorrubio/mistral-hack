@@ -142,6 +142,18 @@
                 </select>
               </label>
             </div>
+            <div class="intake-row" id="url-span-row">
+              <label class="field"><span data-i18n="desk.url_span">How much to import</span>
+                <select id="url-span">
+                  <option value="30" selected data-i18n="desk.url_span_30">The first 30 minutes</option>
+                  <option value="60" data-i18n="desk.url_span_60">The first hour</option>
+                  <option value="all" data-i18n="desk.url_span_all">The whole recording</option>
+                  <option value="range" data-i18n="desk.url_span_range">A stretch I choose</option>
+                </select>
+              </label>
+              <label class="field" data-url-range hidden><span data-i18n="desk.url_from">Start at minute</span> <input type="number" id="url-from" min="0" step="1" value="0" inputmode="numeric"></label>
+              <label class="field" data-url-range hidden><span data-i18n="desk.url_for">Minutes to import</span> <input type="number" id="url-for" min="1" step="1" value="60" inputmode="numeric"></label>
+            </div>
             <div class="intake-slot" data-settings-slot></div>
             <div class="job" id="url-job" aria-live="polite"></div>
             <div class="intake-actions">
