@@ -730,6 +730,82 @@ class SearchTests(_Desk):
         self.assertTrue(all(len(sp["sittings"]) == 1 for sp in out["speakers"]))
 
 
+class BriefingQuoteTests(_Desk):
+    SID = "2026-12-01-quotes"
+
+    def setUp(self):
+        super().setUp()
+        self.cfg = self.add_session(self.SID, source_language="es")
+        self.turn = _turn(self.SID, "t1", 17, 25, text="📊 Hoy son 12 millones. Sí, sí.")
+        self.hub.publish([self.turn, _turn(self.SID, "t2", 25, 30, speaker="Bea", key="bea", text="De acuerdo.")])
+        self.good = {"turn_id": "t1", "speaker": "Ada Lovelace", "quote": "12 millones."}
+
+    def test_writer_needs_the_right_turn_and_literal_speech(self):
+        from despatch.live.batch import build_briefing_event
+        rt = SimpleNamespace(cfg=self.cfg, reader=None)
+        bad = [{**self.good, **change} for change in (
+            {"turn_id": "t2"}, {"turn_id": ""}, {"speaker": "Bea"}, {"quote": "2 millones."},
+            {"quote": "20 millones."}, {"quote": ""}, {"quote": "De acuerdo."})]
+        result = SimpleNamespace(model_dump=lambda: {"quotes": [*bad, self.good]})
+        with patch("despatch.live.reader.write_briefing", AsyncMock(return_value=result)) as writer:
+            event = asyncio.run(build_briefing_event(rt, self.hub.events))
+        self.assertIn("turn_id=t1", writer.await_args.args[1])
+        self.assertEqual(event["quotes_for_review"], len(bad))
+        q, = event["quotes"]
+        self.assertEqual((q["speaker_key"], q["source_lang"], q["t_start"]), ("ada-lovelace", "es", 17))
+        self.assertEqual(self.turn["text"][q["start"]:q["end"]], self.good["quote"])
+        self.hub.publish([event, {**self.turn, "speaker": "Bea", "speaker_key": "bea", "pass": 2}])
+        view = self.client.post("/live/briefing", params={"session": self.SID, "existing_only": True}).json()
+        self.assertEqual(view["quotes"], [])
+        self.assertEqual(view["quotes_for_review"], len(bad) + 1)
+        self.assertEqual(event["quotes"], [q])
+
+    def test_unspaced_text_repeated_words_and_explicit_ranges(self):
+        from despatch.live.quotations import anchored_briefing
+        turn = {**self.turn, "text": "我们同意投资。我们同意。", "source_lang": "zh"}
+        line = {**self.good, "quote": "同意"}
+        proposals = [line, {**line, "quote": "投资"}, {**line, "start": 9, "end": 11}]
+        view = anchored_briefing({"quotes": proposals}, {"t1": turn}, "es")
+        self.assertEqual(view["quotes_for_review"], 1)
+        self.assertEqual([(q["quote"], q["start"], q["source_lang"]) for q in view["quotes"]],
+                         [("投资", 4, "zh"), ("同意", 9, "zh")])
+
+    def test_legacy_quotes_and_claims_checked_on_read_in_all_formats(self):
+        import io
+        import zipfile
+
+        legacy = {"speaker": "Ada Lovelace", "quote": "12 millones."}
+        bad = [{**self.good, **change} for change in (
+            {"quote": "Invención"}, {"speaker": "Bea"}, {"start": 0, "end": 12}, {"source_lang": "ru"},
+            {"speaker_key": "bea"}, {"turn_id": "missing"})]
+        event = {"type": "briefing", "session": self.SID, "quotes": [*bad, legacy]}
+        self.hub.publish([event, _claim(self.SID, "c1", "t1", "Falsa cita", argument="Una estimación"),
+                          _check(self.SID, "c1", "supported")])
+        for lang in ("", "es", "en"):
+            state = self.client.get("/live/state", params={"session": self.SID, "lang": lang}).json()
+            if lang:
+                self.assertFalse(state["claims"][0]["quote_verified"])
+            q, = state["briefing"]["quotes"]
+            self.assertEqual(q["turn_id"], "t1")
+            self.assertEqual(state["briefing"]["quotes_for_review"], len(bad))
+        for fmt in ("email", "briefing_html", "md", "html", "docx"):
+            with self.subTest(fmt=fmt):
+                response = self.client.get(f"/live/sessions/{self.SID}/export?format={fmt}")
+                self.assertEqual(response.status_code, 200)
+                text = (zipfile.ZipFile(io.BytesIO(response.content)).read("word/document.xml").decode()
+                        if fmt == "docx" else response.text)
+                self.assertIn("12 millones.", text)
+                self.assertIn("00:00:17 · es", text)
+                self.assertNotIn("Invención", text)
+                self.assertNotIn("Falsa cita", text)
+                self.assertIn("Una estimación", text)
+                self.assertNotIn("Bea: “12", text)
+        self.assertEqual(event["quotes"], [*bad, legacy])
+        self.hub.publish([_turn(self.SID, "t3", 30, 40, text="12 millones.")])
+        state = self.client.get(f"/live/state?session={self.SID}").json()
+        self.assertEqual(state["briefing"]["quotes"], [])
+
+
 class ExportTests(_Desk):
     SID = "2026-12-01-upload-export"
 

@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 from xml.sax.saxutils import escape as _xml_escape
 
 from . import provenance
+from .quotations import quote_credit
 
 _REVIEW_NOTE = "AI-assisted briefing. Check quotations against the transcript and figures against cited sources before sharing."
 
@@ -142,7 +143,7 @@ def render_briefing_email(
     if d["quotes"]:
         lines.append("VERBATIM QUOTES")
         for q in d["quotes"]:
-            lines.append(f"- \"{_clean(q.get('quote'))}\" — {_clean(q.get('speaker'))}")
+            lines.append(f"- \"{_clean(q.get('quote'))}\" — {_clean(quote_credit(q))}")
         lines.append("")
 
     if d["watch_next"]:
@@ -293,7 +294,7 @@ def render_briefing_html(
     if d["quotes"]:
         parts.append("<h2>Verbatim Quotes</h2>")
         for q in d["quotes"]:
-            parts.append(f"<blockquote>“{esc(_clean(q.get('quote')))}” — <b>{esc(_clean(q.get('speaker')))}</b></blockquote>")
+            parts.append(f"<blockquote>“{esc(_clean(q.get('quote')))}” — <b>{esc(_clean(quote_credit(q)))}</b></blockquote>")
 
     if d["commitments"]:
         parts.append("<h2>Commitments Made</h2><ul>")
@@ -524,7 +525,7 @@ def render_briefing_docx(
         for q in d["quotes"]:
             body.append(_w_p(
                 _w_run(f"“{_clean(q.get('quote'))}” — ", italic=True)
-                + _w_run(_clean(q.get("speaker")), bold=True),
+                + _w_run(_clean(quote_credit(q)), bold=True),
                 style="Quote",
             ))
 

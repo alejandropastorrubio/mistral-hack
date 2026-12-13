@@ -1917,3 +1917,25 @@ test("Next speaker shows only when the chapters list a member", async () => {
   const members = await playerSitting([{ t: 30, kind: "procedure", name: "Prayers" }, { t: 60, kind: "member", name: "A Member", party: "Labour" }]);
   assert.equal(members.getElementById("p-next").hidden, false);
 });
+
+test("briefing links open the original Unicode passage and live reattribution withdraws the quote", async () => {
+  const cfg = ZAKHAROVA_CFG, state = emptyState();
+  const turn = { ...introTurns()[0], text: "📊 Это двенадцать.", source_lang: "ru" };
+  state.turns = [turn];
+  const valid = { turn_id: turn.id, speaker: turn.speaker, speaker_key: turn.speaker_key,
+    quote: "двенадцать.", source_lang: "ru", start: 6, end: 17, t_start: 0 };
+  state.briefing = { headline: "Бюджет", until: 10, turns: 1,
+    quotes: [valid, { ...valid, quote: "incorrect" }, { ...valid, speaker: "Wrong" }],
+    flagged: [{ speaker: "Speaker", claim: "Paraphrase", verdict: "context" }] };
+  const { getElementById, sources } = loadDashboard({ search: `?session=${cfg.id}&lang=en`, cfg, state });
+  await flush(5);
+  const box = getElementById("briefing");
+  assert.match(box.innerHTML, /двенадцать/);
+  assert.doesNotMatch(box.innerHTML, /incorrect|Wrong|“Paraphrase”/);
+  assert.match(box.innerHTML, /Quotes withheld for review · 2/);
+  box.onclick({ target: { closest: () => ({ dataset: { quoteIndex: "0" } }) } });
+  assert.match(getElementById("transcript").innerHTML, /📊 Это <mark>двенадцать\.<\/mark>/);
+  push(sources, { ...turn, session: cfg.id, speaker: "Марина", speaker_key: "new" });
+  assert.doesNotMatch(box.innerHTML, /двенадцать/);
+  assert.match(box.innerHTML, /Quotes withheld for review · 3/);
+});
