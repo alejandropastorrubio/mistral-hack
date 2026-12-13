@@ -2660,7 +2660,7 @@ def _session_removal(session_id: str) -> tuple[SessionConfig, list[SessionConfig
     return cfg, others, {
         "scope": "archive", "purge": False,
         "recording": media_store.recording_scope(cfg, others),
-        "listed_reference_documents": len(grounding.list_documents(cfg.id)),
+        "listed_reference_documents": len(grounding.list_documents(cfg.id, include_history=True)),
         "retained": ["reference_files", "event_history", "backups"],
     }
 
@@ -3035,9 +3035,20 @@ def _html_report(dossier: dict, cfg: SessionConfig) -> str:
     return "\n".join(parts) + "\n"
 
 
+def _report_source(request: Request, session_id: str, source):
+    if not isinstance(source, dict):
+        return source
+    doc_id = grounding.cited_document_id(session_id, source)
+    if not doc_id:
+        return source
+    href = request.url_for("reference_text", session_id=session_id, doc_id=doc_id)
+    return {**source, "url": str(href)}
+
+
 @api.get("/live/sessions/{session_id}/export")
 async def export_session(
     session_id: str,
+    request: Request,
     fmt: str = Query("json", alias="format"),
     prepared_for: str = Query(""),
     prepared_by: str = Query("Arco Intelligence"),
@@ -3053,6 +3064,12 @@ async def export_session(
             status_code=400,
         )
     dossier = _dossier(cfg)
+    if fmt != "json":
+        # The JSON dossier retains its original events. Only rendered reports need navigable links.
+        dossier["state"]["checks"] = [
+            {**check, "sources": [_report_source(request, session_id, src) for src in check.get("sources") or []]}
+            for check in dossier["state"]["checks"]
+        ]
     if fmt == "json":
         raw = json.dumps(dossier, ensure_ascii=False, indent=2, default=str).encode("utf-8")
         media_type, ext = "application/json", "json"
@@ -3080,6 +3097,7 @@ async def export_session(
 
 @api.get("/live/briefing/export")
 async def export_briefing(
+    request: Request,
     session: str = DEFAULT,
     fmt: str = Query("docx", alias="format"),
     prepared_for: str = Query(""),
@@ -3091,7 +3109,7 @@ async def export_briefing(
     )
     if not mapped:
         return JSONResponse({"error": f"Unsupported briefing format: {fmt}. Use docx, html or email."}, status_code=400)
-    return await export_session(session, fmt=mapped, prepared_for=prepared_for, prepared_by=prepared_by)
+    return await export_session(session, request, fmt=mapped, prepared_for=prepared_for, prepared_by=prepared_by)
 
 
 @api.post("/live/claims/{claim_id}/verify")
@@ -3113,7 +3131,26 @@ async def list_reference_docs(session_id: str):
     """List uploaded BYO ground-truth reference documents for a sitting."""
     if all_sessions().get(session_id) is None:
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
-    return {"session": session_id, "docs": grounding.list_documents(session_id)}
+    versions = grounding.list_documents(session_id, include_history=True)
+    return {"session": session_id, "docs": [r for r in versions if not r.get("superseded")],
+            "history": [r for r in versions if r.get("superseded")]}
+
+
+@api.get("/live/sessions/{session_id}/docs/{doc_id}")
+async def reference_text(session_id: str, doc_id: str):
+    """Open the exact extracted version in the current sitting, never a newer document with the same title."""
+    if not known(session_id) or not grounding.DOCUMENT_ID.fullmatch(doc_id):
+        return JSONResponse({"error": "Unknown reference version."}, status_code=404)
+    try:
+        view = await asyncio.to_thread(grounding.read_document_text, session_id, doc_id)
+    except grounding.DocumentMismatch as error:
+        return JSONResponse({"error": str(error)}, status_code=409)
+    if view is None:
+        return JSONResponse({"error": "Unknown reference version."}, status_code=404)
+    return Response(view[1], media_type="text/plain", headers={
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    })
 
 
 def _apply_bill_config(session_id: str, new_cfg: SessionConfig | None) -> None:
@@ -3177,17 +3214,15 @@ async def upload_reference_doc(session_id: str, request: Request):
     if cfg is None:
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     ctype = (request.headers.get("content-type") or "").lower()
+    form = None
     try:
         if ctype.startswith("multipart/form-data"):
             form = await request.form()
             if bill_intake.is_bill_upload(form):
-                try:
-                    if _bill_body_too_large(request):
-                        return JSONResponse({"error": f"The Bill print exceeds the {bill_intake.MAX_MB:g} MB limit."},
-                                            status_code=413)
-                    return await _bill_upload(cfg, form)
-                finally:
-                    await form.close()
+                if _bill_body_too_large(request):
+                    return JSONResponse({"error": f"The Bill print exceeds the {bill_intake.MAX_MB:g} MB limit."},
+                                        status_code=413)
+                return await _bill_upload(cfg, form)
             upload = form.get("file")
             if upload is None or not hasattr(upload, "read"):
                 return JSONResponse({"error": "Upload a file in the 'file' field."}, status_code=400)
@@ -3239,6 +3274,9 @@ async def upload_reference_doc(session_id: str, request: Request):
         return JSONResponse({"error": str(error)}, status_code=400)
     except Exception as error:
         return JSONResponse({"error": f"Could not read document: {type(error).__name__}"}, status_code=400)
+    finally:
+        if form is not None:
+            await form.close()
     return JSONResponse({"ok": True, "doc": record}, status_code=201)
 
 

@@ -558,6 +558,11 @@ test("api.js, desk.js and palette.js load without a DOM and expose their globals
   const context = vm.createContext({ URLSearchParams, console });
   for (const file of ["i18n.js", "api.js", "desk.js", "palette.js"]) vm.runInContext(SCRIPTS[file], context, { filename: file });
   assert.equal(typeof context.DESPATCH_API.listSessions, "function");
+  const { referenceUrl } = context.DESPATCH_API;
+  assert.equal(referenceUrl("s", { url: "https://docs.arco.local/s/doc_123456abcdef" }), "/live/sessions/s/docs/doc_123456abcdef");
+  assert.equal(referenceUrl("s", { doc_id: "../other" }), "");
+  assert.equal(referenceUrl("s", { url: "https://docs.arco.local/other/doc_123456abcdef" }), "");
+  assert.equal(referenceUrl("s", { url: "https://example.org/doc_123456abcdef" }), "");
   assert.equal(context.DESPATCH_DESK.isOpen, false);
   assert.equal(context.DESPATCH_DESK.mount(), false, "nothing to mount without a document");
   assert.equal(context.DESPATCH_PALETTE.isOpen, false);
@@ -1656,8 +1661,8 @@ test("a reference document marked as a Bill print carries its metadata, in the i
       "POST /live/sessions/2026-12-08-tab-new/docs": (req) => { uploaded.push(req); return { status: 201, body: { ok: true, doc: { id: "doc_1" } } }; },
       [`GET /live/sessions/${sid}/docs`]: () => ({ body: { docs: [
         { id: "b1", label: "Civil Aviation Bill (HL Bill 40)", kind: "bill", bill: { clauses: 97 }, chars: 400000 },
-        { id: "g1", label: "Briefing book", chars: 1200 },
-      ] } }),
+        { id: "doc_" + "a".repeat(64), label: "Briefing book", chars: 1200 },
+      ], history: [{ id: "doc_" + "b".repeat(64), label: "Old print", superseded: true, chars: 300 }] } }),
       [`POST /live/sessions/${sid}/docs`]: (req) => {
         uploaded.push(req);
         return req.body.get("kind") === "bill" && !req.body.get("canonical_url")
@@ -1712,7 +1717,10 @@ test("a reference document marked as a Bill print carries its metadata, in the i
   page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="edit"]'));
   await flush(6);
   const items = page.$("edit-ref-docs-list").querySelectorAll("li");
-  assert.equal(items.length, 2, "one list for Bills and generic documents");
+  assert.equal(items.length, 3, "one list for Bills, generic documents and historical texts");
+  assert.equal(items[1].querySelector("a").getAttribute("href"), `/live/sessions/${sid}/docs/doc_${"a".repeat(64)}`);
+  assert.match(items[1].textContent, /Version aaaaaaaaaa/);
+  assert.match(items[2].textContent, /Previous print/);
   assert.ok(items[0].querySelector(".ref-doc-badge"));
   assert.ok(items[0].textContent.includes("97 clauses"));
   assert.equal(items[1].querySelector(".ref-doc-badge"), null);
@@ -1898,7 +1906,8 @@ test("video highlights play a bounded excerpt with its own verdict, source and f
     title:"Invest in schools", quote:"I want investment in schools.", explanation:"", sources:[]};
   const checked = {...base, turn_id:"t2", start:37.5, end:56, claim_id:"c2", kind:"misleading",
     title:"Education spending", quote:"Funding has doubled.", explanation:"The figure covers two budget years.",
-    sources:[{label:"Budget report", url:"https://www.ons.gov.uk/report", quote:"Across two years."}]};
+    sources:[{label:"Budget report", url:"https://www.ons.gov.uk/report", quote:"Across two years."},
+      {label:"Stored version", url:"https://docs.arco.local/s/doc_123456abcdef", doc_id:"doc_123456abcdef"}]};
   const page = await boot({sessions, routes:{
     ["GET /live/sessions/" + s.id + "/highlights"]: () => ({body:{moments:[base,checked]}}),
   }});
@@ -1920,6 +1929,7 @@ test("video highlights play a bounded excerpt with its own verdict, source and f
   assert.match(detail.textContent, /Misleading/);
   assert.match(detail.textContent, /The figure covers two budget years/);
   assert.equal(detail.querySelector("details a").getAttribute("href"), checked.sources[0].url);
+  assert.equal(detail.querySelectorAll("details a")[1].getAttribute("href"), `/live/sessions/${s.id}/docs/doc_123456abcdef`);
   video.currentTime = 56.2;
   video.ontimeupdate();
   assert.equal(video.paused, true);

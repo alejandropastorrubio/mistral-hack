@@ -41,6 +41,8 @@ DOCS_DIR = ROOT / "_local/docs"
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 MAX_DOC_CHARS = 1_000_000
 MAX_DOCS_PER_SESSION = 25
+LEGACY_ID = re.compile(r"doc_[a-f0-9]{12}")
+DOCUMENT_ID = re.compile(r"doc_(?:[a-f0-9]{12}|[a-f0-9]{64})")
 ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md", ".markdown", ".html", ".htm"}
 
 
@@ -90,7 +92,14 @@ def extract_text(raw: bytes, filename: str = "", content_type: str = "") -> str:
         text = _decode_bytes(raw)
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
-    return text[:MAX_DOC_CHARS]
+    return _bounded(text)
+
+
+def _bounded(text: str) -> str:
+    # A truncated tail could hide the only difference between two versions.
+    if len(text) > MAX_DOC_CHARS:
+        raise ValueError(f"Reference text exceeds {MAX_DOC_CHARS:,} characters. Split the document before uploading.")
+    return text
 
 
 def _valid_http_url(url: str | None) -> str | None:
@@ -112,14 +121,20 @@ def _session_dir(session_id: str, docs_dir: Path | None = None) -> Path:
 _index_lock = threading.RLock()
 
 
-def _read_index(folder: Path) -> list[dict]:
+def _read_index(folder: Path, *, writing: bool = False) -> list[dict]:
     index_path = folder / "index.json"
-    if not index_path.is_file():
-        return []
     try:
         data = json.loads(index_path.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except (OSError, ValueError):
+        if not isinstance(data, list) or not all(isinstance(r, dict) and isinstance(r.get("id"), str)
+                                                and DOCUMENT_ID.fullmatch(r["id"]) for r in data):
+            raise ValueError("Invalid reference index.")
+        return data
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as error:
+        if writing:
+            raise ValueError("Cannot update an unreadable reference index.") from error
+        log.warning("Could not read reference index: %s", type(error).__name__)
         return []
 
 
@@ -130,9 +145,61 @@ def _write_index(folder: Path, items: list[dict]) -> None:
     tmp.replace(folder / "index.json")
 
 
-def list_documents(session_id: str, *, docs_dir: Path | None = None) -> list[dict]:
-    """Return metadata records for all uploaded reference documents in `session_id`."""
-    return _read_index(_session_dir(session_id, docs_dir))
+def list_documents(session_id: str, *, docs_dir: Path | None = None, include_history: bool = False) -> list[dict]:
+    """Replaced Bill prints are available for old citations, never for active verification."""
+    records = _read_index(_session_dir(session_id, docs_dir))
+    return records if include_history else [r for r in records if not r.get("superseded")]
+
+
+def version_url(session_id: str, doc_id: str) -> str:
+    # The editor cites evidence by URL. A public URL may describe several distinct editions.
+    return f"https://docs.arco.local/{safe_session_slug(session_id)}/{doc_id}"
+
+
+def cited_document_id(session_id: str, source: dict) -> str | None:
+    """Prefer the version selected during verification. Older checks only carry a synthetic URL."""
+    doc_id = source.get("doc_id")
+    if isinstance(doc_id, str) and DOCUMENT_ID.fullmatch(doc_id):
+        return doc_id
+    url = source.get("url")
+    if isinstance(url, str):
+        part = url.rsplit("/", 1)[-1]
+        if DOCUMENT_ID.fullmatch(part) and url == version_url(session_id, part):
+            return part
+    return None
+
+
+def _version_id(metadata: dict) -> str:
+    encoded = json.dumps(metadata, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    return "doc_" + hashlib.sha256(encoded).hexdigest()
+
+
+class DocumentMismatch(ValueError):
+    """The stored text no longer matches its citation."""
+
+
+def _read_text(folder: Path, record: dict) -> str | None:
+    path = folder / f"{record['id']}.txt"
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return None
+    if not LEGACY_ID.fullmatch(record["id"]):
+        metadata = {key: record[key] for key in ("label", "publisher", "date", "url", "source_type",
+                                                "content_sha256", "kind", "bill") if key in record}
+        if metadata.get("url") == f"https://docs.arco.local/{folder.name}/{record['id']}":
+            metadata["url"] = None
+        if _version_id(metadata) != record["id"] or hashlib.sha256(raw).hexdigest() != record.get("content_sha256"):
+            raise DocumentMismatch("Stored reference does not match this version.")
+    return raw.decode("utf-8")
+
+
+def _same_legacy_version(folder: Path, record: dict, metadata: dict, text: str) -> bool:
+    """Only reuse a legacy ID after comparing the whole stored text and citation metadata."""
+    if not LEGACY_ID.fullmatch(record["id"]) or record.get("chars") != len(text) or record.get("kind") != metadata.get("kind"):
+        return False
+    expected = {**metadata, "url": metadata["url"] or f"https://docs.arco.local/{folder.name}/{record['id']}"}
+    return all(record.get(k) == v for k, v in expected.items() if k != "content_sha256") and _read_text(folder, record) == text
 
 
 def add_document(
@@ -152,42 +219,65 @@ def add_document(
 
     `extra` adds fields to the record: a Bill print carries `kind: "bill"` and its `bill` metadata. Its text is kept
     for the Desk, but general retrieval never reads it: its clauses are served, structured, from the statute index.
-    `replace_ids` leave in the same index write that adds this record, so a replacement never needs a free slot and a
-    failed upload never loses the record it was replacing.
+    `replace_ids` retire previous Bill prints in the same index write. The old extracted text remains available
+    for citations until explicitly deleted. Ordinary documents are independent versions.
     """
-    clean_text = re.sub(r"\n{3,}", "\n\n", str(text or "")).strip()[:MAX_DOC_CHARS]
+    clean_text = _bounded(re.sub(r"\n{3,}", "\n\n", str(text or "")).strip())
     if len(clean_text) < 20:
         raise ValueError("Reference document text is too short (minimum 20 characters).")
-    clean_label = re.sub(r"\s+", " ", str(label or filename or "Reference document")).strip()[:160]
+    if date and not iso_date(date):
+        raise ValueError("Use a valid publication date (YYYY-MM-DD).")
+    if url and not _valid_http_url(url):
+        raise ValueError("Use an HTTP or HTTPS reference URL.")
+    content = clean_text.encode("utf-8")
+    metadata = {
+        "label": re.sub(r"\s+", " ", str(label or filename or "Reference document")).strip()[:160],
+        "publisher": re.sub(r"\s+", " ", str(publisher or "Reference document")).strip()[:100] or "Reference document",
+        "date": iso_date(date),
+        "url": _valid_http_url(url),
+        "source_type": "reference",
+        "content_sha256": hashlib.sha256(content).hexdigest(),
+        **{k: v for k, v in (extra or {}).items() if k in ("kind", "bill")},
+    }
+    doc_id = _version_id(metadata)
     folder = _session_dir(session_id, docs_dir)
     replacing = set(replace_ids or ())
     with _index_lock:
-        existing = _read_index(folder)
-        digest = hashlib.sha1(f"{clean_label}\0{clean_text[:2000]}".encode("utf-8")).hexdigest()[:12]
-        doc_id = f"doc_{digest}"
-        kept = [item for item in existing if item.get("id") != doc_id and item.get("id") not in replacing]
-        if len(kept) >= MAX_DOCS_PER_SESSION:
+        existing = _read_index(folder, writing=True)
+        match = next((r for r in existing if r["id"] == doc_id), None)
+        if not match:
+            match = next((r for r in existing if _same_legacy_version(folder, r, metadata, clean_text)), None)
+        if match:
+            doc_id = match["id"]
+            if _read_text(folder, match) != clean_text:
+                raise DocumentMismatch("This version is missing or damaged.")
+            if not match.get("superseded") and not replacing - {doc_id}:
+                return match
+        kept = [{**item, "superseded": True} if item["id"] in replacing else item
+                for item in existing if item["id"] != doc_id]
+        if sum(not item.get("superseded") for item in kept) >= MAX_DOCS_PER_SESSION:
             raise ValueError(cap_message())
-        slug = safe_session_slug(session_id)
-        resolved_url = _valid_http_url(url) or f"https://docs.arco.local/{slug}/{doc_id}"
-        record = {
-            "id": doc_id,
-            "label": clean_label,
-            "filename": Path(filename).name if filename else "",
-            "publisher": re.sub(r"\s+", " ", str(publisher or "Reference document")).strip()[:100] or "Reference document",
-            "date": str(date).strip()[:32] if date else None,
-            "url": resolved_url,
-            "source_type": "reference",
-            "chars": len(clean_text),
-            "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            **{key: value for key, value in (extra or {}).items() if key not in {"id", "url", "chars", "uploaded_at"}},
-        }
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{doc_id}.txt").write_text(clean_text, encoding="utf-8")
-        _write_index(folder, kept + [record])   # the new record and the ones it replaces swap in one write
-    for old in replacing - {doc_id}:
-        (folder / f"{old}.txt").unlink(missing_ok=True)
-    return record
+        if match:
+            record = {k: v for k, v in match.items() if k != "superseded"}
+        else:
+            record = {**metadata, "id": doc_id, "filename": Path(filename).name if filename else "",
+                      "url": metadata["url"] or version_url(session_id, doc_id), "chars": len(clean_text),
+                      "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"{doc_id}.txt"
+            tmp = path.with_suffix(".txt.tmp")
+            try:
+                tmp.write_bytes(content)
+                tmp.replace(path)
+            finally:
+                tmp.unlink(missing_ok=True)
+        try:
+            _write_index(folder, kept + [record])
+        except BaseException:
+            if not match:
+                path.unlink(missing_ok=True)
+            raise
+        return record
 
 
 def cap_message() -> str:
@@ -198,27 +288,26 @@ def documents_free(session_id: str, *, replacing=(), docs_dir: Path | None = Non
     """Whether one more document fits (the ones it would replace do not count)."""
     with _index_lock:
         existing = _read_index(_session_dir(session_id, docs_dir))
-    return len([item for item in existing if item.get("id") not in set(replacing)]) < MAX_DOCS_PER_SESSION
+    excluded = set(replacing)
+    return sum(not r.get("superseded") and r["id"] not in excluded for r in existing) < MAX_DOCS_PER_SESSION
 
 
 def delete_document(session_id: str, doc_id: str, *, docs_dir: Path | None = None) -> bool:
     """Remove a reference document by id. Returns True if a document was deleted."""
     folder = _session_dir(session_id, docs_dir)
     with _index_lock:
-        existing = _read_index(folder)
+        existing = _read_index(folder, writing=True)
         kept = [item for item in existing if item.get("id") != doc_id]
         if len(kept) == len(existing):
             return False
         _write_index(folder, kept)
-    txt = folder / f"{doc_id}.txt"
-    if txt.is_file():
-        txt.unlink(missing_ok=True)
+        (folder / f"{doc_id}.txt").unlink(missing_ok=True)
     return True
 
 
 def read_record(session_id: str, doc_id: str, *, docs_dir: Path | None = None) -> dict | None:
-    """The metadata record of one reference document, or None."""
-    return next((item for item in _read_index(_session_dir(session_id, docs_dir)) if item.get("id") == doc_id), None)
+    """The active metadata record. Removing an archived print must never change active Bill bindings."""
+    return next((item for item in list_documents(session_id, docs_dir=docs_dir) if item.get("id") == doc_id), None)
 
 
 def is_bill_record(record: dict | None) -> bool:
@@ -231,10 +320,8 @@ def read_document_text(session_id: str, doc_id: str, *, docs_dir: Path | None = 
     record = next((item for item in _read_index(folder) if item.get("id") == doc_id), None)
     if record is None:
         return None
-    txt_path = folder / f"{doc_id}.txt"
-    if not txt_path.is_file():
-        return None
-    return record, txt_path.read_text(encoding="utf-8")
+    text = _read_text(folder, record)
+    return (record, text) if text is not None else None
 
 
 def _overlap_score(query_tokens: set[str], text: str) -> float:
@@ -264,7 +351,7 @@ def session_evidence(
     """
     folder = _session_dir(session_id, docs_dir)
     # A Bill print's unstructured text never competes here: its clauses come structured from the statute index.
-    records = [record for record in _read_index(folder) if not is_bill_record(record)]
+    records = [r for r in list_documents(session_id, docs_dir=docs_dir) if not is_bill_record(r)]
     cutoff = as_of.date if isinstance(as_of, AsOf) else None
     if cutoff:
         records = [r for r in records if not ((dated := iso_date(r.get("date"), prefix=True)) and dated > cutoff)]
@@ -277,12 +364,12 @@ def session_evidence(
 
     scored: list[tuple[float, dict, str]] = []
     for record in records:
-        txt_path = folder / f"{record['id']}.txt"
-        if not txt_path.is_file():
-            continue
         try:
-            full_text = txt_path.read_text(encoding="utf-8")
-        except OSError:
+            full_text = _read_text(folder, record)
+        except (OSError, DocumentMismatch, UnicodeError):
+            log.warning("Skipping unreadable reference %s", record["id"])
+            continue
+        if not full_text:
             continue
         score = _overlap_score(q_tokens, f"{record.get('label', '')}\n{full_text}")
         if score >= min_overlap:
@@ -296,7 +383,8 @@ def session_evidence(
             excerpt = full_text[:width]
         entry = {
             "label": record["label"],
-            "url": record["url"],
+            "url": version_url(session_id, record["id"]),
+            "doc_id": record["id"],
             "publisher": record.get("publisher") or "Reference document",
             "date": record.get("date"),
             "source_type": "reference",

@@ -564,12 +564,15 @@
       current.querySelector("video")?.pause();
       buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
       const sources = m.sources.map(src => {
-        const href = safeUrl(src.url);
-        let link = false;
-        try {
-          const url = new URL(href);
-          link = ["http:", "https:"].includes(url.protocol) && url.hostname !== "docs.arco.local";
-        } catch { /* A source without a usable public URL still has its label and passage. */ }
+        const local = API()?.referenceUrl?.(s.id, src);
+        const href = local || safeUrl(src.url);
+        let link = !!local;
+        if (!local) {
+          try {
+            const url = new URL(href);
+            link = ["http:", "https:"].includes(url.protocol) && url.hostname !== "docs.arco.local";
+          } catch { /* A source without a usable public URL still has its label and passage. */ }
+        }
         return `<li>${link ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(src.label || href)}</a>`
           : esc(src.label || src.url)}${src.quote ? `<blockquote>${esc(src.quote)}</blockquote>` : ""}</li>`;
       }).join("");
@@ -886,7 +889,13 @@
       list.innerHTML = docs.map((d) => {
         const bill = d.kind === "bill" && d.bill ? d.bill : null;
         const size = bill ? ui("desk.ref_docs_bill_clauses", { n: fmtNum(bill.clauses || 0) }) : `${fmtNum(d.chars || 0)} chars`;
-        return `<li${bill ? ' data-bill="1"' : ""}><span class="ref-doc-meta">${bill ? billBadge() : ""}<b>${esc(d.label || d.filename || d.id)}</b><span>${size}</span></span><button type="button" data-del-doc="${esc(d.id)}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`;
+        const href = api.referenceUrl?.(id, { doc_id: d.id });
+        const title = esc(d.label || d.filename || d.id);
+        const version = href ? ui("desk.ref_version", { id: d.id.slice(4, 14) }) : "";
+        const text = [d.superseded ? ui("desk.ref_previous") : "", version, esc(d.date || ""), size].filter(Boolean).join(" · ");
+        return `<li${bill ? ' data-bill="1"' : ""}><span class="ref-doc-meta">${bill ? billBadge() : ""}
+          <b>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${title}</a>` : title}</b>
+          <span>${text}</span></span><button type="button" data-del-doc="${esc(d.id)}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`;
       }).join("");
     };
     const docsList = $("edit-ref-docs-list");
@@ -897,7 +906,7 @@
         docsList.innerHTML = `<li role="alert">${ui("desk.ref_docs_load_failed")}</li>`;
         return;
       }
-      renderEditDocs(res.data.docs);
+      renderEditDocs([...res.data.docs, ...(res.data.history || [])]);
     };
     loadEditDocs();
     loadBillChoices("edit-ref-docs", id);

@@ -51,6 +51,27 @@ Verify claims again as needed. The edit itself starts no new paid checks. Dated 
 after the cutoff is excluded. Undated operator attachments can still be used as reference
 material, so check their publication dates before relying on them for a historical report.
 
+### Working with document versions
+
+The Desk shows a short version ID next to each document. Open the title to read the exact
+extracted text. Each active reference counts towards the 25-document limit. Uploading
+the same text with the same citation metadata reuses the existing version and timestamp,
+even at capacity. Changes to the text, label, publisher, publication date, URL or Bill
+metadata create a new version. A different filename alone has no effect if the label is
+unchanged. The server rejects extracted text longer than 1,000,000 characters to avoid
+losing the end of a document.
+
+Ordinary versions coexist. Replacing a Bill print under the same print label retires the
+previous print from verification. Its extracted text stays in **Previous print** for old
+citations and can be removed separately. This history uses disk space. The original print
+file and indexed clauses still follow the Bill replacement policy.
+
+Rendered reports link to the stored version on the originating deployment, subject to its
+access controls. JSON dossiers carry citation IDs and excerpts. Copying a dossier does
+not transfer the reference library. Deleting a version makes its link unavailable. Legacy
+IDs still resolve to their stored text where available. A version overwritten before this
+change can only be recovered from a separate copy.
+
 ### Removing an imported sitting
 
 **Remove from archive** takes the sitting and its active analysis out of the Desk and search.
@@ -73,7 +94,8 @@ Arco has no per-sitting purge or automatic expiry for retained reference files o
 | API call | Effect |
 |---|---|
 | `GET /live/sessions/{id}/removal` | Read-only preview. `recording` is `none`, `shared` or `exclusive`. `listed_reference_documents` counts entries in the current index. |
-| `GET /live/sessions/{id}/docs` | List reference documents while the sitting exists. |
+| `GET /live/sessions/{id}/docs` | List active `docs` and retired Bill text in `history` while the sitting exists. |
+| `GET /live/sessions/{id}/docs/{doc_id}` | Read the version as plain text. Missing versions return 404. A mismatch with the saved SHA-256 identity returns 409 and excludes the version from general reference retrieval. |
 | `DELETE /live/sessions/{id}/docs/{doc_id}` | Remove an individual reference before removing the sitting. Previous events and backups remain. |
 | `DELETE /live/sessions/{id}` | Recheck the scope, remove the archive entry and return `deleted` with the sitting ID and `removal` with the scope at execution time. |
 

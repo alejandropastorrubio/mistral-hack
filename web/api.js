@@ -43,6 +43,13 @@
     return text ? `?${text}` : "";
   };
   const enc = encodeURIComponent;
+  function referenceUrl(sessionId, source) {
+    // Imported dossiers must never select a different session through a source URL.
+    const prefix = `https://docs.arco.local/${sessionId}/`;
+    const id = source?.doc_id || (typeof source?.url === "string" && source.url.startsWith(prefix) && source.url.slice(prefix.length));
+    if (!sessionId || !/^doc_(?:[a-f0-9]{12}|[a-f0-9]{64})$/.test(id || "")) return "";
+    return `/live/sessions/${enc(sessionId)}/docs/${enc(id)}`;
+  }
 
   function parseXhrBody(xhr) {
     try {
@@ -160,6 +167,7 @@
       `/live/transcript/export${qs({ session: sessionId, format, mode, lang })}`,
     importDossier,
     verifyClaim: (sessionId, claimId) => postJson(`/live/claims/${enc(claimId)}/verify${qs({ session: sessionId })}`, {}),
+    referenceUrl,
     listReferenceDocs: (sessionId) => get(`/live/sessions/${enc(sessionId)}/docs`),
     // The sitting's Bills at its cutoff: resolved prints, publications awaiting an upload (with choices), unresolved.
     sessionBills: (sessionId) => get(`/live/sessions/${enc(sessionId)}/bills`),

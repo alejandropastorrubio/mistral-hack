@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
+import json
 import tempfile
 import unittest
 import zipfile
@@ -74,6 +76,52 @@ class BrandAndBudgetTests(unittest.TestCase):
 
 
 class GroundingAndCorpusFirstTests(unittest.IsolatedAsyncioTestCase):
+    def test_identical_prefix_distinct_versions_and_no_op_retries_at_capacity(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(grounding, "DOCS_DIR", Path(tmp)):
+            base = "Preamble. " * 210
+            a, b = base + "Clause 8 allocates twelve billion.", base + "Clause 8 allocates twenty billion."
+            meta = dict(label="Draft", publisher="Treasury", date="2019-01-15", url="https://example.org/draft")
+            first = grounding.add_document("s", text=a, **meta)
+            second = grounding.add_document("s", text=b, **meta)
+            self.assertNotEqual(first["id"], second["id"])
+            self.assertEqual(first["content_sha256"], hashlib.sha256(a.encode()).hexdigest())
+            for key, value in (("date", "2019-01-16"), ("url", "https://example.org/revised"), ("publisher", "Office")):
+                other = grounding.add_document("s", text=a, **{**meta, key: value})
+                self.assertNotEqual(first["id"], other["id"])
+                self.assertEqual(first["content_sha256"], other["content_sha256"])
+            with patch.object(grounding, "MAX_DOCS_PER_SESSION", 5), patch.object(grounding, "_write_index") as write:
+                self.assertEqual(grounding.add_document("s", text=a, **meta), first)
+                write.assert_not_called()
+                with self.assertRaises(ValueError):
+                    grounding.add_document("s", text=a + " changes", **meta)
+            self.assertEqual(grounding.read_document_text("s", first["id"]), (first, a))
+            self.assertEqual(grounding.read_document_text("s", second["id"]), (second, b))
+            docs = grounding.session_evidence("s", {"argument": "Clause 8 allocates"}, max_docs=5)
+            self.assertEqual(len({item["url"] for item in docs}), 5)
+            self.assertEqual({item["doc_id"] for item in docs}, {item["id"] for item in grounding.list_documents("s")})
+
+    def test_failed_index_writes_cannot_remove_prior_versions_or_leave_new_text(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(grounding, "DOCS_DIR", Path(tmp)):
+            text = "The planned budget is twelve million."
+            original = grounding.add_document("s", label="Budget", text=text)
+            with patch.object(grounding, "_write_index", side_effect=OSError("disk full")), self.assertRaises(OSError):
+                grounding.add_document("s", label="Budget", text=text + " Revised.")
+            self.assertEqual(grounding.list_documents("s"), [original])
+            self.assertEqual([p.stem for p in Path(tmp).rglob("*.txt")], [original["id"]])
+            index = Path(tmp) / "s" / "index.json"
+            index.write_text("[")
+            with self.assertRaises(ValueError):
+                grounding.add_document("s", label="Budget", text=text + " Revised.")
+            self.assertEqual(index.read_text(), "[")
+
+    def test_oversized_references_cannot_silently_lose_their_final_clause(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(grounding, "MAX_DOC_CHARS", 32):
+            with self.assertRaises(ValueError):
+                grounding.extract_text(b"A" * 33, "notes.txt")
+            with self.assertRaises(ValueError):
+                grounding.add_document("s", label="Notes", text="A" * 33, docs_dir=Path(tmp))
+            self.assertFalse(list(Path(tmp).iterdir()))
+
     def test_reference_document_crud_and_excerpt_matching(self):
         with tempfile.TemporaryDirectory() as tmp:
             docs_dir = Path(tmp)
@@ -326,6 +374,60 @@ class CommercialEndpointsTests(unittest.TestCase):
 
         missing = self.client.post(f"/live/claims/c_missing/verify?session={self.cfg.id}")
         self.assertEqual(missing.status_code, 404)
+
+    def test_citation_resolves_its_exact_version_in_reports_and_after_reupload(self):
+        root = f"/live/sessions/{self.cfg.id}"
+        path = root + "/docs"
+        text = "The fund is worth twelve billion pounds in the first draft."
+        meta = {"label": "Energy", "url": "https://example.org/draft"}
+        first = self.client.post(path, json={**meta, "text": text}).json()["doc"]
+        claim = self.hub.sessions[self.cfg.id].claims["c_0001_1"]
+        docs = grounding.session_evidence(self.cfg.id, claim)
+        verdict = worker.guard_verdict(worker.Verdict(status="supported", summary="Confirmed", sources=[
+            worker.EditorSource(url=docs[0]["url"], label="Draft", quote=text)]), docs)
+        check = worker.initial_check(claim, self.cfg)
+        worker.apply_verdict(check, verdict, final=True)
+        self.assertEqual(check["sources"][0]["doc_id"], first["id"])
+        self.hub.publish([check])
+        second = self.client.post(path, json={**meta, "text": text.replace("twelve", "twenty")}).json()["doc"]
+        link = f"{path}/{first['id']}"
+        for fmt in ("md", "html", "email", "briefing_html"):
+            report = self.client.get(root + "/export", params={"format": fmt})
+            self.assertIn(link, report.text)
+            self.assertNotIn(second["id"], report.text)
+        docx = self.client.get(root + "/export?format=docx")
+        with zipfile.ZipFile(io.BytesIO(docx.content)) as archive:
+            self.assertIn(link.encode(), archive.read("word/_rels/document.xml.rels"))
+        self.assertEqual(self.hub.sessions[self.cfg.id].checks["c_0001_1"]["sources"][0]["url"], docs[0]["url"])
+        retrieved = self.client.get(link)
+        self.assertEqual(retrieved.text, text)
+        self.assertIn("text/plain", retrieved.headers["content-type"])
+        self.assertIn("no-store", retrieved.headers["cache-control"])
+        self.assertEqual(self.client.get(link.replace(self.cfg.id, "unknown")).status_code, 404)
+        self.assertEqual(self.client.delete(link).status_code, 200)
+        self.assertEqual(self.client.get(link).status_code, 404)
+        self.assertIn("twenty", self.client.get(f"{path}/{second['id']}").text)
+
+    def test_legacy_document_keeps_its_link_and_does_not_capture_a_new_version(self):
+        sid = self.cfg.id
+        folder = self.docs_dir / grounding.safe_session_slug(sid)
+        folder.mkdir(parents=True)
+        a = "A" * 2100 + " original"
+        old_id = "doc_" + hashlib.sha1(("Draft" + chr(0) + a[:2000]).encode()).hexdigest()[:12]
+        url = f"https://docs.arco.local/{folder.name}/{old_id}"
+        record = {"id": old_id, "url": url, "label": "Draft", "date": None, "publisher": "Reference document",
+                  "filename": "", "chars": len(a), "source_type": "reference", "uploaded_at": "2019-01-16"}
+        (folder / "index.json").write_text(json.dumps([record]))
+        (folder / f"{old_id}.txt").write_text(a)
+        self.assertEqual(grounding.add_document(sid, label="Draft", text=a)["id"], old_id)
+        new = grounding.add_document(sid, label="Draft", text=a + " revised")
+        self.assertNotEqual(new["id"], old_id)
+        base = f"/live/sessions/{sid}/docs/"
+        self.assertEqual(self.client.get(base + old_id).text, a)
+        self.assertEqual(self.client.get(base + new["id"]).text, a + " revised")
+        (folder / f"{new['id']}.txt").write_text(a)
+        self.assertEqual(self.client.get(base + new["id"]).status_code, 409)
+        self.assertEqual([d["url"] for d in grounding.session_evidence(sid, {})], [url])
 
     def test_reference_docs_rest_endpoints(self):
         create = self.client.post(

@@ -220,6 +220,7 @@ class EndToEndTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((source["source_type"], source["legal_kind"], source["provision"], source["as_of"]),
                          ("reference", "bill", "Artículo 2", "2026-07-20"))
         self.assertTrue(source["url"].startswith(fields["canonical_url"] + "#articulo-2"))
+        self.assertEqual(source["doc_id"], record["id"])
         self.assert_no_bulk_text(events)
 
         # Deleting the upload from the Desk stops the evidence in both stores, process caches included.
