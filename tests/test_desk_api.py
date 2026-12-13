@@ -108,11 +108,12 @@ class ArchiveSummaryTests(unittest.TestCase):
         self.assertEqual(s["status"], "partial")
         self.assertEqual(s["duration_s"], 600.0)
         self.assertEqual(s["resume_at"], 100.0)
-        self.assertEqual(s["coverage_pct"], 17)            # 100 s of 600 s
-        self.assertEqual(s["coverage_s"], 102.0)           # the 10 s gap is bridged, padded 2 s, clipped at 0
+        self.assertEqual(s["coverage_pct"], 15)            # 90 s of 600 s
+        self.assertEqual(s["coverage_s"], 90.0)
+        self.assertEqual(s["next_gap"], 50.0)
         self.assertEqual(s["turns"], 2)
 
-    def test_complete_at_ninety_percent_or_with_a_briefing(self):
+    def test_complete_at_ninety_percent_but_never_from_a_briefing_alone(self):
         self.index.set_media_meta(self.SID, duration_s=600.0)
         self.hub.publish([_turn(self.SID, "t_0001", 0.0, 560.0)])
         s = self.summary()
@@ -122,10 +123,45 @@ class ArchiveSummaryTests(unittest.TestCase):
         self.hub.publish([_turn(other.id, "t_0001", 0.0, 30.0),
                           {"type": "briefing", "session": other.id, "id": "briefing", "headline": "Deal agreed"}])
         s = self.index.summary_for(other, self.hub)
-        self.assertEqual(s["status"], "complete")          # no known length: the briefing settles it
-        self.assertEqual(s["coverage_pct"], 100)
+        self.assertEqual(s["status"], "partial")
+        self.assertEqual(s["coverage_pct"], 0)
         self.assertTrue(s["has_briefing"])
         self.assertEqual(s["headline"], "Deal agreed")
+
+    def test_tail_only_overlap_silence_and_reset(self):
+        self.index.set_media_meta(self.SID, duration_s=600)
+        self.hub.publish([_turn(self.SID, "last", 590, 600), _turn(self.SID, "overlap", 595, 603),
+                          {"type": "briefing", "session": self.SID, "headline": "A summary"}])
+        s = self.summary()
+        self.assertEqual((s["coverage_pct"], s["coverage_s"], s["speech_s"], s["status"]), (2, 10, 10, "partial"))
+        self.assertEqual((s["resume_at"], s["next_gap"]), (600, 0))
+        self.hub.publish([{"type": "audio.processed", "session": self.SID,
+                           "intervals": [[-5, 70], [60, 250], [300, 590]]}])
+        s = self.summary()
+        self.assertEqual((s["coverage_s"], s["speech_s"], s["next_gap"]), (550, 10, 250))
+        self.assertEqual(s["coverage"], [[0, 250], [300, 600]])
+        self.hub.publish([{"type": "session.reset", "session": self.SID}])
+        self.assertEqual(self.summary()["coverage"], [])
+
+    def test_provisional_and_deferred_checks_do_not_finish_a_session(self):
+        self.index.set_media_meta(self.SID, duration_s=60)
+        self.hub.publish([_turn(self.SID, "t", 0, 60),
+                          _claim(self.SID, "a", "t", "A"), _claim(self.SID, "b", "t", "B"),
+                          _check(self.SID, "a", "supported", final=False),
+                          _check(self.SID, "b", "unverified", budget_capped=True, on_demand_ready=True)])
+        s = self.summary()
+        self.assertEqual((s["status"], s["checks_done"], s["checks_total"]), ("partial", 0, 2))
+        self.assertEqual((s["checks_provisional"], s["checks_deferred"], s["checks_pending"]), (1, 1, 2))
+        self.assertEqual((s["verdicts"]["supported"], s["verdicts"]["unverified"]), (0, 0))
+        self.hub.publish([_check(self.SID, "a", "supported"), _check(self.SID, "b", "unverified")])
+        self.assertEqual(self.summary()["status"], "complete")
+
+    def test_unavailable_checker_is_not_a_final_unverified_verdict(self):
+        from despatch.factcheck.messages import check_message
+        self.hub.publish([_turn(self.SID, "t", 0, 60), _claim(self.SID, "a", "t", "A"),
+                          _check(self.SID, "a", "unverified", summary=check_message("unavailable", "es"))])
+        s = self.summary()
+        self.assertEqual((s["checks_failed"], s["checks_pending"], s["verdicts"]["unverified"]), (1, 1, 0))
 
     def test_an_active_job_or_listening_reads_as_analysing(self):
         self.hub.publish([_turn(self.SID, "t_0001", 0.0, 30.0)])
@@ -972,7 +1008,7 @@ class ExportTests(_Desk):
         self.assertNotIn("Words from before the reset.", json.dumps(dossier))
         self.assertEqual([t["id"] for t in dossier["state"]["turns"]], ["t_0002"])
         self.assertEqual(dossier["state"]["briefing"]["headline"], "Budget clears first hurdle")
-        self.assertEqual(dossier["summary"]["status"], "complete")
+        self.assertEqual(dossier["summary"]["status"], "partial")
 
     def test_correction_drops_old_evidence_even_if_the_old_check_finishes_last(self):
         from despatch.factcheck.prechecked import fingerprint

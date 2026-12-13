@@ -166,6 +166,31 @@ class _BatchCase(unittest.IsolatedAsyncioTestCase):
 
 
 class RunBatchTests(_BatchCase):
+    async def test_retry_only_transient_extraction_errors_with_bounded_backoff(self):
+        from despatch.analysis import llm
+
+        with patch.object(llm, "_extract_chat", side_effect=[TimeoutError(), ConnectionError(), "ok"]), \
+                patch.object(asyncio, "sleep", AsyncMock()) as sleep:
+            self.assertEqual(await llm.extract("s", "u"), "ok")
+            self.assertEqual([call.args for call in sleep.await_args_list], [(2,), (4,)])
+        for error in (ValueError("invalid response"), RuntimeError("configuration")):
+            with patch.object(llm, "_extract_chat", side_effect=error) as extract, self.assertRaises(type(error)):
+                await llm.extract("s", "u")
+            extract.assert_awaited_once()
+        for code in (401, 403, 429, 503):
+            error = RuntimeError()
+            error.status_code = code
+            self.assertEqual(llm.recoverable(error), code in (429, 503))
+
+    async def test_deferred_check_does_not_hold_batch_open(self):
+        rt = self.runtime()
+        events = [{"type": "claim", "id": "c", "checkable": True},
+                  {"type": "check", "claim_id": "c", "status": "unverified", "on_demand_ready": True}]
+        with patch.dict("os.environ", {"DESPATCH_FACTCHECK": "1"}), \
+                patch.object(asyncio, "sleep", side_effect=AssertionError("unnecessary wait")):
+            await batch.wait_for_checks(rt, lambda: events)
+        self.assertEqual(batch.check_progress(events), (0, 1))
+
     async def test_batch_reuses_matching_input_and_discards_in_flight_drift(self):
         rt = self.runtime()
         turn = {"type": "turn", "id": "one", "speaker": "Ana", "side": "government", "text": "Twelve.",
@@ -259,7 +284,9 @@ class RunBatchTests(_BatchCase):
         # block 2 for every turn, the reader in order, coverage and position updated
         self.assertEqual(sorted(c.args[0]["id"] for c in rt.analyse.await_args_list), [t["id"] for t in turns])
         self.assertEqual([c.args[0]["id"] for c in rt.read.await_args_list], [t["id"] for t in turns])
-        self.assertEqual(rt.coverage, [[0.0, 609.5]])            # the batch heard the whole span
+        self.assertEqual(rt.coverage, [[0.0, 900.0]])            # includes transcribed silence
+        self.assertEqual(sum(call[0] == "ffprobe" for call in media.calls), 2)
+        self.assertEqual(next(e["intervals"] for e in rt.published if e["type"] == "audio.processed"), rt.coverage)
         self.assertEqual((rt.stats["position"], rt.stats["turns"]), (609.5, 3))
         self.assertEqual([t["id"] for t in rt.turns], [t["id"] for t in turns])
         self.assertIn("status", [e["type"] for e in rt.published])
@@ -594,6 +621,104 @@ class AnalyseEndpointTests(unittest.TestCase):
         restored = Hub(self.log)
         restored._log.close()
         return restored.events
+
+    def test_timeout_keeps_pending_job_partial_until_late_evidence_updates_archive(self):
+        cfg = self.add("2026-12-01-upload-timeout")
+        self.archive.set_media_meta(cfg.id, duration_s=60)
+
+        async def batch_run(rt, on_progress, **options):
+            rt.record_audio([[0, 60]])
+            rt.publish({"type": "claim", "id": "c", "checkable": True, "topic_id": "tax"})
+            rt.publish({"type": "check", "claim_id": "c", "status": "unverified", "final": False})
+            with patch.dict("os.environ", {"DESPATCH_FACTCHECK": "1", "DESPATCH_BATCH_CHECK_WAIT_S": "0"}):
+                await batch.wait_for_checks(rt, lambda: self.hub.events, on_progress)
+            return {"turns": 1}
+
+        with patch.object(server, "run_batch_analysis", batch_run), TestClient(server.api) as client:
+            job = self.wait_job(client.post(f"/live/sessions/{cfg.id}/analyse", json={}))
+            self.assertEqual((job["state"], job["result"]["pending_checks"]), ("partial", 1))
+            self.assertIn("Pending checks", job["message"])
+            self.assertIsNone(self.jobs.active_for_session(cfg.id))
+            self.assertEqual(self.archive.summary_for(cfg, self.hub)["status"], "partial")
+            self.hub.publish([{"type": "check", "session": cfg.id, "claim_id": "c", "status": "unverified",
+                               "final": True}])
+            self.assertEqual(self.archive.summary_for(cfg, self.hub)["status"], "complete")
+
+    def test_retry_only_failed_points_after_restart_without_replacing_or_transcribing(self):
+        cfg = self.previous_analysis()
+        rt = server.Runtime(cfg, None)
+        rt.record_audio([[0, 15]])
+        rt.publish({"type": "claim", "id": "c", "turn_id": self.turn["id"], "topic_id": "tax", "argument": "Tax"})
+        rt.publish({"type": "insight", "turn_id": self.turn["id"], "id": self.turn["id"], "headline": "Saved"})
+        with patch.object(rt.reader, "points", side_effect=TimeoutError("private details")):
+            asyncio.run(rt.write_points(self.turn, []))
+        self.assertNotIn("private details", self.log.read_text())
+        self.hub = server.hub = Hub(self.log)
+        self.addCleanup(self.hub._log.close)
+        state = self.hub.sessions[cfg.id]
+        self.assertEqual(state.processed, [[0, 15]])
+        self.assertEqual(state.failures, {("points", self.turn["id"]): True})
+        retry = {"retry_failed": True}
+        points = {"c": {"point": "Recovered"}}
+        with (patch.object(server, "run_batch_analysis", AsyncMock()) as fresh,
+              patch.object(server.Reader, "points", side_effect=[TimeoutError(), points]) as write,
+              patch.object(server.Reader, "read", AsyncMock()) as read, TestClient(server.api) as client):
+            self.assertEqual(client.post(self.path, json={**retry, "replace": True}).status_code, 400)
+            first = self.wait_job(client.post(self.path, json=retry))
+            self.assertEqual((first["state"], first["result"]["retryable_phases"]), ("partial", {"points": 1}))
+            second = self.wait_job(client.post(self.path, json=retry))
+            self.assertEqual((second["state"], second["result"]["retried"]), ("ready", 1))
+            self.assertEqual(client.post(self.path, json=retry).status_code, 409)
+            fresh.assert_not_awaited()
+            read.assert_not_awaited()
+            self.assertEqual(write.await_count, 2)
+            self.assertEqual(write.await_args.args[1], [state.claims["c"]])
+        self.assertEqual(state.insights[self.turn["id"]]["headline"], "Saved")
+        self.assertEqual(state.points[self.turn["id"]]["points"], points)
+        self.assertEqual(state.failures, {})
+        self.assertFalse(any(e["type"] == "session.reset" for e in self.replay()))
+
+    def test_retry_reads_only_prior_context_and_rebuilds_failed_briefing_last(self):
+        cfg = self.previous_analysis()
+        rt = server.Runtime(cfg, None)
+        rt.publish({**self.turn, "id": "t_0002", "t_start": 20, "t_end": 30, "text": "Later."})
+        rt.publish({"type": "insight", "id": "t_0002", "turn_id": "t_0002", "now": "Later context."})
+        rt.resume()
+        rt.fail_phase("briefing", TimeoutError())
+        rt.fail_phase("reading", TimeoutError(), self.turn["id"])
+        rt.fail_phase("claims", TimeoutError(), self.turn["id"])
+        state = self.hub.sessions[cfg.id]
+        observed = []
+
+        async def reading(reader, turn, previous, own, **kwargs):
+            observed.append((reader.summary, previous, own))
+            return MagicMock(model_dump=lambda: {"headline": "Recovered reading"})
+
+        async def briefing(reader, material):
+            observed.append(material)
+            return MagicMock(model_dump=lambda: {"headline": "New summary", "summary": "Two turns."})
+
+        with (patch.object(server.Reader, "read", reading),
+              patch.object(rt.analyzer, "analyse", AsyncMock(return_value=[])) as extract,
+              patch("despatch.live.reader.write_briefing", briefing)):
+            result = asyncio.run(batch.retry_failed_phases(rt))
+        self.assertEqual(result["retried"], 3)
+        extract.assert_awaited_once_with(self.turn)
+        self.assertFalse(observed[0][0])
+        self.assertEqual(observed[0][1:], ([], []))
+        self.assertIn("Recovered reading", observed[1])
+        self.assertEqual(rt.reader.summary, "Later context.")
+        self.assertEqual(state.failures, {})
+        self.assertEqual(state.briefing["headline"], "New summary")
+
+    def test_permanent_failure_cannot_trigger_retry_or_fall_back_to_batch(self):
+        cfg = self.previous_analysis()
+        rt = server.Runtime(cfg, None)
+        rt.fail_phase("reading", ValueError(), self.turn["id"])
+        self.assertEqual(self.client.post(self.path, json={"retry_failed": True}).status_code, 409)
+        summary = self.archive.summary_for(cfg, self.hub)
+        self.assertEqual((summary["failed_phases"], summary["retryable_phases"]), ({"reading": 1}, {}))
+        self.assertEqual(self.jobs.list_jobs(), [])
 
     def test_reanalysis_needs_confirmation_and_publishes_once_after_success(self):
         cfg = self.previous_analysis()

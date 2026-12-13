@@ -98,9 +98,12 @@ from despatch.translate import (  # noqa: E402
 from despatch.translate.export import FORMATS as EXPORT_FORMATS, MODES as EXPORT_MODES, format_transcript  # noqa: E402
 from despatch.translate.service import LANG_NAMES  # noqa: E402
 
+from despatch.analysis.llm import recoverable  # noqa: E402
+from despatch.progress import check_stage, merge_spans, recording_progress, turn_spans  # noqa: E402
+
 from . import hansard_identity
 from . import catalog  # noqa: E402
-from .batch import build_briefing_event, run_batch_analysis  # noqa: E402
+from .batch import build_briefing_event, retry_failed_phases, run_batch_analysis  # noqa: E402
 from . import briefing_freshness, provenance  # noqa: E402
 from .briefing_export import render_briefing_docx, render_briefing_email, render_briefing_html  # noqa: E402
 from .quotations import anchored_briefing, attributed_turns, claim_quote, quote_credit  # noqa: E402
@@ -329,15 +332,8 @@ def fold(events: list[dict]) -> dict:
     return st
 
 
-def coverage_of(turns: list[dict]) -> list[list[float]]:
-    spans = sorted([t["t_start"] - 2, t["t_end"] + 2] for t in turns)
-    out: list[list[float]] = []
-    for a, b in spans:
-        if out and a <= out[-1][1] + 15:
-            out[-1][1] = max(out[-1][1], b)
-        else:
-            out.append([a, b])
-    return out
+def coverage_of(turns: list[dict], state=None) -> list[list[float]]:
+    return merge_spans([*getattr(state, "processed", []), *turn_spans(turns)])
 
 
 class Bus:
@@ -459,7 +455,7 @@ class Runtime:
                     self.voice_numbers[key.removeprefix("cluster:")] = int(number[1])
         self.turns = turns
         self.count = max((int(t["id"].split("_")[-1]) for t in turns if t["id"].split("_")[-1].isdigit()), default=0)
-        self.coverage = coverage_of(turns)
+        self.coverage = coverage_of(turns, self.event_hub.sessions.get(self.cfg.id))
         self.profiled = set(st["speakers"])
         self.speaker_profiles = {k: dict(v) for k, v in st["speakers"].items()}
         for profile in st["speakers"].values():
@@ -488,13 +484,14 @@ class Runtime:
         st = fold([e for e in self.event_hub.events if e.get("session") == self.cfg.id])
         for c in st["claims"].values():
             k = st["checks"].get(c["id"])
-            if c.get("checkable") and (k is None or k.get("final") is False or k.get("status") == "checking"):
+            if c.get("checkable") and check_stage(k) in ("waiting", "provisional"):
                 self.publish(dict(c))
 
-    async def start(self):
+    async def start(self, *, recheck=True):
         if not self.draft:
             self.resume()
-            self.spawn(self.recheck())
+            if recheck:
+                self.spawn(self.recheck())
         if self.cfg.parliamentlive_event:
             try:
                 self.feed = await ParliamentLiveLog(
@@ -556,15 +553,17 @@ class Runtime:
         self.count += 1
         return f"t_{self.count:04d}"
 
-    def cover(self, a: float, b: float):
-        spans = sorted(self.coverage + [[a, b]])
-        merged: list[list[float]] = []
-        for x, y in spans:
-            if merged and x <= merged[-1][1] + 1:
-                merged[-1][1] = max(merged[-1][1], y)
-            else:
-                merged.append([x, y])
-        self.coverage = merged
+    def record_audio(self, intervals):
+        spans = merge_spans(intervals)
+        if spans:
+            self.coverage = merge_spans([*self.coverage, *spans])
+            self.publish({"type": "audio.processed", "intervals": spans})
+
+    def fail_phase(self, phase: str, error: Exception, turn_id: str = ""):
+        if self.draft:
+            self.draft.failed = True
+        self.publish({"type": "analysis.failed", "phase": phase, "turn_id": turn_id,
+                      "retryable": recoverable(error)})
 
     # -- official feed -------------------------------------------------------------
     async def reveal(self, position: float):
@@ -791,6 +790,7 @@ class Runtime:
 
     async def on_close(self, event: dict, turn: Turn):
         self.turns.append(event)
+        self.coverage = merge_spans([*self.coverage, *turn_spans([event])])
         self.stats["turns"] = len(self.turns)
         self.publish(event)
         if _can_translate_live():     # side-by-side transcript viewers get each turn as it closes
@@ -808,6 +808,7 @@ class Runtime:
             events = await self.analyzer.analyse(turn)
         except Exception as error:
             log.warning("analysis failed for %s: %s", turn["id"], error)
+            self.fail_phase("claims", error, turn["id"])
             self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"], "analysis": "failed"})
             return
         claims = []
@@ -832,14 +833,18 @@ class Runtime:
         self.publish({"type": "insight", "id": turn["id"], "turn_id": turn["id"], "analysis": "done",
                       "claims": len(claims)})
         if claims:
-            try:
-                points = await self.reader.points(turn, claims)
-                self.publish({"type": "points", "id": turn["id"], "turn_id": turn["id"], "points": points})
-            except Exception as error:
-                log.warning("points failed for %s: %s", turn["id"], error)
+            await self.write_points(turn, claims)
             for topic in {c["topic_id"] for c in claims}:
                 self.topic_claims[topic] = self.topic_claims.get(topic, 0) + sum(c["topic_id"] == topic for c in claims)
                 self.spawn(self.brief(topic))
+
+    async def write_points(self, turn: dict, claims: list[dict]):
+        try:
+            points = await self.reader.points(turn, claims)
+            self.publish({"type": "points", "id": turn["id"], "turn_id": turn["id"], "points": points})
+        except Exception as error:
+            self.fail_phase("points", error, turn["id"])
+            log.warning("points failed for %s: %s", turn["id"], error)
 
     async def precheck(self, claim: dict, verdict: dict):
         base = {"type": "check", "id": "k_" + claim["id"][2:], "claim_id": claim["id"],
@@ -877,7 +882,7 @@ class Runtime:
         finally:
             self.topic_running.discard(topic_id)
 
-    async def read(self, turn: dict):
+    async def read(self, turn: dict, *, retry=False):
         if turn["side"] == "chair" and token_count(turn["text"]) < 25:
             return
         async with self.reader_lock:     # in order, so the rolling summary stays coherent
@@ -885,6 +890,17 @@ class Runtime:
             # only what was said before this turn: a later turn may have closed while this one waited for the lock
             idx = next((i for i, t in enumerate(self.turns) if t["id"] == turn["id"]), None)
             prior = self.turns[:idx] if idx is not None else [t for t in self.turns if t["id"] != turn["id"]]
+            reader = self.reader
+            if retry:
+                # A retry must neither see future speeches nor rewind the live reader's summary.
+                reader = Reader(self.cfg.briefing, self.cfg.question, self.cfg.stance_labels, lang=self.cfg.source_language)
+                insights = self.event_hub.sessions[self.cfg.id].insights
+                for earlier in prior:
+                    insight = insights.get(earlier["id"], {})
+                    if insight.get("now"):
+                        reader.summary = insight["now"]
+                    if insight.get("position") and not is_unknown_speaker_key(earlier.get("speaker_key")):
+                        reader.positions[earlier["speaker"]] = insight["position"]
             previous = prior[-4:]
             speaker_key = turn.get("speaker_key")
             unknown = is_unknown_speaker_key(speaker_key)
@@ -896,12 +912,11 @@ class Runtime:
                 if unknown and already_named:
                     # a voice that introduced itself earlier: its name in the headline, its key left as it is
                     named = {**turn, "speaker": existing["name"], "party": existing.get("party") or turn.get("party")}
-                    reading = await self.reader.read(named, previous, own, extract_intro=False)
+                    reading = await reader.read(named, previous, own, extract_intro=False)
                 else:
-                    reading = await self.reader.read(turn, previous, own, extract_intro=unknown)
+                    reading = await reader.read(turn, previous, own, extract_intro=unknown)
             except Exception as error:
-                if self.draft:
-                    self.draft.failed = True
+                self.fail_phase("reading", error, turn["id"])
                 log.warning("reading failed for %s: %s", turn["id"], error)
                 return
             if unknown and not already_named:
@@ -980,7 +995,6 @@ class Runtime:
                         continue
                     samples = array("h", data)
                     position += len(samples) / RATE
-                    self.cover(offset, position)
                     if samples and sum(v * v for v in samples[::8]) * 8 > len(samples) * 180 ** 2:
                         last_sound = position
                     await upstream.send_audio(data)
@@ -989,6 +1003,7 @@ class Runtime:
                 async for ev in upstream:
                     kind = getattr(ev, "type", "")
                     if kind == "transcription.done":
+                        self.record_audio([[offset, position]])
                         break
                     if "error" in kind:
                         raise RuntimeError(f"Voxtral: {ev}")
@@ -1137,7 +1152,7 @@ async def _reanalyse(cfg: SessionConfig, **options) -> dict:
 
 
 def _submit_batch_job(cfg: SessionConfig, *, portraits: bool = True, auto_briefing: bool = True,
-                      replace: bool = False) -> dict:
+                      replace: bool = False, retry_failed: bool = False) -> dict:
     """Analyse a whole local recording now (batch.run_batch_analysis), as a background job."""
     session_id = cfg.id
 
@@ -1149,19 +1164,31 @@ def _submit_batch_job(cfg: SessionConfig, *, portraits: bool = True, auto_briefi
                 update(stage=stage, progress=progress, message=message)
 
         options = dict(on_progress=on_progress, portraits=portraits, auto_briefing=auto_briefing)
-        if replace:
+        if retry_failed:
+            result = await retry_failed_phases(await runtime(session_id, recheck=False), on_progress)
+        elif replace:
             result = await _reanalyse(cfg, **options)
         else:
             result = await run_batch_analysis(await runtime(session_id), **options)
         with contextlib.suppress(Exception):
             archive.sync_from_hub(hub, all_sessions())
-        message = f"Analysed {result.get('turns', 0)} turns"
+        message = (f"Retried {result['retried']} steps" if retry_failed
+                   else f"Analysed {result.get('turns', 0)} turns")
+        partial = False
         if snapshot := hub.sessions.get(session_id):
-            done, total = briefing_freshness.check_counts(snapshot.claims, snapshot.checks)
-            if total > done:
-                result = {**result, "pending_checks": total - done}
-                message += f" · Pending checks · {total - done}"
-        update(stage="done", progress=1.0, message=message, result=result)
+            duration = (archive.get_media_meta(session_id) or {}).get("duration_s")
+            progress = recording_progress(snapshot, duration)
+            pending = progress["checks_pending"]
+            failed = progress["failed_phases"]
+            partial = bool(pending or failed or (duration and progress["status"] == "partial"))
+            if pending:
+                message += f" · Pending checks · {pending}"
+            if failed:
+                message += f" · Failed steps · {sum(failed.values())}"
+            result = {**result, "pending_checks": pending, "failed_phases": failed,
+                      "retryable_phases": progress["retryable_phases"]}
+        update(state="partial" if partial else "ready", stage="partial" if partial else "ready",
+               progress=1.0, message=message, result=result)
 
     return jobs.submit("batch_analyse", title=f"Analyse: {cfg.title}", session=session_id, coro_factory=work)
 
@@ -1247,11 +1274,11 @@ if os.getenv("DESPATCH_ACCESS_KEY"):        # reachable from the internet: ask f
     api.add_middleware(AccessGate, key=os.environ["DESPATCH_ACCESS_KEY"])
 
 
-async def runtime(session: str) -> Runtime:
+async def runtime(session: str, *, recheck=True) -> Runtime:
     if session not in runtimes:
         rt = Runtime(all_sessions()[session], http_client)
         runtimes[session] = rt
-        await rt.start()
+        await rt.start(recheck=recheck)
     return runtimes[session]
 
 
@@ -1351,12 +1378,12 @@ async def state(session: str = DEFAULT, lang: str | None = None):
         st["briefing"] = _briefing_view(st, all_sessions()[session])
     if not lang:
         return {"session": session, "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
-                "claims": list(st["claims"].values()), "checks": list(st["checks"].values()),
+                "claims": list(st["claims"].values()), "checks": [_dashboard_check(k) for k in st["checks"].values()],
                 "speakers": list(st["speakers"].values()), "insights": list(st["insights"].values()),
                 "points": st["points"], "topics": list(st["topics"].values()),
                 "divisions": list(st["divisions"].values()), "floor": st["floor"], "graph": as_sorted(st["graph"]),
                 "briefing": st["briefing"],
-                "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values())),
+                "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values()), hub.sessions.get(session)),
                 "status": rt.stats if rt else None}
 
     target_lang = normalize_lang(lang)
@@ -1370,7 +1397,8 @@ async def state(session: str = DEFAULT, lang: str | None = None):
         for cid, c in st["claims"].items()
     ]
     checks = [
-        apply_translation_companion(k, tx_tree.get("check", {}).get(kid, {}).get(target_lang), lang=target_lang, source_lang=source_lang)
+        apply_translation_companion(_dashboard_check(k), tx_tree.get("check", {}).get(kid, {}).get(target_lang),
+                                    lang=target_lang, source_lang=source_lang)
         for kid, k in st["checks"].items()
     ]
     topics = [
@@ -1447,8 +1475,12 @@ async def state(session: str = DEFAULT, lang: str | None = None):
             "divisions": [_display_fields(d) for d in st["divisions"].values()],
             "floor": [_display_fields(f) for f in st["floor"]], "graph": as_sorted(st["graph"]),
             "briefing": briefing_out,
-            "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values())),
+            "coverage": rt.coverage if rt else coverage_of(list(st["turns"].values()), hub.sessions.get(session)),
             "status": rt.stats if rt else None}
+
+
+def _dashboard_check(check: dict) -> dict:
+    return {**check, "check_failed": True} if check_stage(check) == "failed" else check
 
 
 def _display_fields(event: dict) -> dict:
@@ -1521,6 +1553,7 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
             cid = event["claim_id"]
             if not hs or hs.checks.get(cid) != event:
                 return None
+            event = _dashboard_check(event)
             if target_lang and cid in hs.claims:
                 event = {**event, "evidence_fp": full_claim_fingerprint(hs.claims[cid])[:16]}
         if turn_target and etype == "turn":
@@ -2570,12 +2603,19 @@ async def analyse_session(session_id: str, request: Request):
     if rt and rt.stats.get("listening"):
         return JSONResponse({"error": "This sitting is being followed live. Stop playback first."}, status_code=409)
     existing = hub.sessions.get(session_id)
-    replace = bool(existing and (existing.turns or existing.claims or existing.briefing))
+    retry_failed = body.get("retry_failed") is True
+    if retry_failed:
+        if body.get("replace") or body.get("force"):
+            return JSONResponse({"error": "Retry and replacement are mutually exclusive."}, status_code=400)
+        if not existing or not any(existing.failures.values()):
+            return JSONResponse({"error": "No recoverable failures remain."}, status_code=409)
+    replace = bool(not retry_failed and existing and (existing.turns or existing.claims or existing.briefing))
     if replace and body.get("replace") is not True and body.get("force") is not True:
         return JSONResponse({"code": "analysis_exists", "error": "Confirm replacement with replace=true."},
                             status_code=409)
     job = _submit_batch_job(cfg, portraits=_flag(body.get("portraits"), True),
-                            auto_briefing=_flag(body.get("auto_briefing"), True), replace=replace)
+                            auto_briefing=_flag(body.get("auto_briefing"), True), replace=replace,
+                            retry_failed=retry_failed)
     return {"job_id": job["id"], "job": dict(job)}
 
 
@@ -2891,7 +2931,7 @@ def _report(dossier: dict, cfg: SessionConfig) -> dict:
                                                      str(c.get("id")))):
         k = checks.get(c.get("id"))
         status = None
-        if k and k.get("final") is not False:
+        if check_stage(k) == "done":
             status = str(k.get("status") or "") or None
         if status:
             verdicts[status] = verdicts.get(status, 0) + 1

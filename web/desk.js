@@ -177,10 +177,11 @@
     if (!s.available) return "novideo";
     const st = s.summary?.status;
     if (st === "empty") return "draft";
-    return "ready";            // complete, partial, or no summary yet: it can be opened
+    return st === "partial" ? "partial" : "ready";
   }
   function statusLabel(st) {
     if (st === "novideo") return T("drawer.no_video").replace(/^[\s.,。，]+/, "");
+    if (st === "partial") return T("desk.partial");
     if (st === "draft") return T("archive.status_draft");
     return T(`archive.status_${st}`);
   }
@@ -194,7 +195,7 @@
       const st = statusOf(s);
       if (f.status === "live" && st !== "live") return false;
       if (f.status === "processing" && st !== "processing") return false;
-      if (f.status === "ready" && st !== "ready") return false;
+      if (["ready", "partial"].includes(f.status) && st !== f.status) return false;
       if (f.status === "draft" && st !== "draft" && st !== "novideo") return false;
       if (f.source !== "any" && sourceGroup(sourceKind(s)) !== f.source) return false;
       if (f.lang !== "any" && (s.source_language || "en") !== f.lang) return false;
@@ -236,9 +237,9 @@
 
   function openButton(s, cls = "desk-btn primary") {
     const sum = s.summary || {};
-    const resume = Number(sum.resume_at) || 0;
+    const resume = Number(sum.next_gap ?? sum.resume_at) || 0;
     const media = !s.mic && !s.tab_audio;
-    if (media && sum.status === "partial" && resume > 5) {
+    if (media && sum.status === "partial" && resume > 5 && (!sum.duration_s || resume < sum.duration_s)) {
       return `<a class="${cls}" href="${esc(sittingHref(s.id, resume))}" data-open="${esc(s.id)}" data-t="${Math.floor(resume)}">${ui("archive.search_jump", { time: fmtClock(resume) })}</a>`;
     }
     return `<a class="${cls}" href="${esc(sittingHref(s.id))}" data-open="${esc(s.id)}">${ui("archive.open")}</a>`;
@@ -247,6 +248,33 @@
   function highlightsButton(s, ready = false) {
     if (!s || s.mic || s.tab_audio || !s.video || !s.available || !(ready || s.summary?.turns || s.summary?.claims)) return "";
     return `<button type="button" class="desk-btn" data-highlights="${esc(s.id)}">${ui("desk.highlights")}</button>`;
+  }
+
+  function coverageRibbon(sum, dur, pct) {
+    const ranges = dur && Array.isArray(sum.coverage) ? sum.coverage.map(([a, b]) =>
+      `<i style="left:${100 * a / dur}%;width:${100 * (b - a) / dur}%"></i>`).join("")
+      : pct ? `<i style="left:0;width:${pct}%"></i>` : "";
+    return ranges ? `<span class="coverage-ribbon" title="${ui("archive.coverage", { pct })}">${ranges}</span>` : "";
+  }
+
+  function progressInfo(sum) {
+    const parts = [];
+    if (sum.coverage_s > 0) {
+      parts.push(T("desk.processed", { time: fmtClock(sum.coverage_s) }));
+      if (sum.speech_s != null) parts.push(T("desk.speech", { time: fmtClock(sum.speech_s) }));
+    }
+    if (sum.checks_total) parts.push(T("desk.final_checks", { n: `${sum.checks_done}/${sum.checks_total}` }));
+    if (sum.checks_pending) parts.push(T("desk.brief_pending", { n: sum.checks_pending }));
+    if (sum.checks_provisional) parts.push(T("desk.provisional", { n: sum.checks_provisional }));
+    if (sum.checks_deferred) parts.push(T("desk.deferred", { n: sum.checks_deferred }));
+    const failures = Object.entries(sum.failed_phases || {});
+    if (sum.checks_failed) failures.push(["checks", sum.checks_failed]);
+    if (failures.length) {
+      const failed = failures.reduce((n, [, count]) => n + count, 0);
+      const phases = failures.map(([phase, n]) => T(`desk.failed_${phase}`, { n }));
+      parts.push(`${T("desk.failed_steps", { n: failed })} (${phases.join(", ")})`);
+    }
+    return parts.length ? `<div class="dossier-progress">${esc(parts.join(" · "))}</div>` : "";
   }
 
   function card(s) {
@@ -265,12 +293,13 @@
         ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<span class="thumb-fallback">${esc(sourceLabel(kind))}</span>`}
         <span class="dossier-badge" data-state="${esc(st)}">${esc(statusLabel(st))}</span>
         ${dur ? `<span class="dossier-duration" title="${ui("archive.duration", { time: fmtClock(dur) })}">${esc(fmtClock(dur))}</span>` : ""}
-        ${pct ? `<span class="coverage-ribbon" title="${ui("archive.coverage", { pct })}"><i style="left:0;width:${pct}%"></i></span>` : ""}
+        ${coverageRibbon(sum, dur, pct)}
       </div>
       <div class="dossier-body">
         <h3><a href="${esc(sittingHref(s.id))}" data-open="${esc(s.id)}" lang="${esc(lang)}">${esc(s.title || s.id)}</a></h3>
         <div class="dossier-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>
         ${sum.headline ? `<p class="dossier-headline" lang="${esc(lang)}">${esc(sum.headline)}</p>` : ""}
+        ${progressInfo(sum)}
         ${verdictBlock(s)}
         ${avatarsHtml(s)}
         ${topics.length ? `<div class="topic-pills">${topics.map((x) => `<span lang="${esc(lang)}" title="${esc(x)}">${esc(x)}</span>`).join("")}</div>` : ""}
@@ -297,7 +326,7 @@
       <td class="num">${dur ? esc(fmtClock(dur)) : "–"}</td>
       <td class="num">${esc(fmtNum(Number(sum.claims) || 0))}</td>
       <td>${verdictBlock(s, false)}</td>
-      <td><span class="dossier-badge" data-state="${esc(st)}">${esc(statusLabel(st))}</span></td>
+      <td><span class="dossier-badge" data-state="${esc(st)}">${esc(statusLabel(st))}</span>${progressInfo(sum)}</td>
       <td class="actions">${openButton(s, "desk-btn")} ${highlightsButton(s)} <button type="button" class="overflow-btn" data-menu="${esc(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${ui("archive.more_actions", { title: s.title || s.id })}">···</button></td>
     </tr>`;
   }
@@ -371,6 +400,9 @@
     const lang = s.source_language || "en";
     const canAnalyse = s.available && !s.mic && !s.tab_audio;
     const items = [`<li role="none"><button type="button" role="menuitem" data-action="edit" data-id="${esc(id)}">${ui("archive.action_edit")}</button></li>`];
+    if (canAnalyse && Object.keys(s.summary?.retryable_phases || {}).length && !activeJobFor(id)) {
+      items.push(`<li role="none"><button type="button" role="menuitem" data-action="retry" data-id="${esc(id)}">${ui("desk.retry_steps")}</button></li>`);
+    }
     if (canAnalyse) items.push(`<li role="none"><button type="button" role="menuitem" data-action="analyse" data-id="${esc(id)}">${ui("archive.action_analyse")}</button></li>`);
     if (api) {
       items.push('<li role="none"><hr></li>');
@@ -411,9 +443,9 @@
     if (!s || !api) return;
     const title = s.title || id;
     if (action === "edit") { openEdit(id); return; }
-    if (action === "analyse") {
-      let res = await api.startBatchAnalysis(id).catch(() => null);
-      if (res?.status === 409 && res.data?.code === "analysis_exists") {
+    if (action === "analyse" || action === "retry") {
+      let res = await api.startBatchAnalysis(id, action === "retry" ? { retry_failed: true } : {}).catch(() => null);
+      if (action === "analyse" && res?.status === 409 && res.data?.code === "analysis_exists") {
         if (!confirm(T("archive.reanalyse_confirm", { title }))) return;
         res = await api.startBatchAnalysis(id, { replace: true }).catch(() => null);
       }
@@ -1016,7 +1048,8 @@
     const stage = ["failed", "cancelled"].includes(job.stage) ? job.lastStage : job.stage;
     const cur = job.state === "ready" ? steps.length - 1 : stepIndex(steps, stage);
     const pct = Math.round(Math.min(1, Math.max(0, Number(job.progress) || 0)) * 100);
-    const cardState = job.state === "failed" ? "failed" : job.state === "ready" ? "done" : job.state === "cancelled" ? "failed" : "busy";
+    const partial = job.state === "partial";
+    const cardState = partial ? "partial" : job.state === "failed" ? "failed" : job.state === "ready" ? "done" : job.state === "cancelled" ? "failed" : "busy";
     const pills = steps.map((step, i) => {
       let st = "";
       if (job.state === "ready" || i < cur) st = "done";
@@ -1024,16 +1057,16 @@
       const label = job.state === "cancelled" && i === cur ? T("jobs.stage_cancelled") : job.state === "failed" && i === cur ? T("jobs.stage_failed") : T(step.key);
       return `<li data-state="${st}">${esc(label)}</li>`;
     }).join("");
-    const head = active ? (job.state === "queued" ? T("jobs.stage_queued") : T("jobs.progress", { pct })) : job.state === "ready" ? T("jobs.stage_done") : "";
+    const head = partial ? T("desk.partial") : active ? (job.state === "queued" ? T("jobs.stage_queued") : T("jobs.progress", { pct })) : job.state === "ready" ? T("jobs.stage_done") : "";
     const started = job.created_at ? (() => { try { return T("jobs.started", { time: globalThis.I18N.fmtTime(job.created_at, Intl.DateTimeFormat().resolvedOptions().timeZone).slice(0, 5) }); } catch { return ""; } })() : "";
     const buttons = [];
-    if (job.session && (active || job.state === "ready")) buttons.push(`<a class="desk-btn${job.state === "ready" ? " primary" : ""}" href="${esc(sittingHref(job.session))}" data-open="${esc(job.session)}">${ui("jobs.open")}</a>`);
+    if (job.session && (active || partial || job.state === "ready")) buttons.push(`<a class="desk-btn${job.state === "ready" ? " primary" : ""}" href="${esc(sittingHref(job.session))}" data-open="${esc(job.session)}">${ui("jobs.open")}</a>`);
     if (job.state === "ready" && steps === JOB_STEPS) buttons.push(highlightsButton(sessionById(job.session), true));
     if (active) buttons.push(`<button type="button" class="desk-btn" data-job-cancel="${esc(job.id)}">${ui("jobs.cancel")}</button>`);
     else buttons.push(`<button type="button" class="desk-btn ghost" data-job-dismiss="${esc(job.id)}">${ui("jobs.dismiss")}</button>`);
     return `<article class="job-card" role="listitem" data-state="${cardState}">
       <div class="job-head"><b>${esc(job.title || job.session || job.id)}</b><span>${esc(head)}</span></div>
-      <ol class="job-stages">${pills}</ol>
+      ${partial ? "" : `<ol class="job-stages">${pills}</ol>`}
       ${active ? (job.state === "queued" ? "<progress></progress>" : `<progress max="100" value="${pct}"></progress>`) : ""}
       ${job.state === "failed" ? `<p class="job-error">${ui("jobs.failed_reason", { error: job.message || job.error_code || "" })}</p>` : ""}
       <div class="job-foot"><span>${esc(job.state === "failed" ? "" : job.message || started)}</span>${buttons.join("")}</div>
@@ -1060,7 +1093,7 @@
     if (!job || !job.id) return;
     const prev = state.jobs.get(job.id);
     const next = { ...prev, ...job, seenAt: prev?.seenAt || Date.now() };
-    if (!["failed", "cancelled", "ready", "done"].includes(job.stage)) next.lastStage = job.stage;
+    if (!["failed", "cancelled", "ready", "partial", "done"].includes(job.stage)) next.lastStage = job.stage;
     state.jobs.set(job.id, next);
     if (prev && ACTIVE_JOB.has(prev.state) && !ACTIVE_JOB.has(next.state)) scheduleRefresh(300);
     renderJobs();

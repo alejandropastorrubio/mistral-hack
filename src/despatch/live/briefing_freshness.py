@@ -7,6 +7,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 from despatch.factcheck import grounding
+from despatch.progress import check_progress, check_stage
 
 from .quotations import attributed_turns
 from .reader import model_for_reader
@@ -32,10 +33,8 @@ def historical_config(cfg, event: dict):
 
 
 def check_counts(claims: dict, checks: dict) -> tuple[int, int]:
-    checkable = [cid for cid, c in claims.items() if c.get("checkable")]
-    done = sum(1 for cid in checkable
-               if cid in checks and checks[cid].get("final") is not False and checks[cid].get("status") != "checking")
-    return done, len(checkable)
+    counts = check_progress(claims, checks)
+    return counts["checks_done"], counts["checks_total"]
 
 
 def pending_checks(st: dict) -> int:
@@ -62,7 +61,7 @@ def input_hash(st: dict, cfg) -> str:
         "claims": _fields(st["claims"], ("turn_id", "speaker", "speaker_key", "argument", "quote", "topic", "checkable")),
         "points": {tid: _fields(points, ("point",)) for tid, points in st["points"].items()},
         "checks": _fields({cid: check for cid, check in st["checks"].items()
-                           if check.get("final") is not False and check.get("status") != "checking"},
+                           if check_stage(check) == "done"},
                           ("status", "summary", "conclusion", "sources", "evidence_cutoff")),
         "divisions": _fields(st["divisions"], ("status", "utc", "title", "ayes", "noes")),
         "documents": sorted(doc["id"] for doc in grounding.list_documents(cfg.id)),

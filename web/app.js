@@ -234,7 +234,7 @@
     return short.text && (short.lang === I18N.lang || argument.lang !== I18N.lang)
       ? content(point, "point") : content(c, "argument");
   }
-  const pending = (check) => !check || check.status === "checking" || check.final === false;
+  const pending = (check) => !check?.status || check.status === "checking" || check.final === false;
   const checkable = (c) => c.checkable || c.prechecked;
   function verdictOf(c) {
     if (!checkable(c)) return null;
@@ -1250,9 +1250,13 @@
   }
   function renderCheckCount() {
     const items = [...S.claims.values()].filter(checkable);
-    const done = items.filter((c) => verdictOf(c) !== "checking").length;
+    const active = items.filter((c) => {
+      const k = S.checks.get(c.id);
+      return !k?.on_demand_ready && !k?.budget_capped && !k?.check_failed;
+    });
+    const done = active.filter((c) => !pending(S.checks.get(c.id))).length;
     $("n-checks").textContent = items.length ? `${fmtNumber(done)}/${fmtNumber(items.length)}` : "";
-    const running = items.length - done;
+    const running = active.length - done;
     setStage("checks", running ? "busy" : done ? "ok" : "", running ? t("pipe.checks_running", { n: running }) : done ? t("pipe.checks_done", { n: done }) : "");
   }
 
@@ -1762,12 +1766,12 @@
   // ------------------------------------------------------------------ live vs replay
   // halted: the stream failed and the page waits for the user to press play before connecting again
   let ctx = null, ws = null, capturing = false, connecting = false, wantLive = false, nextCovered = null, failedAt = 0, halted = false;
-  function inCoverage(t) { return (S.coverage || []).some(([a, b]) => a <= t + 0.5 && t < b - 1.5); }
+  function inCoverage(t) { return (S.coverage || []).some(([a, b]) => a <= t && t < b); }
   function tick() {
     if (observer || !wantLive || video.paused || video.seeking) { updateMode(); return; }
     const t = video.currentTime;
     if (capturing) {
-      if (nextCovered != null && t >= nextCovered - 0.3) stop();       // reached a part already analysed
+      if (nextCovered != null && t >= nextCovered) stop();       // reached a part already analysed
     } else if (!connecting && !halted && !inCoverage(t) && ctx && Date.now() - failedAt > 5000) {
       connect();
     }
@@ -1835,7 +1839,7 @@
       if (msg.type === "ready" && ws === sock) {
         connecting = false; capturing = true;
         const start = video.currentTime;
-        const ahead = (S.coverage || []).map(([a]) => a).filter((a) => a > start + 1);
+        const ahead = (S.coverage || []).map(([a]) => a).filter((a) => a > start);
         nextCovered = ahead.length ? Math.min(...ahead) : null;
         note("");
         try { await video.play(); } catch { stop(); }
@@ -2741,7 +2745,7 @@
     $("mic-people").onclick = (ev) => { const el = ev.target.closest("[data-name]"); if (el) forceSpeaker(el.dataset.name); };
     if (CFG.script?.length) setLabel("mic-note", "mic.script_hint");
     camStart();
-    micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
+    micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b));
     if (micBase > 0) { setLabel("mic-btn", "mic.resume_debate"); $("mic-brief").hidden = false; }
     $("cam").hidden = false;
     startWave();
@@ -2762,7 +2766,7 @@
     setLabel("mic-btn", "tab.start");
     setLabel("mic-note", "tab.hint");
     $("mic-note").hidden = false;
-    micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b - 2));
+    micBase = Math.max(0, ...(S.coverage || []).map(([, b]) => b));
     if (micBase > 0) { setLabel("mic-btn", "tab.resume"); $("mic-brief").hidden = false; }
     $("cam").hidden = false;
     startWave();
@@ -3319,7 +3323,7 @@
       $("bigplay").hidden = true;
       for (const btn of ["p-play", "p-back", "p-fwd", "p-next"]) $(btn).disabled = true;
     }
-    // t=end opens where the analysis stopped: pressing play carries on live from there
+    // t=end resumes at the first gap after the configured start.
     let start = at === "end" ? null : at != null && at !== "" ? Number(at) : CFG.start_at;
     const seekStart = () => {
       if (seq !== loadSeq) return;
@@ -3330,7 +3334,14 @@
     renderQuestion();
     await hydrate();
     if (seq !== loadSeq) return;
-    if (start == null) { start = Math.max(CFG.start_at, ...(S.coverage || []).map(([, b]) => b + 0.5)); seekStart(); }
+    if (start == null) {
+      start = CFG.start_at || 0;
+      for (const [a, b] of S.coverage || []) {
+        if (a > start) break;
+        start = Math.max(start, b);
+      }
+      seekStart();
+    }
     $("tour-start").disabled = false;
     quoteAvailability();
     if (tourParam === "record") recordStartTimer = setTimeout(() => startQuote(true), 1500);

@@ -415,6 +415,7 @@ test("every Desk, palette, jobs and archive key exists in en, es, ru and zh, and
     "archive.status_": ["live", "processing", "ready", "failed", "draft"],      // statusLabel(st)
     "archive.verdict_": ["true", "false", "misleading", "context", "unverified"],
     "jobs.stage_": ["queued", "convert", "download", "transcribe", "analyse", "factcheck", "briefing", "done", "failed", "cancelled"],
+    "desk.failed_": ["claims", "reading", "points", "briefing", "checks"],
     "desk.layout_": ["single", "split", "single_hint", "split_hint"],
     "desk.processing_": ["batch", "live", "batch_hint", "live_hint"],
   };
@@ -884,6 +885,12 @@ test("a correction clears the dashboard verdict and a late check cannot replace 
   await flush(5);
   const count = () => getElementById("n-checks").textContent;
   assert.equal(count(), "1/1");
+  push(sources, { ...check, revision: 9, status: "unverified", on_demand_ready: true });
+  assert.equal(count(), "0/1");
+  push(sources, { ...check, revision: 10, check_failed: true, status: "unverified" });
+  assert.equal(count(), "0/1");
+  push(sources, { ...check, revision: 11, final: false });
+  assert.equal(count(), "0/1");
   push(sources, { ...claim, argument: "Costs fell", quote: "Costs fell", evidence_fp: "new" });
   assert.equal(count(), "0/1");
   push(sources, check);
