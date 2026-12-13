@@ -107,7 +107,8 @@ from .batch import build_briefing_event, retry_failed_phases, run_batch_analysis
 from . import briefing_freshness, provenance  # noqa: E402
 from .briefing_export import render_briefing_docx, render_briefing_email, render_briefing_html  # noqa: E402
 from .quotations import anchored_briefing, attributed_turns, claim_quote, quote_credit  # noqa: E402
-from .jobs import ACTIVE_STATES, JobManager  # noqa: E402
+from .jobs import JobManager  # noqa: E402
+from .media_process import media_process  # noqa: E402
 from .storage import THUMBS_DIR, ArchiveIndex, MediaStore  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
 from .members import Members  # noqa: E402
@@ -352,6 +353,7 @@ class Runtime:
     """Everything that belongs to one sitting: survives reconnects; rebuilt from the hub log on restart."""
 
     def __init__(self, cfg: SessionConfig, http: httpx.AsyncClient, *, draft: Reanalysis | None = None):
+        self.conversions = jobs.conversions
         self.draft = draft
         self.briefing_lock = asyncio.Lock()
         self.retired = False
@@ -1111,7 +1113,8 @@ async def _media_meta(cfg: SessionConfig) -> tuple[float | None, str | None]:
         except Exception as error:
             log.debug("duration probe failed for %s: %s", cfg.id, error)
         try:
-            thumb = await media_store.extract_thumbnail(cfg.video_path, cfg.id)
+            async with jobs.conversions:
+                thumb = await media_store.extract_thumbnail(cfg.video_path, cfg.id)
         except Exception as error:
             log.debug("thumbnail failed for %s: %s", cfg.id, error)
     try:
@@ -1225,10 +1228,11 @@ async def _backfill_media_meta() -> None:
             with contextlib.suppress(Exception):
                 duration_s = await media_store.probe_duration(cfg.video_path)
         if not existing_thumb:
-            with contextlib.suppress(Exception):
-                thumb = await media_store.extract_thumbnail(
-                    cfg.video_path, cfg.id, seek_s=max(2.0, float(cfg.start_at or 0.0)),
-                )
+            async with jobs.conversions:
+                with contextlib.suppress(Exception):
+                    thumb = await media_store.extract_thumbnail(
+                        cfg.video_path, cfg.id, seek_s=max(2.0, float(cfg.start_at or 0.0)),
+                    )
         if duration_s is not None or thumb is not None:
             with contextlib.suppress(Exception):
                 archive.set_media_meta(
@@ -1255,16 +1259,13 @@ async def lifespan(app):
             await asyncio.sleep(1.0)        # let uvicorn start serving /hub first
             await translator.run()
         background.add(asyncio.create_task(run_translator()))
-    yield
-    for job in jobs.list_jobs(limit=10_000):
-        if job.get("state") in ACTIVE_STATES:
-            with contextlib.suppress(Exception):
-                if job["id"] in importer.jobs:
-                    importer.cancel(job["id"])
-                jobs.cancel(job["id"])
-    for task in list(background) + [t for rt in runtimes.values() for t in rt.jobs] + list(importer.tasks):
-        task.cancel()
-    await http_client.aclose()
+    try:
+        yield
+    finally:
+        await jobs.shutdown()
+        for task in list(background) + [t for rt in runtimes.values() for t in rt.jobs]:
+            task.cancel()
+        await http_client.aclose()
 
 
 api = FastAPI(title="Arco live", lifespan=lifespan)
@@ -1991,9 +1992,9 @@ async def _ffmpeg_to_mp4(source: Path, target: Path, audio_only: bool) -> bool:
                 [["-c", "copy"], ["-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-threads", "2",
                                   "-c:a", "aac", "-b:a", "128k"]])
     for options in attempts:
-        proc = await asyncio.create_subprocess_exec(*base, *options, "-movflags", "+faststart", str(target),
-                                                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
-        _, err = await proc.communicate()
+        async with media_process(*base, *options, "-movflags", "+faststart", str(target),
+                                 stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE) as proc:
+            _, err = await proc.communicate()
         if proc.returncode == 0 and target.exists() and target.stat().st_size > 0:
             return True
         log.info("ffmpeg could not convert %s with %s: %s", source.name, options, err.decode(errors="ignore")[-300:])
@@ -2045,62 +2046,52 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
     now = datetime.now(timezone.utc)
     clean_title = re.sub(r"\s+", " ", (title or "").strip()) or re.sub(r"[_\s]+", " ", original.stem).strip() or "Uploaded media"
     clean_title = clean_title[:80]
-    sid = catalog.unique_session_id(f"{now:%Y-%m-%d}-upload-{catalog.slug(clean_title) or 'media'}-{now:%H%M%S}")
-    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
-    temp = VIDEO_DIR / f".upload-{sid}{ext}.part"
-    written = 0
-    try:
-        with temp.open("wb") as out:
-            while chunk := await file.read(UPLOAD_CHUNK):
-                written += len(chunk)
-                if written > limit:
-                    break
-                await asyncio.to_thread(out.write, chunk)
-    except Exception:
-        temp.unlink(missing_ok=True)
-        raise
-    finally:
-        await file.close()
-    if written > limit:
-        temp.unlink(missing_ok=True)
-        return JSONResponse({"error": "File is too large."}, status_code=413)
-    if written == 0:
-        temp.unlink(missing_ok=True)
-        return JSONResponse({"error": "Uploaded file is empty."}, status_code=400)
-
-    if ext in CONVERT_MEDIA_EXTS:
-        final = f"upload_{sid}.mp4"
+    sid = catalog.media_id(f"{now:%Y-%m-%d}-upload-{catalog.slug(clean_title) or 'media'}-{now:%H%M%S}")
+    with catalog.media_workspace(sid) as workdir:
+        temp = workdir / f"source{ext}"
+        written = 0
         try:
-            converted = await _ffmpeg_to_mp4(temp, VIDEO_DIR / final, audio_only=ext in AUDIO_ONLY_EXTS)
+            with temp.open("xb") as out:
+                while chunk := await file.read(UPLOAD_CHUNK):
+                    written += len(chunk)
+                    if written > limit:
+                        return JSONResponse({"error": "File is too large."}, status_code=413)
+                    await asyncio.to_thread(out.write, chunk)
         finally:
-            temp.unlink(missing_ok=True)
-        if not converted:
-            (VIDEO_DIR / final).unlink(missing_ok=True)
-            return JSONResponse({"error": f"Could not convert the {ext} file into a playable format. "
-                                          "Try an .mp4, .webm, .mp3 or .wav file."}, status_code=400)
-    else:
-        final = f"upload_{sid}{ext}"
-        os.replace(temp, VIDEO_DIR / final)
+            await file.close()
+        if written == 0:
+            return JSONResponse({"error": "Uploaded file is empty."}, status_code=400)
 
-    extra = {}
-    if clean_question:
-        extra["question"] = clean_question
-    if labels:
-        extra["stance_labels"] = labels
-    if bias:
-        extra["context_bias"] = bias
-    cfg = SessionConfig(
-        id=sid, title=clean_title, house="Uploaded media", date=now.date().isoformat(), **dates,
-        clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=final, parliamentlive_event=None, chair="",
-        government_parties=(), source_language=source_language, country=country, timezone=COUNTRY_TIMEZONES[country],
-        uk_commons=False, mic=False, tab_audio=False, imported=True, voice_policy="open",
-        format=fmt, layout=layout,
-        briefing=custom_briefing or (
-            f"An uploaded recording, {clean_title}, added on {now:%d %B %Y}. Nothing is known about the "
-            f"speakers in advance: they are identified from what they say. Facts should be checked against "
-            f"{fact_check_sources(country)} using the selected evidence cutoff."),
-        **extra)
-    cfg.save()
+        staged = temp
+        final = f"upload_{sid}{ext}"
+        if ext in CONVERT_MEDIA_EXTS:
+            final = f"upload_{sid}.mp4"
+            staged = workdir / final
+            async with jobs.conversions:
+                converted = await _ffmpeg_to_mp4(temp, staged, audio_only=ext in AUDIO_ONLY_EXTS)
+            if not converted:
+                return JSONResponse({"error": f"Could not convert the {ext} file into a playable format. "
+                                              "Try an .mp4, .webm, .mp3 or .wav file."}, status_code=400)
+
+        extra = {}
+        if clean_question:
+            extra["question"] = clean_question
+        if labels:
+            extra["stance_labels"] = labels
+        if bias:
+            extra["context_bias"] = bias
+        cfg = SessionConfig(
+            id=sid, title=clean_title, house="Uploaded media", date=now.date().isoformat(), **dates,
+            clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=final, parliamentlive_event=None, chair="",
+            government_parties=(), source_language=source_language, country=country, timezone=COUNTRY_TIMEZONES[country],
+            uk_commons=False, mic=False, tab_audio=False, imported=True, voice_policy="open",
+            format=fmt, layout=layout,
+            briefing=custom_briefing or (
+                f"An uploaded recording, {clean_title}, added on {now:%d %B %Y}. Nothing is known about the "
+                f"speakers in advance: they are identified from what they say. Facts should be checked against "
+                f"{fact_check_sources(country)} using the selected evidence cutoff."),
+            **extra)
+        catalog.publish_media(cfg, staged)
     duration_s, thumb = await _media_meta(cfg)
     job_id = None
     if mode == "batch":
@@ -2556,8 +2547,6 @@ def _stop_runtime(session_id: str) -> None:
 
 def _cancel_session_jobs(session_id: str) -> None:
     while (active := jobs.active_for_session(session_id)) is not None:
-        if active["id"] in importer.jobs:
-            importer.cancel(active["id"])
         if jobs.cancel(active["id"]) is None or jobs.active_for_session(session_id) == active:
             break
 
@@ -3651,9 +3640,7 @@ async def jobs_stream(request: Request):
 
 @api.post("/live/jobs/{job_id}/cancel")
 async def cancel_job(job_id: str):
-    imported = importer.cancel(job_id) if job_id in importer.jobs else None
-    managed = jobs.cancel(job_id)
-    updated = managed or imported
+    updated = await jobs.cancel_and_wait(job_id)
     if updated is None:
         return JSONResponse({"error": "no such job"}, status_code=404)
     return {"job": dict(updated)}

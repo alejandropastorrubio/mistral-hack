@@ -1842,7 +1842,7 @@ class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
         super().setUp()
         for p in (patch.object(catalog, "_yt_dlp_bin", lambda: "yt-dlp"),
                   patch.object(catalog, "_ffmpeg_on_path", lambda: None),
-                  patch.object(server, "importer", catalog.Importer())):
+                  patch.object(server, "importer", catalog.Importer(server.jobs))):
             p.start()
             self.addCleanup(p.stop)
 
@@ -1852,10 +1852,10 @@ class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
             res = client.post("/live/catalog/import-url", json=body)
             self.assertEqual(res.status_code, 200, res.text)
             job = res.json()
-            self.assertEqual((job["state"], job["error_code"], job["fallback_hint"]), ("downloading", None, None))
+            self.assertEqual((job["state"], job["error_code"], job["fallback_hint"]), ("queued", None, None))
             for _ in range(100):
                 polled = client.get("/live/catalog/job", params={"id": job["id"]}).json()
-                if polled["state"] != "downloading":
+                if polled["state"] not in ("queued", "running", "downloading"):
                     return polled
                 _time.sleep(0.02)
         self.fail("the import never finished")
@@ -1870,13 +1870,13 @@ class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
                 res = self.client.post("/live/catalog/import-url", json=body)
                 self.assertEqual(res.status_code, 400)
                 self.assertTrue(res.json()["error"])
-        self.assertEqual(server.importer.jobs, {})
+        self.assertEqual(server.jobs.list_jobs(), [])
 
     def test_url_cutoff_is_validated_before_download_and_saved(self):
         url = "https://www.youtube.com/watch?v=abc"
         res = self.client.post("/live/catalog/import-url", json={"url": url, "as_of": "2019-02-30"})
         self.assertEqual(res.status_code, 400)
-        self.assertFalse(server.importer.jobs)
+        self.assertFalse(server.jobs.list_jobs())
         job = self.run_import(_FakeYtDlp([]), url=url, as_of="2019-01-15")
         self.assertEqual(sessions.all_sessions()[job["session"]].as_of, "2019-01-15")
 

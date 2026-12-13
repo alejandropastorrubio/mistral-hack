@@ -2410,7 +2410,7 @@
           }
           box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
           if (j.state === "ready") { box.innerHTML = '<p class="hint">Ready. Opening it…</p>'; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
-          if (j.state === "failed") { btn.disabled = false; return; }
+          if (j.state === "failed" || j.state === "cancelled") { btn.disabled = false; return; }
           setTimeout(poll, 1500);
         };
         poll();
@@ -2570,6 +2570,7 @@
         if (!r.ok) throw new Error(j.error || r.statusText);
       } catch { box.innerHTML = `<p class="hint">${ui("url_import.lost")}</p>`; btn.disabled = false; return; }
       if (j.state === "ready") { box.innerHTML = `<p class="hint">${ui("url_import.ready")}</p>`; location.search = `?session=${encodeURIComponent(j.session)}`; return; }
+      if (j.state === "cancelled") { box.textContent = t("jobs.stage_cancelled"); btn.disabled = false; return; }
       if (j.state === "failed") { renderUrlFailure(j, box); btn.disabled = false; return; }
       box.innerHTML = `<div class="progress"><i style="width:${Math.max(2, (j.progress || 0) * 100)}%"></i></div><p class="hint">${esc(j.message || "")}</p>`;
       setTimeout(() => pollUrlJob(id, btn, box), 1500);

@@ -21,7 +21,6 @@ hub (`fold`, `_other_speaker_faces`) are looked up lazily, only when the server 
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import inspect
 import logging
 import os
@@ -42,6 +41,7 @@ from despatch.text import is_cjk, name_key, to_simplified, token_count
 
 from .briefing_freshness import input_hash, snapshot
 from .feeds import utc
+from .media_process import media_process
 from .quotations import SPEECH_LIMIT, anchored_briefing, attributed_turns
 from .sessions import ROOT
 from .turns import CJK_SILENCE_GAP, Turn, TurnBuilder, is_unknown_speaker_key
@@ -104,16 +104,8 @@ def _ffprobe() -> str:
 
 async def _run(*args: str) -> tuple[int, str, str]:
     """Run a command without blocking the event loop: (return code, stdout, stderr)."""
-    proc = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE,
-                                                stderr=asyncio.subprocess.PIPE)
-    try:
+    async with media_process(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE) as proc:
         out, err = await proc.communicate()
-    except asyncio.CancelledError:
-        with contextlib.suppress(ProcessLookupError):
-            proc.kill()
-        with contextlib.suppress(Exception):
-            await proc.wait()
-        raise
     return proc.returncode or 0, out.decode(errors="replace"), err.decode(errors="replace")
 
 
@@ -414,7 +406,8 @@ async def _portrait(rt, camera, source: Path, workdir: Path, speaker_id: str, wh
     radius = min(0.45, (ev["t_end"] - ev["t_start"]) / 4)
     for i, t in enumerate((mid - radius, mid, mid + radius)):
         path = workdir / f"frame_{face_filename(speaker_id)}_{i}.jpg"
-        data = await _frame(source, max(0.0, t), path)
+        async with rt.conversions:
+            data = await _frame(source, max(0.0, t), path)
         if data:
             paths.append(path)
             frames.append(data)
@@ -443,7 +436,8 @@ async def _portrait(rt, camera, source: Path, workdir: Path, speaker_id: str, wh
     frame = paths[best if isinstance(best, int) and 0 <= best < len(paths) else len(paths) - 1]
     sid = "".join(c for c in rt.cfg.id if c.isalnum() or c == "-")
     filename = face_filename(speaker_id)
-    crop = await crop_face(frame, seat, workdir / f"face_{filename}.jpg")
+    async with rt.conversions:
+        crop = await crop_face(frame, seat, workdir / f"face_{filename}.jpg")
     if not crop:
         return False
     if getattr(rt, "draft", None) is not None:
@@ -687,7 +681,8 @@ async def run_batch_analysis(
     try:
         # 1. audio
         await _report(on_progress, "extracting_audio", P_EXTRACT[0], "Extracting audio")
-        chunks = await extract_audio_chunks(cfg.video_path, workdir)
+        async with rt.conversions:
+            chunks = await extract_audio_chunks(cfg.video_path, workdir)
         await _report(on_progress, "extracting_audio", P_EXTRACT[1],
                       f"Audio ready ({len(chunks)} part{'s' if len(chunks) != 1 else ''})")
 

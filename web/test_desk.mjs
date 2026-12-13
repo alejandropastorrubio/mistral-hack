@@ -1046,6 +1046,28 @@ test("a chosen file fills the preview and an empty title; batch stays on the Des
   assert.equal(page.$("up-status").textContent, EN["desk.drop_unsupported"]);
 });
 
+test("queued imports display their state and stop polling on cancellation", async () => {
+  let state = "queued";
+  const page = await boot({ routes: {
+    "POST /live/catalog/import-url": () => ({ body: { id: "job-1", state } }),
+    "/live/catalog/job": () => ({ body: { id: "job-1", state, stage: state } }),
+  } });
+  page.click(page.$("intake-tab-url"));
+  page.$("url-input").value = "https://example.com/budget";
+  page.click(page.$("url-import-btn"));
+  await flush(10);
+  assert.equal(page.$("url-job").textContent, EN["jobs.stage_queued"]);
+  assert.equal(page.$("url-import-btn").disabled, true);
+  state = "cancelled";
+  await page.clock.tick(1500);
+  await flush(10);
+  assert.equal(page.$("url-job").textContent, EN["jobs.stage_cancelled"]);
+  assert.equal(page.$("url-import-btn").disabled, false);
+  await page.clock.tick(3000);
+  assert.equal(page.req("GET", "/live/catalog/job").length, 2);
+  assert.ok(page.deskOpen());
+});
+
 test("a blocked link import offers the tab and the upload, carrying the title, language, country and the analyst's brief", async () => {
   const page = await boot({
     routes: {

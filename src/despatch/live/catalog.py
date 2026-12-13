@@ -25,12 +25,16 @@ import re
 import shutil
 import socket
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 
 from . import sessions as _sessions
 from .feeds import ParliamentLiveLog, is_lords
+from .jobs import JobManager
+from .media_process import media_process
 from .sessions import (
     BERCOW,
     COUNTRY_TIMEZONES,
@@ -93,10 +97,10 @@ async def search(client: httpx.AsyncClient, day: str, house: str = "", business:
 
 async def video_metadata(event_id: str) -> tuple[datetime, str]:
     """UTC time of second zero and the broadcaster's event title."""
-    proc = await asyncio.create_subprocess_exec(
-        str(ROOT / ".venv/bin/yt-dlp"), "--print", "%(timestamp)s\t%(title)s", f"{BASE}/Event/Index/{event_id}",
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-    out, _ = await proc.communicate()
+    async with media_process(
+        _yt_dlp_bin(), "--print", "%(timestamp)s\t%(title)s", f"{BASE}/Event/Index/{event_id}",
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL) as proc:
+        out, _ = await proc.communicate()
     timestamp, title = out.decode().strip().splitlines()[-1].split("\t", 1)
     return datetime.fromtimestamp(int(timestamp), tz=timezone.utc), title
 
@@ -323,117 +327,99 @@ def _clean_bias(raw) -> tuple[str, ...]:
     return tuple(out[:40])
 
 
+def media_id(base: str) -> str:
+    """Keep the readable prefix, with an independent ID even for simultaneous identical requests."""
+    return f"{base}-{uuid4().hex[:16]}"
+
+
+@contextlib.contextmanager
+def media_workspace(sid: str):
+    """Exclusively reserve a generated media ID. Only this job owns the temporary files inside."""
+    # A sibling keeps partial downloads outside the /media static mount.
+    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    work = VIDEO_DIR.parent / f".import-{sid}"
+    work.mkdir(mode=0o700, exist_ok=False)
+    try:
+        if sid in _sessions.BUILT_IN or (_sessions.IMPORTED / f"{sid}.json").exists():
+            raise FileExistsError("Sitting already exists")
+        yield work
+    finally:
+        shutil.rmtree(work)
+
+
+def publish_media(cfg: SessionConfig, staged: Path) -> None:
+    """Publish a complete file on the same filesystem without overwriting existing media."""
+    target = VIDEO_DIR / cfg.video
+    target.hardlink_to(staged)
+    try:
+        cfg.save()
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+
+
 class Importer:
-    """Downloads that become sittings. Each job is a plain dict the dashboard polls (or watches through
-    `job_manager`, a jobs.JobManager, when one is given). `on_session_ready(cfg, mode, job)` runs once the
-    sitting is saved and before the job reads as ready: poster frame, duration, a batch analysis."""
+    """Downloads and batch analyses use the same queue and cancellation path."""
 
     def __init__(self, job_manager=None, on_session_ready=None):
-        self.jobs: dict[str, dict] = {}
-        self.tasks: set[asyncio.Task] = set()
-        self.job_tasks: dict[str, asyncio.Task] = {}
-        self.job_manager = job_manager
+        self.job_manager = job_manager or JobManager()
         self.on_session_ready = on_session_ready
         self._last_notified: dict[str, int] = {}
-        self._preparing: set[str] = set()
 
-    def _spawn(self, coro, job_id: str | None = None):
-        task = asyncio.create_task(coro)
-        self.tasks.add(task)              # keep a reference: a bare task can be garbage-collected mid-download
-        task.add_done_callback(self.tasks.discard)
-        if job_id is not None:
-            self.job_tasks[job_id] = task
-            task.add_done_callback(lambda _t: self.job_tasks.pop(job_id, None))
-        return task
+    def _submit(self, sid, kind, title, mode, download, *args):
+        async def work(update):
+            job = self.job_manager.get(sid)
+            update(state="downloading", stage="downloading", message="Starting download")
+            try:
+                with media_workspace(sid) as workdir:
+                    cfg = await download(job, workdir, *args)
+                    if cfg is None:  # a classified site or download error
+                        return
+                    publish_media(cfg, workdir / cfg.video)
+            finally:
+                self._last_notified.pop(sid, None)
+            update(stage="preparing", session=sid, message="Preparing the sitting")
+            if self.on_session_ready:
+                # Once published, a missing thumbnail cannot invalidate the saved sitting.
+                with contextlib.suppress(Exception):
+                    await self.on_session_ready(cfg, mode, job)
+            update(message="Ready", progress=1.0)
 
-    def _publish_job(self, job: dict, *, kind: str, title: str) -> None:
-        if self.job_manager is None:
-            return
-        try:
-            self.job_manager.register_external(job, kind=kind, title=title)
-        except Exception:            # watching jobs is a nicety: it never stops an import
-            pass
+        return self.job_manager.submit(kind, job_id=sid, title=title, coro_factory=work)
 
     def _notify(self, job: dict, *, force: bool = True) -> None:
-        if self.job_manager is None:
-            return
-        if not force:                # progress lines come many times a second: tell watchers once per percent
+        if not force:
             pct = int((job.get("progress") or 0.0) * 100)
             if self._last_notified.get(job["id"]) == pct:
                 return
             self._last_notified[job["id"]] = pct
-        try:
-            self.job_manager.notify_external(job)
-        except Exception:
-            pass
-
-    def _finish(self, job: dict, **fields) -> None:
-        job.update(**fields)
-        if "stage" not in fields and fields.get("state") in ("ready", "failed", "cancelled"):
-            job["stage"] = fields["state"]
-        self._last_notified.pop(job["id"], None)
-        self._notify(job)
-
-    async def _session_ready(self, cfg: SessionConfig, mode: str, job: dict) -> None:
-        if self.on_session_ready is None:
-            return
-        self._preparing.add(job["id"])
-        try:
-            job["stage"] = "preparing"
-            job["message"] = "Preparing the sitting"
-            self._notify(job)
-            try:
-                await self.on_session_ready(cfg, mode, job)
-            except asyncio.CancelledError:
-                raise
-            except Exception:            # a missing poster frame or a batch that could not start never fails the import
-                pass
-        finally:
-            self._preparing.discard(job["id"])
+        self.job_manager.notify_external(job)
 
     def status(self, job_id: str) -> dict | None:
-        return self.jobs.get(job_id)
+        job = self.job_manager.get(job_id)
+        return job if job and job["kind"] in ("import_parliamentlive", "import_url") else None
 
     def cancel(self, job_id: str) -> dict | None:
-        """Stop a download in progress. The job reads as cancelled; finished jobs are returned unchanged."""
-        job = self.jobs.get(job_id)
-        if job is None:
-            return None
-        if job_id in getattr(self, "_preparing", ()) or job.get("stage") == "preparing":
-            return job
-        task = self.job_tasks.get(job_id)
-        if job.get("state") == "downloading":
-            if task is not None and not task.done():
-                task.cancel()
-            self._finish(job, state="cancelled", message="Cancelled")
-        return job
+        return self.job_manager.cancel(job_id) if self.status(job_id) else None
 
     def start(self, event_id: str, title: str, house: str, video_start_utc: str, from_t: float, minutes: float) -> dict:
         begin = datetime.fromisoformat(video_start_utc) + timedelta(seconds=from_t)
         day = begin.date().isoformat()
-        sid = f"{day}-{slug(title)}-{begin:%H%M}"
-        job = {"id": sid, "state": "downloading", "stage": "downloading", "progress": 0.0,
-               "message": "Starting download", "session": None}
-        self.jobs[sid] = job
-        self._publish_job(job, kind="import_parliamentlive", title=title or sid)
-        self._spawn(self._run(job, event_id, title, house, begin, from_t, minutes), sid)
-        return job
+        sid = media_id(f"{day}-{slug(title)}-{begin:%H%M}")
+        return self._submit(sid, "import_parliamentlive", title or sid, "live", self._run,
+                            event_id, title, house, begin, from_t, minutes)
 
-    async def _run(self, job, event_id, title, house, begin, from_t, minutes):
+    async def _run(self, job, workdir, event_id, title, house, begin, from_t, minutes):
         sid = job["id"]
         video = f"import_{sid}.mp4"
+        target = workdir / video
         to_t = from_t + minutes * 60
-        try:
-            import static_ffmpeg
-            static_ffmpeg.add_paths()
-            cmd = [str(ROOT / ".venv/bin/yt-dlp"), "--newline", "-f", "bv*[height<=576]+ba/bv*+ba/b",
-                   "--download-sections", f"*{hms(from_t)}-{hms(to_t)}", "--merge-output-format", "mp4",
-                   "-o", str(VIDEO_DIR / video), "--force-overwrites", f"{BASE}/Event/Index/{event_id}"]
-            VIDEO_DIR.mkdir(parents=True, exist_ok=True)
-            proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
-                                                        stderr=asyncio.subprocess.STDOUT)
-            async for raw in proc.stdout:
-                line = raw.decode(errors="ignore")
+        _ffmpeg_on_path()
+        cmd = [_yt_dlp_bin(), "--newline", "-f", "bv*[height<=576]+ba/bv*+ba/b",
+               "--download-sections", f"*{hms(from_t)}-{hms(to_t)}", "--merge-output-format", "mp4",
+               "-o", str(target), "--force-overwrites", f"{BASE}/Event/Index/{event_id}"]
+        async with media_process(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT) as proc:
+            async for line in _output_lines(proc.stdout):
                 m = re.search(r"time=(\d+):(\d+):(\d+)", line)   # ffmpeg progress while cutting the section
                 if m:
                     done = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
@@ -441,29 +427,19 @@ class Importer:
                     job["message"] = f"Downloading video: {int(job['progress'] * 100)}%"
                     self._notify(job, force=False)
             await proc.wait()
-            if proc.returncode != 0 or not (VIDEO_DIR / video).exists():
-                raise RuntimeError("the download failed")
-            day = begin.date().isoformat()
-            lords = is_lords(house or title)
-            house = house or ("House of Lords" if lords else "House of Commons")
-            chair, chair_voice = ("Lord Speaker", None) if lords else speaker_on(day)
-            cfg = SessionConfig(
-                id=sid, title=title, house=house, date=day,
-                clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video,
-                parliamentlive_event=event_id, chair=chair, government_parties=government_on(day),
-                uk_commons=not lords, briefing=f"{house}, {begin:%A %d %B %Y}. Business: {title}.",
-                voice_refs={"Mr Speaker": chair_voice} if chair_voice else {}, imported=True)
-            cfg.save()
-            await self._session_ready(cfg, "live", job)
-            self._finish(job, state="ready", progress=1.0, message="Ready", session=sid)
-        except asyncio.CancelledError:
-            with contextlib.suppress(OSError):
-                (VIDEO_DIR / video).unlink(missing_ok=True)
-            if job.get("state") != "cancelled":
-                self._finish(job, state="cancelled", message="Cancelled")
-            raise
-        except Exception as error:   # surface the reason in the dashboard
-            self._finish(job, state="failed", message=f"Could not import: {error}")
+        if proc.returncode != 0 or not target.is_file() or not target.stat().st_size:
+            raise RuntimeError("the download failed")
+        day = begin.date().isoformat()
+        lords = is_lords(house or title)
+        house = house or ("House of Lords" if lords else "House of Commons")
+        chair, chair_voice = ("Lord Speaker", None) if lords else speaker_on(day)
+        cfg = SessionConfig(
+            id=sid, title=title, house=house, date=day,
+            clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video,
+            parliamentlive_event=event_id, chair=chair, government_parties=government_on(day),
+            uk_commons=not lords, briefing=f"{house}, {begin:%A %d %B %Y}. Business: {title}.",
+            voice_refs={"Mr Speaker": chair_voice} if chair_voice else {}, imported=True)
+        return cfg
 
     # -- any public media URL ---------------------------------------------------------------------
     def start_url(self, url: str, *, title: str = "", source_language: str = "en", country: str = "",
@@ -511,29 +487,19 @@ class Importer:
             "briefing": (briefing or "").strip(),
             "context_bias": _clean_bias(context_bias),
             "dates": _sessions.recording_dates(as_of, evidence_mode),
-            "mode": mode,
         }
         title = (title or "").strip()[:80]
         now = datetime.now(timezone.utc)
         host = urlsplit(clean_url).hostname or "web"
-        sid = unique_session_id(f"{now:%Y-%m-%d}-url-{slug(title or host) or 'media'}-{now:%H%M%S}")
-        while sid in self.jobs:
-            sid = unique_session_id(f"{sid}-{len(self.jobs) + 1}")
-        job = {"id": sid, "state": "downloading", "stage": "downloading", "progress": 0.0,
-               "message": "Starting download", "session": None,
-               "error_code": None, "fallback_hint": None}
-        self.jobs[sid] = job
-        self._publish_job(job, kind="import_url", title=title or host)
-        self._spawn(self._run_url(job, clean_url, title, source_language, country, layout, minutes, now, options,
-                                  start_minute=start_minute), sid)
-        return job
+        sid = media_id(f"{now:%Y-%m-%d}-url-{slug(title or host) or 'media'}-{now:%H%M%S}")
+        return self._submit(sid, "import_url", title or host, mode, self._run_url, clean_url, title, source_language,
+                            country, layout, minutes, now, options, start_minute)
 
-    async def _run_url(self, job, clean_url, title, source_language, country, layout, minutes, now, options=None,
-                       start_minute=0.0):
-        options = options or {}
+    async def _run_url(self, job, workdir, clean_url, title, source_language, country, layout, minutes, now, options,
+                       start_minute):
         sid = job["id"]
         video = f"url_{sid}.mp4"
-        target = VIDEO_DIR / video
+        target = workdir / video
         tail: list[str] = []
         found_title = ""
         begin, window = start_minute * 60, minutes * 60
@@ -550,53 +516,37 @@ class Importer:
                    "--print", "before_dl:DESPATCH_DURATION:%(duration)s",
                    "--print", "after_move:DESPATCH_TITLE:%(title)s",
                    "-o", str(target), "--force-overwrites", "--", clean_url]
-            VIDEO_DIR.mkdir(parents=True, exist_ok=True)
-            proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
-                                                        stderr=asyncio.subprocess.STDOUT)
-            async for line in _output_lines(proc.stdout):
-                if line.startswith("DESPATCH_TITLE:"):
-                    found_title = line[len("DESPATCH_TITLE:"):].strip()
-                    continue
-                if line.startswith("DESPATCH_DURATION:"):
-                    with contextlib.suppress(ValueError):
-                        total = float(line[len("DESPATCH_DURATION:"):])
-                        if total > begin:
-                            expected = min(window, total - begin)
-                    continue
-                tail = (tail + [line])[-40:]
-                pct = re.search(r"\[download\]\s+(\d+(?:\.\d+)?)%", line)
-                at = re.search(r"time=(\d+):(\d+):(\d+)", line)       # ffmpeg, while cutting the section
-                if pct:
-                    job["progress"] = min(0.99, float(pct[1]) / 100)
-                elif at:
-                    done = int(at[1]) * 3600 + int(at[2]) * 60 + int(at[3])
-                    job["progress"] = min(0.99, done / max(1.0, expected))
-                else:
-                    continue
-                job["message"] = f"Downloading: {int(job['progress'] * 100)}%"
-                self._notify(job, force=False)
-            await proc.wait()
+            async with media_process(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT) as proc:
+                async for line in _output_lines(proc.stdout):
+                    if line.startswith("DESPATCH_TITLE:"):
+                        found_title = line[len("DESPATCH_TITLE:"):].strip()
+                        continue
+                    if line.startswith("DESPATCH_DURATION:"):
+                        with contextlib.suppress(ValueError):
+                            total = float(line[len("DESPATCH_DURATION:"):])
+                            if total > begin:
+                                expected = min(window, total - begin)
+                        continue
+                    tail = (tail + [line])[-40:]
+                    pct = re.search(r"\[download\]\s+(\d+(?:\.\d+)?)%", line)
+                    at = re.search(r"time=(\d+):(\d+):(\d+)", line)       # ffmpeg, while cutting the section
+                    if pct:
+                        job["progress"] = min(0.99, float(pct[1]) / 100)
+                    elif at:
+                        done = int(at[1]) * 3600 + int(at[2]) * 60 + int(at[3])
+                        job["progress"] = min(0.99, done / max(1.0, expected))
+                    else:
+                        continue
+                    job["message"] = f"Downloading: {int(job['progress'] * 100)}%"
+                    self._notify(job, force=False)
+                await proc.wait()
             if proc.returncode != 0 or not target.exists() or target.stat().st_size == 0:
                 raise RuntimeError("yt-dlp did not produce a file")
-        except asyncio.CancelledError:
-            for partial in VIDEO_DIR.glob(f"url_{sid}*"):
-                with contextlib.suppress(OSError):
-                    partial.unlink()
-            if job.get("state") != "cancelled":
-                self._finish(job, state="cancelled", message="Cancelled")
-            raise
-        except Exception as error:   # surface the reason, and the fallbacks, in the dashboard
-            for partial in VIDEO_DIR.glob(f"url_{sid}*"):
-                with contextlib.suppress(OSError):
-                    partial.unlink()
-            output = "\n".join(tail) or str(error)
-            code, message, hint = classify_import_error(output)
-            self._finish(job, state="failed", error_code=code, message=message, fallback_hint=hint)
-            return
-        for leftover in VIDEO_DIR.glob(f"url_{sid}*"):         # fragments yt-dlp did not merge away
-            if leftover.name != video:
-                with contextlib.suppress(OSError):
-                    leftover.unlink()
+        except Exception as error:
+            code, message, hint = classify_import_error("\n".join(tail) or str(error))
+            job.update(state="failed", stage="failed", error_code=code, message=message, fallback_hint=hint)
+            self._notify(job)
+            return None
         host = urlsplit(clean_url).hostname or "Web media"
         name = (title or found_title or host).strip()[:80] or "Web media"
         extra = {}
@@ -606,23 +556,12 @@ class Importer:
             extra["stance_labels"] = tuple(options["stance_labels"])
         if options.get("context_bias"):
             extra["context_bias"] = tuple(options["context_bias"])
-        try:
-            cfg = SessionConfig(
-                id=sid, title=name, house=host, date=now.date().isoformat(),
-                clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video, parliamentlive_event=None,
-                chair="", government_parties=(), source_language=source_language, country=country,
-                timezone=COUNTRY_TIMEZONES[country], uk_commons=False, mic=False, tab_audio=False, imported=True,
-                voice_policy="open", layout=layout, **options.get("dates", {}),
-                format=options.get("format") or ("debate" if layout == "split" else "briefing"),
-                briefing=options.get("briefing") or _media_briefing(f"Media imported from {host} ({name})", now, country),
-                **extra)
-            cfg.save()
-            await self._session_ready(cfg, options.get("mode") or "live", job)
-        except asyncio.CancelledError:
-            if job.get("state") != "cancelled":
-                self._finish(job, state="cancelled", message="Cancelled")
-            raise
-        except Exception as error:
-            self._finish(job, state="failed", error_code="failed", message=f"Could not save the sitting: {error}")
-            return
-        self._finish(job, state="ready", progress=1.0, message="Ready", session=sid)
+        return SessionConfig(
+            id=sid, title=name, house=host, date=now.date().isoformat(),
+            clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video, parliamentlive_event=None,
+            chair="", government_parties=(), source_language=source_language, country=country,
+            timezone=COUNTRY_TIMEZONES[country], uk_commons=False, mic=False, tab_audio=False, imported=True,
+            voice_policy="open", layout=layout, **options.get("dates", {}),
+            format=options.get("format") or ("debate" if layout == "split" else "briefing"),
+            briefing=options.get("briefing") or _media_briefing(f"Media imported from {host} ({name})", now, country),
+            **extra)
