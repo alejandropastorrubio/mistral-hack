@@ -518,7 +518,8 @@
         const v = FLAG[f.verdict] || "context";
         return `<li><span class="verdict v-${v}">${esc(T(`verdict.${v}`))}</span><div><b lang="${esc(lang)}">${esc(f.speaker)}</b> ${span(["flagged", i, "claim"])}<span class="b-why">${span(["flagged", i, "why"])}</span></div></li>`;
       }).join("")}</ul>` : ""}
-      ${Array.isArray(b.quotes) && b.quotes.length ? `<h3 class="b-h">${ui("brief.quotes_h")}</h3><div class="b-quotes">${b.quotes.slice(0, 3).map((q, i) => `<blockquote>${span(["quotes", i, "quote"])}<cite lang="${esc(lang)}">${esc(q.speaker)}</cite></blockquote>`).join("")}</div>` : ""}
+      ${Array.isArray(b.quotes) && b.quotes.length ? `<h3 class="b-h">${ui("brief.quotes_h")}</h3><div class="b-quotes">${b.quotes.slice(0, 3).map((q) => `<blockquote><span lang="${esc(q.source_lang || lang)}">${esc(q.quote)}</span><cite lang="${esc(lang)}">${esc(q.speaker)}</cite>${Number.isFinite(q.t_start) ? ` <a href="${esc(sittingHref(s.id, q.t_start))}">${esc(fmtClock(q.t_start))}</a>` : ""}</blockquote>`).join("")}</div>` : ""}
+      ${b.quotes_for_review ? `<p class="hint">${ui("desk.quote_review", { n: b.quotes_for_review })}</p>` : ""}
       ${list("key_moments", "brief.md_moments", (m, i) => `<span class="b-time">${esc(m.time)}</span> <b lang="${esc(lang)}">${esc(m.speaker)}</b> ${span(["key_moments", i, "what"])}`)}
       ${list("watch_next", "brief.follow_up_h", (_, i) => span(["watch_next", i]))}
     </article>`;

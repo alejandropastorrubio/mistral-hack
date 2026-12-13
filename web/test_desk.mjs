@@ -1249,7 +1249,8 @@ const BRIEFING = {
   headline: "Housing targets dominate the session", summary: "The Prime Minister defended the 1.5 million homes target.",
   sides: [{ side: "Government", case: "On track" }, { side: "Opposition", case: "Missed every year" }],
   flagged: [{ speaker: "Kemi Badenoch", claim: "Not a single home was built", why: "ONS shows 200,000 completions", verdict: "contradicted" }],
-  quotes: [{ speaker: "Keir Starmer", quote: "We will build." }],
+  quotes: [{ speaker: "Keir Starmer", quote: "We will build.", source_lang: "en", t_start: 17 }],
+  quotes_for_review: 2,
   key_moments: [{ time: "12:04", speaker: "Ed Davey", what: "Asked about care" }],
   watch_next: ["The housing bill's second reading"],
 };
@@ -1272,6 +1273,8 @@ test("Briefing opens a preview sheet, and Escape or × closes it", async () => {
   assert.deepEqual(brief.querySelectorAll(".b-sides h3").map((h) => h.textContent), ["Government", "Opposition"]);
   assert.equal(brief.querySelector(".b-facts .verdict").textContent, EN["verdict.contradicted"]);
   assert.equal(brief.querySelector(".b-quotes cite").textContent, "Keir Starmer");
+  assert.equal(brief.querySelector(".b-quotes a").getAttribute("href"), "?session=2026-11-18-pmqs&t=17");
+  assert.match(brief.textContent, /Quotes withheld for review · 2/);
   assert.equal(bd.querySelector("#sheet-copy").hidden, false);
   assert.equal(bd.querySelector("[data-sheet-open]").getAttribute("href"), "?session=2026-11-18-pmqs");
 

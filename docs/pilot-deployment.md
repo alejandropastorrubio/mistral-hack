@@ -72,6 +72,20 @@ not transfer the reference library. Deleting a version makes its link unavailabl
 IDs still resolve to their stored text where available. A version overwritten before this
 change can only be recovered from a separate copy.
 
+### Reviewing a briefing quotation
+
+Select the time beside a quotation in the dashboard to open the original transcript
+with the passage highlighted. The Desk preview links to the recording at the start of
+the turn. Client reports give elapsed time and source language next to the speaker.
+Check the surrounding context and speaker attribution against the recording before delivery.
+
+The writer selects a literal passage from a single identified speech. Arco derives the
+range from the transcript (Unicode code points, inclusive start and exclusive end).
+A missing, ambiguous or mismatched passage is withheld. The review count in the briefing
+shows how many were omitted. Correct the transcript or attribution and regenerate as needed.
+Older quotations without a turn ID require a unique match for the named speaker.
+The JSON event history retains the original submissions, including rejected legacy text.
+
 ### Removing an imported sitting
 
 **Remove from archive** takes the sitting and its active analysis out of the Desk and search.

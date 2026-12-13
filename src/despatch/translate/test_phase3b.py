@@ -1517,7 +1517,7 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
                 )
             ],
             commitments=[Commitment(speaker="Андрей Макаров", commitment="Сохранить МРОТ.")],
-            quotes=[Quote(speaker="Николай Коломейцев", quote="Инфляция составила 9,52%.")],
+            quotes=[Quote(turn_id="t_0001", speaker="Николай Коломейцев", quote="Инфляция составила 9,52%.")],
             watch_next=["Проверить исполнение бюджета."],
         )
 

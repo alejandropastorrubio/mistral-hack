@@ -212,6 +212,7 @@ class Commitment(BaseModel):
 
 
 class Quote(BaseModel):
+    turn_id: str = Field(description="Exact turn_id printed next to this speech")
     speaker: str
     quote: str = Field(description="Verbatim from the transcript, max 25 words")
 
@@ -224,7 +225,7 @@ class Briefing(BaseModel):
     unanswered: list[Unanswered] = Field(description="Questions that were dodged or only partly answered")
     flagged: list[Flagged] = Field(description="Claims the fact-check found false, misleading or lacking context")
     commitments: list[Commitment] = Field(description="Promises or commitments made")
-    quotes: list[Quote] = Field(description="2-3 lines a press office would use, verbatim")
+    quotes: list[Quote] = Field(description="Up to 3 lines a press office would use, verbatim")
     watch_next: list[str] = Field(description="2-4 things the team should follow up, each max 14 words")
 
 
@@ -557,7 +558,8 @@ class Reader:
 async def write_briefing(reader: "Reader", material: str) -> Briefing:
     parts = reader._context() + [
         "Write the end-of-sitting briefing for a political team that could not watch it. Use only the "
-        "material below. Never invent quotes: quotes must be copied from the speeches.",
+        "material below. For each quote copy the turn_id, speaker name and a unique continuous passage from "
+        "that turn’s speech exactly, in its original language. Never quote headlines or summaries. Omit if unsure.",
         material]
     if note := reader._lang_note():
         parts.append(note)

@@ -36,6 +36,7 @@
     return value.text ? native(value.text, value.lang) + translationMark(value) : "";
   }
   const quoteText = (text, lang) => t("quote.wrap", { text }, lang);
+  const displayedClaim = (c) => c.quote_verified === false ? { ...c, quote: "" } : c;
   function quotation(obj, field = "quote", limit = Infinity) {
     const { original, companion } = quoteParts(obj, field);
     if (!original.text) return "";
@@ -103,7 +104,7 @@
       topics: new Map(), divisions: new Map(), holder: null, coverage: [], status: null, positions: new Map(),
       caption: { key: null, name: "", side: null, turn: null, words: [], all: [], started: 0, t: 0, at: 0 },
       open: new Set(), more: new Set(), speech: new Set(), topic: null, checkFilter: null, nowTurn: -1, voting: false,
-      seenAt: new Map(), took: new Map(), briefing: null, handoffs: new Map(), nowDivision: null, nowInsight: null, business: null,
+      seenAt: new Map(), took: new Map(), briefing: null, highlightedQuote: null, handoffs: new Map(), nowDivision: null, nowInsight: null, business: null,
       retracted: new Map(), turnTranslations: new Map(),   // turn id -> Map(lang -> translation event)
     });
   }
@@ -882,6 +883,12 @@
       if (at >= 0) {
         words = esc(t.text.slice(0, at)) + "<mark>" + esc(t.text.slice(at, at + quote.length)) + "</mark>" + esc(t.text.slice(at + quote.length));
       }
+      const selected = S.highlightedQuote;
+      if (!quote && selected?.turn_id === t.id && matchesTurn(selected)) {
+        const chars = Array.from(t.text);
+        words = esc(chars.slice(0, selected.start).join("")) + "<mark>" + esc(selected.quote)
+          + "</mark>" + esc(chars.slice(selected.end).join(""));
+      }
       const original = `<p class="tr-text content-text" lang="${langOf(t)}">${words}</p>`;
       return `<div class="tr" data-turn="${esc(t.id)}"><button class="when" type="button" data-seek="${t.t_start}" title="${ui("timeline.play_from_here")}">${hhmm(t.t_start)}</button>
         <div><p class="tr-who">${native(displayName(p, t.speaker_key))} <span class="tr-role">${esc(roleLine(p, t))}</span></p>${
@@ -1041,6 +1048,16 @@
   }
 
   const eventDay = (s) => "event_date" in s ? s.event_date : s.date;
+  // A live correction may arrive while the briefing is open. Offsets count Unicode code points.
+  function matchesTurn(q) {
+    const turn = S.turns.get(q.turn_id)?.turn;
+    if (!turn || (turn.speaker_key ?? null) !== q.speaker_key || langOf(turn) !== q.source_lang) return false;
+    const name = isUnknownKey(q.speaker_key) && !CFG.review_recorded_speakers
+      ? S.speakers.get(q.speaker_key)?.name || turn.speaker : turn.speaker;
+    const chars = Array.from(turn.text || "");
+    return name === q.speaker && Number.isInteger(q.start) && Number.isInteger(q.end) && q.start >= 0
+      && q.end > q.start && q.end <= chars.length && chars.slice(q.start, q.end).join("") === q.quote;
+  }
   function briefingText(b) {
     const words = (field) => {
       const { text, pending, failed } = tx(b, field);
@@ -1060,12 +1077,11 @@
     bullets("commitments", "brief.commitments_h", (c, w) => `${c.speaker}: ${w("commitment")}`);
     if (b.quotes?.length) {
       L.push("", `## ${t("brief.md_quotes")}`);
-      b.quotes.forEach((q, i) => {
-        L.push(`- ${q.speaker}: ${I18N.lang === "en" ? `"${q.quote}"` : quoteText(q.quote, langOf(b))}`);
-        const { companion } = quoteParts(b, ["quotes", i, "quote"]);
-        if (companion.text) L.push(`  ${t("quote.translation")}: ${quoteText(companion.text, companion.lang)}`);
-      });
+      for (const q of b.quotes) {
+        L.push(`- ${q.speaker} (${hhmm(q.t_start)}): ${quoteText(q.quote, q.source_lang)}`);
+      }
     }
+    if (b.quotes_for_review) L.push("", t("desk.quote_review", { n: b.quotes_for_review }));
     if (b.watch_next?.length) {
       L.push("", `## ${t("brief.follow_up_h")}`);
       b.watch_next.forEach((_, i) => L.push(`- ${words(["watch_next", i])}`));
@@ -1076,14 +1092,17 @@
   function renderBriefing() {
     $("brief-highlights").hidden = !(DESK() && CFG?.available && CFG.video && !CFG.mic && !CFG.tab_audio);
     const box = $("briefing");
-    const b = S.briefing;
-    if (!b) {
+    if (!S.briefing) {
+      box.onclick = null;
       box.innerHTML = `<div class="b-empty"><h2>${ui("brief.empty_h")}</h2>
         <p>${ui("brief.empty_p")}</p>
         <button type="button" class="primary" id="brief-btn">${ui("brief.write_btn")}</button><p class="hint" id="brief-status"></p></div>`;
       $("brief-btn").onclick = () => writeBriefing();
       return;
     }
+    const originalQuotes = S.briefing.quotes || [];
+    const quotes = originalQuotes.filter(matchesTurn);
+    const b = { ...S.briefing, quotes, quotes_for_review: (S.briefing.quotes_for_review || 0) + originalQuotes.length - quotes.length };
     const detailsOpen = box.querySelector("details")?.open;
     const tally = {};
     for (const c of S.claims.values()) {
@@ -1114,9 +1133,10 @@
         ${b.flagged?.length ? `<h3 class="b-h">${ui("brief.flagged_h")}</h3><ul class="b-facts">${b.flagged.map((f, i) => {
           const v = FLAGGED_VERDICT[f.verdict] || "context";
           const claim = tx(b, ["flagged", i, "claim"]);
-          return `<li><span class="verdict v-${v}">${esc(verdictLabel(v))}</span><div><b>${native(f.speaker)}</b> ${native(quoteText(claim.text, claim.lang), claim.lang)}${translationMark(claim)}<span class="b-why">${html("flagged", i, "why")}</span></div></li>`;
+          return `<li><span class="verdict v-${v}">${esc(verdictLabel(v))}</span><div><b>${native(f.speaker)}</b> ${native(claim.text, claim.lang)}${translationMark(claim)}<span class="b-why">${html("flagged", i, "why")}</span></div></li>`;
         }).join("")}</ul>` : ""}
-        ${b.quotes?.length ? `<h3 class="b-h">${ui("brief.quotes_h")}</h3><div class="b-quotes">${b.quotes.slice(0, 3).map((q, i) => `<blockquote>${quotation(b, ["quotes", i, "quote"])}<cite>${native(q.speaker)}</cite></blockquote>`).join("")}</div>` : ""}
+        ${b.quotes?.length ? `<h3 class="b-h">${ui("brief.quotes_h")}</h3><div class="b-quotes">${b.quotes.slice(0, 3).map((q, i) => `<blockquote>${native(quoteText(q.quote, q.source_lang), langOf(q))}<cite>${native(q.speaker)} <button type="button" class="when" data-quote-index="${i}">${hhmm(q.t_start)}</button></cite></blockquote>`).join("")}</div>` : ""}
+        ${b.quotes_for_review ? `<p class="hint">${ui("desk.quote_review", { n: b.quotes_for_review })}</p>` : ""}
         <details class="b-more"${detailsOpen ? " open" : ""}><summary>${ui("brief.more_summary")}</summary>
           <ol class="b-moments">${(b.key_moments || []).map((m, i) => `<li><span class="b-time">${esc(m.time)}</span><b>${native(m.speaker)}</b> ${html("key_moments", i, "what")}</li>`).join("")}</ol>
           ${list("unanswered", "brief.unanswered_h", (u, i) => t("brief.unanswered_line", { asked_by: native(u.asked_by), asked_to: native(u.asked_to), question: html("unanswered", i, "question") }))}
@@ -1125,6 +1145,15 @@
         </details>
         <div class="b-actions"><button type="button" id="brief-docx">${ui("brief.docx_btn")}</button><button type="button" id="brief-memo">${ui("brief.memo_btn")}</button><button type="button" id="brief-copy">${ui("brief.copy_btn")}</button><button type="button" id="brief-again">${ui("brief.again_btn")}</button><span class="hint" id="brief-status">${ui("brief.written_meta", { s: b.seconds, n: b.turns })}</span></div>
       </article>`;
+    box.onclick = (ev) => {
+      const button = ev.target.closest("[data-quote-index]");
+      if (!button) return;
+      const q = quotes[Number(button.dataset.quoteIndex)];
+      if (!q || !matchesTurn(q)) return;
+      S.highlightedQuote = q;
+      showView("transcript");
+      $("transcript").querySelector(`.tr[data-turn="${CSS.escape(q.turn_id)}"] mark`)?.scrollIntoView({ block: "center" });
+    };
     $("brief-docx").onclick = () => {
       const url = `/live/briefing/export?session=${encodeURIComponent(SESSION)}&format=docx`;
       const a = document.createElement("a");
@@ -1269,6 +1298,7 @@
       if (e.turn?.speaker_key === ev.id || replyTo?.speaker_key === ev.id) renderCard(id);
     }
     if (S.caption.key === ev.id) renderLiveRow();
+    if (S.briefing?.quotes?.some((q) => q.speaker_key === ev.id)) renderBriefing();
     renderQuestion();
     // the open view updates in place now (refreshViews waits)
     if (!$("view-transcript").hidden) renderTranscript();
@@ -1398,6 +1428,7 @@
       case "speaker": return onSpeaker(ev);
       case "turn": {
         ensureTurn(ev);
+        if (S.briefing?.quotes?.some((q) => q.turn_id === ev.id)) renderBriefing();
         if (ev.side !== "chair") renderCard(ev.id);
         if (S.caption.key === ev.speaker_key) S.caption.all = [];
         if (ev.id === S.caption.turn && ev.closed_by !== "passage") handOff();   // their speech is over: the card takes over
@@ -1416,7 +1447,7 @@
           S.pointIds.get(prev?.turn_id)?.delete(ev.id);
           if (quoteRun?.c?.id === ev.id) closeQuote();
         }
-        S.claims.set(ev.id, ev);
+        S.claims.set(ev.id, displayedClaim(ev));
         quoteAvailability();
         const e = S.turns.get(ev.turn_id) || { claims: [], insight: null };
         if (!e.claims.includes(ev.id)) e.claims.push(ev.id);
@@ -1540,7 +1571,7 @@
     S.nowTurn = -1;
     S.voting = false;
     S.speakers = new Map(st.speakers.map((s) => [s.id, s]));
-    S.claims = new Map(st.claims.map((c) => [c.id, c]));
+    S.claims = new Map(st.claims.map((c) => [c.id, displayedClaim(c)]));
     S.checks = new Map(st.checks.map((k) => [k.claim_id, k]));
     S.topics = new Map(st.topics.map((topic) => [topic.id, topic]));
     S.points.clear();

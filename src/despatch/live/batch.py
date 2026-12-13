@@ -40,6 +40,7 @@ from despatch.hub.store import ClaimState
 from despatch.text import is_cjk, name_key, to_simplified, token_count
 
 from .feeds import utc
+from .quotations import SPEECH_LIMIT, anchored_briefing, attributed_turns
 from .sessions import ROOT
 from .turns import CJK_SILENCE_GAP, Turn, TurnBuilder, is_unknown_speaker_key
 
@@ -527,7 +528,7 @@ async def wait_for_checks(rt, hub_events_fn, on_progress=None) -> None:
 def build_briefing_material(rt, events: list[dict]) -> tuple[str, list[dict]]:
     """The material for reader.write_briefing (same as POST /live/briefing) and the sorted turns it covers."""
     st = _fold(events)
-    turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
+    turns = sorted(attributed_turns(st, rt.cfg).values(), key=lambda t: t["t_start"])
     start = utc(rt.cfg.clip_start_utc)
     tz = _session_tz(rt.cfg.timezone)
 
@@ -542,10 +543,7 @@ def build_briefing_material(rt, events: list[dict]) -> tuple[str, list[dict]]:
         pts = st["points"].get(t["id"], {})
         claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
         speaker, party = t["speaker"], t.get("party") or ""
-        named = st["speakers"].get(t.get("speaker_key") or "") if is_unknown_speaker_key(t.get("speaker_key")) else None
-        if named and named.get("name") and not rt.cfg.review_recorded_speakers:
-            speaker, party = named["name"], named.get("party") or ""
-        lines.append(f"[{hhmm(t['t_start'])}] {speaker}{' (' + t['role'] + ')' if t.get('role') else ''}, {party}")
+        lines.append(f"[{hhmm(t['t_start'])}] turn_id={t['id']} {speaker}{' (' + t['role'] + ')' if t.get('role') else ''}, {party}")
         if ins.get("headline"):
             lines.append(f"  headline: {ins['headline']}")
         if ins.get("answer") in ("partial", "not_addressed"):
@@ -558,7 +556,7 @@ def build_briefing_material(rt, events: list[dict]) -> tuple[str, list[dict]]:
             if k and k.get("final") is not False and k["status"] not in ("unverified", "checking"):
                 verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]"
             lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
-        lines.append(f"  speech: {t['text'][:900]}")
+        lines.append(f"  speech: {t['text'][:SPEECH_LIMIT]}")
     for d in st["divisions"].values():
         if d.get("status") == "result":
             lines.append(f"[{d['utc'][11:16]}] Division: {d['title']}: Ayes {d['ayes']}, Noes {d['noes']}")
@@ -571,9 +569,10 @@ async def build_briefing_event(rt, events: list[dict]) -> dict:
     material, turns = build_briefing_material(rt, events)
     started = time.perf_counter()
     out = await write_briefing(rt.reader, material)
+    draft = anchored_briefing(out.model_dump(), {t["id"]: t for t in turns}, rt.cfg.source_language, generated=True)
     return {"type": "briefing", "id": "briefing", "session": rt.cfg.id, "turns": len(turns),
             "until": round(turns[-1]["t_end"], 1) if turns else 0.0,
-            "seconds": round(time.perf_counter() - started, 1), **out.model_dump()}
+            "seconds": round(time.perf_counter() - started, 1), **draft}
 
 
 async def write_batch_briefing(rt, hub_events_fn=None, briefing_builder=None) -> bool:

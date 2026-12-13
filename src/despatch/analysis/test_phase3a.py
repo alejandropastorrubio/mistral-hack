@@ -424,7 +424,7 @@ class ReaderNativeLanguageTests(unittest.IsolatedAsyncioTestCase):
                     unanswered=[Unanswered(asked_by="委员", asked_to="部门", question="如何评估项目绩效？")],
                     flagged=[Flagged(speaker="代表", claim="某项数据", verdict="context", why="缺少基期说明")],
                     commitments=[Commitment(speaker="郑栅洁", commitment="继续实施积极宏观政策")],
-                    quotes=[Quote(speaker="郑栅洁", quote="今年是十五五开局之年")],
+                    quotes=[Quote(turn_id="t_0001", speaker="郑栅洁", quote="今年是十五五开局之年")],
                     watch_next=["关注地方专项债发行进度"],
                 )
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=payload.model_dump_json()))])

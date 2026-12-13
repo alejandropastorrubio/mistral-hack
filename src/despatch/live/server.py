@@ -103,6 +103,7 @@ from . import catalog  # noqa: E402
 from .batch import build_briefing_event, run_batch_analysis  # noqa: E402
 from . import provenance  # noqa: E402
 from .briefing_export import render_briefing_docx, render_briefing_email, render_briefing_html  # noqa: E402
+from .quotations import anchored_briefing, attributed_turns, claim_quote, quote_credit  # noqa: E402
 from .jobs import ACTIVE_STATES, JobManager  # noqa: E402
 from .storage import THUMBS_DIR, ArchiveIndex, MediaStore  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
@@ -1313,9 +1314,17 @@ async def session_highlights(session_id: str):
     return {"moments": video_highlights(hub.sessions.get(session_id)) if cfg.video and not (cfg.mic or cfg.tab_audio) else []}
 
 
-def _dashboard_claim(claim: dict) -> dict:
+def _briefing_view(st: dict, cfg: SessionConfig) -> dict | None:
+    event = st["briefing"]
+    if not event or not event.get("quotes"):
+        return event
+    return anchored_briefing(event, attributed_turns(st, cfg), cfg.source_language)
+
+
+def _dashboard_claim(claim: dict, turn: dict | None, language: str) -> dict:
     # Hash the original event, before adding language or display metadata.
-    return {**claim, "evidence_fp": full_claim_fingerprint(claim)[:16]}
+    return {**claim, "evidence_fp": full_claim_fingerprint(claim)[:16],
+            "quote_verified": bool(claim_quote(claim, turn, language))}
 
 
 @api.get("/live/state")
@@ -1325,6 +1334,8 @@ async def state(session: str = DEFAULT, lang: str | None = None):
     seq = hub.seq
     st, points_meta, _ = _fold_with_meta([e for e in hub.events if e.get("session") == session])
     rt = runtimes.get(session)
+    if st["briefing"]:
+        st["briefing"] = _briefing_view(st, all_sessions()[session])
     if not lang:
         return {"session": session, "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
                 "claims": list(st["claims"].values()), "checks": list(st["checks"].values()),
@@ -1340,7 +1351,8 @@ async def state(session: str = DEFAULT, lang: str | None = None):
     tx_tree = st["translations"]
 
     claims = [
-        apply_translation_companion(_dashboard_claim(c), tx_tree.get("claim", {}).get(cid, {}).get(target_lang),
+        apply_translation_companion(_dashboard_claim(c, st["turns"].get(c.get("turn_id")), source_lang),
+                                    tx_tree.get("claim", {}).get(cid, {}).get(target_lang),
                                     lang=target_lang, source_lang=source_lang)
         for cid, c in st["claims"].items()
     ]
@@ -1483,7 +1495,13 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
     def _decorate_for_lang(event: dict) -> dict | None:
         etype = event.get("type")
         if target_lang and etype == "claim":
-            event = _dashboard_claim(event)
+            hs = hub.sessions.get(session)
+            event = _dashboard_claim(event, hs.turns.get(event.get("turn_id")) if hs else None, source_lang)
+        elif etype == "briefing" and event.get("quotes"):
+            st = fold([e for e in hub.events if e.get("session") == session])
+            if not cfg or event != st["briefing"]:
+                return None
+            event = _briefing_view(st, cfg)
         elif etype == "check":
             # Raw history includes superseded results. Only stream the accepted version to readers.
             hs = hub.sessions.get(session)
@@ -1608,7 +1626,7 @@ async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool 
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
     st = fold([e for e in hub.events if e.get("session") == session])
-    existing = st["briefing"]
+    existing = _briefing_view(st, rt.cfg)
     if existing_only and existing is None:
         return Response(status_code=204)
 
@@ -2745,7 +2763,7 @@ def _dossier(cfg: SessionConfig) -> dict:
             "topics": list(st["topics"].values()),
             "divisions": list(st["divisions"].values()),
             "floor": st["floor"],
-            "briefing": st["briefing"],
+            "briefing": _briefing_view(st, cfg),
         },
         "events": events,
     }
@@ -2851,7 +2869,7 @@ def _report(dossier: dict, cfg: SessionConfig) -> dict:
                                 "url": _safe_http_url(src.get("url"))})
         claims.append({"speaker": who({**turn, **c}) if (c.get("speaker") or turn) else "Unidentified speaker",
                        "when": stamp(turn.get("t_start")) if turn else "",
-                       "quote": str(c.get("quote") or ""), "argument": str(c.get("argument") or ""),
+                       "quote": claim_quote(c, turn, cfg.source_language), "argument": str(c.get("argument") or ""),
                        "topic": str(c.get("topic") or ""), "verdict": status,
                        "conclusion": str((k or {}).get("conclusion") or (k or {}).get("summary") or ""),
                        "sources": sources})
@@ -2882,7 +2900,7 @@ def _briefing_sections(briefing: dict) -> list[tuple[str, list[str]]]:
         ("Flagged by the fact-check", rows("flagged", lambda f: f"{f.get('speaker', '')}: {f.get('claim', '')} "
                                                                  f"({f.get('verdict', '')}: {f.get('why', '')})")),
         ("Commitments", rows("commitments", lambda c: f"{c.get('speaker', '')}: {c.get('commitment', '')}")),
-        ("Quotes", rows("quotes", lambda q: f"{q.get('speaker', '')}: “{q.get('quote', '')}”")),
+        ("Quotes", rows("quotes", lambda q: f"{quote_credit(q)}: “{q.get('quote', '')}”")),
         ("Watch next", rows("watch_next", str)),
     ) if lines]
 
