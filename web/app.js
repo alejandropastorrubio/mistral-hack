@@ -1039,12 +1039,13 @@
     }
   }
 
+  const eventDay = (s) => "event_date" in s ? s.event_date : s.date;
   function briefingText(b) {
     const words = (field) => {
       const { text, pending, failed } = tx(b, field);
       return text + (pending || failed ? ` (${t(failed ? "tx.failed" : "tx.pending")})` : "");
     };
-    const L = [`# ${CFG.title}, ${CFG.date}`, "", words("headline"), "", words("summary"), "", `## ${t("brief.md_moments")}`];
+    const L = [`# ${CFG.title}, ${eventDay(CFG) || t("desk.unknown")}`, "", words("headline"), "", words("summary"), "", `## ${t("brief.md_moments")}`];
     const bullets = (field, heading, line) => {
       if (!b[field]?.length) return;
       if (heading) L.push("", `## ${t(heading)}`);
@@ -1440,8 +1441,21 @@
         refreshViews(); renderCheckCount();
         return;
       }
+      case "evidence.cutoff": {
+        Object.assign(CFG, { event_date: ev.event_date, evidence_cutoff: ev.evidence_cutoff, evidence_mode: ev.evidence_mode });
+        S.checks.clear();
+        S.took.clear();
+        ++briefingRequest;
+        S.briefing = null;
+        if (quoteRun) closeQuote();
+        for (const [id, entry] of S.turns) if (entry.card) renderCard(id);
+        renderSession(); renderBriefing(); refreshViews(); renderCheckCount(); renderHolder(); quoteAvailability();
+        if (!CFG.question) renderScorecard();
+        return;
+      }
       case "check": {
         const c = S.claims.get(ev.claim_id);
+        if (ev.evidence_cutoff && CFG.evidence_cutoff && ev.evidence_cutoff !== CFG.evidence_cutoff) return;
         const fp = ev.evidence_fp || ev.claim_fp;
         if (c?.evidence_fp && c.evidence_fp !== fp) return;
         const before = S.checks.get(ev.claim_id);
@@ -2254,7 +2268,7 @@
   function renderSittings() {
     if (!$("sittings")) return;
     $("sittings").innerHTML = SESSIONS.map((s) => `<li><button type="button" data-session="${esc(s.id)}" ${s.id === SESSION ? 'aria-current="true"' : ""}>
-      <b lang="${esc(s.source_language)}">${esc(s.title)}</b><span><span lang="${esc(s.source_language)}">${esc(s.house)}</span>, ${fmtDate(s.date, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}${s.available ? "" : ui("drawer.no_video")}${s.imported && s.feed === "parliamentlive" ? ui("drawer.imported") : ""}</span></button></li>`).join("");
+      <b lang="${esc(s.source_language)}">${esc(s.title)}</b><span><span lang="${esc(s.source_language)}">${esc(s.house)}</span>, ${eventDay(s) ? fmtDate(eventDay(s), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : ui("desk.unknown")}${s.available ? "" : ui("drawer.no_video")}${s.imported && s.feed === "parliamentlive" ? ui("drawer.imported") : ""}</span></button></li>`).join("");
   }
   $("sittings")?.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-session]");
@@ -2422,6 +2436,10 @@
   // ------------------------------------------------------------------ a browser tab, a local file or a media URL
   // Tab, upload and URL forms of pages without the Desk (desk.js drives the same fields when it is loaded).
   function wireLegacyIntake() {
+    function recordingDates() {
+      const day = $("recording-date")?.value;
+      return { ...(day ? { as_of: day } : {}), ...($("recording-mode")?.value === "current" ? { evidence_mode: "current" } : {}) };
+    }
     function failNote(id, key, detail) {
       setLabel(id, key);
       if (detail) $(id).textContent += ` ${detail}`;
@@ -2450,6 +2468,7 @@
       form.append("title", $("up-title").value || "");
       form.append("source_language", $("up-lang").value);
       form.append("country", $("up-country").value);
+      for (const [key, value] of Object.entries(recordingDates())) form.append(key, value);
       btn.disabled = true; setLabel("up-status", "upload.uploading");
       try {
         const res = await fetch("/live/upload", { method: "POST", body: form });   // the browser sets the multipart boundary
@@ -2495,7 +2514,7 @@
       box.innerHTML = `<div class="progress"><i style="width:2%"></i></div><p class="hint">${ui("url_import.starting")}</p>`;
       try {
         const res = await fetch("/live/catalog/import-url", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url, title: $("url-title").value || "", source_language: $("url-lang").value, country: $("url-country").value }) });
+          body: JSON.stringify({ url, title: $("url-title").value || "", source_language: $("url-lang").value, country: $("url-country").value, ...recordingDates() }) });
         const job = await jsonOf(res);
         if (!res.ok || !job.id) throw new Error(job.error || "");
         await pollUrlJob(job.id, btn, box);
@@ -3005,10 +3024,11 @@
     benches.hidden = single;   // .hidden, not a class: the benches are a plain element
     if (!CFG) return;
 
-    const date = fmtDate(CFG.date, {
+    const date = eventDay(CFG) ? fmtDate(eventDay(CFG), {
       ...(CFG.mic ? {} : { weekday: "short" }), day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-    });
-    $("s-sub").textContent = CFG.mic ? t("top.live_debate_date", { date }) : date;
+    }) : t("desk.unknown");
+    const cutoff = CFG.evidence_mode === "current" ? t("desk.saved_cutoff", { date: CFG.evidence_cutoff }) : "";
+    $("s-sub").textContent = CFG.mic ? t("top.live_debate_date", { date }) : [date, cutoff].filter(Boolean).join(" · ");
     $("s-business").textContent = S.business ?? (CFG.mic || CFG.tab_audio ? CFG.question || "" : "");
     $("s-business").lang = I18N.sourceLang;
     const tz = CFG.timezone || "UTC";
@@ -3070,6 +3090,10 @@
     if (fresh && booted) {
       // details edited on the Desk: the title and the brief, never the media the page is already playing
       CFG = { ...CFG, title: fresh.title, question: fresh.question, briefing: fresh.briefing, context_bias: fresh.context_bias, summary: fresh.summary };
+      CFG.event_date = eventDay(fresh);
+      CFG.evidence_mode = fresh.evidence_mode;
+      CFG.evidence_cutoff = fresh.evidence_cutoff;
+      renderSession();
       $("s-title").textContent = CFG.title;
       if (!document.body.classList.contains("desk-open")) document.title = `${brandName()} · ${CFG.title}`;
     }

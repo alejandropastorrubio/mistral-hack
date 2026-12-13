@@ -272,6 +272,20 @@
                 <small class="seg-hint" id="processing-hint" data-i18n="desk.processing_batch_hint">Analyse the whole recording at once. Best for finished sittings.</small>
               </div>
             </div>
+            <div id="recording-dates">
+              <div class="intake-row">
+                <label class="field"><span data-i18n="desk.event_date">Event date (optional)</span>
+                  <input type="date" id="recording-date" aria-describedby="recording-date-hint">
+                </label>
+                <label class="field"><span data-i18n="desk.evidence">Verify with information available</span>
+                  <select id="recording-mode">
+                    <option value="auto" data-i18n="desk.at_event">As of the event</option>
+                    <option value="current" data-i18n="desk.today">As of today (UTC)</option>
+                  </select>
+                </label>
+              </div>
+              <small class="seg-hint" id="recording-date-hint" data-i18n="desk.date_hint">Leave blank if unknown. In that case, the import date is the default cutoff.</small>
+            </div>
             <details class="analyst-brief" id="analyst-brief">
               <summary data-i18n="desk.brief_title">Brief the analyst</summary>
               <div>

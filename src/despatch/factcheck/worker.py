@@ -1014,6 +1014,7 @@ def initial_check(claim: dict, session=None) -> dict:
     lang = claim.get("source_lang") or getattr(session, "source_language", None) or source_language_for_session(claim.get("session"))
     return {"type": "check", "id": "k_" + suffix, "claim_id": claim["id"], "session": claim["session"], "status": "checking",
             "summary": check_message("checking", normalize_lang(lang)), "conclusion": "", "sources": [], "final": False,
+            "evidence_cutoff": effective_as_of(claim, session).date,
             "t_audio": claim.get("t_audio", 0), "source_lang": lang, "claim_fp": claim_fingerprint(claim)}
 
 
@@ -1444,7 +1445,7 @@ async def main():
         asyncio.create_task(library.preload(client, fetch_cached))
         while True:
             try:
-                params = {"types": "claim,claim.retract,session.reset,verify.request"} | ({"since": str(last_seq)} if last_seq is not None else {})
+                params = {"types": "claim,claim.retract,session.reset,evidence.cutoff,verify.request"} | ({"since": str(last_seq)} if last_seq is not None else {})
                 async with client.stream("GET", f"{HUB}/stream", params=params, timeout=None) as response:
                     response.raise_for_status()
                     logger.info("Listening for claims at %s (mode=%s, cap=%d)", HUB, VERIFY_MODE, MAX_CHECKS_PER_SESSION)
@@ -1461,6 +1462,12 @@ async def main():
                             event = json.loads(line[5:].strip())
                             session = event["session"]
                             etype = event.get("type")
+                            if etype == "evidence.cutoff":
+                                # Keep the session budget and claim cache. A new manual request will reload
+                                # the saved cutoff. Don't spend on the previous date or start a bulk recheck.
+                                for key in [key for key in tasks if key[0] == session]:
+                                    tasks.pop(key).cancel()
+                                continue
                             if etype == "session.reset":
                                 check_revisions.clear_session(session)
                                 verify_budget.clear_session(session)

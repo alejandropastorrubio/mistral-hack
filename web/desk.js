@@ -95,6 +95,8 @@
   function fmtNum(n) {
     try { return globalThis.I18N?.fmtNumber ? globalThis.I18N.fmtNumber(n) : String(n); } catch { return String(n); }
   }
+  const eventDay = (s) => "event_date" in s ? s.event_date : s.date;
+  const dayLabel = (s) => eventDay(s) ? fmtDay(eventDay(s)) : T("desk.unknown");
   function fmtDay(date) {
     if (!date) return "";
     try { return globalThis.I18N.fmtDate(date, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); }
@@ -199,7 +201,7 @@
       if (f.flagged && !flaggedCount(s)) return false;
       return true;
     });
-    const byDate = (a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.id).localeCompare(String(b.id));
+    const byDate = (a, b) => String(eventDay(a) || a.date || "").localeCompare(String(eventDay(b) || b.date || "")) || String(a.id).localeCompare(String(b.id));
     const sorters = {
       newest: (a, b) => byDate(b, a),
       oldest: byDate,
@@ -256,7 +258,8 @@
     const pct = Math.min(100, Math.max(0, Number(sum.coverage_pct) || 0));
     const kind = sourceKind(s);
     const topics = (Array.isArray(sum.topics) ? sum.topics : []).slice(0, 3);
-    const meta = [s.house || sourceLabel(kind), fmtDay(s.date), langName(lang)].filter(Boolean);
+    const current = s.evidence_mode === "current" && T("desk.saved_cutoff", { date: fmtDay(s.evidence_cutoff) });
+    const meta = [s.house || sourceLabel(kind), dayLabel(s), current, langName(lang)].filter(Boolean);
     return `<article class="dossier-card" data-session="${esc(s.id)}">
       <div class="dossier-thumb">
         ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<span class="thumb-fallback">${esc(sourceLabel(kind))}</span>`}
@@ -289,7 +292,7 @@
     const dur = Number(sum.duration_s) || 0;
     return `<tr data-session="${esc(s.id)}">
       <td class="title"><a href="${esc(sittingHref(s.id))}" data-open="${esc(s.id)}" lang="${esc(lang)}" title="${esc(s.title)}">${esc(s.title || s.id)}</a></td>
-      <td>${esc(fmtDay(s.date))}</td>
+      <td>${esc(dayLabel(s))}</td>
       <td>${esc(sourceLabel(sourceKind(s)))}</td>
       <td class="num">${dur ? esc(fmtClock(dur)) : "–"}</td>
       <td class="num">${esc(fmtNum(Number(sum.claims) || 0))}</td>
@@ -507,7 +510,7 @@
       ? `<p class="b-h2">${ui(label)}</p><ul>${b[field].map((item, i) => `<li>${row(item, i)}</li>`).join("")}</ul>` : "");
     const FLAG = { contradicted: "contradicted", misleading: "misleading", context: "context" };
     return `<article class="b-page">
-      <p class="b-kicker"><span lang="${esc(lang)}">${esc(s.title)}</span>${s.date ? `, ${esc(fmtDay(s.date))}` : ""}</p>
+      <p class="b-kicker"><span lang="${esc(lang)}">${esc(s.title)}</span>, ${esc(dayLabel(s))}</p>
       <h2>${span("headline")}</h2>
       <p class="b-sum">${span("summary")}</p>
       ${Array.isArray(b.sides) && b.sides.length ? `<div class="b-sides">${b.sides.slice(0, 2).map((_, i) => `<section style="--c:${i ? "var(--against)" : "var(--for)"}"><h3>${span(["sides", i, "side"])}</h3><p>${span(["sides", i, "case"])}</p></section>`).join("")}</div>` : ""}
@@ -522,7 +525,7 @@
   }
   function briefingPlain(b, s) {
     const get = (path) => { try { return globalThis.I18N.tx(b, path).text; } catch { return ""; } };
-    const L = [`${s.title}${s.date ? `, ${s.date}` : ""}`, "", get("headline"), "", get("summary")];
+    const L = [`${s.title}${eventDay(s) ? `, ${eventDay(s)}` : ""}`, "", get("headline"), "", get("summary")];
     if (b.flagged?.length) { L.push("", T("brief.md_flagged")); b.flagged.forEach((f, i) => L.push(`- ${f.speaker}: ${get(["flagged", i, "claim"])} ${get(["flagged", i, "why"])}`)); }
     if (b.watch_next?.length) { L.push("", T("brief.follow_up_h")); b.watch_next.forEach((_, i) => L.push(`- ${get(["watch_next", i])}`)); }
     return L.join("\n");
@@ -809,6 +812,27 @@
     render();
   }
 
+  function dateOptions(prefix, saved) {
+    const day = $(`${prefix}-date`)?.value || null;
+    const mode = $(`${prefix}-mode`)?.value;
+    if (saved && day === (saved.as_of || null)) {
+      if (mode === "keep" || (mode !== "current" && saved.evidence_mode !== "current")) return {};
+    }
+    if (!saved && !day && mode !== "current") return {};
+    return { as_of: day, evidence_mode: mode === "current" ? "current" : day ? "historical" : "unknown" };
+  }
+  function editDates(s) {
+    if (!["upload", "url"].includes(sourceKind(s))) return "";
+    const cutoff = s.evidence_cutoff ? esc(T("desk.saved_cutoff", { date: fmtDay(s.evidence_cutoff) })) : "";
+    return `<div class="intake-row">
+      <label class="field"><span>${ui("desk.event_date")}</span><input id="edit-date" type="date" value="${esc(s.as_of || "")}"></label>
+      <label class="field"><span>${ui("desk.evidence")}</span><select id="edit-mode">
+        ${s.evidence_mode === "current" ? `<option value="keep" selected>${cutoff}</option>` : ""}
+        <option value="auto">${ui("desk.at_event")}</option><option value="current">${ui("desk.today")}</option>
+      </select></label>
+    </div><small class="seg-hint">${cutoff} · ${ui("desk.date_hint")} ${ui("desk.cutoff_hint")}</small>`;
+  }
+
   function openEdit(id) {
     const s = sessionById(id);
     const api = API();
@@ -821,6 +845,7 @@
       title: ui("archive.edit_title"),
       sub: `<span lang="${esc(s.source_language || "en")}">${esc(s.title)}</span>`,
       body: `<label class="field"><span>${ui("archive.edit_name")}</span><input id="edit-title" maxlength="80" value="${esc(s.title)}" autofocus></label>
+        ${editDates(s)}
         <div class="field"><span id="edit-layout-label">${ui("archive.edit_layout")}</span><div class="seg" id="edit-layout" role="radiogroup" aria-labelledby="edit-layout-label">${seg()}</div></div>
         <label class="field"><span>${ui("desk.brief_hint")}</span><textarea id="edit-briefing" rows="3">${esc(s.briefing || "")}</textarea></label>
         <label class="field"><span>${ui("setup.question")}</span><input id="edit-question" value="${esc(s.question || "")}"></label>
@@ -918,12 +943,17 @@
       setStatus("sheet-status", "");
       await loadEditDocs();
     });
+    if ($("edit-date")) $("edit-date").onchange = () => {
+      if ($("edit-mode").value === "keep") $("edit-mode").value = "auto";
+    };
     $("edit-save").onclick = async () => {
+      if ($("edit-date")?.reportValidity?.() === false) return;
       const btn = $("edit-save");
       btn.disabled = true;
       setStatus("sheet-status", T("archive.edit_saving"));
       const patch = {
         title: $("edit-title").value.trim() || s.title,
+        ...($("edit-date") ? dateOptions("edit", s) : {}),
         layout,
         briefing: $("edit-briefing").value.trim(),
         question: $("edit-question").value.trim(),
@@ -1140,6 +1170,7 @@
     }
     const processing = $("processing-field");
     if (processing) processing.hidden = !(mode === "upload" || mode === "url");
+    syncRecordingDates();
     if (mode === "tab") checkTabSupport();
     if (focus) {
       const target = { upload: "up-file", url: "url-input", parliament: "find-day", tab: "tab-title", mic: "m-question" }[mode];
@@ -1275,7 +1306,7 @@
     const api = API();
     const file = state.file || $("up-file")?.files?.[0];
     if (!file) { setStatus("up-status", T("desk.need_file"), "error"); $("up-file")?.focus(); return; }
-    if (!api || state.upload) return;
+    if (!api || state.upload || $("recording-date")?.reportValidity?.() === false) return;
     const opts = analysisOptions();
     const mode = state.processing;
     const form = new FormData();
@@ -1288,6 +1319,7 @@
     form.append("question", opts.question);
     form.append("context_bias", JSON.stringify(opts.context_bias));
     form.append("mode", creationMode(mode));
+    for (const [key, value] of Object.entries(dateOptions("recording"))) form.append(key, value || "");
     const ctl = typeof AbortController === "function" ? new AbortController() : null;
     state.upload = ctl || {};
     const btn = $("up-btn"), cancel = $("up-cancel");
@@ -1497,6 +1529,10 @@
 
   // A recording is on the server: upload any staged ground-truth docs, then open (live) or run batch analysis.
   async function afterCreated(session, mode, data, statusId) {
+    if (statusId === "up-status" || statusId === "url-status") {
+      $("recording-date").value = "";
+      $("recording-mode").value = "auto";
+    }
     await uploadStagedRefDocs(session, statusId);
     if (mode !== "batch") { openSitting(session); return; }
     const api = API();
@@ -1575,15 +1611,20 @@
     const minutes = Math.min(60, Math.max(1, Math.ceil(((item.end_t ?? item.t + 1200) - item.t) / 60)));
     return { event, title: item.display_label ?? item.label ?? title, house, video_start: data.video_start, from_t: Math.max(0, item.t - 5), minutes };
   }
+  function syncRecordingDates() {
+    const row = $("recording-dates");
+    if (row) row.hidden = state.mode !== "upload" && (state.mode !== "url" || !!state.urlParl.data?.items?.length);
+  }
   function onUrlInput() {
     const u = state.urlParl;
     clearTimeout(u.timer);
     u.timer = setTimeout(async () => {
       const match = ($("url-input")?.value || "").match(PARL_EVENT);
       const box = $("url-parl");
-      if (!match) { u.event = u.data = u.selected = null; if (box) box.hidden = true; return; }
+      if (!match) { u.seq++; u.event = u.data = u.selected = null; syncRecordingDates(); if (box) box.hidden = true; return; }
       if (u.event === match[1]) return;
       u.event = match[1]; u.data = null; u.selected = "all";
+      syncRecordingDates();
       const seq = ++u.seq;
       box.hidden = false;
       $("url-parl-agenda").innerHTML = "";
@@ -1592,6 +1633,7 @@
       if (seq !== u.seq) return;
       if (!res?.ok) { setStatus("url-parl-status", T("desk.parl_failed"), "error"); u.event = null; return; }
       u.data = res.data || {};
+      syncRecordingDates();
       if (!u.data.items?.length) { setStatus("url-parl-status", T("desk.parl_agenda_empty")); return; }
       setStatus("url-parl-status", "");
       $("url-parl-agenda").innerHTML = parlItemsHtml(u.data, u.selected);
@@ -1620,6 +1662,7 @@
     if (!api) return;
     const mode = state.processing;
     const u = state.urlParl;
+    if (!u.data?.items?.length && $("recording-date")?.reportValidity?.() === false) return;
     btn.disabled = true;
     box.innerHTML = progressHtml(0, T("url_import.starting"));
     if (u.data?.items?.length && u.selected) {        // a parliamentlive.tv event: import with its official log
@@ -1635,7 +1678,7 @@
     }
     const payload = {
       url, title: ($("url-title")?.value || "").trim(), source_language: $("url-lang")?.value || "en", country: $("url-country")?.value || "",
-      ...urlSpan(), ...analysisOptions(), mode: creationMode(mode),
+      ...urlSpan(), ...analysisOptions(), ...dateOptions("recording"), mode: creationMode(mode),
     };
     const res = await api.importUrl(payload).catch(() => null);
     if (!res?.ok || !res.data?.id) {
@@ -1775,7 +1818,7 @@
     const group = (key, n, items) => (n ? `<div class="search-group"><h3>${ui(key)} <b>${esc(fmtNum(n))}</b></h3><ol>${items}</ol></div>` : "");
     const sittingHtml = sittings.map((s) => {
       const sid = s.session_id || s.id;
-      const meta = [s.house, fmtDay(s.date), s.source_kind ? sourceLabel(s.source_kind) : ""].filter(Boolean).join(" · ");
+      const meta = [s.house, dayLabel(s), s.source_kind ? sourceLabel(s.source_kind) : ""].filter(Boolean).join(" · ");
       return `<li><a class="search-hit" href="${esc(sittingHref(sid))}" data-open="${esc(sid)}"><span class="hit-main"><span class="hit-title" lang="${esc(s.source_language || "")}">${highlight(s.title, q)}</span><span class="hit-meta">${esc(meta)}</span></span></a></li>`;
     }).join("");
     const claimHtml = claims.map((c) => {
@@ -1816,7 +1859,7 @@
       // the archive search is unavailable: at least match the sittings we already know
       const low = q.toLowerCase();
       const sittings = state.sessions.filter((s) => `${s.title} ${s.house || ""} ${s.question || ""}`.toLowerCase().includes(low))
-        .map((s) => ({ session_id: s.id, title: s.title, date: s.date, house: s.house, source_kind: sourceKind(s), source_language: s.source_language }));
+        .map((s) => ({ session_id: s.id, title: s.title, date: eventDay(s), house: s.house, source_kind: sourceKind(s), source_language: s.source_language }));
       state.lastSearch = { q, data: { sittings, claims: [], speakers: [] }, failed: true };
     }
     renderSearch(q, state.lastSearch.data, state.lastSearch.failed);

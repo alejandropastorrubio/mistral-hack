@@ -244,8 +244,14 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         investigate_mock.assert_not_awaited()
 
     async def test_session_reset_cancels_work_and_allows_same_claim_to_be_checked_again(self):
+        self.assertEqual(await self._interrupt_check("session.reset"), [9, 1])
+
+    async def test_cutoff_cancels_work_without_automatically_rechecking_the_recording(self):
+        self.assertEqual(await self._interrupt_check("evidence.cutoff"), [9])
+
+    async def _interrupt_check(self, kind):
         claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True}
-        reset = {"type": "session.reset", "session": claim["session"]}
+        reset = {"type": kind, "session": claim["session"], "evidence_cutoff": "2019-01-15"}
         revisions = RevisionTracker()
         revisions.seed_revision("s", "check", "c_1", 8)
         revisions.seed_revision("other", "check", "c_1", 5)
@@ -272,7 +278,7 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.Future()
 
         def handle(request):
-            self.assertEqual(request.url.params["types"], "claim,claim.retract,session.reset,verify.request")
+            self.assertEqual(request.url.params["types"], "claim,claim.retract,session.reset,evidence.cutoff,verify.request")
             return httpx.Response(200, stream=EventStream())
 
         client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
@@ -288,15 +294,16 @@ class AsyncTests(unittest.IsolatedAsyncioTestCase):
         ):
             task = asyncio.create_task(worker.main())
             try:
-                await asyncio.wait_for(restarted.wait(), timeout=2)
+                if kind == "session.reset":
+                    await asyncio.wait_for(restarted.wait(), timeout=2)
                 await asyncio.wait_for(cancelled.wait(), timeout=2)
             finally:
                 task.cancel()
                 with self.assertRaises(asyncio.CancelledError):
                     await task
 
-        self.assertEqual(stamps, [9, 1])
         self.assertEqual(revisions.next_revision("other", "check", "c_1"), 6)
+        return stamps
 
     async def test_initial_and_final_event(self):
         claim = {"type": "claim", "id": "c_1", "session": "s", "checkable": True, "t_audio": 1}

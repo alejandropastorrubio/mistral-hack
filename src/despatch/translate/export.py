@@ -180,7 +180,8 @@ def format_transcript(
         return ("\n\n".join(cues) + "\n" if cues else ""), FORMATS[fmt], filename
 
     title = getattr(cfg, "title", "") or session_id
-    meta = " · ".join(x for x in (getattr(cfg, "house", ""), getattr(cfg, "date", "")) if x)
+    day = getattr(cfg, "report_date", getattr(cfg, "date", ""))
+    meta = " · ".join(x for x in (getattr(cfg, "house", ""), day) if x)
     kind = f"{labels['transcript']} ({labels[mode]}, " + (
         src.upper() if mode == "original" else dst.upper() if mode == "translated" else f"{src.upper()}/{dst.upper()}"
     ) + ")"

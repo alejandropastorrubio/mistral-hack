@@ -193,6 +193,10 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
             evidence.apply_evidence(ev)
             points_meta.clear()
             point_items.clear()
+        elif kind == "evidence.cutoff":
+            evidence.apply_evidence(ev)
+            st["briefing"] = None
+            raw_tx = {key: tx for key, tx in raw_tx.items() if key[0] not in ("check", "briefing")}
         elif kind == "turn":
             prev = st["turns"].get(ev["id"])
             t_rev = ev.get("revision")
@@ -1101,6 +1105,8 @@ async def _media_meta(cfg: SessionConfig) -> tuple[float | None, str | None]:
 async def _reanalyse(cfg: SessionConfig, **options) -> dict:
     """Run privately until the replacement can be published without an intervening await."""
     draft = Reanalysis(hub.sessions[cfg.id])
+    if draft.base.evidence_cutoff:
+        draft.hub.publish([_cutoff_event(cfg)])
     rt = Runtime(cfg, http_client, draft=draft)
     try:
         await rt.start()
@@ -1551,7 +1557,7 @@ def _with_claim_fps(events: list[dict]) -> list[dict]:
             claim = state.claims.get(ev.get("claim_id"))
             if claim and state.accepts_check(ev):
                 ev = {**ev, "claim_fp": full_claim_fingerprint(claim)[:16]}
-        elif ev.get("type") in ("claim", "claim.retract", "session.reset"):
+        elif ev.get("type") in ("claim", "claim.retract", "session.reset", "evidence.cutoff"):
             state.apply_evidence(ev)
         out.append(ev)
     return out
@@ -1630,6 +1636,8 @@ async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool 
         except Exception as error:
             log.warning("briefing failed: %s", error)
             return JSONResponse({"error": "The briefing could not be written. Try again."}, status_code=502)
+        if rt.retired:
+            return JSONResponse({"error": "Sitting changed while preparing the briefing."}, status_code=409)
         rt.publish(event)
 
     if not target_lang:
@@ -1915,10 +1923,14 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
                        source_language: str = Form("en"), country: str = Form(""), layout: str = Form("single"),
                        format: str = Form(""), question: str = Form(""), stance_for: str = Form(""),
                        stance_against: str = Form(""), briefing: str = Form(""), context_bias: str = Form(""),
-                       mode: str = Form("live")):
+                       mode: str = Form("live"), as_of: str = Form(""), evidence_mode: str | None = Form(None)):
     """A local audio or video file becomes a sitting. Streamed to disk in 1 MB chunks, never held in memory.
     mode "batch" analyses the whole recording right away (the response carries its job_id)."""
     from datetime import datetime, timezone
+    try:
+        dates = _sessions.recording_dates(as_of, evidence_mode)
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
     picked = _language_and_country(source_language, country)
     if isinstance(picked, JSONResponse):
         return picked
@@ -1994,7 +2006,7 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
     if bias:
         extra["context_bias"] = bias
     cfg = SessionConfig(
-        id=sid, title=clean_title, house="Uploaded media", date=now.date().isoformat(),
+        id=sid, title=clean_title, house="Uploaded media", date=now.date().isoformat(), **dates,
         clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=final, parliamentlive_event=None, chair="",
         government_parties=(), source_language=source_language, country=country, timezone=COUNTRY_TIMEZONES[country],
         uk_commons=False, mic=False, tab_audio=False, imported=True, voice_policy="open",
@@ -2002,7 +2014,7 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
         briefing=custom_briefing or (
             f"An uploaded recording, {clean_title}, added on {now:%d %B %Y}. Nothing is known about the "
             f"speakers in advance: they are identified from what they say. Facts should be checked against "
-            f"{fact_check_sources(country)} as of that date."),
+            f"{fact_check_sources(country)} using the selected evidence cutoff."),
         **extra)
     cfg.save()
     duration_s, thumb = await _media_meta(cfg)
@@ -2011,6 +2023,7 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
         job_id = _submit_batch_job(cfg)["id"]
     return {"session": cfg.id, "title": cfg.title, "video": f"/media/{final}", "bytes": written,
             "source_language": source_language, "country": country, "timezone": cfg.timezone, "voice_policy": "open",
+            "as_of": cfg.as_of, "evidence_mode": cfg.evidence_mode, "evidence_cutoff": cfg.evidence_cutoff,
             "mode": mode, "job_id": job_id, "duration_s": duration_s, "thumbnail": thumb}
 
 
@@ -2409,6 +2422,7 @@ async def catalog_import_url(request: Request):
                                  stance_against=str(body.get("stance_against") or ""),
                                  briefing=str(body.get("briefing") or ""),
                                  context_bias=_parse_context_bias(body.get("context_bias")),
+                                 as_of=body.get("as_of"), evidence_mode=body.get("evidence_mode"),
                                  mode=str(body.get("mode") or "live"))
     except (KeyError, ValueError) as error:
         return JSONResponse({"error": str(error)}, status_code=400)
@@ -2464,13 +2478,22 @@ def _cancel_session_jobs(session_id: str) -> None:
             break
 
 
+def _cutoff_event(cfg: SessionConfig) -> dict:
+    return {"type": "evidence.cutoff", "session": cfg.id, "evidence_cutoff": cfg.evidence_cutoff,
+            "event_date": cfg.event_date, "evidence_mode": cfg.evidence_mode}
+
+
 def _reset_session_state(session_id: str) -> None:
     _cancel_session_jobs(session_id)
     _stop_runtime(session_id)
     revisions.clear_session(session_id)
     translator.clear_session(session_id)
+    previous = hub.sessions.get(session_id)
+    cutoff = previous.evidence_cutoff if previous else None
     hub.publish([{"type": "session.reset", "session": session_id}])
-    hub.sessions[session_id] = SessionState(session_id)     # the team's /hub/state starts clean too
+    hub.sessions[session_id] = SessionState(session_id)  # invalidate any private reanalysis in flight
+    if cutoff:
+        hub.publish([_cutoff_event(all_sessions()[session_id])])
 
 
 @api.post("/live/sessions/{session_id}/analyse")
@@ -2521,6 +2544,18 @@ async def update_session(session_id: str, request: Request):
         return JSONResponse({"error": message}, status_code=400)
 
     changes: dict = {}
+    if "as_of" in body or "evidence_mode" in body:
+        if cfg.source_kind not in ("upload", "url"):
+            return bad("Only uploaded or linked recordings have an editable event date.")
+        try:
+            dates = _sessions.recording_dates(body.get("as_of", cfg.as_of), body.get("evidence_mode"))
+        except ValueError as error:
+            return bad(str(error))
+        if (cfg.as_of, cfg.evaluated_on) != (dates["as_of"], dates["evaluated_on"]):
+            rt = runtimes.get(session_id)
+            if jobs.active_for_session(session_id) or (rt and rt.stats.get("listening")):
+                return JSONResponse({"error": "Stop analysis before changing the event date."}, status_code=409)
+            changes.update(dates)
     if "title" in body:
         title = re.sub(r"\s+", " ", str(body["title"] or "")).strip() if isinstance(body["title"], (str, type(None))) else ""
         if not title or len(title) > 80:
@@ -2587,11 +2622,18 @@ async def update_session(session_id: str, request: Request):
             current = all_sessions().get(session_id) or cfg
             new_cfg = dataclasses.replace(current, **changes)
             new_cfg.save()
+            if new_cfg.evidence_cutoff != current.evidence_cutoff:
+                # One durable boundary preserves turns, points and reviews without resubmitting every claim.
+                try:
+                    hub.publish_cutoff(_cutoff_event(new_cfg))
+                except OSError:
+                    current.save()
+                    return JSONResponse({"error": "Could not record the evidence cutoff."}, status_code=500)
     except (ValueError, TypeError) as error:
         return bad(str(error))
     rt = runtimes.get(session_id)
     if rt is not None:
-        if new_cfg.source_language != cfg.source_language:
+        if new_cfg.source_language != cfg.source_language or new_cfg.evidence_cutoff != cfg.evidence_cutoff:
             _stop_runtime(session_id)                  # rebuilt with the new language on next use
         else:
             rt.cfg = new_cfg
@@ -2854,7 +2896,7 @@ def _md_text(text) -> str:
 def _markdown_report(dossier: dict, cfg: SessionConfig) -> str:
     r = _report(dossier, cfg)
     out = [f"# {_md_text(cfg.title)}", ""]
-    meta = [("House", cfg.house), ("Date", cfg.date), ("Language", LANG_NAMES.get(cfg.source_language, cfg.source_language)),
+    meta = [("House", cfg.house), ("Date", cfg.report_date), ("Language", LANG_NAMES.get(cfg.source_language, cfg.source_language)),
             ("Country", cfg.country.upper()), ("Question", cfg.question or ""),
             ("Sides", " / ".join(cfg.stance_labels) if cfg.question else ""), ("Exported", dossier["exported_at"])]
     out += [f"- **{k}:** {_md_text(v)}" for k, v in meta if v]
@@ -2938,7 +2980,7 @@ def _html_report(dossier: dict, cfg: SessionConfig) -> str:
              provenance.html_meta(provenance.ANALYTICAL_DOSSIER),
              f"<title>{esc(cfg.title)}</title>", f"<style>{_REPORT_CSS}</style>", "</head>", "<body><main>",
              f"<h1>{esc(cfg.title)}</h1>", '<ul class="meta">']
-    meta = [("House", cfg.house), ("Date", cfg.date), ("Language", LANG_NAMES.get(cfg.source_language, cfg.source_language)),
+    meta = [("House", cfg.house), ("Date", cfg.report_date), ("Language", LANG_NAMES.get(cfg.source_language, cfg.source_language)),
             ("Country", cfg.country.upper()), ("Question", cfg.question or ""),
             ("Sides", " / ".join(cfg.stance_labels) if cfg.question else ""), ("Exported", dossier["exported_at"])]
     parts += [f"<li><b>{esc(k)}:</b> {esc(v)}</li>" for k, v in meta if v]
@@ -3386,7 +3428,7 @@ async def import_dossier(request: Request):
         clean = _sanitize_import_event(ev, sid)
         if validate_event(clean) is not None:
             continue
-        if ev["type"] in ("claim", "claim.retract"):
+        if ev["type"] in ("claim", "claim.retract", "evidence.cutoff"):
             original.apply_evidence(ev)
         elif ev["type"] == "check" and ev.get("claim_fp"):
             # The session id participates in the digest. Only rebind a verified original pair.

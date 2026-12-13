@@ -27,6 +27,30 @@ when the disk was wiped, when another server already holds the disk, when `DESPA
 10000 (it names the data files), or when `MISTRAL_API_KEY` / a 24+ character
 `DESPATCH_ACCESS_KEY` is missing. The app runs as the unprivileged `arco` user.
 
+### Dating an uploaded or linked recording
+
+Set the event date in the Desk when uploading a recording, importing a public URL or editing
+either type of sitting. Parliamentlive imports keep the official date. A recording played in
+live processing mode is still a replay for source selection.
+
+| Desk choice | API fields | Last admissible publication day |
+|---|---|---|
+| Event date | `as_of=2019-01-15`, optionally `evidence_mode=historical` | 15 January 2019, inclusive |
+| Date unknown | Omit both fields on import, or PATCH `{"as_of": null}` to clear | Import day, labelled separately from the unknown event date |
+| As of today | `evidence_mode=current`, optionally with the event date | UTC day the option was selected, saved as `evaluated_on` |
+
+The same fields work on `POST /live/upload` (multipart), `POST /live/catalog/import-url`
+and `PATCH /live/sessions/{id}` (JSON). The session list exposes `event_date`,
+`evidence_mode` and `evidence_cutoff`. The existing `date` field remains the import day for
+these recordings. Invalid calendar dates and future event dates are rejected. Reopening
+a saved current assessment preserves its cutoff. Choose today again to advance it.
+
+Stop active analysis before changing dates. Changing the cutoff removes active checks and
+the generated summary while preserving the transcript, speaker reviews and event history.
+Verify claims again as needed. The edit itself starts no new paid checks. Dated evidence
+after the cutoff is excluded. Undated operator attachments can still be used as reference
+material, so check their publication dates before relying on them for a historical report.
+
 ### Removing an imported sitting
 
 **Remove from archive** takes the sitting and its active analysis out of the Desk and search.

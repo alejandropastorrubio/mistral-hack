@@ -974,6 +974,7 @@ test("a chosen file fills the preview and an empty title; batch stays on the Des
 
   // the shared settings travel with the file
   page.click(page.$("seg-layout").querySelector('[data-value="split"]'));
+  page.$("recording-date").value = "2019-01-15";
   page.$("brief-notes").value = "  Second reading of the housing bill. ";
   page.$("brief-question").value = "Should the bill pass?";
   page.$("brief-terms").value = "Angela Rayner, Housing Secretary\nKemi Badenoch";
@@ -983,6 +984,9 @@ test("a chosen file fills the preview and an empty title; batch stays on the Des
   const [form] = uploads;
   assert.ok(form instanceof FormData);
   assert.equal(form.get("file").name, "my_sitting-clip.final.mp4");
+  assert.equal(form.get("as_of"), "2019-01-15");
+  assert.equal(form.get("evidence_mode"), "historical");
+  assert.equal(page.$("recording-date").value, "");
   assert.deepEqual(Object.fromEntries(["title", "source_language", "country", "layout", "briefing", "question", "context_bias", "mode"].map((k) => [k, form.get(k)])), {
     title: "My sitting clip final", source_language: "es", country: "es", layout: "split", briefing: "Second reading of the housing bill.",
     question: "Should the bill pass?", context_bias: '["Angela Rayner","Housing Secretary","Kemi Badenoch"]', mode: "batch",
@@ -1051,6 +1055,8 @@ test("a blocked link import offers the tab and the upload, carrying the title, l
 
   page.$("url-input").value = " https://www.youtube.com/watch?v=abc ";
   page.$("url-title").value = "Rueda de prensa";
+  page.$("recording-date").value = "2020-02-29";
+  page.$("recording-mode").value = "current";
   page.change(page.$("url-lang"), "es");
   page.change(page.$("url-country"), "intl");
   page.$("brief-notes").value = "Watch the unemployment figures.";
@@ -1058,7 +1064,7 @@ test("a blocked link import offers the tab and the upload, carrying the title, l
   await flush(10);
   const [sent] = page.req("POST", "/live/catalog/import-url");
   assert.deepEqual(JSON.parse(sent.body), { url: "https://www.youtube.com/watch?v=abc", title: "Rueda de prensa", source_language: "es",
-    country: "intl", minutes: 30, layout: "single", briefing: "Watch the unemployment figures.", question: "", context_bias: [], mode: "batch" });
+    country: "intl", minutes: 30, as_of: "2020-02-29", evidence_mode: "current", layout: "single", briefing: "Watch the unemployment figures.", question: "", context_bias: [], mode: "batch" });
   assert.equal(page.req("GET", "/live/catalog/job")[0].params.get("id"), "job-1");
   const box = page.$("url-job");
   const fallback = box.querySelector(".url-fallback.blocked");
@@ -1398,6 +1404,7 @@ test("Edit sends PATCH and refreshes the archive; Delete asks first and sends DE
   assert.ok(bd.querySelector(".sheet.modal"));
   assert.equal(page.$("edit-title").value, "Budget statement");
   page.$("edit-title").value = "  Autumn Budget 2026 ";
+  page.$("edit-date").value = "2019-01-15";
   page.click(page.$("edit-layout").querySelector('[data-value="split"]'));
   assert.equal(page.$("edit-layout").querySelector('[data-value="split"]').getAttribute("aria-checked"), "true");
   page.$("edit-briefing").value = "Fiscal rules";
@@ -1407,7 +1414,7 @@ test("Edit sends PATCH and refreshes the archive; Delete asks first and sends DE
   page.click(page.$("edit-save"));
   await flush(10);
   const [patch] = page.req("PATCH", `/live/sessions/${id}`);
-  assert.deepEqual(JSON.parse(patch.body), { title: "Autumn Budget 2026", layout: "split", briefing: "Fiscal rules",
+  assert.deepEqual(JSON.parse(patch.body), { title: "Autumn Budget 2026", as_of: "2019-01-15", evidence_mode: "historical", layout: "split", briefing: "Fiscal rules",
     question: "Is the budget balanced?", context_bias: ["Rachel Reeves", "Mel Stride", "Shadow Chancellor"] });
   assert.equal(page.$("sheet-status").textContent, EN["archive.edit_saved"]);
   assert.ok(page.req("GET", "/live/sessions").length > listed, "the archive is fetched again");

@@ -32,17 +32,20 @@ def iso_date(value, *, prefix: bool = False) -> str | None:
 class AsOf:
     date: str | None  # ISO YYYY-MM-DD; None = no cutoff known (legacy ad-hoc claims)
     live: bool  # the sitting is being captured live right now
-    source: Literal["as_of", "date", "session_id", "none"]
+    source: Literal["evaluated_on", "as_of", "date", "session_id", "none"]
 
 
 def effective_as_of(claim: dict | None, session: SessionConfig | None = None) -> AsOf:
     """The evidence cutoff for a claim.
 
-    Date: `session.as_of` (set for an old recording), then `session.date`, then the claim's session-id prefix.
+    Date: explicit current assessment, recording date, session date, then session-id prefix.
     `live` comes ONLY from how the sitting is captured (`live`, `mic`, `tab_audio`), never from date == today:
     a historical recording uploaded today is a replay, and replays drop evidence they cannot date.
     """
     live = bool(session is not None and any(getattr(session, flag, False) is True for flag in ("live", "mic", "tab_audio")))
+    found = iso_date(getattr(session, "evaluated_on", None))
+    if found:
+        return AsOf(found, live, "evaluated_on")
     found = iso_date(getattr(session, "as_of", None))
     if found:
         return AsOf(found, live, "as_of")
