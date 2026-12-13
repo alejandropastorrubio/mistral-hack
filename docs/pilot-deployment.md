@@ -25,8 +25,8 @@ in-flight import/analysis jobs, live connections.
 The entrypoint refuses to start when `/app/_local` is not a mounted disk, when `ARCO_CLIENT`
 differs from the disk's owner, when the disk has files but no owner marker (it never adopts them),
 when the disk was wiped, when another server already holds the disk, when `DESPATCH_PORT` is not
-10000 (it names the data files), or when `MISTRAL_API_KEY` / a 24+ character
-`DESPATCH_ACCESS_KEY` is missing. The app runs as the unprivileged `arco` user.
+10000 (it names the data files), or when `MISTRAL_API_KEY` is missing. New pilots use
+`DESPATCH_INDIVIDUAL_ACCESS=1`. The app runs as the unprivileged `arco` user.
 
 ### Dating an uploaded or linked recording
 
@@ -211,16 +211,70 @@ error returns HTTP 500 and leaves the analysis and media in place.
 
 ## Security model
 
-- **One shared password** (`DESPATCH_ACCESS_KEY`) per client: no accounts, roles or audit trail.
-  The sign-in cookie (`HttpOnly; SameSite=Lax; Secure`, 30 days) derives from it, so rotating the
-  password signs everyone out and is the only way to revoke a person. No rate limit: length is the
-  protection.
-- The password travels in the query string on sign-in (`?key=`). Caddy keeps no access log;
-  Render's request logs may record URLs. Rotate it if it is ever pasted somewhere.
-- Loopback requests **without** `X-Forwarded-For` skip the gate (the in-process fact-check worker
-  uses it). Caddy and Render's proxy always add the header. Never publish port 10000 on a host.
+Each pilot has its own disk and client ID. The server checks the owner marker before
+using the account files. Each person signs in with an account ID and a random key in
+a POST form. Share only the dashboard URL or sitting link. Old links containing a key
+no longer authenticate. Rotate any secret previously sent in a URL.
+
+| Permission | Viewer | Editor |
+|---|---|---|
+| Read saved results, play media, follow live events and export reports | Yes | Yes |
+| Read translations already on disk | Yes | Yes |
+| Submit audio, commission translations, run analysis or generate a briefing | No | Yes |
+| Upload, correct, reset, cancel or remove material | No | Yes |
+| Issue or revoke accounts through the dashboard | No | No |
+
+The server enforces the roles across HTTP and audio connections. The worker and the
+health check use direct loopback requests to the hub. Keep port 10000 private behind
+the supplied proxy. The dashboard uses a random HTTP-only session cookie with
+`SameSite=Lax` and `Secure` on HTTPS. Sessions expire after 12 hours or on server
+restart. Use **Settings → Sign out** to invalidate the current session.
+
+### Manage named accounts
+
+Run these commands from the VPS checkout in `deploy/pilot`. Use lowercase account IDs
+of up to 40 characters. The first character must be a letter or digit. Hyphens and
+underscores are allowed after it.
+
+```sh
+docker compose exec --user arco arco python -m despatch.live.accounts issue ana editor
+docker compose exec --user arco arco python -m despatch.live.accounts issue bob viewer
+docker compose exec --user arco arco python -m despatch.live.accounts list
+docker compose exec --user arco arco python -m despatch.live.accounts revoke bob
+```
+
+On Render, run the equivalent in the service shell with the app identity. This command creates an editor.
+
+```sh
+setpriv --reuid=arco --regid=arco --init-groups /app/.venv/bin/python -m despatch.live.accounts issue ana editor
+```
+
+Each issue command prints the new key once. Deliver it through a password manager.
+Only a digest is saved. Revoke and reissue to rotate a key or change a role. Revocation
+takes effect at the next request and open audio and event streams recheck every two
+seconds. Jobs already submitted continue until cancelled. Other accounts stay signed in.
+
+- `.arco-users/` contains account records. `.arco-access.jsonl` records account changes,
+  successful sign-ins and sign-outs, denied authenticated requests, audio access and
+  responses to writes and exports. Rows include the actor, UTC time, client, action and
+  applicable object IDs and HTTP status. Treat this local log as sensitive. Arrange retention
+  and restricted external storage if required.
+- `arco-data` content backups exclude these two paths. Restoring content on the same
+  disk preserves the current accounts, revocations and log. Provision accounts on a
+  fresh disk. A provider snapshot covers the whole disk, so check revocations before
+  reopening access after a full disk rollback.
+- **Existing pilots** keep shared editor access when the flag is absent or `0` and
+  `DESPATCH_ACCESS_KEY` is set (at least 24 characters). This mode has no individual
+  attribution or revocation. To migrate, deploy this version, issue accounts, set the
+  flag to `1` and restart. The shared key is ignored in this mode, even with no accounts.
+  Remove it after verifying sign-in. To roll back to shared mode, set a fresh shared
+  key and the flag to `0`, then restart. Older builds also accept URL credentials.
+
+### Data handling
+
 - At rest: Render encrypts disks and their snapshots. On a VPS use the provider's volume
-  encryption. Archives contain everything: keep off-box copies encrypted (`age`/`gpg`), ops-only.
+  encryption. Keep off-box copies of client content encrypted (`age`/`gpg`) and restrict
+  access to operators.
 - Transcripts, claims and document excerpts go to the Mistral API (a processor: check the
   contract). Use a **separate Mistral key per client** with a spend limit in the Mistral console.
 
@@ -239,8 +293,7 @@ You need: the client slug (e.g. `acme`), a per-client Mistral key, the reviewed 
    the Mistral key; Apply.
 3. Settings → Custom Domains → `acme.arco-intel.com`; create the CNAME Render shows.
 4. Logs show `entrypoint: client=acme … verify_mode=budgeted checks/sitting=15 …`.
-5. [Verify](#verify-2-minutes); send the password (Environment → `DESPATCH_ACCESS_KEY`) through
-   the password manager, not with the URL.
+5. [Issue accounts](#manage-named-accounts) and [verify access](#verify-2-minutes).
 6. Shell: `arco-data backup`.
 
 Deploys are manual (`autoDeployTrigger: off`). A disk means one instance and a few seconds of
@@ -250,9 +303,9 @@ downtime per deploy (Render stops the old instance first).
 1. DNS `A` (and `AAAA`) `acme.arco-intel.com` → the VPS, TTL 300.
 2. `git clone <repo> /opt/arco-acme && cd /opt/arco-acme && git checkout <commit> && cd deploy/pilot`
 3. `cp pilot.env.example .env && chmod 600 .env`; fill `ARCO_CLIENT`, `ARCO_DOMAIN`, `ACME_EMAIL`,
-   `MISTRAL_API_KEY`, and `DESPATCH_ACCESS_KEY` from `openssl rand -base64 33 | tr -d '/+='`.
+   and `MISTRAL_API_KEY`. Keep `DESPATCH_INDIVIDUAL_ACCESS=1`.
 4. `docker compose up -d --build`; wait for `docker compose ps` to show `arco` healthy.
-5. [Verify](#verify-2-minutes); hand over the password through the password manager.
+5. [Issue accounts](#manage-named-accounts) and [verify access](#verify-2-minutes).
 6. If the pilot includes nightly backups, create a restricted `/srv/arco-backups/` directory, install this crontab entry, and arrange encrypted transfer to the agreed off-host destination:
    ```cron
    15 3 * * * cd /opt/arco-acme/deploy/pilot && f=$(docker compose exec -T arco arco-data backup) && docker compose cp "arco:$f" /srv/arco-backups/ && docker compose cp "arco:$f.sha256" /srv/arco-backups/
@@ -261,15 +314,15 @@ downtime per deploy (Render stops the old instance first).
 ## Verify (2 minutes)
 
 ```sh
-D=https://acme.arco-intel.com; KEY='…'
+D=https://acme.arco-intel.com
 for p in / /live/sessions /hub/state; do curl -s -o /dev/null -w "$p %{http_code}\n" "$D$p"; done   # all 401
-curl -s -D - -o /dev/null -c /tmp/arco.jar --get --data-urlencode "key=$KEY" "$D/" | grep -iE '^(HTTP|set-cookie)'
-#   303 + arco_key=…; HttpOnly; SameSite=Lax; Secure
-curl -s -b /tmp/arco.jar "$D/live/sessions" | head -c 200; echo; rm /tmp/arco.jar
 ```
 
-Then sign in with a browser, upload something small, restart (Render: Manual Deploy → Restart;
-VPS: `docker compose restart arco`) and check it is still there and the live view updates.
+Open two private browser profiles. Sign in as an editor in one and a viewer in the
+other. Use a synthetic sitting to check playback and export. Check that only the editor
+can change the title and that the log identifies the editor and the export. Revoke the
+test viewer and reload both profiles. Only the viewer should return to sign-in.
+Restart the server, sign in again and verify that the sitting and title persisted.
 
 ## Backups and restore with arco-data
 
@@ -278,7 +331,7 @@ by itself):
 
 | Command | |
 |---|---|
-| `arco-data backup` | Archive the whole data dir while the app runs. Prints the path of `backups/arco-<client>-<UTC>.tar.gz` (+ `.sha256`). Keeps the newest `ARCO_BACKUP_KEEP` (7) |
+| `arco-data backup` | Archive client content while the app runs. Prints the path of `backups/arco-<client>-<UTC>.tar.gz` (+ `.sha256`). Keeps the newest `ARCO_BACKUP_KEEP` (7) |
 | `arco-data verify <archive>` | Read-only check. Also on any machine with Python 3.11+: `python3 deploy/pilot/arco_data.py verify <archive>` |
 | `arco-data restore <archive> --confirm <client>` | Server stopped. Replaces the data, keeping the old one in `.arco-pre-restore-<UTC>/` |
 | `arco-data wipe --confirm <client> [--yes]` | Server stopped. Offboarding erase; dry run without `--yes` |
@@ -393,7 +446,7 @@ Agree first what the client receives (the final archive?) and whether Arco keeps
      whether deleting the service deletes them: if the contract needs it, ask Render support to
      confirm the disk and its snapshots are gone, and keep their answer.
 6. **Revoke and record.** Delete or retain off-box copies according to the client agreement, including any copies in the backup destination. Record any provider-managed expiry date. Revoke the Mistral key; remove the DNS record (and the Render custom
-   domain); remove `deploy/pilot/render.<client>.yaml`; delete the password from the password
+   domain); remove `deploy/pilot/render.<client>.yaml`; remove account keys from the password
    manager. Record date, archive name + SHA-256 and who did it in the client file.
 
 ## Troubleshooting

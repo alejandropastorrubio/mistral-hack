@@ -12,7 +12,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const params = new URLSearchParams(location.search);
-  const observer = params.has("watch");
+  let access = null, readOnly = false, observer = params.has("watch");
   const { t, tx, quoteParts, trim, tokenCount, joinCaptions, fmtDate, fmtTime, fmtNumber, translationMatches, attachTranslation } = I18N;
   const ui = (key, vars) => esc(t(key, vars));
   // The Desk (desk.js) and the ⌘K palette (palette.js) are optional: without them this page is the dashboard alone.
@@ -772,7 +772,7 @@
       const concl = v === "checking" ? ui("checks.searching") : (content(k, "conclusion") || ui(`meaning.${v}`)) +
         (k?.summary && k.summary !== k.conclusion ? ` ${content(k, "summary")}` : "");
       const canVerify = v === "unverified" || k?.on_demand_ready || k?.budget_capped;
-      const verifyBtn = canVerify
+      const verifyBtn = !readOnly && canVerify
         ? `<button class="fc-verify" type="button" data-verify-claim="${esc(c.id)}">${ui("checks.verify_now")}</button>`
         : "";
       return `<article class="fc">${badge(v)}<div><p class="fc-who">${native(displayName(profileFor(c.speaker_key, c), c.speaker_key))}, ${hhmm(c.t_audio)}</p>
@@ -945,7 +945,7 @@
     setTrStatus(t("transcript.translating"));
     let ok = false;
     try {
-      const res = await fetch(transcriptUrl("translate", lang), {
+      const res = readOnly ? await fetch(transcriptUrl("translations", lang)) : await fetch(transcriptUrl("translate", lang), {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ turn_ids: missing.map((turn) => turn.id) }),
       });
@@ -957,11 +957,11 @@
         data = cached.ok ? await cached.json() : {};
       } else if (res.ok) {
         trUnavailable.delete(lang);
-        ok = true;
+        ok = !data.missing?.length;
       }
       for (const ev of Object.values(data?.translations || {})) storeTurnTranslation(ev);
       if (current()) {
-        setTrStatus(res.status === 503 ? t("transcript.unavailable")
+        setTrStatus(res.status === 503 || (readOnly && data.missing?.length) ? t("transcript.unavailable")
           : !res.ok ? t("tx.failed") : data.failed?.length ? t("transcript.some_failed") : "");
       }
     } catch {
@@ -1040,6 +1040,7 @@
     }, 600);
   }
   async function writeBriefing({ auto = false, force = false, background = false } = {}) {
+    if (readOnly) return;
     const request = ++briefingRequest;
     const lang = I18N.lang;
     const btn = $("brief-btn") || $("brief-again");
@@ -1750,7 +1751,7 @@
   video.addEventListener("ratechange", () => { if (capturing && video.playbackRate !== 1) video.playbackRate = 1; });
 
   async function togglePlay() {
-    if (CFG?.mic || CFG?.tab_audio) { $("mic-btn").click(); return; }
+    if (CFG?.mic || CFG?.tab_audio) { if (!readOnly) $("mic-btn").click(); return; }
     if (!CFG?.available) return;
     if (!wantLive) {
       wantLive = true;
@@ -1789,7 +1790,7 @@
     else if (capturing) setMode("live", t("mode.live"));
     else if (!video.paused && wantLive) setMode("replay", observer ? t("mode.watching") : t("mode.replaying"));
     else setMode("idle", observer ? t("mode.watching") : video.currentTime > 0 && wantLive ? t("mode.paused") : t("mode.ready"));
-    $("bigplay").textContent = t(inCoverage(video.currentTime || 0) ? "player.play" : "player.start_live");
+    $("bigplay").textContent = t(readOnly || inCoverage(video.currentTime || 0) ? "player.play" : "player.start_live");
   }
   function syncHolder() {
     if (capturing || !wantLive) return;
@@ -2421,7 +2422,7 @@
 
   // Start the open sitting from scratch. The stream answers with "session.reset", which clears the page.
   async function resetCurrentSession({ confirmed = false } = {}) {
-    if (!SESSION || !CFG) return false;
+    if (readOnly || !SESSION || !CFG) return false;
     if (!confirmed && !confirm(t("drawer.reset_confirm"))) return false;
     if (CFG.tab_audio && (capturing || connecting)) tabStop();
     else if (CFG.mic && (capturing || connecting)) micStop();
@@ -2842,7 +2843,7 @@
   const camVideo = $("cam-video");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function camStart() {
-    if (CAM.on || CAM.starting) return;
+    if (readOnly || CAM.on || CAM.starting) return;
     CAM.starting = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
@@ -3152,7 +3153,16 @@
   const brandName = () => (window.BRAND ? window.BRAND.name : "Marx");
 
   async function refreshSessions() {
-    const res = await (await fetch("/live/sessions")).json();
+    const response = await fetch("/live/sessions");
+    if (response.status === 401) { location.reload(); return []; }
+    const res = await response.json();
+    access = res.access || null;
+    readOnly = access?.role === "viewer";
+    observer = readOnly || params.has("watch");
+    document.body.classList.toggle("read-only", readOnly);
+    if ($("intake-section")) $("intake-section").hidden = readOnly;
+    if ($("desk-subtitle")) setLabel("desk-subtitle", readOnly ? "settings.viewer" : "desk.subtitle");
+    if (access) I18N.renderSettings();
     SESSIONS = res.sessions || [];
     const fresh = CFG && SESSIONS.find((s) => s.id === SESSION);
     if (fresh && booted) {
@@ -3289,7 +3299,8 @@
     DESK()?.setSessions(SESSIONS, SESSION);
     const debates = SESSIONS.filter((x) => x.mic).sort((a, b) => (a.id < b.id ? 1 : -1));
     const jump = $("jump");
-    if (CFG.mic) { setLabel("jump", "top.jump_parliament"); jump.onclick = async () => {
+    if (readOnly) jump.hidden = true;
+    else if (CFG.mic) { setLabel("jump", "top.jump_parliament"); jump.onclick = async () => {
       // back to the prepared Parliament demo: same timeline, same minute, every time
       jump.disabled = true;
       try { await fetch(`/live/restore?session=${DEMO}`, { method: "POST" }); } catch { /* still go back */ }
@@ -3298,7 +3309,7 @@
     }; jump.hidden = false; }
     else if (debates.length) { setLabel("jump", "top.jump_live_debate"); jump.onclick = () => go(debates[0].id, { fresh: true }); jump.hidden = false; }
     document.title = `${brandName()} · ${CFG.title}`;
-    if (fresh) {
+    if (fresh && !readOnly) {
       await fetch(`/live/reset?session=${encodeURIComponent(SESSION)}`, { method: "POST" });
       if (seq !== loadSeq) return;
       if (fromUrl) {
@@ -3311,9 +3322,17 @@
       renderQuestion();
       await hydrate();
       if (seq !== loadSeq) return;
-      if (CFG.tab_audio) setupTabAudio();
-      else setupMic();
-      fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
+      if (readOnly) {
+        document.querySelector(".screen").hidden = true;
+        $("player").hidden = true;
+        $("mic").hidden = false;
+        $("cam").hidden = true;
+        setLabel("mic-note", "settings.viewer");
+      } else {
+        if (CFG.tab_audio) setupTabAudio();
+        else setupMic();
+        fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
+      }
       updateMode();
       return;
     }
@@ -3331,7 +3350,7 @@
       if (start != null && video.readyState >= 1) { video.currentTime = start; drawPlayhead(); updateMode(); }
     };
     video.addEventListener("loadedmetadata", seekStart, { once: true });
-    if (observer) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
+    if (params.has("watch")) { video.muted = true; wantLive = true; $("bigplay").hidden = true; }
     renderQuestion();
     await hydrate();
     if (seq !== loadSeq) return;
@@ -3352,7 +3371,7 @@
       if (seq !== loadSeq) return;
       CHAPTERS = d.chapters || []; drawChapters();
     }).catch(() => {});
-    fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
+    if (!readOnly) fetch(`/live/prepare?session=${encodeURIComponent(SESSION)}`, { method: "POST" }).catch(() => {});
     updateMode();
   }
 
@@ -3385,6 +3404,8 @@
   });
 
   globalThis.DESPATCH_APP = {
+    get access() { return access; },
+    get readOnly() { return readOnly; },
     openSession, showDesk, refreshSessions, resetCurrentSession, getLiveInfo, startGuidedTour, startQuoteTour,
   };
 

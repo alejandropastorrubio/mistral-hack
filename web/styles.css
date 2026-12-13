@@ -61,6 +61,8 @@ button { cursor: pointer; }
 .settings-option { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; font-size: 15px; cursor: pointer; }
 .settings-option:hover { background: var(--sunk); }
 .settings-option input { margin: 0; accent-color: var(--green); }
+body.read-only :is(.dossier-import, .mic-actions, #cam-on, #brief-btn, #brief-again, #reset-btn) { display: none; }
+.settings-panel form { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .settings-panel .hint { margin-top: 10px; font-size: 13px; }
 .sitting { display: inline-flex; align-items: baseline; gap: 8px; border: 1px solid var(--line); background: var(--sunk); border-radius: 6px; padding: 4px 10px; flex: 0 1 290px; min-width: 130px; max-width: 28vw; }
 .sitting:hover { border-color: var(--line-2); }

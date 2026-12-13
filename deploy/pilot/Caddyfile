@@ -1,5 +1,5 @@
 # HTTPS for one client: Let's Encrypt certificate for $ARCO_DOMAIN, everything proxied to the app.
-# No access log on purpose: the first sign-in carries the shared password in the query string (?key=).
+# Keep request URLs and client search terms out of access logs.
 {
 	email {$ACME_EMAIL}
 }

@@ -25,6 +25,7 @@
   const ui = (key, vars) => esc(T(key, vars));
   const API = () => globalThis.DESPATCH_API || null;
   const APP = () => globalThis.DESPATCH_APP || null;
+  const readOnly = () => APP()?.readOnly === true;
   const enc = encodeURIComponent;
 
   const LANG_COUNTRY = { en: "uk", es: "es", ru: "ru", zh: "cn" };
@@ -398,14 +399,14 @@
     if (!s) return;
     const api = API();
     const lang = s.source_language || "en";
-    const canAnalyse = s.available && !s.mic && !s.tab_audio;
-    const items = [`<li role="none"><button type="button" role="menuitem" data-action="edit" data-id="${esc(id)}">${ui("archive.action_edit")}</button></li>`];
+    const canAnalyse = !readOnly() && s.available && !s.mic && !s.tab_audio;
+    const items = readOnly() ? [] : [`<li role="none"><button type="button" role="menuitem" data-action="edit" data-id="${esc(id)}">${ui("archive.action_edit")}</button></li>`];
     if (canAnalyse && Object.keys(s.summary?.retryable_phases || {}).length && !activeJobFor(id)) {
       items.push(`<li role="none"><button type="button" role="menuitem" data-action="retry" data-id="${esc(id)}">${ui("desk.retry_steps")}</button></li>`);
     }
     if (canAnalyse) items.push(`<li role="none"><button type="button" role="menuitem" data-action="analyse" data-id="${esc(id)}">${ui("archive.action_analyse")}</button></li>`);
     if (api) {
-      items.push('<li role="none"><hr></li>');
+      if (items.length) items.push('<li role="none"><hr></li>');
       items.push(`<li role="none"><a role="menuitem" href="${esc(api.exportBriefingUrl(id, "docx"))}" download>${ui("brief.docx_btn")}</a></li>`);
       items.push(`<li role="none"><a role="menuitem" href="${esc(api.exportBriefingUrl(id, "html"))}" target="_blank" rel="noopener">${ui("brief.memo_btn")}</a></li>`);
       for (const fmt of ["json", "md", "html"]) {
@@ -415,9 +416,11 @@
         items.push(`<li role="none"><a role="menuitem" href="${esc(api.exportTranscriptUrl(id, fmt, "original", lang))}" download>${ui(key)}</a></li>`);
       }
     }
-    items.push('<li role="none"><hr></li>');
-    items.push(`<li role="none"><button type="button" role="menuitem" class="danger" data-action="reset" data-id="${esc(id)}">${ui("archive.action_reset")}</button></li>`);
-    if (s.imported) items.push(`<li role="none"><button type="button" role="menuitem" class="danger" data-action="delete" data-id="${esc(id)}">${ui("archive.action_delete")}</button></li>`);
+    if (!readOnly()) {
+      items.push('<li role="none"><hr></li>');
+      items.push(`<li role="none"><button type="button" role="menuitem" class="danger" data-action="reset" data-id="${esc(id)}">${ui("archive.action_reset")}</button></li>`);
+      if (s.imported) items.push(`<li role="none"><button type="button" role="menuitem" class="danger" data-action="delete" data-id="${esc(id)}">${ui("archive.action_delete")}</button></li>`);
+    }
     const menu = document.createElement("ul");
     menu.className = "overflow-menu";
     menu.setAttribute("role", "menu");
@@ -665,9 +668,16 @@
       $("sheet-docx").hidden = false;
       $("sheet-memo").hidden = false;
       $("sheet-copy").hidden = false;
-      $("sheet-again").hidden = false;
+      $("sheet-again").hidden = readOnly();
     };
     const load = async (opts) => {
+      if (readOnly()) {
+        const saved = await api.fetchState(id, lang).catch(() => null);
+        if ($("sheet-body") !== body) return;
+        if (saved?.data?.briefing) show(saved.data.briefing);
+        else body.textContent = T(saved?.ok ? "archive.briefing_none" : "archive.briefing_failed");
+        return;
+      }
       const res = await api.generateBriefing(id, lang, opts).catch(() => null);
       if (!$("sheet-body") || $("sheet-body") !== body) return;          // closed meanwhile
       if (res?.ok && res.data) { show(res.data); setStatus("sheet-status", ""); return; }
@@ -1068,8 +1078,8 @@
     const buttons = [];
     if (job.session && (active || partial || job.state === "ready")) buttons.push(`<a class="desk-btn${job.state === "ready" ? " primary" : ""}" href="${esc(sittingHref(job.session))}" data-open="${esc(job.session)}">${ui("jobs.open")}</a>`);
     if (job.state === "ready" && steps === JOB_STEPS) buttons.push(highlightsButton(sessionById(job.session), true));
-    if (active) buttons.push(`<button type="button" class="desk-btn" data-job-cancel="${esc(job.id)}">${ui("jobs.cancel")}</button>`);
-    else buttons.push(`<button type="button" class="desk-btn ghost" data-job-dismiss="${esc(job.id)}">${ui("jobs.dismiss")}</button>`);
+    if (active && !readOnly()) buttons.push(`<button type="button" class="desk-btn" data-job-cancel="${esc(job.id)}">${ui("jobs.cancel")}</button>`);
+    else if (!active) buttons.push(`<button type="button" class="desk-btn ghost" data-job-dismiss="${esc(job.id)}">${ui("jobs.dismiss")}</button>`);
     return `<article class="job-card" role="listitem" data-state="${cardState}">
       <div class="job-head"><b>${esc(job.title || job.session || job.id)}</b><span>${esc(head)}</span></div>
       ${partial ? "" : `<ol class="job-stages">${pills}</ol>`}
@@ -2058,6 +2068,7 @@
     window.addEventListener("dragenter", (ev) => {
       if (!hasFiles(ev)) return;
       ev.preventDefault();
+      if (readOnly()) return;
       depth++;
       if (veil) veil.hidden = false;
       $("up-dropzone")?.classList.add("over");
@@ -2065,6 +2076,7 @@
     window.addEventListener("dragover", (ev) => {
       if (!hasFiles(ev)) return;
       ev.preventDefault();
+      if (readOnly()) return;
       ev.dataTransfer.dropEffect = "copy";
     });
     const reset = () => { depth = 0; if (veil) veil.hidden = true; $("up-dropzone")?.classList.remove("over"); };
@@ -2076,6 +2088,7 @@
     window.addEventListener("drop", (ev) => {
       if (!hasFiles(ev)) return;
       ev.preventDefault();
+      if (readOnly()) return;
       reset();
       const file = ev.dataTransfer.files?.[0];
       if (!file) return;

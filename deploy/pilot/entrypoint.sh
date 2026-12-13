@@ -90,8 +90,12 @@ if [[ "$is_server" == "1" ]]; then
   mkdir -p "$DATA"/{live,sessions,video,thumbs,faces,voices,docs,backups}
   chmod 700 "$DATA/backups"
   [[ -n "${MISTRAL_API_KEY:-}" ]] || die "MISTRAL_API_KEY is not set"
-  key="${DESPATCH_ACCESS_KEY:-}"
-  (( ${#key} >= 24 )) || die "DESPATCH_ACCESS_KEY must be set and at least 24 characters (it is the only login)"
+  case "${DESPATCH_INDIVIDUAL_ACCESS:-0}" in
+    1) ;;
+    0) key="${DESPATCH_ACCESS_KEY:-}"
+       (( ${#key} >= 24 )) || die "Shared access requires a DESPATCH_ACCESS_KEY of at least 24 characters" ;;
+    *) die "DESPATCH_INDIVIDUAL_ACCESS must be 0 or 1" ;;
+  esac
   # Optional: the public demo sitting, for a sales pilot. Off for client data deployments.
   if [[ "${ARCO_SEED_DEMO:-0}" == "1" ]]; then
     cp -n /app/deploy/render/sessions/*.json "$DATA/sessions/" 2>/dev/null || true

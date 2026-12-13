@@ -60,6 +60,8 @@ from .sessions import (
     fact_check_sources,
 )
 from . import sessions as _sessions
+from .access import AccessGate, read_only
+from .accounts import Accounts
 
 load_dotenv(ROOT / ".env")
 PORT = int(os.getenv("DESPATCH_PORT", "8080"))
@@ -1290,8 +1292,13 @@ async def lifespan(app):
 
 api = FastAPI(title="Arco live", lifespan=lifespan)
 api.mount("/hub", create_app(hub))
-if os.getenv("DESPATCH_ACCESS_KEY"):        # reachable from the internet: ask for the shared password
-    from .access import AccessGate
+INDIVIDUAL = os.getenv("DESPATCH_INDIVIDUAL_ACCESS", "0")
+if INDIVIDUAL not in {"0", "1"}:
+    raise RuntimeError("DESPATCH_INDIVIDUAL_ACCESS must be 0 or 1")
+if INDIVIDUAL == "1":
+    accounts = Accounts(ROOT / "_local", os.getenv("ARCO_CLIENT", ""))
+    api.add_middleware(AccessGate, accounts=accounts)
+elif os.getenv("DESPATCH_ACCESS_KEY"):
     api.add_middleware(AccessGate, key=os.environ["DESPATCH_ACCESS_KEY"])
 
 
@@ -1352,13 +1359,14 @@ def _summary(cfg: SessionConfig) -> dict | None:
 
 
 @api.get("/live/sessions")
-async def list_sessions():
+async def list_sessions(request: Request = None):
     sessions = all_sessions()
     try:
         archive.sync_from_hub(hub, sessions)
     except Exception as error:
         log.warning("archive sync failed: %s", error)
-    return {"default": DEFAULT, "sessions": [{**s.public(), "summary": _summary(s)} for s in sessions.values()]}
+    return {"default": DEFAULT, "access": request.scope.get("arco_user") if request else None,
+            "sessions": [{**s.public(), "summary": _summary(s)} for s in sessions.values()]}
 
 
 @api.get("/live/sessions/{session_id}/highlights")
@@ -1389,7 +1397,7 @@ def _dashboard_claim(claim: dict, turn: dict | None, language: str) -> dict:
 
 
 @api.get("/live/state")
-async def state(session: str = DEFAULT, lang: str | None = None):
+async def state(session: str = DEFAULT, lang: str | None = None, request: Request = None):
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     seq = hub.seq
@@ -1485,8 +1493,9 @@ async def state(session: str = DEFAULT, lang: str | None = None):
             source_lang=source_lang,
         )
 
-    # Trigger lazy background translation for missing items when an alternate language is requested.
-    _schedule_missing_translations(session, st, points_meta, target_lang, source_lang)
+    # Readers may use cached translations without commissioning new ones.
+    if not read_only(request):
+        _schedule_missing_translations(session, st, points_meta, target_lang, source_lang)
 
     return {"session": session, "lang": target_lang, "seq": seq,
             "turns": sorted(st["turns"].values(), key=lambda t: t["t_start"]),
@@ -1544,9 +1553,10 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
     entry = (session, queue)
     bus.subs.add(entry)
 
-    if turn_target:
+    translate = not read_only(request)
+    if translate and turn_target:
         translator.turn_viewer_joined(session, turn_target)
-    if target_lang:
+    if translate and target_lang:
         count = translator.viewer_joined(session, target_lang)
         if count == 1 and target_lang != source_lang and translator._client is None:
             st, points_meta, _ = _fold_with_meta([e for e in hub.events if e.get("session") == session])
@@ -1614,9 +1624,9 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
             pumping.cancel()
             hub.unsubscribe(sub)
             bus.subs.discard(entry)
-            if turn_target:
+            if translate and turn_target:
                 translator.turn_viewer_left(session, turn_target)
-            if target_lang:
+            if translate and target_lang:
                 translator.viewer_left(session, target_lang)
 
     return StreamingResponse(events(), media_type="text/event-stream",
@@ -1843,7 +1853,7 @@ async def transcript_translate(request: Request, session: str = DEFAULT, lang: s
 
 @api.get("/live/transcript/export")
 async def transcript_export(session: str = DEFAULT, fmt: str = Query("txt", alias="format"), mode: str = "original",
-                            lang: str | None = None):
+                            lang: str | None = None, request: Request = None):
     """Download the transcript as .txt, .md or .srt: original (no model calls), translated or bilingual."""
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
@@ -1859,6 +1869,8 @@ async def transcript_export(session: str = DEFAULT, fmt: str = Query("txt", alia
     translations: dict = {}
     if mode != "original" and target != source_lang:
         cached, missing = _turn_translation_status(st, turns, source_lang, target)
+        if missing and read_only(request):
+            return JSONResponse({"error": "An editor must generate the missing translations first."}, status_code=403)
         result = await _translate_transcript(session, turns, cached, missing, target)
         if isinstance(result, JSONResponse):
             return result
@@ -2312,16 +2324,18 @@ async def video_locate(request: Request):
 
 
 @api.get("/live/chapters")
-async def chapters(session: str = DEFAULT):
+async def chapters(session: str = DEFAULT, request: Request = None):
     """Who spoke when, from the official log, for the player's timeline. A recorded sitting shows
     all of it (it is an index of the recording); a live one only what has been published."""
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
-    rt = await runtime(session)
-    if not rt.feed:
-        return {"chapters": [{"t": start, "kind": "chair" if name == rt.cfg.chair else "member",
-                              "name": name, "party": rt.cfg.participant_parties.get(name)}
-                             for start, _, name in rt.cfg.speaker_cues]}
+    # Creating a runtime also schedules analysis and Bill preloading.
+    rt = runtimes.get(session) if read_only(request) else await runtime(session)
+    if not rt or not rt.feed:
+        cfg = rt.cfg if rt else all_sessions()[session]
+        return {"chapters": [{"t": start, "kind": "chair" if name == cfg.chair else "member",
+                              "name": name, "party": cfg.participant_parties.get(name)}
+                             for start, _, name in cfg.speaker_cues]}
     limit = rt.revealed_until if rt.cfg.live else float("inf")
     return {"chapters": [{"t": e.t, "kind": e.kind, "name": e.name or e.label, "party": e.party, "role": e.role}
                          for e in rt.feed.entries if e.t >= -5 and e.t <= limit and e.kind in ("member", "chair", "procedure", "item")]}
@@ -3768,8 +3782,8 @@ def main():
     if not os.getenv("MISTRAL_API_KEY"):
         raise SystemExit("MISTRAL_API_KEY is missing (.env)")
     host = os.getenv("DESPATCH_HOST", "127.0.0.1")
-    if host not in ("127.0.0.1", "localhost") and not os.getenv("DESPATCH_ACCESS_KEY"):
-        raise SystemExit("DESPATCH_HOST exposes the server: set DESPATCH_ACCESS_KEY too")
+    if host not in ("127.0.0.1", "localhost") and INDIVIDUAL != "1" and not os.getenv("DESPATCH_ACCESS_KEY"):
+        raise SystemExit("DESPATCH_HOST exposes the server: enable individual access or set DESPATCH_ACCESS_KEY")
     uvicorn.run(api, host=host, port=args.port, log_level="warning", timeout_graceful_shutdown=2)
 
 
