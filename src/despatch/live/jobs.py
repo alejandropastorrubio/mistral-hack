@@ -30,11 +30,11 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-def _max_from_env() -> int:
+def _limit(resource: str, default: int) -> int:
     try:
-        return max(1, int(os.getenv("DESPATCH_MAX_CONCURRENT_JOBS", "2")))
+        return max(1, int(os.getenv(f"DESPATCH_MAX_CONCURRENT_{resource}", str(default))))
     except ValueError:
-        return 2
+        return default
 
 
 Update = Callable[..., None]
@@ -42,8 +42,11 @@ Update = Callable[..., None]
 
 class JobManager:
     def __init__(self, max_concurrent: int | None = None):
-        self.max_concurrent = max(1, int(max_concurrent)) if max_concurrent is not None else _max_from_env()
+        self.max_concurrent = max(1, int(max_concurrent)) if max_concurrent is not None else _limit("JOBS", 2)
         self._sem = asyncio.Semaphore(self.max_concurrent)
+        self._downloads = asyncio.Semaphore(_limit("DOWNLOADS", self.max_concurrent))
+        self._analyses = asyncio.Semaphore(_limit("ANALYSES", self.max_concurrent))
+        self.conversions = asyncio.Semaphore(_limit("CONVERSIONS", 1))
         self._jobs: dict[str, dict] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._order: dict[str, int] = {}
@@ -78,12 +81,15 @@ class JobManager:
         self._notify(job)
 
     def _remember(self, job: dict) -> None:
+        if job["id"] in self._jobs:
+            raise ValueError("Job ID is already in use")
         self._jobs[job["id"]] = job
         self._order.setdefault(job["id"], next(self._counter))
         self._prune()
 
     def _prune(self) -> None:
-        finished = [j for j in self._jobs.values() if j.get("state") not in ACTIVE_STATES]
+        finished = [j for j in self._jobs.values() if j.get("state") not in ACTIVE_STATES
+                    and (j["id"] not in self._tasks or self._tasks[j["id"]].done())]
         if len(finished) <= KEEP_FINISHED:
             return
         finished.sort(key=lambda j: (j.get("updated_at") or "", self._order.get(j["id"], 0)), reverse=True)
@@ -122,9 +128,12 @@ class JobManager:
                 fields["state"] = state
             self._touch(job, **fields)
 
+        # Acquire the narrower limit first so queued downloads cannot occupy analysis slots.
+        resource = self._downloads if kind.startswith("import_") else self._analyses
+
         async def run():
             try:
-                async with self._sem:
+                async with resource, self._sem:
                     if job.get("state") in TERMINAL_STATES:
                         return
                     self._touch(job, state="running", stage="running" if job.get("stage") == "queued" else job["stage"])
@@ -136,6 +145,9 @@ class JobManager:
                     self._touch(job, state="cancelled", stage="cancelled")
                 raise
             except Exception as err:
+                if job["state"] == "cancelled":
+                    log.warning("job %s encountered an error during cancellation: %s", job["id"], err)
+                    return
                 log.warning("job %s (%s) failed: %s", job["id"], kind, err)
                 self._touch(job, state="failed", stage="failed", message=str(err) or type(err).__name__,
                             error_code=getattr(err, "error_code", None) or getattr(err, "code", None)
@@ -201,6 +213,20 @@ class JobManager:
         # Marked now, so a job cancelled before its task ever started still reads as cancelled.
         self._touch(job, state="cancelled", stage="cancelled")
         return job
+
+    async def cancel_and_wait(self, job_id: str) -> dict | None:
+        job = self.cancel(job_id)
+        task = self._tasks.get(job_id)
+        if job and job["state"] == "cancelled" and task and not task.done():
+            await asyncio.shield(asyncio.gather(task, return_exceptions=True))
+        return job
+
+    async def shutdown(self):
+        """Cancel outstanding work once, then let media subprocesses exit before closing the server."""
+        pending = {key: task for key, task in self._tasks.items() if not task.done()}
+        for key in pending:
+            self.cancel(key)
+        await asyncio.gather(*pending.values(), return_exceptions=True)
 
     # -- watching ---------------------------------------------------------------------
     def subscribe(self) -> asyncio.Queue:

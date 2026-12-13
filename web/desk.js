@@ -1625,8 +1625,9 @@
       const j = res.data || {};
       if (j.id) upsertJob({ ...j, kind: j.kind || "import" });
       if (j.state === "ready") { box.innerHTML = `<p class="hint">${ui("url_import.ready")}</p>`; if (btn) btn.disabled = false; onReady(j); return; }
-      if (j.state === "failed" || j.state === "cancelled") { if (btn) btn.disabled = false; onFailed(j); return; }
-      box.innerHTML = progressHtml(j.progress, j.message);
+      if (j.state === "cancelled") { box.textContent = T("jobs.stage_cancelled"); if (btn) btn.disabled = false; return; }
+      if (j.state === "failed") { if (btn) btn.disabled = false; onFailed(j); return; }
+      box.innerHTML = j.state === "queued" ? `<p class="hint">${ui("jobs.stage_queued")}</p>` : progressHtml(j.progress, j.message);
       setTimeout(tick, 1500);
     };
     return tick();

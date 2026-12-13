@@ -109,6 +109,31 @@ fingerprint but does not run a check against that document.
   Removing an attachment can break a historical source link. Versions belong to the
   current analysis and cannot be reopened through this route after a reset or replacement.
 
+### Limiting media work
+
+Imports from a link or ParliamentLive enter the same in-memory queue as batch analyses.
+Desk shows queued work separately from downloads. Set these environment variables before
+starting the server. Each server process has its own limits.
+
+| Variable | Default | Applies to |
+|---|---|---|
+| `DESPATCH_MAX_CONCURRENT_JOBS` | 2 | Downloads and analysis jobs combined |
+| `DESPATCH_MAX_CONCURRENT_DOWNLOADS` | Job limit | Download jobs, including helpers launched by yt-dlp |
+| `DESPATCH_MAX_CONCURRENT_ANALYSES` | Job limit | Batch analyses and retries |
+| `DESPATCH_MAX_CONCURRENT_CONVERSIONS` | 1 | Server conversions of uploaded files, batch audio extraction, thumbnails and portrait frames |
+
+Use a job limit of 1 to serialize background work on a small pilot. A direct upload
+continues to use its HTTP request and shares the conversion limit. Conversions started
+internally by yt-dlp belong to the download job. The queue does not survive a restart.
+
+New media IDs include a random suffix. Each active import stages files in a private
+directory alongside `video/`, outside the media URL tree. Publishing uses a hard link,
+so keep both on the same volume with hard link support. Existing filenames and sessions remain valid.
+Cancelling a queued download prevents it from starting. On Linux and macOS, cancellation
+stops the download process group before its staging directory is removed. If a recording
+was already saved when preparation was cancelled, it stays in the archive. A subsequent
+batch analysis has a separate job ID.
+
 ### Understanding partial analysis
 
 Desk counts the union of processed intervals, clipped to the recording. For example,
