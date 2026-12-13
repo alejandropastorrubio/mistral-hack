@@ -225,10 +225,17 @@ class MediaStore:
                     part.unlink()
 
     # -- deleting ---------------------------------------------------------------------
+    @staticmethod
+    def recording_scope(cfg: SessionConfig, other_cfgs: list[SessionConfig]) -> str:
+        if not cfg.video:
+            return "none"
+        if any(other.video == cfg.video for other in other_cfgs if other.id != cfg.id):
+            return "shared"
+        return "exclusive"
+
     def delete_session_files(self, cfg: SessionConfig, other_cfgs: list[SessionConfig]) -> None:
-        """Remove a sitting's own files. The recording stays if another sitting still uses it."""
-        with contextlib.suppress(OSError):
-            (self.sessions_dir / f"{cfg.id}.json").unlink(missing_ok=True)
+        """Remove the archive entry first. Only attempt media cleanup if that succeeds."""
+        (self.sessions_dir / f"{cfg.id}.json").unlink(missing_ok=True)
         with contextlib.suppress(OSError):
             self.thumb_path(cfg.id).unlink(missing_ok=True)
         faces_name = "".join(c for c in cfg.id if c.isalnum() or c == "-")
@@ -236,12 +243,11 @@ class MediaStore:
             faces = self.faces_dir / faces_name
             if faces.exists():
                 shutil.rmtree(faces, ignore_errors=True)
-        video = cfg.video or ""
-        if not video or any(other.video == video for other in other_cfgs if other.id != cfg.id):
+        if self.recording_scope(cfg, other_cfgs) != "exclusive":
             return
         try:
             root = self.video_dir.resolve()
-            target = (self.video_dir / video).resolve()
+            target = (self.video_dir / cfg.video).resolve()
         except (OSError, RuntimeError):
             return
         if target == root or root not in target.parents:

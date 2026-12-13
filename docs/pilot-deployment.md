@@ -27,6 +27,37 @@ when the disk was wiped, when another server already holds the disk, when `DESPA
 10000 (it names the data files), or when `MISTRAL_API_KEY` / a 24+ character
 `DESPATCH_ACCESS_KEY` is missing. The app runs as the unprivileged `arco` user.
 
+### Removing an imported sitting
+
+**Remove from archive** takes the sitting and its active analysis out of the Desk and search.
+The server cancels active work, drops the archive rows and attempts to remove the thumbnail,
+speaker photos, microphone voice files and any recording used only by this sitting.
+Shared recordings stay while another sitting uses them. Built-in sittings cannot be removed.
+
+**Remove reference documents first** if you want their stored text and metadata removed.
+Choose **Edit details → Reference documents** and remove each item. Check the list before
+removing the sitting. The document controls and API become unavailable once the sitting is gone.
+Archive removal leaves the files under `docs/`, including extracted text for Bill uploads.
+The server separately attempts to clear the sitting's indexed Bill prints, bindings and statute uploads.
+
+The event log retains prior events, which may contain transcripts, checks and excerpts.
+A reset hides earlier events from the active view. Existing backups, snapshots and exported
+copies are unchanged. Restoring a backup from before removal can bring a sitting back.
+Use the agreed [offboarding process](#offboarding-about-10-minutes) for a whole pilot.
+Arco has no per-sitting purge or automatic expiry for retained reference files or events.
+
+| API call | Effect |
+|---|---|
+| `GET /live/sessions/{id}/removal` | Read-only preview. `recording` is `none`, `shared` or `exclusive`. `listed_reference_documents` counts entries in the current index. |
+| `GET /live/sessions/{id}/docs` | List reference documents while the sitting exists. |
+| `DELETE /live/sessions/{id}/docs/{doc_id}` | Remove an individual reference before removing the sitting. Previous events and backups remain. |
+| `DELETE /live/sessions/{id}` | Recheck the scope, remove the archive entry and return `deleted` with the sitting ID and `removal` with the scope at execution time. |
+
+The preview and the `removal` field report `scope="archive"`, `purge=false` and the retained
+categories `reference_files`, `event_history` and `backups`. These describe the operation.
+A zero index count does not certify that every file has been erased. A configuration removal
+error returns HTTP 500 and leaves the analysis and media in place.
+
 ## Security model
 
 - **One shared password** (`DESPATCH_ACCESS_KEY`) per client: no accounts, roles or audit trail.
