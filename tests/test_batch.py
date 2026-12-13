@@ -8,6 +8,7 @@ SDK objects (attributes) or as plain dicts.
 from __future__ import annotations
 
 import asyncio
+import json
 import tempfile
 import threading
 import time
@@ -165,6 +166,49 @@ class _BatchCase(unittest.IsolatedAsyncioTestCase):
 
 
 class RunBatchTests(_BatchCase):
+    async def test_private_batch_checks_and_briefing_use_only_the_replacement(self):
+        from despatch.factcheck import worker
+        from despatch.factcheck.prechecked import fingerprint
+
+        rt = self.runtime()
+        live = Hub()
+        live.publish([{"type": "turn", "session": rt.cfg.id, "id": "t_0001", "text": "Previous transcript."}])
+        rt.draft = server.Reanalysis(live.sessions[rt.cfg.id])
+        del rt.publish  # use the actual runtime with the test's offline media and reader
+        ready = {}
+
+        async def analyse(turn):
+            claim = {"type": "claim", "id": f"c_{turn['id']}", "turn_id": turn["id"], "checkable": True,
+                     "topic_id": "budget", "argument": turn["text"], "speaker": turn["speaker"]}
+            rt.publish(claim)
+            rt.stats["claims"] += 1
+            ready[fingerprint(claim)] = {"status": "context", "summary": "Checked in private.", "sources": []}
+
+        rt.analyse = analyse
+        client, _ = _client({"segments": [_seg_dict(0.0, 6.0, "speaker_1", LONG_A),
+                                          _seg_dict(6.5, 14.0, "speaker_2", LONG_B)]})
+        with (patch.object(server, "hub", live), patch.object(worker, "prechecked", ready),
+              patch.object(worker, "VERIFY_MODE", "auto"), patch.object(worker, "MAX_CHECKS_PER_SESSION", 1),
+              patch.object(worker, "session_supported", return_value=True),
+              patch.object(worker, "publish", new_callable=AsyncMock) as publish,
+              patch.object(worker, "investigate", new_callable=AsyncMock) as investigate,
+              patch("despatch.live.reanalysis.Mistral"), patch.object(batch, "_run", FakeMedia([60.])),
+              patch.dict("os.environ", {"DESPATCH_FACTCHECK": "1", "MISTRAL_API_KEY": "offline"})):
+            result = await batch.run_batch_analysis(rt, client=client, portraits=False)
+        publish.assert_not_awaited()
+        investigate.assert_not_awaited()
+        self.assertEqual(live.seq, 1)
+        material = self.briefing.await_args.args[1]
+        self.assertIn("Checked in private.", material)
+        self.assertNotIn("Previous transcript.", material)
+        rt.draft.commit(live, result, True, self.root)
+        checks = live.state(rt.cfg.id)["checks"]
+        self.assertEqual([c["status"] for c in checks], ["context", "unverified"])
+        self.assertTrue(checks[1]["budget_capped"])
+        with self.assertRaisesRegex(RuntimeError, "active analysis changed"):
+            rt.draft.commit(live, result, True, self.root)
+        self.assertEqual(sum(e["type"] == "session.reset" for e in live.events), 1)
+
     async def test_publishes_turns_on_the_recording_clock_and_analyses_them(self):
         rt = self.runtime()
         media = FakeMedia([600.0, 300.0])
@@ -502,31 +546,150 @@ class AnalyseEndpointTests(unittest.TestCase):
         self.assertEqual(res.status_code, 400, res.text)
         self.assertEqual([j["id"] for j in self.jobs.list_jobs()], ["job_busy"])
 
-    def test_existing_analysis_requires_force_and_resets_before_reanalysing(self):
+    def previous_analysis(self, *, reviewed=False):
         cfg = self.add("2026-12-01-upload-reanalyse")
-        self.hub.publish([{"type": "turn", "session": cfg.id, "id": "t_0001", "t_start": 0.0, "t_end": 10.0,
-                           "speaker": "Ada Lovelace", "speaker_key": "ada-lovelace", "side": "government",
-                           "text": "Earlier turn."}])
-        res = self.client.post(f"/live/sessions/{cfg.id}/analyse", json={})
-        self.assertEqual(res.status_code, 409, res.text)
+        self.path = f"/live/sessions/{cfg.id}/analyse"
+        self.log = self.root / "history.jsonl"
+        self.hub = server.hub = Hub(self.log)
+        self.addCleanup(self.hub._log.close)
+        self.turn = {"type": "turn", "session": cfg.id, "id": "t_0001", "t_start": 0.0, "t_end": 10.0,
+                     "speaker": "Ada", "speaker_key": "operator-1", "side": "government", "text": "Earlier turn."}
+        if reviewed:
+            self.turn.update(identity_review_id="review1", identity_evidence={"source": "recording", "name": "Ada"},
+                             identity_previous={"speaker": "Speaker 1", "speaker_key": "cluster:1"})
+        self.hub.publish([self.turn])
+        return cfg
+
+    def wait_job(self, response):
+        self.assertEqual(response.status_code, 200, response.text)
+        job_id = response.json()["job_id"]
+        deadline = time.monotonic() + 5
+        while not self.jobs._tasks[job_id].done() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(self.jobs._tasks[job_id].done())
+        return self.jobs.get(job_id)
+
+    def replay(self):
+        restored = Hub(self.log)
+        restored._log.close()
+        return restored.events
+
+    def test_reanalysis_needs_confirmation_and_publishes_once_after_success(self):
+        cfg = self.previous_analysis()
+        res = self.client.post(self.path, json={})
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.json()["code"], "analysis_exists")
         self.assertEqual(self.jobs.list_jobs(), [])
+        seen = []
 
-        done = threading.Event()
-
-        async def fake_batch(rt, *, on_progress, portraits, auto_briefing):
-            done.set()
+        async def batch_run(rt, **kwargs):
+            rt.publish({**self.turn, "text": "Replacement."})
+            seen.extend(self.hub.events)
             return {"session": rt.cfg.id, "turns": 1, "claims": 0, "briefing": False}
 
-        with patch.object(server, "run_batch_analysis", fake_batch), \
-                patch.object(server, "runtime", AsyncMock(return_value=SimpleNamespace(cfg=cfg))), \
-                TestClient(server.api) as client:
-            res = client.post(f"/live/sessions/{cfg.id}/analyse", json={"force": True})
-            self.assertEqual(res.status_code, 200, res.text)
-            self.assertTrue(done.wait(5))
-            deadline = time.monotonic() + 5
-            while self.jobs.get(res.json()["job_id"])["state"] != "ready" and time.monotonic() < deadline:
-                time.sleep(0.01)
-        self.assertTrue(any(e.get("type") == "session.reset" and e.get("session") == cfg.id for e in self.hub.events))
+        with patch.object(server, "run_batch_analysis", batch_run), TestClient(server.api) as client:
+            job = self.wait_job(client.post(self.path, json={"replace": True}))
+        self.assertEqual(job["state"], "ready", job)
+        self.assertEqual(seen, [self.turn])
+        self.assertEqual([e["type"] for e in self.hub.events], ["turn", "session.reset", "turn"])
+        self.assertEqual(self.replay(), self.hub.events)
+        self.assertEqual(self.hub.state(cfg.id)["turns"][0]["text"], "Replacement.")
+
+    def test_reanalysis_failure_empty_result_or_failed_turn_keeps_live_and_durable_state(self):
+        self.previous_analysis()
+        for mode in ("failure", "empty", "failed_turn"):
+            async def batch_run(rt, **kwargs):
+                if mode == "empty":
+                    return {"turns": 0}
+                rt.publish({**self.turn, "text": "Partial."})
+                if mode == "failure":
+                    raise RuntimeError("provider failed")
+                rt.publish({"type": "insight", "id": self.turn["id"], "analysis": "failed"})
+                return {"turns": 1}
+
+            with (self.subTest(mode=mode), patch.object(server, "run_batch_analysis", batch_run),
+                  TestClient(server.api) as client):
+                job = self.wait_job(client.post(self.path, json={"force": True}))
+                self.assertEqual(job["state"], "failed")
+                self.assertEqual(self.hub.events, [self.turn])
+                self.assertEqual(self.replay(), [self.turn])
+
+    def test_an_edit_made_during_reanalysis_wins_over_the_draft(self):
+        cfg = self.previous_analysis()
+
+        async def batch_run(rt, **kwargs):
+            rt.publish({**self.turn, "text": "New transcript."})
+            self.hub.publish([{**self.turn, "speaker": "Reviewer edit", "identity_review_id": "new-review"}])
+            return {"turns": 1}
+
+        with patch.object(server, "run_batch_analysis", batch_run), TestClient(server.api) as client:
+            job = self.wait_job(client.post(self.path, json={"replace": True}))
+        self.assertEqual(job["state"], "failed")
+        self.assertEqual(self.hub.state(cfg.id)["turns"][0]["speaker"], "Reviewer edit")
+        self.assertEqual(self.replay()[-1]["identity_review_id"], "new-review")
+
+    def test_restart_rolls_back_a_torn_replacement_without_losing_later_writes(self):
+        cfg = self.previous_analysis()
+        stat = self.log.stat()
+        marker = self.log.with_suffix(".jsonl.pending")
+        marker.write_text(json.dumps([stat.st_ino, stat.st_size]))
+        with self.log.open("a") as stream:
+            stream.write(json.dumps({"type": "session.reset", "session": cfg.id}) + '\n{"type": "tur')
+        restored = Hub(self.log)
+        self.addCleanup(restored._log.close)
+        self.assertEqual(restored.events, [self.turn])
+        self.assertFalse(marker.exists())
+        second = {**self.turn, "id": "t_0002"}
+        restored.publish([second])
+        self.assertEqual(self.replay(), [self.turn, second])
+
+    def test_write_failure_keeps_previous_log_and_sends_no_reset(self):
+        cfg = self.previous_analysis()
+        draft = Hub()
+        draft.publish([{**self.turn, "text": "New."}])
+        sub = self.hub.subscribe(None, cfg.id)
+        with patch("despatch.hub.store.os.fsync", side_effect=[None, OSError("disk full")]):
+            with self.assertRaises(OSError):
+                self.hub.replace_session(cfg.id, draft)
+        self.assertTrue(sub.queue.empty())
+        self.assertEqual(self.hub.events, [self.turn])
+        self.assertEqual(self.replay(), [self.turn])
+
+    def test_cancellation_during_reanalysis_survives_restart(self):
+        self.previous_analysis()
+        started = threading.Event()
+
+        async def batch_run(rt, **kwargs):
+            rt.publish({**self.turn, "text": "Partial."})
+            started.set()
+            await asyncio.Event().wait()
+
+        with patch.object(server, "run_batch_analysis", batch_run), TestClient(server.api) as client:
+            res = client.post(self.path, json={"force": True})
+            self.assertTrue(started.wait(3))
+            self.assertEqual(self.replay(), [self.turn])
+            client.post(f"/live/jobs/{res.json()['job_id']}/cancel")
+            self.assertEqual(self.wait_job(res)["state"], "cancelled")
+        self.assertEqual(self.hub.events, [self.turn])
+        self.assertEqual(self.replay(), [self.turn])
+
+    def test_reviews_follow_exact_passages_and_block_incompatible_replacements(self):
+        cfg = self.previous_analysis(reviewed=True)
+        for text, expected in (("Different words.", "failed"), ("Earlier turn.", "ready")):
+            async def batch_run(rt, **kwargs):
+                rt.publish({"type": "turn", "id": "t_0002", "text": text, "t_start": 0.0, "t_end": 10.0,
+                            "speaker": "Speaker 2", "speaker_key": "cluster:2", "side": "unknown"})
+                rt.publish({"type": "claim", "id": "c_2", "turn_id": "t_0002", "speaker": "Speaker 2"})
+                return {"turns": 1, "claims": 1}
+
+            with patch.object(server, "run_batch_analysis", batch_run), TestClient(server.api) as client:
+                job = self.wait_job(client.post(self.path, json={"force": True}))
+                self.assertEqual(job["state"], expected, job)
+        state = self.hub.state(cfg.id)
+        self.assertEqual(state["turns"][0]["identity_review_id"], "review1")
+        self.assertEqual(state["turns"][0]["identity_previous"]["speaker"], "Speaker 2")
+        self.assertEqual(state["claims"][0]["speaker"], "Ada")
+        self.assertEqual(server.fold(self.replay())["turns"]["t_0002"]["speaker"], "Ada")
 
 
 if __name__ == "__main__":

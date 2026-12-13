@@ -1290,6 +1290,22 @@ test("Briefing opens a preview sheet, and Escape or × closes it", async () => {
   assert.equal(page.location.search, "?session=2026-11-18-pmqs");
 });
 
+test("reanalysis confirms existing results before requesting a replacement", async () => {
+  const id = "2026-12-01-upload-budget-120000";
+  const path = `/live/sessions/${id}/analyse`;
+  for (const accept of [false, true]) {
+    const page = await boot({ sessions: ARCHIVE(), confirm: () => accept, routes: {
+      [`POST ${path}`]: (req) => JSON.parse(req.body).replace
+        ? { body: { job_id: "new" } } : { status: 409, body: { code: "analysis_exists" } },
+    } });
+    page.click(page.$("archive-content").querySelector(`[data-menu="${id}"]`));
+    page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="analyse"]'));
+    await flush(10);
+    assert.deepEqual(page.req("POST", path).map((r) => JSON.parse(r.body)), accept ? [{}, { replace: true }] : [{}]);
+    assert.equal(page.calls.confirms.at(-1), fill("archive.reanalyse_confirm", { title: "Budget statement" }));
+  }
+});
+
 test("Edit sends PATCH and refreshes the archive; Delete asks first and sends DELETE; a .json dossier is imported", async () => {
   const page = await boot({
     sessions: ARCHIVE(),
