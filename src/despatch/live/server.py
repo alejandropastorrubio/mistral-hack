@@ -2606,18 +2606,53 @@ async def update_session(session_id: str, request: Request):
     return {**new_cfg.public(), "summary": _summary(new_cfg)}
 
 
-@api.delete("/live/sessions/{session_id}")
-async def delete_session(session_id: str):
-    """Remove an imported sitting: its files, its analysis and its archive rows."""
+def _session_removal(session_id: str) -> tuple[SessionConfig, list[SessionConfig], dict] | JSONResponse:
+    """Preview and execution use the same eligibility rules and media ownership check."""
     cfgs = all_sessions()
     cfg = cfgs.get(session_id)
     if cfg is None:
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     if not cfg.imported:
         return JSONResponse({"error": "Built-in sittings cannot be deleted."}, status_code=403)
+    others = [c for c in cfgs.values() if c.id != session_id]
+    return cfg, others, {
+        "scope": "archive", "purge": False,
+        "recording": media_store.recording_scope(cfg, others),
+        "listed_reference_documents": len(grounding.list_documents(cfg.id)),
+        "retained": ["reference_files", "event_history", "backups"],
+    }
+
+
+@api.get("/live/sessions/{session_id}/removal")
+async def preview_session_removal(session_id: str):
+    """Preview archive removal. Delete individual references via /docs/{doc_id} before removing the sitting.
+
+    Shared recordings, reference files, prior events and backups remain. Counts reflect the current document index.
+    """
+    preview = _session_removal(session_id)
+    if isinstance(preview, JSONResponse):
+        return preview
+    _, _, scope = preview
+    return scope
+
+
+@api.delete("/live/sessions/{session_id}")
+async def delete_session(session_id: str):
+    """Remove an imported sitting from the archive and search. Preview with GET /live/sessions/{session_id}/removal.
+
+    Attempts cleanup of unshared media. Reference files, prior events and backups remain.
+    Document management requires an active sitting, so remove references separately first.
+    """
+    preview = _session_removal(session_id)
+    if isinstance(preview, JSONResponse):
+        return preview
+    cfg, others, removal = preview
+    try:
+        media_store.delete_session_files(cfg, others)
+    except OSError:
+        return JSONResponse({"error": "Could not remove the sitting from the archive."}, status_code=500)
     _cancel_session_jobs(session_id)
     _stop_runtime(session_id)
-    media_store.delete_session_files(cfg, [c for c in cfgs.values() if c.id != session_id])
     voices_root = (ROOT / "_local/voices").resolve()
     with contextlib.suppress(OSError, RuntimeError):
         voices = cfg.voice_dir.resolve()
@@ -2631,7 +2666,7 @@ async def delete_session(session_id: str):
         hub.publish([{"type": "session.reset", "session": session_id}])
     hub.sessions.pop(session_id, None)
     archive.delete_session(session_id)
-    return {"deleted": session_id}
+    return {"deleted": session_id, "removal": removal}
 
 
 @api.get("/live/search")

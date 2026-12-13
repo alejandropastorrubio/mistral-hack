@@ -143,6 +143,7 @@
 
     startBatchAnalysis: (sessionId, opts = {}) => postJson(`/live/sessions/${enc(sessionId)}/analyse`, opts),
     patchSession: (sessionId, patch) => sendJson("PATCH", `/live/sessions/${enc(sessionId)}`, patch),
+    previewSessionRemoval: (sessionId) => get(`/live/sessions/${enc(sessionId)}/removal`),
     deleteSession: (sessionId) => call(`/live/sessions/${enc(sessionId)}`, { method: "DELETE" }),
     resetSession: (sessionId) => call(`/live/reset?session=${enc(sessionId)}`, { method: "POST" }),
 

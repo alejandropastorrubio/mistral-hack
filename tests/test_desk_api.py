@@ -438,6 +438,15 @@ class PatchSessionTests(_Desk):
 
 
 class DeleteSessionTests(_Desk):
+    def setUp(self):
+        super().setUp()
+        docs = patch.object(grounding, "DOCS_DIR", self.root / "_local/docs")
+        docs.start()
+        self.addCleanup(docs.stop)
+        bills = patch.object(server.bill_intake, "forget_session")
+        bills.start()
+        self.addCleanup(bills.stop)
+
     def make_files(self, cfg):
         self.thumbs.mkdir(parents=True, exist_ok=True)
         self.media.thumb_path(cfg.id).write_bytes(b"jpeg")
@@ -453,13 +462,15 @@ class DeleteSessionTests(_Desk):
         return sum(db.execute(f"SELECT COUNT(*) FROM {table} WHERE session_id = ?", (sid,)).fetchone()[0]
                    for table in ("session_meta", "session_summary", "search_docs", "search_items"))
 
-    def test_deletes_everything_a_sitting_owns(self):
+    def test_removes_the_archive_entry_and_unshared_media(self):
         cfg = self.add_session("2026-12-01-upload-doomed", video="upload_doomed.mp4")
         self.make_files(cfg)
         self.assertGreater(self.rows(cfg.id), 0)
         res = self.client.delete(f"/live/sessions/{cfg.id}")
         self.assertEqual(res.status_code, 200, res.text)
-        self.assertEqual(res.json(), {"deleted": cfg.id})
+        self.assertEqual(res.json()["deleted"], cfg.id)
+        self.assertEqual(res.json()["removal"]["recording"], "exclusive")
+        self.assertFalse(res.json()["removal"]["purge"])
         self.assertFalse((self.imported / f"{cfg.id}.json").exists())
         self.assertFalse((self.video_dir / cfg.video).exists())
         self.assertFalse(self.media.thumb_path(cfg.id).exists())
@@ -471,15 +482,67 @@ class DeleteSessionTests(_Desk):
         self.assertEqual(self.rows(cfg.id), 0)
         self.assertNotIn(cfg.id, self.listed())
 
+    def test_preview_and_removal_describe_what_remains_after_restart(self):
+        cfg = self.add_session("2026-12-01-upload-retained")
+        path = f"/live/sessions/{cfg.id}"
+        log = self.root / "events.jsonl"
+        server.hub = self.hub = Hub(log)
+        self.addCleanup(self.hub._log.close)
+        self.make_files(cfg)
+        record = grounding.add_document(cfg.id, label="Private", text="Private reference document text.")
+        backup = self.root / "_local/backups/snapshot"
+        backup.parent.mkdir(parents=True)
+        backup.write_bytes(b"existing backup")
+        before = log.read_bytes()
+        preview = self.client.get(f"{path}/removal")
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json(), {
+            "scope": "archive", "purge": False, "recording": "none", "listed_reference_documents": 1,
+            "retained": ["reference_files", "event_history", "backups"],
+        })
+        self.assertEqual(log.read_bytes(), before)
+        self.assertIn(cfg.id, self.listed())
+        self.assertEqual(self.client.delete(path).json()["removal"], preview.json())
+        self.assertEqual(self.client.delete(f"{path}/docs/{record['id']}").status_code, 404)
+        self.assertEqual(grounding.list_documents(cfg.id), [record])
+        self.assertEqual(backup.read_bytes(), b"existing backup")
+        restored = Hub(log)
+        self.addCleanup(restored._log.close)
+        self.assertEqual(restored.state(cfg.id)["turns"], [])
+        self.assertIn("Deletable words here", log.read_text())
+
+    def test_reference_documents_can_be_removed_before_the_sitting(self):
+        cfg = self.add_session("2026-12-01-upload-doc-first")
+        path = f"/live/sessions/{cfg.id}"
+        record = grounding.add_document(cfg.id, label="Note", text="Separate reference document.")
+        self.assertEqual(self.client.delete(f"{path}/docs/{record['id']}").status_code, 200)
+        self.assertEqual(self.client.get(f"{path}/removal").json()["listed_reference_documents"], 0)
+        self.assertEqual(self.client.delete(path).status_code, 200)
+        self.assertEqual(grounding.list_documents(cfg.id), [])
+
+    def test_config_removal_failure_does_not_report_success_or_discard_analysis(self):
+        cfg = self.add_session("2026-12-01-upload-locked", video="locked.mp4")
+        self.make_files(cfg)
+        with patch.object(Path, "unlink", side_effect=PermissionError("read-only")):
+            res = self.client.delete(f"/live/sessions/{cfg.id}")
+        self.assertEqual(res.status_code, 500)
+        self.assertIn(cfg.id, self.listed())
+        self.assertTrue(self.hub.state(cfg.id)["turns"])
+        self.assertTrue(cfg.video_path.exists())
+
     def test_refuses_builtin_and_unknown_sittings(self):
+        self.assertEqual(self.client.get(f"/live/sessions/{CAMERON.id}/removal").status_code, 403)
+        self.assertEqual(self.client.get("/live/sessions/no-such-sitting/removal").status_code, 404)
         self.assertEqual(self.client.delete(f"/live/sessions/{CAMERON.id}").status_code, 403)
         self.assertEqual(self.client.delete("/live/sessions/no-such-sitting").status_code, 404)
 
     def test_a_shared_recording_stays_until_its_last_sitting_goes(self):
         first = self.add_session("2026-12-01-upload-first", video="upload_shared.mp4")
         second = self.add_session("2026-12-01-upload-second", video="upload_shared.mp4")
-        self.assertEqual(self.client.delete(f"/live/sessions/{first.id}").status_code, 200)
+        self.assertEqual(self.client.get(f"/live/sessions/{first.id}/removal").json()["recording"], "shared")
+        self.assertEqual(self.client.delete(f"/live/sessions/{first.id}").json()["removal"]["recording"], "shared")
         self.assertTrue((self.video_dir / "upload_shared.mp4").exists())
+        self.assertEqual(self.client.get(f"/live/sessions/{second.id}/removal").json()["recording"], "exclusive")
         self.assertEqual(self.client.delete(f"/live/sessions/{second.id}").status_code, 200)
         self.assertFalse((self.video_dir / "upload_shared.mp4").exists())
 

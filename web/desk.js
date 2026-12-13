@@ -427,7 +427,19 @@
       return;
     }
     if (action === "delete") {
-      if (!confirm(`${T("archive.delete_title")}\n\n${T("archive.delete_body", { title })}`)) return;
+      const preview = await api.previewSessionRemoval?.(id)?.catch(() => null);
+      const scope = preview?.ok ? preview.data : null;
+      const count = scope?.listed_reference_documents;
+      const recording = scope?.recording === "none" ? "" :
+        T(scope?.recording === "shared" ? "archive.delete_shared" : "archive.delete_recording");
+      const notice = [
+        T("archive.delete_title"),
+        [T("archive.delete_body", { title }), recording].filter(Boolean).join(" "),
+        T("archive.delete_retained"),
+        [count > 0 ? T("archive.delete_count", { n: count }) : "",
+          T("archive.delete_docs", { edit: T("archive.action_edit") })].filter(Boolean).join("\n"),
+      ];
+      if (!confirm(notice.join("\n\n"))) return;
       const res = await api.deleteSession(id).catch(() => null);
       if (res?.ok) {
         toast(T("archive.deleted", { title }));
@@ -852,10 +864,15 @@
         return `<li${bill ? ' data-bill="1"' : ""}><span class="ref-doc-meta">${bill ? billBadge() : ""}<b>${esc(d.label || d.filename || d.id)}</b><span>${size}</span></span><button type="button" data-del-doc="${esc(d.id)}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`;
       }).join("");
     };
+    const docsList = $("edit-ref-docs-list");
     const loadEditDocs = async () => {
       const res = await api.listReferenceDocs?.(id)?.catch?.(() => null);
-      if (!$("edit-ref-docs-list")) return;
-      renderEditDocs(res?.ok ? res.data?.docs : []);
+      if ($("edit-ref-docs-list") !== docsList) return;
+      if (!res?.ok || !Array.isArray(res.data?.docs)) {
+        docsList.innerHTML = `<li role="alert">${ui("desk.ref_docs_load_failed")}</li>`;
+        return;
+      }
+      renderEditDocs(res.data.docs);
     };
     loadEditDocs();
     loadBillChoices("edit-ref-docs", id);
@@ -887,11 +904,18 @@
         if (bill) await loadBillChoices("edit-ref-docs", id);
       }
     });
-    $("edit-ref-docs-list")?.addEventListener("click", async (ev) => {
+    docsList?.addEventListener("click", async (ev) => {
       const btn = ev.target.closest("[data-del-doc]");
       if (!btn) return;
       btn.disabled = true;
-      await api.deleteReferenceDoc?.(id, btn.dataset.delDoc)?.catch?.(() => null);
+      const res = await api.deleteReferenceDoc?.(id, btn.dataset.delDoc)?.catch?.(() => null);
+      if ($("edit-ref-docs-list") !== docsList) return;
+      if (!res?.ok) {
+        btn.disabled = false;
+        setStatus("sheet-status", T("desk.ref_docs_remove_failed"), "error");
+        return;
+      }
+      setStatus("sheet-status", "");
       await loadEditDocs();
     });
     $("edit-save").onclick = async () => {

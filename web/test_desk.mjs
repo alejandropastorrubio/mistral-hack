@@ -1306,6 +1306,62 @@ test("reanalysis confirms existing results before requesting a replacement", asy
   }
 });
 
+test("archive removal explains retention and the document option in every Desk language", async () => {
+  const id = "2026-12-01-upload-budget-120000";
+  const path = `/live/sessions/${id}`;
+  for (const [lang, terms] of [
+    ["en", [/reference documents/i, /event log/i, /backups/i, /shared/i]],
+    ["es", [/documentos de referencia/i, /registro de eventos/i, /copias de seguridad/i, /compartida/i]],
+    ["ru", [/справочны/iu, /журнал/iu, /резервны/iu, /запись/iu]],
+    ["zh", [/参考文件/, /事件日志/, /备份/, /共用/]],
+  ]) {
+    const page = await boot({ sessions: ARCHIVE(), search: `?lang=${lang}`, confirm: () => false,
+      routes: { [`GET ${path}/removal`]: () => ({ body: { recording: "shared", listed_reference_documents: 3 } }) },
+    });
+    page.click(page.$("archive-content").querySelector(`[data-menu="${id}"]`));
+    page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="delete"]'));
+    await flush(8);
+    const message = page.calls.confirms.at(-1);
+    for (const term of terms) assert.match(message, term);
+    assert.ok(message.includes(globalThis.I18N.STRINGS[lang]["archive.action_edit"]), message);
+    assert.match(message, /3/);
+    assert.doesNotMatch(message, /for good|para siempre|навсегда|永久删除/i);
+    assert.equal(page.req("DELETE", path).length, 0);
+  }
+});
+
+test("document errors stay visible and cancelling removal from Edit preserves unsaved changes", async () => {
+  const id = "2026-12-01-upload-budget-120000";
+  const path = `/live/sessions/${id}`;
+  let fail = true;
+  const page = await boot({ sessions: ARCHIVE(), confirm: () => false, routes: {
+    [`GET ${path}/docs`]: () => fail ? { status: 503 } : { body: { docs: [{ id: "doc_1", label: "Notes" }] } },
+    [`DELETE ${path}/docs/doc_1`]: () => ({ status: 500 }),
+    [`GET ${path}/removal`]: () => ({ status: 503 }),
+  } });
+  const edit = async () => {
+    page.click(page.$("archive-content").querySelector(`[data-menu="${id}"]`));
+    page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="edit"]'));
+    await flush(6);
+  };
+  await edit();
+  assert.equal(page.$("edit-ref-docs-list").textContent, EN["desk.ref_docs_load_failed"]);
+  page.key(page.$("edit-title"), "Escape");
+  fail = false;
+  await edit();
+  const remove = page.$("edit-ref-docs-list").querySelector("[data-del-doc]");
+  page.click(remove);
+  await flush(6);
+  assert.equal(page.$("sheet-status").textContent, EN["desk.ref_docs_remove_failed"]);
+  assert.equal(remove.disabled, false);
+  page.$("edit-title").value = "Work in progress";
+  page.click(page.$("sheet-backdrop").querySelector('[data-action="delete"]'));
+  await flush(6);
+  assert.match(page.calls.confirms.at(-1), /reference documents stay on disk/i);
+  assert.equal(page.req("DELETE", path).length, 0);
+  assert.equal(page.$("edit-title").value, "Work in progress");
+});
+
 test("Edit sends PATCH and refreshes the archive; Delete asks first and sends DELETE; a .json dossier is imported", async () => {
   const page = await boot({
     sessions: ARCHIVE(),
@@ -1381,7 +1437,11 @@ test("Edit sends PATCH and refreshes the archive; Delete asks first and sends DE
   page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="delete"]'));
   await flush(10);
   assert.equal(page.req("DELETE", `/live/sessions/${id}`).length, 1);
-  assert.equal(page.calls.confirms.at(-1), `${EN["archive.delete_title"]}\n\n${fill("archive.delete_body", { title: "Autumn Budget 2026" })}`);
+  const notice = page.calls.confirms.at(-1);
+  assert.ok(notice.includes(fill("archive.delete_body", { title: "Autumn Budget 2026" })));
+  assert.match(notice, /reference documents/i);
+  assert.match(notice, /event log/i);
+  assert.match(notice, /backups/i);
   assert.equal(page.$("toasts").firstElementChild.textContent, fill("archive.deleted", { title: "Autumn Budget 2026" }));
   assert.ok(!cardIds(page).includes(id));
   // built-in sittings cannot be deleted, only reset

@@ -273,6 +273,8 @@ test("English keeps the existing dashboard copy, including punctuation and plura
 
   // Pin the legacy copy separately from the messages added after it and the tour and settings copy (pinned below).
   const added = {
+    "drawer.reset_hint": "Clears the current analysis. The event history stays.",
+    "drawer.reset_confirm": "Start over? This clears the current analysis. The recording, documents, event history and backups stay.",
     "tx.failed": "translation unavailable",
     "player.note_rejected": "The transcription service rejected the API key. Check MISTRAL_API_KEY and restart the server.",
     "player.note_stopped": "The live connection stopped. Press play to reconnect.",
@@ -344,7 +346,7 @@ test("English keeps the existing dashboard copy, including punctuation and plura
   for (const [key, text] of Object.entries(added)) assert.equal(STRINGS.en[key], text, key);
   const legacy = Object.fromEntries(Object.entries(STRINGS.en).filter(([key]) => !(key in added) && !TOUR_KEY.test(key) && !DESK_KEY.test(key)));
   const digest = createHash("sha256").update(JSON.stringify(legacy)).digest("hex");
-  assert.equal(digest, "ae4703ea8df0000232d73c103783b7d607e9aa749ae46775feda7eca799d2898");
+  assert.equal(digest, "4d3b36f7a0edd56b05b3813bcc0efe93f4d459bd7fcba463f1fbc5c072258c1d");
   for (const lang of ["es", "ru", "zh"]) assert.deepEqual(Object.keys(STRINGS[lang]).sort(), Object.keys(STRINGS.en).sort());
 });
 
