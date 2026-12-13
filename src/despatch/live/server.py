@@ -64,6 +64,8 @@ from .access import AccessGate, read_only
 from .accounts import Accounts
 
 load_dotenv(ROOT / ".env")
+if (ROOT / "_local/.arco-purge-in-progress").exists():
+    raise RuntimeError("Complete the interrupted pilot purge before startup")
 PORT = int(os.getenv("DESPATCH_PORT", "8080"))
 os.environ.setdefault("DESPATCH_HUB", f"http://127.0.0.1:{PORT}/hub")   # before importing the worker
 

@@ -78,6 +78,7 @@ if [[ "$is_server" == "1" ]]; then
   flock -n 9 || die "another Arco server, restore or wipe is using $DATA; refusing to start a second writer"
   [[ -e "$DATA/.arco-wiped" ]] && die "$DATA was wiped at offboarding (.arco-wiped); attach a new disk"
   [[ -e "$DATA/.arco-restore-in-progress" ]] && die "a restore was interrupted (see $DATA/.arco-restore-in-progress); run it again first"
+  [[ -e "$DATA/.arco-purge-in-progress" ]] && die "an interrupted purge must finish before startup"
   if [[ -f "$MARKER" ]]; then
     owner="$(sed -n 's/^client=//p' "$MARKER")"
     [[ "$owner" == "$client" ]] || die "this disk belongs to client '$owner', not '$client'. Refusing to start on another client's data."
@@ -97,7 +98,7 @@ if [[ "$is_server" == "1" ]]; then
     *) die "DESPATCH_INDIVIDUAL_ACCESS must be 0 or 1" ;;
   esac
   # Optional: the public demo sitting, for a sales pilot. Off for client data deployments.
-  if [[ "${ARCO_SEED_DEMO:-0}" == "1" ]]; then
+  if [[ "${ARCO_SEED_DEMO:-0}" == "1" ]] && ! grep -q '^purge_epoch=' "$MARKER"; then
     cp -n /app/deploy/render/sessions/*.json "$DATA/sessions/" 2>/dev/null || true
     find /app/deploy/render/media -type f ! -name .gitkeep -exec cp -n {} "$DATA/video/" \;
   fi

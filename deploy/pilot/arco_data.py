@@ -3,7 +3,7 @@
 
   arco-data backup                                 archive the data dir; the server may keep running
   arco-data verify ARCHIVE                         read-only check; runs anywhere with Python 3.12
-  arco-data restore ARCHIVE --confirm CLIENT       server must be stopped
+  arco-data restore ARCHIVE --confirm CLIENT [--purge-epoch RECEIPT|none]    server stopped
   arco-data wipe --confirm CLIENT [--yes] [--no-backup-check]
                                                    offboarding erase; a dry run unless --yes
 
@@ -51,6 +51,7 @@ from contextlib import closing
 APP_USER = "arco"
 SERVER_LOCK, OPS_LOCK = ".arco-server.lock", ".arco-ops.lock"
 MARKER, WIPED, RESTORING = ".arco-pilot-data", ".arco-wiped", ".arco-restore-in-progress"
+PURGING = ".arco-purge-in-progress"
 MANIFEST, FORMAT = "BACKUP-MANIFEST.json", "arco-pilot-backup/1"
 SLUG = re.compile(r"^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$")
 STATUTE = "statute/index.sqlite3"
@@ -93,6 +94,12 @@ def data_dir() -> str:
     if not os.path.isdir(real):
         die(f"{real} is not a directory")
     if os.environ.get("ARCO_REQUIRE_PERSISTENT_DISK", "1") == "1" and not os.path.ismount(real):
+        # Match entrypoint.sh for Docker bind mounts on the same device.
+        mounts = "/proc/self/mountinfo"
+        if os.path.exists(mounts):
+            with open(mounts, encoding="utf-8") as fh:
+                if any(line.split()[4] == real for line in fh):
+                    return real
         die(f"{real} is not a mounted disk/volume; refusing (ARCO_REQUIRE_PERSISTENT_DISK=0 for tests)")
     return real
 
@@ -107,6 +114,22 @@ def disk_client(data: str) -> str | None:
     if not SLUG.match(client):
         die(f"{MARKER} in {data} names no valid client ({client!r}); fix it by hand")
     return client
+
+
+def purge_epoch(data: str) -> str | None:
+    """The latest completed purge is a restore boundary, independent of backup retention."""
+    if os.path.lexists(os.path.join(data, PURGING)):
+        die("interrupted purge: finish it before backup or restore")
+    try:
+        with open(os.path.join(data, MARKER), encoding="utf-8") as fh:
+            epochs = [line.strip().split("=", 1)[1] for line in fh if line.startswith("purge_epoch=")]
+    except FileNotFoundError:
+        return None
+    if not epochs:
+        return None
+    if len(epochs) != 1 or not re.fullmatch("[a-f0-9]{32}", epochs[0]):
+        die("invalid purge epoch on disk")
+    return epochs[0]
 
 
 def check_env_client(client: str) -> None:
@@ -339,6 +362,7 @@ def cmd_backup(_args) -> None:
     if not client:
         die(f"no {MARKER} in {data}: not an Arco pilot data dir (or already wiped)")
     check_env_client(client)
+    epoch = purge_epoch(data)
     backups = os.path.join(data, "backups")
     os.makedirs(backups, mode=0o700, exist_ok=True)
     if os.path.islink(backups) or not os.path.isdir(backups):
@@ -355,6 +379,8 @@ def cmd_backup(_args) -> None:
         info = {"format": FORMAT, "client": client,
                 "created_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "databases": [], "hub_logs": [], "metadata_json": [], "warnings": [], "files": {}}
+        if epoch:
+            info["purge_epoch"] = epoch
         with open(partial, "xb") as raw:
             out = HashingWriter(raw)
             with tarfile.open(fileobj=out, mode="w:gz", compresslevel=1, format=tarfile.PAX_FORMAT) as tar:
@@ -530,6 +556,11 @@ def read_archive(fh, sha_expected: str | None, root: str, extract_all: bool) -> 
         die("refusing archive: no Arco pilot BACKUP-MANIFEST.json")
     if not SLUG.match(str(manifest.get("client", ""))):
         die("refusing archive: manifest names no valid client")
+    if "purge_epoch" in manifest:
+        epoch = manifest["purge_epoch"]
+        if not isinstance(epoch, str) or not re.fullmatch("[a-f0-9]{32}", epoch):
+            die("invalid purge epoch in archive")
+        say(f"purge_epoch={epoch}")
     files = manifest.get("files") or {}
     missing, extra = sorted(set(files) - set(seen)), sorted(set(seen) - set(files))
     bad = [rel for rel in set(files) & set(seen) if files[rel] != seen[rel]]
@@ -598,6 +629,16 @@ def cmd_restore(args, fh, sha_fh) -> None:
     if os.path.lexists(os.path.join(data, WIPED)):
         die(f"{data} was wiped at offboarding ({WIPED}); use a new disk")
     disk = disk_client(data)
+    epoch = purge_epoch(data)
+    if epoch and args.purge_epoch is not None and epoch != args.purge_epoch:
+        die("requested purge epoch conflicts with the disk")
+    if not epoch:
+        if args.purge_epoch == "none":
+            epoch = None
+        elif re.fullmatch("[a-f0-9]{32}", args.purge_epoch or ""):
+            epoch = args.purge_epoch
+        else:
+            die("supply the latest --purge-epoch receipt, or 'none' if the client has never purged data")
     if disk is None and content_entries(data):
         die(f"{data} has files but no {MARKER}; refusing to restore over data of unknown owner")
     if disk is not None and disk != named:
@@ -613,6 +654,9 @@ def cmd_restore(args, fh, sha_fh) -> None:
             manifest = read_archive(fh, expected_sha(args.archive, sha_fh), scratch, extract_all=True)
         if manifest["client"] != named:
             die(f"archive belongs to client {manifest['client']!r}, not {named!r}")
+        incoming = manifest.get("purge_epoch")
+        if incoming != epoch:
+            die("archive does not match the latest purge epoch. Restore a verified post-purge backup")
         stamp, n = utc_stamp(), 0
         aside = os.path.join(data, f".arco-pre-restore-{stamp}")
         while os.path.lexists(aside):
@@ -629,10 +673,15 @@ def cmd_restore(args, fh, sha_fh) -> None:
         except OSError as exc:
             die(f"restore stopped half-way ({exc}). The server will not start while {RESTORING} "
                 f"exists. Previous data is in {aside}: run the restore again, or move it back by hand.")
-        if disk is None:
-            with open(os.path.join(data, MARKER), "w", encoding="utf-8") as mk:
-                mk.write(f"client={named}\ncreated={dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}\n"
-                         f"restored_from={os.path.basename(args.archive)}\n")
+        if disk is None or (incoming and not purge_epoch(data)):
+            with open(os.path.join(data, MARKER), "w" if disk is None else "a", encoding="utf-8") as mk:
+                if disk is None:
+                    mk.write(f"client={named}\ncreated={dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}\n"
+                             f"restored_from={os.path.basename(args.archive)}\n")
+                if incoming:
+                    mk.write(f"\npurge_epoch={incoming}\n")
+                mk.flush()
+                os.fsync(mk.fileno())
         fsync_dir(data)
         os.unlink(os.path.join(data, RESTORING))
     finally:
@@ -700,6 +749,7 @@ def main() -> None:
     r = sub.add_parser("restore", help="replace the data dir with an archive (server stopped)")
     r.add_argument("archive")
     r.add_argument("--confirm", required=True, metavar="CLIENT")
+    r.add_argument("--purge-epoch", help="latest receipt, or none if never purged. Required on disks without a receipt")
     w = sub.add_parser("wipe", help="offboarding erase (server stopped); dry run unless --yes")
     w.add_argument("--confirm", required=True, metavar="CLIENT")
     w.add_argument("--yes", action="store_true")
