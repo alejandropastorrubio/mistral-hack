@@ -24,6 +24,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
+from despatch.progress import check_stage, recording_progress
 from despatch.live import sessions
 from despatch.live.sessions import ROOT, SessionConfig
 from despatch.live.turns import is_unknown_speaker_key
@@ -258,17 +259,6 @@ class MediaStore:
 
 
 # ------------------------------------------------------------------------------------ the archive index
-def _merged_coverage(turns: list[dict]) -> float:
-    spans = sorted([float(t["t_start"]) - 2, float(t["t_end"]) + 2] for t in turns)
-    merged: list[list[float]] = []
-    for a, b in spans:
-        if merged and a <= merged[-1][1] + 15:
-            merged[-1][1] = max(merged[-1][1], b)
-        else:
-            merged.append([a, b])
-    return round(sum(max(0.0, b) - max(0.0, a) for a, b in merged), 1)
-
-
 def _num(value) -> float | None:
     if isinstance(value, bool):
         return None
@@ -278,23 +268,6 @@ def _num(value) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
-
-
-def _coverage_pct(resume_at: float, duration_s: float | None, turns: int, has_briefing: bool) -> int:
-    if duration_s and duration_s > 0:
-        return min(100, max(0, round((resume_at / duration_s) * 100)))
-    return 100 if turns > 0 and has_briefing else 0
-
-
-def _status(*, turns: int, has_briefing: bool, duration_s: float | None, coverage_pct: int,
-            active: bool = False) -> str:
-    if active:
-        return "analysing"
-    if turns == 0:
-        return "empty"
-    if has_briefing or (duration_s and coverage_pct >= 90):
-        return "complete"
-    return "partial"
 
 
 def _cfg_sig(cfg: SessionConfig | None) -> str | None:
@@ -358,6 +331,8 @@ class ArchiveIndex:
                 verdicts_json TEXT NOT NULL DEFAULT '{}', has_briefing INTEGER NOT NULL DEFAULT 0,
                 headline TEXT NOT NULL DEFAULT '', speakers_json TEXT NOT NULL DEFAULT '[]',
                 topics_json TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL DEFAULT '')""")
+            if "progress_json" not in {r[1] for r in self._db.execute("PRAGMA table_info(session_summary)")}:
+                self._db.execute("ALTER TABLE session_summary ADD COLUMN progress_json TEXT NOT NULL DEFAULT '{}'")
             # What a search result shows, kept beside the text index (FTS5 rows hold only text).
             self._db.execute("""CREATE TABLE IF NOT EXISTS search_items (
                 session_id TEXT NOT NULL, kind TEXT NOT NULL, item_id TEXT NOT NULL,
@@ -393,6 +368,8 @@ class ArchiveIndex:
                      thumbnail = COALESCE(excluded.thumbnail, session_meta.thumbnail),
                      updated_at = excluded.updated_at""",
                 (session_id, workspace_id or "default", duration_s, thumbnail, _now()))
+            if duration_s is not None:
+                self._cfg_sigs.pop(session_id, None)
 
     def get_media_meta(self, session_id: str) -> dict | None:
         with self._lock:
@@ -477,8 +454,6 @@ class ArchiveIndex:
         self._cfg_sigs.pop(session_id, None)
 
     def _index_session(self, sid: str, state, cfg: SessionConfig | None, seq: int) -> None:
-        turns = [t for t in state.turns.values()
-                 if _num(t.get("t_start")) is not None and _num(t.get("t_end")) is not None]
         all_turns = list(state.turns.values())
         claims = dict(state.claims)
         checks = {cid: k for cid, k in state.checks.items() if cid in claims}
@@ -488,16 +463,12 @@ class ArchiveIndex:
             self._delete_derived_rows(sid)
             return
 
-        coverage_s = _merged_coverage(turns) if turns else 0.0
-        resume_at = round(max((float(t["t_end"]) for t in turns), default=0.0), 1)
         verdicts = dict.fromkeys(VERDICTS, 0)
         for check in checks.values():
-            status = check.get("status")
-            if status in verdicts:
+            stage = check_stage(check)
+            status = "checking" if stage == "provisional" else check.get("status")
+            if stage in ("done", "provisional") and status in verdicts:
                 verdicts[status] += 1
-        checkable = {cid for cid, c in claims.items() if c.get("checkable")}
-        checks_total = len(checkable | set(checks))
-        checks_done = sum(1 for k in checks.values() if k.get("status") and k.get("status") != "checking")
 
         headline = ""
         if briefing:
@@ -549,17 +520,17 @@ class ArchiveIndex:
 
         meta = self._db.execute("SELECT duration_s FROM session_meta WHERE session_id = ?", (sid,)).fetchone()
         duration_s = meta["duration_s"] if meta else None
-        pct = _coverage_pct(resume_at, duration_s, len(all_turns), has_briefing)
-        status = _status(turns=len(all_turns), has_briefing=has_briefing, duration_s=duration_s, coverage_pct=pct)
+        progress = recording_progress(state, duration_s)
         now = _now()
         self._db.execute(
             """INSERT OR REPLACE INTO session_summary (session_id, hub_seq, status, coverage_s, coverage_pct,
                  resume_at, turns, claims, checks_done, checks_total, verdicts_json, has_briefing, headline,
-                 speakers_json, topics_json, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (sid, seq, status, coverage_s, pct, resume_at, len(all_turns), len(claims), checks_done, checks_total,
+                 speakers_json, topics_json, updated_at, progress_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (sid, seq, progress["status"], progress["coverage_s"], progress["coverage_pct"], progress["resume_at"],
+             len(all_turns), len(claims), progress["checks_done"], progress["checks_total"],
              json.dumps(verdicts), int(has_briefing), headline, json.dumps(speakers, ensure_ascii=False),
-             json.dumps(topics, ensure_ascii=False), now))
+             json.dumps(topics, ensure_ascii=False), now, json.dumps(progress)))
         self._cfg_sigs[sid] = _cfg_sig(cfg)
 
         # search rows: the sitting, its claims and its turns
@@ -576,7 +547,7 @@ class ArchiveIndex:
         turns_by_id = state.turns
         for cid, c in claims.items():
             check = checks.get(cid) or {}
-            verdict = check.get("status") or ""
+            verdict = (check.get("status") or "") if check_stage(check) == "done" else ""
             turn = turns_by_id.get(c.get("turn_id")) or {}
             speaker_key = c.get("speaker_key") or turn.get("speaker_key") or ""
             speaker = c.get("speaker") or turn.get("speaker") or (cache.get(speaker_key) or {}).get("name") or ""
@@ -614,8 +585,7 @@ class ArchiveIndex:
         duration_s = meta["duration_s"] if meta else None
         turns = int(row.get("turns") or 0)
         has_briefing = bool(row.get("has_briefing"))
-        resume_at = float(row.get("resume_at") or 0.0)
-        pct = _coverage_pct(resume_at, duration_s, turns, has_briefing)
+        progress = json.loads(row.get("progress_json") or "{}")
         verdicts = dict.fromkeys(VERDICTS, 0)
         with contextlib.suppress(ValueError, TypeError):
             verdicts.update({k: int(v) for k, v in json.loads(row.get("verdicts_json") or "{}").items() if k in verdicts})
@@ -631,16 +601,11 @@ class ArchiveIndex:
             return value if isinstance(value, list) else []
 
         return {
-            "status": _status(turns=turns, has_briefing=has_briefing, duration_s=duration_s, coverage_pct=pct,
-                              active=bool(active_job_id or is_listening)),
+            **progress,
+            "status": "analysing" if active_job_id or is_listening else progress.get("status", "empty"),
             "duration_s": duration_s,
-            "coverage_s": float(row.get("coverage_s") or 0.0),
-            "coverage_pct": pct,
-            "resume_at": resume_at,
             "turns": turns,
             "claims": int(row.get("claims") or 0),
-            "checks_done": int(row.get("checks_done") or 0),
-            "checks_total": int(row.get("checks_total") or 0),
             "verdicts": verdicts,
             "has_briefing": has_briefing,
             "headline": row.get("headline") or "",

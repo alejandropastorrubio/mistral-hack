@@ -37,9 +37,10 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from despatch.hub.store import ClaimState
+from despatch.progress import check_progress as check_totals, check_stage, merge_spans, turn_spans
 from despatch.text import is_cjk, name_key, to_simplified, token_count
 
-from .briefing_freshness import check_counts, input_hash, snapshot
+from .briefing_freshness import input_hash, snapshot
 from .feeds import utc
 from .quotations import SPEECH_LIMIT, anchored_briefing, attributed_turns
 from .sessions import ROOT
@@ -157,8 +158,8 @@ def _session_events(rt, hub_events_fn) -> list[dict] | None:
 
 
 # ---------------------------------------------------------------------------------------- 1. audio chunks
-async def extract_audio_chunks(source: Path, workdir: Path, chunk_s: float = CHUNK_S) -> list[tuple[Path, float]]:
-    """16 kHz mono 64 kbps MP3 chunks of `source` as (path, offset in seconds from the start of the recording).
+async def extract_audio_chunks(source: Path, workdir: Path, chunk_s: float = CHUNK_S) -> list[tuple[Path, float, float | None]]:
+    """16 kHz mono 64 kbps MP3 chunks of `source` as (path, offset, measured duration in seconds).
     Offsets come from the measured length of the chunks before each one (MP3 frames do not cut exactly at
     `chunk_s`), falling back to idx * chunk_s when a chunk cannot be measured."""
     pattern = workdir / "chunk_%03d.mp3"
@@ -168,11 +169,11 @@ async def extract_audio_chunks(source: Path, workdir: Path, chunk_s: float = CHU
     chunks = sorted(workdir.glob("chunk_*.mp3"))
     if code != 0 or not chunks:
         raise RuntimeError(f"Could not extract the audio from the recording: {err.strip()[-300:] or 'no audio'}")
-    out: list[tuple[Path, float]] = []
+    out: list[tuple[Path, float, float | None]] = []
     offset, measured = 0.0, True
     for idx, path in enumerate(chunks):
-        out.append((path, offset if measured else idx * chunk_s))
         length = await _duration(path)
+        out.append((path, offset if measured else idx * chunk_s, length))
         if length is None:
             measured = False
         else:
@@ -223,12 +224,12 @@ def parse_transcription(response, *, idx: int, offset_s: float, chunk_duration: 
     return out
 
 
-async def transcribe_chunks(rt, chunks: list[tuple[Path, float]], client, on_progress=None) -> list[dict]:
+async def transcribe_chunks(rt, chunks: list[tuple[Path, float, float | None]], client, on_progress=None) -> list[dict]:
     model = os.getenv("DESPATCH_BATCH_ASR_MODEL", DEFAULT_ASR_MODEL)
     chinese = rt.cfg.source_language.startswith("zh")
     bias = list(rt.cfg.context_bias) or None
     segments: list[dict] = []
-    for idx, (chunk_path, offset_s) in enumerate(chunks):
+    for idx, (chunk_path, offset_s, length) in enumerate(chunks):
         await _report(on_progress, "transcribing", _lerp(P_TRANSCRIBE, idx / len(chunks)),
                       f"Transcribing part {idx + 1} of {len(chunks)}" if len(chunks) > 1 else "Transcribing")
         content = await asyncio.to_thread(chunk_path.read_bytes)
@@ -236,8 +237,7 @@ async def transcribe_chunks(rt, chunks: list[tuple[Path, float]], client, on_pro
             model=model, file={"file_name": chunk_path.name, "content": content}, diarize=True,
             timestamp_granularities=["segment"], language=rt.cfg.source_language, context_bias=bias,
             timeout_ms=ASR_TIMEOUT_MS))
-        length = await _duration(chunk_path) or CHUNK_S
-        found = parse_transcription(response, idx=idx, offset_s=offset_s, chunk_duration=length,
+        found = parse_transcription(response, idx=idx, offset_s=offset_s, chunk_duration=length or 0,
                                     multi_chunk=len(chunks) > 1, chinese=chinese)
         segments += found
         log.info("%s: batch chunk %d/%d -> %d segments", rt.cfg.id, idx + 1, len(chunks), len(found))
@@ -296,7 +296,7 @@ async def build_turns(rt, segments: list[dict], last_t: float) -> list[tuple[dic
 
 async def analyse_turns(rt, closed: list[tuple[dict, Turn]], on_progress=None) -> None:
     """Publish the turns, then run block 2 (claims) four at a time and the reader strictly in order."""
-    rt.cover(min(ev["t_start"] for ev, _ in closed), max(ev["t_end"] for ev, _ in closed))
+    rt.coverage = merge_spans([*rt.coverage, *turn_spans(ev for ev, _ in closed)])
     rt.status()
     for ev, turn in closed:
         rt.turns.append(ev)
@@ -322,8 +322,7 @@ async def analyse_turns(rt, closed: list[tuple[dict, Turn]], on_progress=None) -
             try:
                 await rt.analyse(ev)
             except Exception as error:      # Runtime.analyse already reports its own failures; be safe anyway
-                if getattr(rt, "draft", None) is not None:
-                    rt.draft.failed = True
+                rt.fail_phase("claims", error, ev["id"])
                 log.warning("batch analysis failed for %s: %s", ev.get("id"), error)
         await tick("analysed")
 
@@ -332,8 +331,7 @@ async def analyse_turns(rt, closed: list[tuple[dict, Turn]], on_progress=None) -
             try:
                 await rt.read(ev)
             except Exception as error:
-                if getattr(rt, "draft", None) is not None:
-                    rt.draft.failed = True
+                rt.fail_phase("reading", error, ev["id"])
                 log.warning("batch reading failed for %s: %s", ev.get("id"), error)
             await tick("read")
 
@@ -488,13 +486,18 @@ async def find_portraits(rt, closed: list[tuple[dict, Turn]], workdir: Path, on_
 
 
 # ----------------------------------------------------------------------------------------- 4b. fact-checks
-def check_progress(events: list[dict]) -> tuple[int, int]:
-    """(checkable claims with a final verdict, checkable claims) in these hub events."""
+def _check_totals(events: list[dict]) -> dict:
     state = ClaimState()
     for ev in events:
         if ev.get("type") in ("session.reset", "evidence.cutoff", "claim", "claim.retract", "check"):
             state.apply_evidence(ev)
-    return check_counts(state.claims, state.checks)
+    return check_totals(state.claims, state.checks)
+
+
+def check_progress(events: list[dict]) -> tuple[int, int]:
+    """(checkable claims with a final verdict, checkable claims) in these hub events."""
+    counts = _check_totals(events)
+    return counts["checks_done"], counts["checks_total"]
 
 
 async def wait_for_checks(rt, hub_events_fn, on_progress=None) -> None:
@@ -507,18 +510,15 @@ async def wait_for_checks(rt, hub_events_fn, on_progress=None) -> None:
     events = _session_events(rt, hub_events_fn)
     if events is None:
         return
-    done, total = check_progress(events)
-    if not total:
-        return
+    counts = _check_totals(events)
     deadline = time.monotonic() + float(os.getenv("DESPATCH_BATCH_CHECK_WAIT_S", "25"))
-    while True:
+    while counts["checks_pending"] > counts["checks_deferred"] + counts["checks_failed"]:
+        done, total = counts["checks_done"], counts["checks_total"]
         await _report(on_progress, "factchecking", _lerp(P_CHECKS, done / total), f"Fact-checking {done}/{total}")
-        if done >= total or time.monotonic() >= deadline:
+        if time.monotonic() >= deadline:
             return
         await asyncio.sleep(0.5)
-        done, total = check_progress(_session_events(rt, hub_events_fn) or [])
-        if not total:
-            return
+        counts = _check_totals(_session_events(rt, hub_events_fn) or [])
 
 
 # -------------------------------------------------------------------------------------------- 5. briefing
@@ -556,7 +556,7 @@ def _briefing_material(rt, st: dict) -> tuple[str, list[dict]]:
         for c in claims:
             k = st["checks"].get(c["id"])
             verdict = ""
-            if k and k.get("final") is not False and k["status"] not in ("unverified", "checking"):
+            if check_stage(k) == "done" and k["status"] != "unverified":
                 verdict = f" [fact-check: {k['status']}: {k.get('conclusion') or k.get('summary', '')}]"
             lines.append(f"  - {pts.get(c['id'], {}).get('point') or c['argument']}{verdict}")
         lines.append(f"  speech: {t['text'][:SPEECH_LIMIT]}")
@@ -579,7 +579,7 @@ async def build_briefing_event(rt, st: dict) -> dict:
             "seconds": round(time.perf_counter() - started, 1), **draft}
 
 
-async def write_batch_briefing(rt, hub_events_fn=None, briefing_builder=None) -> bool:
+async def write_batch_briefing(rt, hub_events_fn=None, briefing_builder=None, *, retry=False) -> bool:
     """The end-of-sitting briefing. A failure is logged, never raised: the transcript, claims and checks stay."""
     try:
         if briefing_builder is not None:
@@ -591,18 +591,49 @@ async def write_batch_briefing(rt, hub_events_fn=None, briefing_builder=None) ->
                 log.warning("%s: no hub events, briefing skipped", rt.cfg.id)
                 return False
             st = _fold(events)
-            if st["briefing"] and st["briefing"].get("input_hash") == input_hash(st, rt.cfg):
+            if not retry and st["briefing"] and st["briefing"].get("input_hash") == input_hash(st, rt.cfg):
                 return True
             event = await build_briefing_event(rt, st)
             latest = _fold(_session_events(rt, hub_events_fn) or [])
             if rt.retired or event["input_hash"] != input_hash(latest, rt.cfg):
+                if not rt.retired:
+                    rt.publish({"type": "analysis.failed", "phase": "briefing", "retryable": True})
                 log.warning("%s: inputs changed during writing, briefing skipped", rt.cfg.id)
                 return False
             rt.publish(event)
             return True
     except Exception as error:
+        rt.fail_phase("briefing", error)
         log.warning("%s: batch briefing failed: %s", rt.cfg.id, error)
         return False
+
+
+async def retry_failed_phases(rt, on_progress=None) -> dict:
+    """Retry a snapshot of transient failures once, in turn order, before any failed briefing."""
+    state = rt.event_hub.sessions[rt.cfg.id]
+    pending = [key for key, retryable in state.failures.items() if retryable]
+    pending.sort(key=lambda key: (key[0] == "briefing", state.turns.get(key[1], {}).get("t_start", 0), key[0]))
+    retried = 0
+    for phase, tid in pending:
+        if rt.retired or not state.failures.get((phase, tid)):
+            continue
+        await _report(on_progress, "briefing" if phase == "briefing" else "analysing",
+                      retried / len(pending), f"Retrying {phase}")
+        retried += 1
+        try:
+            if phase == "claims":
+                await rt.analyse(state.turns[tid])
+            elif phase == "reading":
+                await rt.read(state.turns[tid], retry=True)
+            elif phase == "points":
+                claims = [c for c in state.claims.values() if c.get("turn_id") == tid]
+                await rt.write_points(state.turns[tid], claims)
+            elif phase == "briefing":
+                await write_batch_briefing(rt, retry=True)
+        except Exception as error:
+            rt.fail_phase(phase, error, tid)
+    return {"session": rt.cfg.id, "retried": retried, "turns": len(state.turns),
+            "claims": len(state.claims), "briefing": bool(state.briefing)}
 
 
 # ---------------------------------------------------------------------------------------------- the batch
@@ -677,6 +708,8 @@ async def run_batch_analysis(
         rt.stats["position"] = round(last_t, 1)
         if closed:
             await analyse_turns(rt, closed, on_progress)
+        # A cancelled batch must not publish coverage for turns it never saved.
+        rt.record_audio([[offset, offset + length] for _, offset, length in chunks if length])
         if getattr(rt, "draft", None) is not None:
             rt.draft.validate_turns(len(closed))  # skip portraits, checks and briefing after a failed pass
         await _report(on_progress, "analysing", P_ANALYSE[1], f"Analysed {len(closed)} turns")
@@ -686,7 +719,10 @@ async def run_batch_analysis(
             await find_portraits(rt, closed, workdir, on_progress)
         await _report(on_progress, "portraits", P_PORTRAITS[1], "Faces done")
         await wait_for_checks(rt, hub_events_fn, on_progress)
-        await _report(on_progress, "factchecking", P_CHECKS[1], "Fact-checks done")
+        counts = _check_totals(_session_events(rt, hub_events_fn) or [])
+        pending = counts["checks_pending"]
+        await _report(on_progress, "factchecking", P_CHECKS[1],
+                      f"Pending checks · {pending}" if pending else "Fact-checks done")
 
         # 5. briefing
         briefed = False
@@ -697,7 +733,9 @@ async def run_batch_analysis(
         rt.status()
         log.info("%s: batch analysis of %d segments -> %d turns, %d words in %.0f s", cfg.id, len(segments),
                  len(closed), sum(token_count(ev["text"]) for ev, _ in closed), time.perf_counter() - started)
-        await _report(on_progress, "done", 1.0, "Analysis complete")
+        state = rt.event_hub.sessions.get(cfg.id)
+        incomplete = pending or (state and state.failures) or (auto_briefing and len(speaking) >= 2 and not briefed)
+        await _report(on_progress, "done", 1.0, "Partial analysis" if incomplete else "Analysis complete")
         return {"session": cfg.id, "turns": len(closed), "claims": rt.stats.get("claims", 0), "briefing": briefed}
     finally:
         tmp.cleanup()

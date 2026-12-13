@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import os
 
+import httpx
 from mistralai.extra.utils.response_format import response_format_from_pydantic_model
 from pydantic import BaseModel
 
@@ -111,6 +112,15 @@ async def _extract_agents(system: str, user: str, model: str, reasoning: str | N
     return out
 
 
+def recoverable(error: Exception) -> bool:
+    """Retry transport outages, throttling and transient service errors only."""
+    code = getattr(error, "status_code", None) or getattr(getattr(error, "response", None), "status_code", None)
+    if code is not None:
+        return code in (408, 429, 500, 502, 503, 504)
+    return isinstance(error, (TimeoutError, ConnectionError, httpx.TimeoutException, httpx.NetworkError,
+                              httpx.RemoteProtocolError))
+
+
 async def extract(system: str, user: str, model: str = DEFAULT_MODEL, backend: str = "chat",
                   reasoning: str | None = DEFAULT_REASONING, retries: int = 2,
                   response_model: type[BaseModel] = TurnAnalysis):
@@ -118,8 +128,8 @@ async def extract(system: str, user: str, model: str = DEFAULT_MODEL, backend: s
     for attempt in range(retries + 1):
         try:
             return await fn(system, user, model, reasoning, response_model)
-        except Exception:
-            if attempt == retries:
+        except Exception as error:
+            if attempt == retries or not recoverable(error):
                 raise
-            await asyncio.sleep(2 * (attempt + 1))  # rate limit / fallo puntual
+            await asyncio.sleep(min(30, 2 ** (attempt + 1)))
     raise AssertionError("unreachable")

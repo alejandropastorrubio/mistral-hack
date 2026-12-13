@@ -197,6 +197,8 @@ body.desk-open .app { display: none; }
 .dossier-badge[data-state="processing"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--mislead); animation: blink 1s infinite; }
 .dossier-badge[data-state="failed"] { background: var(--false); }
 .dossier-duration { position: absolute; right: 8px; bottom: 10px; padding: 1px 6px; border-radius: 4px; background: #000b; color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dossier-badge[data-state="partial"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--mislead); }
+.dossier-progress { font-size: 13px; color: var(--muted); white-space: normal; }
 .coverage-ribbon { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #ffffff26; }
 .coverage-ribbon i { position: absolute; top: 0; bottom: 0; background: #7cc6a4; }
 .dossier-body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 10px; min-width: 0; }
@@ -244,6 +246,7 @@ body.desk-open .app { display: none; }
 .archive-table tbody tr:hover { background: var(--sunk); }
 .archive-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .archive-table td.title { font-weight: 600; max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-table .dossier-badge { position: static; }
 .archive-table .verdict-ribbon { width: 120px; }
 .archive-empty { padding: 40px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--line-2); border-radius: 10px; }
 .archive-empty b { display: block; color: var(--ink); font: 600 20px/1.3 var(--serif); margin-bottom: 6px; }

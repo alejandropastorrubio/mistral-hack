@@ -109,6 +109,32 @@ fingerprint but does not run a check against that document.
   Removing an attachment can break a historical source link. Versions belong to the
   current analysis and cannot be reopened through this route after a reset or replacement.
 
+### Understanding partial analysis
+
+Desk counts the union of processed intervals, clipped to the recording. For example,
+the last 10 seconds of a 600-second file count as 2% after rounding. A batch records
+measured chunks including silence. A live stream records the interval when the
+transcriber confirms completion. Earlier logs only establish the spans of saved turns.
+Speech time is an estimate from those turns and can include pauses.
+
+- The archive retains the 90% completion threshold. Unknown duration, pending checks
+  or failed steps leave a nonempty sitting partial, even with a saved briefing.
+  A recording can resume at the first gap. The furthest timestamp remains available
+  as `resume_at` for older clients.
+- A job ending with pending checks or failed steps reports `partial`. The job records
+  what was known when it ended. Later evidence updates the archive. Provisional results,
+  unavailable checks and checks deferred by budget or on-demand mode remain pending.
+  Use the individual verification control for a deferred or unavailable check.
+- On a server recording, **Retry failed steps** sends `{"retry_failed": true}` to
+  `POST /live/sessions/{id}/analyse`. It retries recoverable claim extraction, readings,
+  key points and briefings from saved turns. It skips transcription and successful steps.
+  Retried model calls and checks for new claims can cost money. Review briefing freshness
+  afterwards. A 409 means the session is busy or there are no recoverable steps left.
+  A replacement analysis still needs separate confirmation.
+- Older sessions require no log conversion. The server adds a column to the derived
+  archive index and rebuilds summaries from the event log. Older builds ignore the
+  extra events and column and revert to the former progress estimates.
+
 ### Removing an imported sitting
 
 **Remove from archive** takes the sitting and its active analysis out of the Desk and search.

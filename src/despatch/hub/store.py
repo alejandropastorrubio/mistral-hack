@@ -15,6 +15,7 @@ from pathlib import Path
 
 from despatch.contracts import DECISIVE_CHECK_STATUSES, has_valid_source_url
 from despatch.factcheck.prechecked import fingerprint, matches_fingerprint
+from despatch.progress import merge_spans
 from despatch.graph.reducer import apply_patch, as_sorted, empty
 from despatch.translate.schema import INSIGHT_TEXT_KEYS, content_id, has_translatable_content, normalize_lang
 
@@ -141,6 +142,8 @@ class SessionState(ClaimState):
     def __init__(self, session: str):
         super().__init__()
         self.session = session
+        self.processed: list[list[float]] = []
+        self.failures: dict[tuple[str, str], bool] = {}
         self.turns: dict[str, dict] = {}    # id -> última pasada
         self.topics: dict[str, dict] = {}   # id -> último topic
         self.insights: dict[str, dict] = {} # id -> último insight
@@ -152,6 +155,8 @@ class SessionState(ClaimState):
     def apply(self, event: dict) -> None:
         kind = event["type"]
         if kind == "session.reset":
+            self.processed.clear()
+            self.failures.clear()
             self.turns.clear()
             self.apply_evidence(event)
             self.topics.clear()
@@ -160,6 +165,14 @@ class SessionState(ClaimState):
             self.briefing = None
             self.translations.clear()
             self.graph = empty()
+        elif kind == "audio.processed":
+            if isinstance(event.get("intervals"), list):
+                self.processed = merge_spans([*self.processed, *event["intervals"]])
+        elif kind == "analysis.failed":
+            phase, tid = event.get("phase"), event.get("turn_id", "")
+            if phase in ("claims", "reading", "points", "briefing") and isinstance(tid, str):
+                if (phase == "briefing" and not tid) or (phase != "briefing" and tid in self.turns):
+                    self.failures[phase, tid] = event.get("retryable") is True
         elif kind == "evidence.cutoff":
             self.apply_evidence(event)
             self.briefing = None
@@ -203,18 +216,26 @@ class SessionState(ClaimState):
                     self.insights[iid] = merged
                 else:
                     self.insights[iid] = {**(prev or {}), **event}
+                if event.get("analysis") == "done":
+                    self.failures.pop(("claims", iid), None)
+                if event.get("analysis") == "failed":
+                    self.failures.setdefault(("claims", iid), False)
+                if "headline" in event:
+                    self.failures.pop(("reading", iid), None)
         elif kind == "points":
             tid = content_id(event)
             if tid:
                 prev = self.points.get(tid)
                 if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
                         and event["revision"] < prev["revision"]):
+                    self.failures.pop(("points", tid), None)
                     merged_pts = {**(prev.get("points", {}) if prev else {}), **event.get("points", {})}
                     self.points[tid] = {**(prev or {}), **event, "points": merged_pts}
         elif kind == "briefing":
             prev = self.briefing
             if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
                     and event["revision"] < prev["revision"]):
+                self.failures.pop(("briefing", ""), None)
                 self.briefing = event
         elif kind == "translation":
             ttype = event["target_type"]

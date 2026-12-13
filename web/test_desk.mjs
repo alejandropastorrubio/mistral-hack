@@ -768,7 +768,7 @@ test("cards show the verdict ribbon, coverage, duration, status, overlapping spe
   assert.deepEqual([state("2026-12-02-url-senado-120000").dataset.state, state("2026-12-02-url-senado-120000").textContent], ["draft", "Not analysed"]);
   assert.deepEqual([state("2026-12-03-upload-duma-120000").dataset.state, state("2026-12-03-upload-duma-120000").textContent],
     ["novideo", "Video not downloaded yet"], "Needs video: no recording, no mic and no tab");
-  assert.equal(state("2026-12-04-tab-120000").dataset.state, "ready", "a tab sitting never needs a video");
+  assert.equal(state("2026-12-04-tab-120000").dataset.state, "partial", "a tab sitting remains accessible with incomplete analysis");
   const duma = box.querySelector('[data-session="2026-12-03-upload-duma-120000"]');
   assert.equal(duma.querySelector("h3 a").getAttribute("lang"), "ru");
   assert.equal(duma.querySelector(".thumb-fallback").textContent, "Uploads");
@@ -788,7 +788,9 @@ test("status, source, language and flagged filters, sorting and the table view",
   assert.equal(chip("processing").getAttribute("aria-pressed"), "true");
   assert.equal(chip("all").getAttribute("aria-pressed"), "false");
   page.click(chip("ready").querySelector("span"));     // a click on the label inside the chip
-  assert.deepEqual(cardIds(page), ["2026-12-04-tab-120000", "2026-11-18-pmqs"]);
+  assert.deepEqual(cardIds(page), ["2026-11-18-pmqs"]);
+  page.click(chip("partial"));
+  assert.deepEqual(cardIds(page), ["2026-12-04-tab-120000"]);
   page.click(chip("draft"));
   assert.deepEqual(cardIds(page), ["2026-12-03-upload-duma-120000", "2026-12-02-url-senado-120000"], "draft includes sittings without a video");
   page.click(chip("live"));
@@ -1302,6 +1304,32 @@ test("Briefing opens a preview sheet, and Escape or × closes it", async () => {
   await flush(5);
   assert.equal(bd.hidden, true);
   assert.equal(page.location.search, "?session=2026-11-18-pmqs");
+});
+
+test("partial recordings show gaps and retry only failed steps, even after a conflict", async () => {
+  const id = "2026-11-18-pmqs";
+  const path = `/live/sessions/${id}/analyse`;
+  const summary = { status: "partial", duration_s: 600, resume_at: 600, next_gap: 0, coverage_pct: 10,
+    coverage: [[540, 600]], coverage_s: 60, speech_s: 10, checks_done: 0, checks_total: 2,
+    checks_pending: 2, checks_provisional: 1, checks_deferred: 1, failed_phases: { points: 1 }, retryable_phases: { points: 1 } };
+  const page = await boot({ sessions: [sitting({ summary })], routes: {
+    [`POST ${path}`]: () => ({ status: 409, body: { code: "analysis_exists" } }),
+  } });
+  const box = page.$("archive-content");
+  assert.equal(box.querySelector(".coverage-ribbon i").getAttribute("style"), "left:90%;width:10%");
+  assert.equal(box.querySelector(".dossier-foot [data-open]").textContent, "Open");
+  assert.match(box.querySelector(".dossier-progress").textContent, /01:00.*00:10.*0\/2.*Pending checks · 2.*Provisional 1.*Deferred 1.*Failed steps 1.*key points 1/);
+  page.click(box.querySelector(`[data-menu="${id}"]`));
+  page.click(box.querySelector('[data-action="retry"]'));
+  await flush(10);
+  assert.deepEqual(page.req("POST", path).map((r) => JSON.parse(r.body)), [{ retry_failed: true }]);
+  assert.equal(page.calls.confirms.length, 0);
+  page.jobStream().emit({ type: "job", job: { id: "partial", kind: "batch_analyse", session: id, state: "partial", stage: "partial" } });
+  const card = page.$("jobs-strip").querySelector(".job-card");
+  assert.equal(card.querySelector(".job-head span").textContent, "Partial");
+  assert.equal(card.querySelector("progress"), null);
+  assert.equal(card.querySelector("[data-job-cancel]"), null);
+  assert.ok(card.querySelector("[data-open]"));
 });
 
 test("reanalysis confirms existing results before requesting a replacement", async () => {

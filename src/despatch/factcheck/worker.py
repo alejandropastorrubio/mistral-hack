@@ -28,7 +28,7 @@ from .asof import AsOf, cache_date, coerce_as_of, effective_as_of, iso_date
 from .cache import ByteLRU
 from .retrieval import gov_search, parliament_votes, relevant_excerpt
 from . import exa, grounding, library, second_reader, statute
-from .messages import check_message, fixed_check_translation, is_check_message
+from .messages import QUICK_UNAVAILABLE, check_message, fixed_check_translation, transient_failure
 from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, is_trusted_url, lookup_domain, pack_for
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
 from despatch.text import cjk_char_count, is_cjk, to_simplified, truncate
@@ -1047,7 +1047,6 @@ async def publish(client: httpx.AsyncClient, check: dict):
 
 
 quick_slots = asyncio.Semaphore(int(os.getenv("DESPATCH_QUICK_CONCURRENCY", "8")))
-QUICK_UNAVAILABLE = "Quick assessment unavailable."
 
 
 def demote_quick(verdict: Verdict) -> Verdict:
@@ -1092,14 +1091,6 @@ def editor_order(non_legal: list[dict], legal: list[dict], *, limit: int | None)
 def split_reference(ref_evidence: list[dict]) -> tuple[list[dict], list[dict]]:
     """(generic reference documents, operator Bill clauses carrying legal provenance)."""
     return [item for item in ref_evidence if not item.get("legal")], [item for item in ref_evidence if item.get("legal")]
-
-
-def transient_failure(check: dict) -> bool:
-    """An `unverified` check left by a failed run (network, API), not a verdict: a replay should try again."""
-    if check.get("status") != "unverified":
-        return False
-    summary = check.get("summary")
-    return summary == QUICK_UNAVAILABLE or is_check_message(summary, "unavailable")
 
 
 QUOTE_REPAIR_NOTE = (

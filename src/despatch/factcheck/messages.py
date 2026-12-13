@@ -134,6 +134,17 @@ def is_check_message(text, key: str) -> bool:
     return isinstance(text, str) and text in _MESSAGES[key].values()
 
 
+QUICK_UNAVAILABLE = "Quick assessment unavailable."
+
+
+def transient_failure(check: dict) -> bool:
+    """An `unverified` check left by a failed run (network, API), not a verdict: a replay should try again."""
+    if check.get("status") != "unverified":
+        return False
+    summary = check.get("summary")
+    return summary == QUICK_UNAVAILABLE or is_check_message(summary, "unavailable")
+
+
 def fixed_check_translation(text: str, source_lang: str, target_lang: str) -> str | None:
     for messages in _MESSAGES.values():
         if text in (messages.get(source_lang), messages["en"]):

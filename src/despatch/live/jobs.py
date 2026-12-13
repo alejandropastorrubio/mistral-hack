@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 log = logging.getLogger(__name__)
 
 ACTIVE_STATES = frozenset({"queued", "running", "downloading"})
-TERMINAL_STATES = frozenset({"ready", "failed", "cancelled"})
+TERMINAL_STATES = frozenset({"ready", "partial", "failed", "cancelled"})
 JOB_STATES = ACTIVE_STATES | TERMINAL_STATES
 KEEP_FINISHED = 100
 _JOB_KEYS = ("id", "kind", "session", "title", "state", "stage", "progress", "message", "error_code",

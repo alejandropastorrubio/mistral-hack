@@ -1246,7 +1246,7 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
                 "floor": [],
                 "graph": {"nodes": [], "edges": []},
                 "briefing": None,
-                "coverage": [[8.0, 27.0]],
+                "coverage": [[10.0, 25.0]],  # the exact legacy turn, without padding
                 "status": None,
             }
             self.assertEqual(res.content, json.dumps(expected, separators=(",", ":")).encode("utf-8"))
