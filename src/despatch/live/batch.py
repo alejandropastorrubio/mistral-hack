@@ -36,6 +36,7 @@ from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from despatch.hub.store import ClaimState
 from despatch.text import is_cjk, name_key, to_simplified, token_count
 
 from .feeds import utc
@@ -475,21 +476,11 @@ async def find_portraits(rt, closed: list[tuple[dict, Turn]], workdir: Path, on_
 # ----------------------------------------------------------------------------------------- 4b. fact-checks
 def check_progress(events: list[dict]) -> tuple[int, int]:
     """(checkable claims with a final verdict, checkable claims) in these hub events."""
-    claims: dict[str, dict] = {}
-    checks: dict[str, dict] = {}
+    state = ClaimState()
     for ev in events:
-        kind = ev.get("type")
-        if kind == "session.reset":
-            claims.clear()
-            checks.clear()
-        elif kind == "claim" and ev.get("id"):
-            claims[ev["id"]] = ev
-        elif kind == "claim.retract":
-            claims.pop(ev.get("id"), None)
-        elif kind == "check":
-            cid = ev.get("claim_id") or ev.get("id")
-            if cid:
-                checks[cid] = ev
+        if ev.get("type") in ("session.reset", "claim", "claim.retract", "check"):
+            state.apply_evidence(ev)
+    claims, checks = state.claims, state.checks
     checkable = [cid for cid, c in claims.items() if c.get("checkable")]
     done = sum(1 for cid in checkable
                if cid in checks and checks[cid].get("final") is not False and checks[cid].get("status") != "checking")

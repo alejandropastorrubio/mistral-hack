@@ -625,6 +625,36 @@ class ExportTests(_Desk):
         self.assertEqual(dossier["state"]["briefing"]["headline"], "Budget clears first hurdle")
         self.assertEqual(dossier["summary"]["status"], "complete")
 
+    def test_correction_drops_old_evidence_even_if_the_old_check_finishes_last(self):
+        from despatch.factcheck.prechecked import fingerprint
+        from despatch.live.batch import check_progress
+
+        self.add_session(self.SID)
+        first = _claim(self.SID, "c_1", "t_1", "The budget rose.", revision=1)
+        corrected = _claim(self.SID, "c_1", "t_1", "The budget fell.", revision=2)
+        old = _check(self.SID, "c_1", "supported", claim_fp=fingerprint(first)[:16], revision=8)
+        self.hub.publish([_turn(self.SID, "t_1", 0, 20), first, old])
+        self.assertEqual(self.listed()[self.SID]["summary"]["checks_done"], 1)
+        self.hub.publish([corrected, old])
+        self.assertEqual(self.hub.state(self.SID)["checks"], [])
+        self.assertEqual(check_progress(self.hub.events), (0, 1))
+        self.assertEqual(self.listed()[self.SID]["summary"]["checks_done"], 0)
+        for params in ({"session": self.SID}, {"session": self.SID, "lang": "es"}):
+            self.assertEqual(self.client.get("/live/state", params=params).json()["checks"], [])
+        dossier = self.export("json").json()
+        self.assertEqual(dossier["state"]["checks"], [])
+        self.assertEqual(dossier["events"][-1], old)  # history remains auditable
+        for fmt in ("md", "html"):
+            report = self.export(fmt).text
+            self.assertIn("The budget fell.", report)
+            self.assertNotIn(SOURCE[0]["url"], report)
+            self.assertNotIn("Rated supported.", report)
+        new = _check(self.SID, "c_1", "contradicted", claim_fp=fingerprint(corrected)[:16], revision=1)
+        self.hub.publish([new, old, first])
+        self.assertEqual(self.hub.state(self.SID)["checks"], [new])
+        self.assertEqual(self.export("json").json()["state"]["checks"], [new])
+        self.assertEqual(check_progress(self.hub.events), (1, 1))
+
     def test_markdown_report(self):
         self.publish_sitting()
         res = self.export("md")
@@ -696,6 +726,18 @@ class ImportDossierTests(_Desk):
             "/live/sessions/import-dossier",
             files={"file": ("dossier.json", json.dumps(payload).encode(), "application/json")}), payload)
         self.assertEqual(len({self.SID, first, second, third}), 4)
+
+    def test_import_rebinds_only_checks_matching_the_original_claim(self):
+        from despatch.factcheck.prechecked import fingerprint
+
+        payload = self.dossier()
+        _, claim, check = payload["events"]
+        check["claim_fp"] = fingerprint(claim)[:16]
+        payload["events"].append({**check, "claim_fp": "deadbeefdeadbeef", "status": "contradicted"})
+        sid = self.client.post("/live/sessions/import-dossier", json=payload).json()["session"]
+        state = self.hub.state(sid)
+        self.assertEqual([k["status"] for k in state["checks"]], ["supported"])
+        self.assertEqual(state["checks"][0]["claim_fp"], fingerprint(state["claims"][0])[:16])
 
     def test_rejects_what_is_not_a_dossier(self):
         bad = [

@@ -870,6 +870,26 @@ const whoName = (html) => html.match(/who-name">(.*?)<\/span><\/span>/)[1];
 const whoRole = (html) => html.match(/who-role">(.*?)<\/span>/)[1];
 const push = (sources, ev) => sources.at(-1).onmessage({ data: JSON.stringify({ session: "2026-12-02-zakharova-qa", ...ev }) });
 
+test("a correction clears the dashboard verdict and a late check cannot replace the new one", async () => {
+  const state = emptyState();
+  state.turns = introTurns();
+  const claim = { type: "claim", id: "c_1", turn_id: "t_0001", speaker_key: "мариязахарова",
+    argument: "Costs rose", quote: "Costs rose", speaker: "x", side: "government", t_audio: 1, topic_id: "t", topic: "Costs", checkable: true, evidence_fp: "old" };
+  const check = { type: "check", claim_id: claim.id, claim_fp: "old", status: "supported", final: true, revision: 8 };
+  state.claims = [claim];
+  state.checks = [check];
+  const { sources, getElementById } = loadDashboard({ search: `?session=${ZAKHAROVA_CFG.id}&lang=en`, cfg: ZAKHAROVA_CFG, state });
+  await flush(5);
+  const count = () => getElementById("n-checks").textContent;
+  assert.equal(count(), "1/1");
+  push(sources, { ...claim, argument: "Costs fell", quote: "Costs fell", evidence_fp: "new" });
+  assert.equal(count(), "0/1");
+  push(sources, check);
+  assert.equal(count(), "0/1");
+  push(sources, { ...check, claim_fp: "new", revision: 1 });
+  assert.equal(count(), "1/1");
+});
+
 test("a voice cluster that introduces itself is named live on its cards and transcript rows", async () => {
   for (const [lang, unknown] of [["ru", RU_UNKNOWN], ["en", "Unidentified speaker"]]) {
     const { card, getElementById, sources } = await renderSitting(ZAKHAROVA_CFG, introTurns(), { lang });

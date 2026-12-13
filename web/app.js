@@ -1403,7 +1403,17 @@
         return;
       }
       case "claim": {
-        if (S.claims.get(ev.id)?.revision > ev.revision || S.retracted.get(ev.id) >= ev.revision) return;
+        const prev = S.claims.get(ev.id);
+        if (prev?.revision > ev.revision || S.retracted.get(ev.id) >= ev.revision) return;
+        const check = S.checks.get(ev.id);
+        const orphanMismatch = !prev && check && ev.evidence_fp && (check.evidence_fp || check.claim_fp) !== ev.evidence_fp;
+        if (orphanMismatch || (prev && prev.evidence_fp !== ev.evidence_fp)) {
+          S.checks.delete(ev.id);
+          S.took.delete(ev.id);
+          S.points.delete(ev.id);
+          S.pointIds.get(prev?.turn_id)?.delete(ev.id);
+          if (quoteRun?.c?.id === ev.id) closeQuote();
+        }
         S.claims.set(ev.id, ev);
         quoteAvailability();
         const e = S.turns.get(ev.turn_id) || { claims: [], insight: null };
@@ -1412,6 +1422,7 @@
         if (e.card) renderCard(ev.turn_id);
         S.seenAt.set(ev.id, Date.now());
         refreshViews(); renderCheckCount(); renderHolder();
+        if (prev && !CFG?.question) renderScorecard();
         return;
       }
       case "claim.retract": {
@@ -1430,6 +1441,9 @@
         return;
       }
       case "check": {
+        const c = S.claims.get(ev.claim_id);
+        const fp = ev.evidence_fp || ev.claim_fp;
+        if (c?.evidence_fp && c.evidence_fp !== fp) return;
         const before = S.checks.get(ev.claim_id);
         if (before?.revision > ev.revision) return;
         S.checks.set(ev.claim_id, ev);
@@ -1438,7 +1452,6 @@
           focusQuote(false);
           if (quoteRun.step === 3 && quoteRun.auto && pending(before) && !pending(ev)) scheduleQuote();
         }
-        const c = S.claims.get(ev.claim_id);
         if (c) {
           if (pending(before) && !pending(ev) && S.seenAt.has(c.id)) S.took.set(c.id, Math.round((Date.now() - S.seenAt.get(c.id)) / 1000));
           renderCard(c.turn_id);

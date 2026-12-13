@@ -7,7 +7,6 @@ from math import isfinite
 
 from despatch.analysis.postprocess import estimate_t_audio
 from despatch.contracts import has_valid_source_url
-from despatch.factcheck.prechecked import matches_fingerprint
 from despatch.hub.store import SessionState
 
 MAX_MOMENTS = 6
@@ -36,13 +35,9 @@ def _excerpt(turn: dict, quote: str) -> dict | None:
             "speaker": turn.get("speaker"), "speaker_key": turn.get("speaker_key"), "name_source": turn.get("name_source")}
 
 
-def _evidence(claim, check):
+def _evidence(check):
     if not check or check.get("final") is False or check.get("status") not in (
             "supported", "misleading", "contradicted", "context", "unverified"):
-        return None
-    if check.get("claim_fp") and not matches_fingerprint(claim, check["claim_fp"]):
-        return None
-    if not check.get("claim_fp") and (claim.get("revision") or 1) > 1:
         return None
     sources = []
     for source in check.get("sources") or []:
@@ -75,7 +70,7 @@ def video_highlights(state: SessionState | None) -> list[dict]:
             continue
         cid = claim["id"]
         point = (state.points.get(turn["id"], {}).get("points") or {}).get(cid, {})
-        evidence = _evidence(claim, state.checks.get(cid))
+        evidence = _evidence(state.checks.get(cid))
         if not evidence:
             kind = point.get("kind")
             if kind in ("question", "procedure"):
