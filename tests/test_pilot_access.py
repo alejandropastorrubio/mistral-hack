@@ -202,7 +202,7 @@ class IndividualAccessTests(unittest.TestCase):
         with tarfile.open(backup) as tar:
             self.assertFalse(any(name.startswith(".arco-") for name in tar.getnames()))
         run(*cli, "revoke", "sam")
-        run("-I", tool, "restore", backup, "--confirm", "demo")
+        run("-I", tool, "restore", backup, "--confirm", "demo", "--purge-epoch", "none")
         self.assertNotIn("sam viewer", run(*cli, "list"))
         self.assertEqual(sam.get("/live/jobs").status_code, 401)
         self.assertEqual(self.viewer.get("/live/jobs").status_code, 200)

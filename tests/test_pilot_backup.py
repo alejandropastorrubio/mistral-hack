@@ -103,7 +103,7 @@ class PilotBackupTests(unittest.TestCase):
                 self.assertFalse(any(n.endswith(("-wal", "-shm", "-journal", ".part")) for n in tar.getnames()))
             verify = self.cli("verify", path)
             before = commits
-            restore = self.cli("restore", path, "--confirm", "demo")
+            restore = self.cli("restore", path, "--confirm", "demo", "--purge-epoch", "none")
             self.assertGreater(commits, before)
         finally:
             stop.set()
@@ -151,7 +151,7 @@ class PilotBackupTests(unittest.TestCase):
         with tarfile.open(path) as tar:
             self.assertEqual(tar.getnames(), ["docs/demo/example.sqlite3", MANIFEST])
         self.cli("verify", path)
-        self.cli("restore", path, "--confirm", "demo")
+        self.cli("restore", path, "--confirm", "demo", "--purge-epoch", "none")
         self.assertEqual((self.target / "docs/demo/example.sqlite3").read_bytes(), b"ordinary file")
 
     def test_bad_index_aborts_backup_without_rotation(self):
@@ -172,7 +172,8 @@ class PilotBackupTests(unittest.TestCase):
             for declared in ([], [rel]):
                 path = self.bundle({rel: b"SQLite format 3\x00" + bytes(200)}, declared)
                 self.assertIn(rel, self.cli("verify", path, success=False).stderr)
-                self.assertIn(rel, self.cli("restore", path, "--confirm", "demo", success=False).stderr)
+                restore = self.cli("restore", path, "--confirm", "demo", "--purge-epoch", "none", success=False)
+                self.assertIn(rel, restore.stderr)
                 self.assertEqual(current.read_text(), "leave intact")
                 self.assertFalse((self.target / ".arco-restore-in-progress").exists())
 
@@ -186,7 +187,7 @@ class PilotBackupTests(unittest.TestCase):
                      for suffix in ("", "-wal", "-shm")}
         path = self.bundle(files, [])
         self.assertIn("legacy", self.cli("verify", path).stderr)
-        self.cli("restore", path, "--confirm", "demo")
+        self.cli("restore", path, "--confirm", "demo", "--purge-epoch", "none")
         self.assertEqual(list((self.target / "statute").iterdir()), [self.target / STATUTE])
         with closing(sqlite3.connect(self.target / STATUTE)) as db:
             self.assertEqual(db.execute("SELECT text FROM clauses").fetchone()[0], "original")

@@ -194,7 +194,8 @@ The event log retains prior events, which may contain transcripts, checks and ex
 A reset hides earlier events from the active view. Existing backups, snapshots and exported
 copies are unchanged. Restoring a backup from before removal can bring a sitting back.
 Use the agreed [offboarding process](#offboarding-about-10-minutes) for a whole pilot.
-Arco has no per-sitting purge or automatic expiry for retained reference files or events.
+For an imported sitting, use the [offline purge](#offline-purge-of-one-imported-sitting).
+Retained reference files and events have no automatic expiry.
 
 | API call | Effect |
 |---|---|
@@ -208,6 +209,54 @@ The preview and the `removal` field report `scope="archive"`, `purge=false` and 
 categories `reference_files`, `event_history` and `backups`. These describe the operation.
 A zero index count does not certify that every file has been erased. A configuration removal
 error returns HTTP 500 and leaves the analysis and media in place.
+
+## Offline purge of one imported sitting
+
+Only a disk operator can run this irreversible operation. Keep the current pilot image and
+the latest recovery receipt available. Prefer purging while the sitting configuration still
+identifies the recording. After archive removal the tool can only infer standard generated
+media names. Review any custom or unassigned recordings separately.
+
+1. Stop the server and all external writers, including standalone workers. Allow enough free
+   space for copies of the largest log and SQLite database. Use the marked client volume.
+   From the VPS pilot directory, preview the exact imported ID and client first.
+
+   ```sh
+   docker compose stop arco
+   docker compose run --rm --no-deps arco python -m despatch.live.purge demo-1 --confirm acme
+   ```
+
+   On Render, enter [maintenance mode](#maintenance-mode-render) and run
+   `setpriv --reuid=arco --regid=arco --init-groups /app/.venv/bin/python -m despatch.live.purge demo-1 --confirm acme`.
+   The preview reads the disk without editing content, including when a SQLite WAL exists.
+   Keep the report private. It includes file names and the sitting ID.
+
+2. Review the files, event counts for each hub log and pitch snapshot, affected archive,
+   search and statute rows, and retained copies. Built-in sittings are excluded. Resolve
+   pending hub writes before starting. If the Spanish operator registry names this sitting,
+   remove the relevant entry or limit it to remaining sittings. An empty scope can make a
+   Bill global. Check ambiguous media ownership before proceeding.
+3. Only after approving the inventory, repeat the same command with `--yes`. It removes
+   historical references, raw uploads, media owned by this sitting, overrides, staging files,
+   pre-reset events and revisions. It rebuilds search data, compacts affected databases,
+   checks integrity and inventories the target again. Save the returned `verified: true`
+   and **latest `purge_epoch` per client outside the volume**, separately from the archive.
+   The disk marker and operator log also retain this receipt. After interruption, keep the
+   server stopped and repeat the command for the same ID. Startup, backups and restores
+   stay blocked until it finishes. Never delete the in-progress marker to bypass recovery.
+4. Immediately make and verify a new backup with the current `arco-data`, transfer it to
+   protected storage and check its receipt. Restart the server and check search and another
+   sitting. Automatic demo seeding stays off on a purged disk. To roll back application
+   code, keep the current entrypoint and recovery tools, and suspend further purges.
+
+The result covers active pilot data. Shared recordings and voice sources, account and audit
+history, old backups, previous restore directories, exports, manually copied files and
+provider snapshots can still contain sensitive data. Apply the agreed retention policy to
+those copies separately. The default rotation keeps seven completed archives by count.
+Never restore a provider snapshot directly into service or reuse an old restore directory.
+A full-volume rollback can also rewind the disk's receipt. Compare against the independently
+stored latest receipt first. Logical removal cannot guarantee physical erasure on storage
+media or erase information independently supplied to another sitting or service.
 
 ## Security model
 
@@ -333,8 +382,15 @@ by itself):
 |---|---|
 | `arco-data backup` | Archive client content while the app runs. Prints the path of `backups/arco-<client>-<UTC>.tar.gz` (+ `.sha256`). Keeps the newest `ARCO_BACKUP_KEEP` (7) |
 | `arco-data verify <archive>` | Read-only check. Also on any machine with Python 3.11+: `python3 deploy/pilot/arco_data.py verify <archive>` |
-| `arco-data restore <archive> --confirm <client>` | Server stopped. Replaces the data, keeping the old one in `.arco-pre-restore-<UTC>/` |
+| `arco-data restore <archive> --confirm <client> [--purge-epoch <receipt>]` | Server stopped. Replaces the data, keeping the old one in `.arco-pre-restore-<UTC>/` |
 | `arco-data wipe --confirm <client> [--yes]` | Server stopped. Offboarding erase; dry run without `--yes` |
+
+Restore now requires `--purge-epoch` when the disk lacks a receipt, including empty disks.
+Supply the most recent receipt from the independent operator record. Use `none` only after
+confirming this client has never purged a sitting. If the history is unknown, stop.
+A disk with a receipt enforces it even when an argument is supplied. Only matching
+archives can replace active data. Verification alone can still succeed on an older copy.
+Update any recovery scripts before the first restore.
 
 ### What the backup covers
 
@@ -374,7 +430,8 @@ On the VPS, run `./deploy/pilot/backup.sh snapshot` from the checkout to create 
    expected database. If the pilot uses Bill prints, confirm that the statute index is present.
 2. Mount an empty test volume at the data path in an isolated pilot container with the
    matching `ARCO_CLIENT`. Mount the backup directory read-only at `/restore`. Keep the
-   target server stopped and run `arco-data restore /restore/<archive> --confirm <client>`.
+   target server stopped and run
+   `arco-data restore /restore/<archive> --confirm <client> --purge-epoch <latest-receipt-or-none>`.
    The source server can continue running during this rehearsal.
 3. Open the recovered archive in isolation. Reopen a known sitting, play its recording,
    check its duration and follow a Bill citation to its clause. Compare the print version,
@@ -407,17 +464,20 @@ keeps the server running, so on its own it does **not** allow a restore or wipe.
 
 ### Restore
 
+Set `PURGE_EPOCH` from the independent record for this client. Use `none` only for a
+client with no purges. Run the restart step only after a successful restore.
+
 - **VPS:**
   ```sh
   docker compose stop arco
   docker compose run --rm --no-deps -v /srv/arco-backups:/restore:ro arco \
-    arco-data restore /restore/arco-acme-<UTC>.tar.gz --confirm acme
+    arco-data restore "/restore/arco-acme-<UTC>.tar.gz" --confirm acme --purge-epoch "${PURGE_EPOCH:?}"
   docker compose up -d
   ```
 - **Render:** maintenance mode on, then
   `scp -s arco-acme-<UTC>.tar.gz arco-acme-<UTC>.tar.gz.sha256 srv-XXXX@ssh.frankfurt.render.com:/app/_local/backups/`,
   then `ssh srv-XXXX@ssh.frankfurt.render.com` and
-  `arco-data restore /app/_local/backups/arco-acme-<UTC>.tar.gz --confirm acme`. Turn maintenance
+  `arco-data restore "/app/_local/backups/arco-acme-<UTC>.tar.gz" --confirm acme --purge-epoch "${PURGE_EPOCH:?}"`. Turn maintenance
   mode off, verify, then delete `.arco-pre-restore-*` once the app checks out.
 
 ## Offboarding (about 10 minutes)
