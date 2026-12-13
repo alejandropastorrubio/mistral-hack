@@ -219,6 +219,19 @@ for i in range(1500):
         self.assertEqual(job["state"], "ready")
         self.assertEqual(list(self.video.iterdir()), [sessions.load_imported()[job["session"]].video_path])
 
+    async def test_link_and_parliament_imports_save_their_own_document_holds_before_handoff(self):
+        ready = AsyncMock()
+        self.importer.on_session_ready = ready
+        with patch.object(asyncio, "create_subprocess_exec", _FakeYtDlp([])):
+            url = self.importer.start_url("https://example.com/doc", mode="batch", pending_references=2)
+            parl = self.importer.start("event", "Day", "House of Commons", "2026-01-01T12:00:00Z",
+                                       0, 10, pending_references=1)
+            await asyncio.gather(*self.manager._tasks.values())
+        saved = sessions.load_imported()
+        self.assertEqual(saved[url["session"]].pending_references, 2)
+        self.assertEqual(saved[parl["session"]].pending_references, 1)
+        self.assertEqual([call.args[1] for call in ready.await_args_list], ["live", "live"])
+
     async def test_failure_leaves_prefix_siblings_intact_and_rolls_back_unsaved_media(self):
         sibling = self.video / "url_same-2.mp4"
         sibling.write_bytes(b"other")

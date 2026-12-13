@@ -1830,6 +1830,157 @@ test("the Edit sheet offers the publication awaiting a print and binds the uploa
   assert.equal(form.get("canonical_url"), "https://publications.parliament.uk/pa/bills/cbill/59-01/0160/240160.pdf");
 });
 
+function stageDocs(page, ...files) {
+  page.$("ref-docs-file").files = files;
+  page.change(page.$("ref-docs-file"));
+}
+function sendRecording(page, name) {
+  page.$("up-file").files = [new File(["media"], name, { type: "video/mp4" })];
+  page.change(page.$("up-file"));
+  page.click(page.$("up-btn"));
+}
+const receipt = (id) => ({ status: 201, body: { ok: true, doc: { id } } });
+
+test("interleaved URL and file imports use the documents, Bill metadata and settings captured at submit", async () => {
+  let ready = false;
+  const page = await boot({ routes: {
+    "POST /live/catalog/import-url": () => ({ body: { id: "url-job" } }),
+    "/live/catalog/job": () => ({ body: ready ? { id: "url-job", state: "ready", session: "first" } : { state: "queued" } }),
+    "POST /live/upload": () => ({ body: { session: "second" } }),
+    "POST /live/sessions/first/docs": () => receipt("a"),
+    "POST /live/sessions/second/docs": () => receipt("b"),
+  } });
+  page.click(page.$("intake-tab-url"));
+  page.$("url-input").value = "https://example.com/hearing";
+  page.$("brief-question").value = "Original question";
+  const print = new File(["Bill"], "print.pdf", { type: "application/pdf" });
+  page.$("ref-docs-bill").checked = true;
+  page.$("ref-docs-bill-title").value = "Original Bill";
+  page.$("ref-docs-bill-date").value = "2026-07-14";
+  page.$("ref-docs-bill-url").value = "https://example.org/bill";
+  stageDocs(page, print);
+  page.click(page.$("url-import-btn"));
+  page.key(page.$("url-input"), "Enter");
+  assert.equal(page.$("ref-docs-count").hidden, true);
+  await flush(5);
+  assert.equal(page.req("POST", "/live/catalog/import-url").length, 1);
+  const link = page.req("POST", "/live/catalog/import-url")[0].json();
+  assert.equal(link.mode, "live");
+  assert.equal(link.pending_references, 1);
+  page.click(page.$("intake-tab-upload"));
+  page.$("brief-question").value = "Other question";
+  stageDocs(page, new File(["Two"], "second.txt"));
+  sendRecording(page, "second.mp4");
+  await flush(10);
+  assert.equal(page.req("POST", "/live/upload")[0].body.get("pending_references"), "1");
+  assert.equal(page.req("POST", "/live/sessions/second/docs")[0].body.get("file").name, "second.txt");
+  stageDocs(page, new File(["Three"], "third.txt"));
+  ready = true;
+  await page.clock.tick(1500);
+  await flush(10);
+  const [first] = page.req("POST", "/live/sessions/first/docs");
+  assert.equal(first.body.get("file").name, "print.pdf");
+  assert.equal(first.body.get("title"), "Original Bill");
+  assert.equal(page.req("POST", "/live/sessions/first/docs").length, 1);
+  const payload = page.req("POST", "/live/sessions/first/analyse")[0].json();
+  assert.equal(payload.question, "Original question");
+  assert.deepEqual(payload.reference_ids, ["a"]);
+  assert.deepEqual(page.req("POST", "/live/sessions/second/analyse")[0].json().reference_ids, ["b"]);
+  assert.match(page.$("ref-docs-list").textContent, /third.txt/);
+});
+
+test("failed documents hold analysis until a targeted retry or explicit continuation", async () => {
+  for (const skip of [false, true]) {
+    let failed = true;
+    const path = "/live/sessions/saved";
+    const page = await boot({ routes: {
+      "POST /live/upload": () => ({ body: { session: "saved" } }),
+      [`POST ${path}/docs`]: (req) => {
+        const name = req.body.get("file").name;
+        return failed && name === "bad.txt" ? { status: 400, body: { error: "Rejected <script>" } } : receipt(name);
+      },
+    } });
+    stageDocs(page, new File(["one"], "ok.txt"), new File(["two"], "bad.txt"));
+    sendRecording(page, "saved.mp4");
+    await flush(10);
+    assert.equal(page.req("POST", path + "/analyse").length, 0);
+    const pending = page.$("ref-operations");
+    assert.match(pending.textContent, /bad.txt/);
+    assert.doesNotMatch(pending.textContent, /ok.txt/);
+    assert.equal(pending.querySelector("script"), null);
+    assert.ok(page.deskOpen());
+    failed = false;
+    const action = pending.querySelector(skip ? "[data-ref-skip]" : "[data-ref-retry]");
+    page.click(action);
+    page.click(action);
+    await flush(12);
+    assert.deepEqual(page.req("POST", path + "/docs").map(r => r.body.get("file").name),
+      skip ? ["ok.txt", "bad.txt"] : ["ok.txt", "bad.txt", "bad.txt"]);
+    const requests = page.req("POST", path + "/analyse");
+    assert.equal(requests.length, 1);
+    if (skip) assert.equal(requests[0].json().continue_without_references, true);
+    else assert.deepEqual(requests[0].json().reference_ids, ["ok.txt", "bad.txt"]);
+    assert.equal(pending.hidden, true);
+  }
+});
+
+test("a tab sitting waits for a failed attachment to be retried before opening", async () => {
+  let attempts = 0;
+  const page = await boot({ sessions: [sitting({ id: "s1", tab_audio: true, video: "" })], routes: {
+    "POST /live/tab": () => ({ body: { session: "s1" } }),
+    "POST /live/sessions/s1/docs": () => ++attempts === 1 ? { body: { ok: false } } : receipt("saved"),
+  } });
+  page.click(page.$("intake-tab-tab"));
+  stageDocs(page, new File(["text"], "first.txt"));
+  page.click(page.$("tab-create"));
+  await flush(10);
+  assert.ok(page.deskOpen());
+  assert.equal(attempts, 1);
+  page.click(page.$("ref-operations").querySelector("[data-ref-retry]"));
+  await flush(10);
+  assert.equal(attempts, 2);
+  assert.ok(!page.deskOpen());
+  assert.equal(page.req("POST", "/live/sessions/s1/analyse").length, 0);
+});
+
+test("a polling outage keeps the job assigned and cancellation allows explicit recovery", async () => {
+  let calls = 0;
+  const page = await boot({ routes: {
+    "POST /live/catalog/import-url": () => ({ body: { id: "j" } }),
+    "/live/catalog/job": () => ++calls === 1 ? { status: 503 } : { body: { id: "j", state: "cancelled" } },
+  } });
+  page.click(page.$("intake-tab-url"));
+  page.$("url-input").value = "https://example.com/hearing";
+  stageDocs(page, new File(["text"], "first.txt"));
+  page.click(page.$("url-import-btn"));
+  await flush(8);
+  const pending = page.$("ref-operations");
+  assert.equal(pending.querySelector("[data-ref-restore]"), null);
+  stageDocs(page, new File(["text"], "second.txt"));
+  await page.clock.tick(1500);
+  await flush(8);
+  assert.equal(calls, 2);
+  assert.equal(page.req("POST", "/live/catalog/import-url").length, 1);
+  assert.doesNotMatch(page.$("ref-docs-list").textContent, /first.txt/);
+  page.click(pending.querySelector("[data-ref-restore]"));
+  assert.match(page.$("ref-docs-list").textContent, /first.txt/);
+  assert.match(page.$("ref-docs-list").textContent, /second.txt/);
+  assert.ok(pending.hidden);
+});
+
+test("after reload, starting a held batch from the archive requires explicit confirmation", async () => {
+  const saved = { ...ARCHIVE()[2], pending_references: 1 };
+  for (const accept of [false, true]) {
+    const page = await boot({ sessions: [saved], confirm: () => accept });
+    page.click(page.$("archive-content").querySelector(`[data-menu="${saved.id}"]`));
+    page.click(page.$("archive-content").querySelector('.overflow-menu [data-action="analyse"]'));
+    await flush(8);
+    assert.equal(page.calls.confirms.at(-1), fill("desk.ref_reopen", { title: saved.title }));
+    const requests = page.req("POST", `/live/sessions/${saved.id}/analyse`);
+    assert.deepEqual(requests.map(req => req.json()), accept ? [{ continue_without_references: true }] : []);
+  }
+});
+
 test("a queued document can be reclassified as a Bill print, and a batch waits for the staged documents", async () => {
   const order = [];
   const sid = "2026-12-07-upload-doc-first-120000";

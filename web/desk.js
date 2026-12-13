@@ -138,7 +138,7 @@
   const shortcutKey = () => (isMac() ? "⌘K" : "Ctrl K");
 
   function openSitting(id, t) {
-    if (!id) return;
+    if (!id || showPendingRefs(id)) return;
     const opts = t != null && Number.isFinite(Number(t)) ? { t: Math.max(0, Math.floor(Number(t))) } : {};
     if (APP()?.openSession) APP().openSession(id, opts);
     else location.search = `?session=${enc(id)}${opts.t != null ? `&t=${opts.t}` : ""}`;
@@ -444,10 +444,16 @@
     const title = s.title || id;
     if (action === "edit") { openEdit(id); return; }
     if (action === "analyse" || action === "retry") {
-      let res = await api.startBatchAnalysis(id, action === "retry" ? { retry_failed: true } : {}).catch(() => null);
+      if (showPendingRefs(id)) return;
+      const opts = action === "retry" ? { retry_failed: true } : {};
+      if (s.pending_references) {
+        if (!confirm(T("desk.ref_reopen", { title }))) return;
+        opts.continue_without_references = true;
+      }
+      let res = await api.startBatchAnalysis(id, opts).catch(() => null);
       if (action === "analyse" && res?.status === 409 && res.data?.code === "analysis_exists") {
         if (!confirm(T("archive.reanalyse_confirm", { title }))) return;
-        res = await api.startBatchAnalysis(id, { replace: true }).catch(() => null);
+        res = await api.startBatchAnalysis(id, { ...opts, replace: true }).catch(() => null);
       }
       const j = res?.data?.job || res?.data;
       if (res?.ok) { if (j?.id) upsertJob(j); toast(T("archive.reanalyse_started", { title })); refreshJobs(); scheduleRefresh(400); }
@@ -1227,6 +1233,9 @@
       shared.hidden = !slot;
       if (slot && shared.parentElement !== slot) slot.append(shared);
     }
+    const refs = $("ref-docs-box");
+    const refSlot = mode === "parliament" ? $("parl-references") : shared;
+    if (refs && refSlot && refs.parentElement !== refSlot) refSlot.append(refs);
     const processing = $("processing-field");
     if (processing) processing.hidden = !(mode === "upload" || mode === "url");
     syncRecordingDates();
@@ -1366,19 +1375,19 @@
     const file = state.file || $("up-file")?.files?.[0];
     if (!file) { setStatus("up-status", T("desk.need_file"), "error"); $("up-file")?.focus(); return; }
     if (!api || state.upload || $("recording-date")?.reportValidity?.() === false) return;
-    const opts = analysisOptions();
-    const mode = state.processing;
+    const title = ($("up-title")?.value || "").trim();
+    const op = beginIntake(state.processing, title || file.name, "up-status");
+    const opts = op.options;
     const form = new FormData();
     form.append("file", file, file.name);
-    form.append("title", ($("up-title")?.value || "").trim());
+    form.append("title", title);
     form.append("source_language", $("up-lang")?.value || "en");
     form.append("country", $("up-country")?.value || "");
     form.append("layout", opts.layout);
     form.append("briefing", opts.briefing);
     form.append("question", opts.question);
     form.append("context_bias", JSON.stringify(opts.context_bias));
-    form.append("mode", creationMode(mode));
-    for (const [key, value] of Object.entries(dateOptions("recording"))) form.append(key, value || "");
+    for (const [key, value] of Object.entries({ ...recordingMode(op), ...op.dates })) form.append(key, value || "");
     const ctl = typeof AbortController === "function" ? new AbortController() : null;
     state.upload = ctl || {};
     const btn = $("up-btn"), cancel = $("up-cancel");
@@ -1403,25 +1412,25 @@
       if (cancel) cancel.hidden = true;
       showProgress(false);
     }
+    if (res.aborted || !res.ok || !res.data?.session) unassigned(op);
     if (res.aborted) { setStatus("up-status", T("desk.upload_cancelled")); return; }
     if (res.status === 413) { setStatus("up-status", T("upload.too_large"), "error"); return; }
     if (!res.ok || !res.data?.session) {
       setStatus("up-status", T("desk.upload_failed", { error: res.data?.error || res.error?.message || T("upload.failed") }), "error");
       return;
     }
-    const session = res.data.session;
     setStatus("up-status", T("desk.upload_done"), "ok");
-    clearFile();
-    const title = $("up-title");
-    if (title) { title.value = ""; delete title.dataset.auto; }
-    await afterCreated(session, mode, res.data, "up-status");
+    if (state.file === file) {
+      clearFile();
+      if ($("up-title").value.trim() === title) $("up-title").value = "";
+    }
+    await afterCreated(op, res.data);
   }
 
   // ------------------------------------------------------------------ Bill prints in the reference documents panel
   // One panel, one upload: a document marked as a Bill print carries its metadata and the server indexes its clauses.
   const DOC_ACCEPT = ".pdf,.txt,.md,.markdown,.html,.htm";
   const BILL_ACCEPT = ".xml,.pdf,.txt,.html,.htm";
-  const billMeta = new WeakMap();   // staged File -> Bill metadata
   function billBadge() {
     return `<em class="ref-doc-badge">${ui("desk.ref_docs_bill_badge")}</em>`;
   }
@@ -1526,18 +1535,18 @@
       list.innerHTML = "";
       return;
     }
-    list.innerHTML = state.refDocs.map((f, idx) => {
-      const bill = billMeta.has(f);
+    list.innerHTML = state.refDocs.map(({ file: f, bill }, idx) => {
       return `<li${bill ? ' data-bill="1"' : ""}><span class="ref-doc-meta">${bill ? billBadge() : ""}<b>${esc(f.name)}</b><span>${fmtBytes(f.size || 0)}</span></span><button type="button" class="ref-doc-kind" data-bill-ref="${idx}">${ui(bill ? "desk.ref_docs_unmark_bill" : "desk.ref_docs_mark_bill")}</button><button type="button" data-remove-ref="${idx}" aria-label="${ui("desk.ref_docs_remove")}">×</button></li>`;
     }).join("");
   }
   // Reclassify a queued document: a Bill print takes the metadata in the Bill fields (kept with the file until it is
   // uploaded); a Bill marked by mistake goes back to being a plain reference document.
   function toggleStagedBill(idx) {
-    const file = state.refDocs[idx];
-    if (!file) return;
-    if (billMeta.has(file)) {
-      billMeta.delete(file);
+    const entry = state.refDocs[idx];
+    if (!entry) return;
+    const { file } = entry;
+    if (entry.bill) {
+      entry.bill = null;
       renderStagedRefDocs();
       return;
     }
@@ -1558,75 +1567,177 @@
       setStatus("ref-docs-status", bill.problem, "error");
       return;
     }
-    billMeta.set(file, bill.meta);
+    entry.bill = bill.meta;
     setStatus("ref-docs-status", "");
     resetBillForm("ref-docs");
     renderStagedRefDocs();
   }
-  function addStagedRefDocs(files) {
+  function addStagedRefDocs(files, bill = null) {
     for (const file of [...(files || [])]) {
       if (!file) continue;
-      if (!state.refDocs.some((f) => f.name === file.name && f.size === file.size)) state.refDocs.push(file);
+      if (!state.refDocs.some((item) => item.file === file)) state.refDocs.push({ file, bill });
     }
     renderStagedRefDocs();
   }
-  async function uploadStagedRefDocs(sessionId, statusId) {
-    const api = API();
-    if (!api?.uploadReferenceDoc || !state.refDocs.length) return;
-    const queued = state.refDocs.splice(0, state.refDocs.length);
-    renderStagedRefDocs();
-    if (statusId) setStatus(statusId, T("desk.ref_docs_uploading"));
-    for (const file of queued) {
-      const res = await api.uploadReferenceDoc(sessionId, file, billMeta.get(file) || null).catch(() => null);
-      if (!res?.ok) toast(uploadError(file, res), "alert");
+  // Ownership moves at submit, before the first await. Later form edits belong to the next sitting.
+  const refOperations = new Map();
+  let intakeSequence = 0;
+  function beginIntake(mode, title, statusId) {
+    const docs = state.refDocs;
+    state.refDocs = [];
+    const op = { id: String(++intakeSequence), title, mode, statusId, options: analysisOptions(),
+      dates: dateOptions("recording"), docs, ids: [], session: null, phase: "waiting" };
+    if (docs.length) {
+      refOperations.set(op.id, op);
+      renderStagedRefDocs();
+      renderRefOperations();
+    }
+    return op;
+  }
+  function recordingMode(op) {
+    return op.mode === "batch" && op.docs.length
+      ? { mode: "live", pending_references: op.docs.length } : { mode: op.mode };
+  }
+  function renderRefOperations() {
+    const box = $("ref-operations");
+    if (!box) return;
+    box.hidden = !refOperations.size;
+    box.innerHTML = [...refOperations.values()].map((op) => {
+      const unassigned = op.phase === "unassigned";
+      const blocked = op.phase === "blocked";
+      const message = unassigned ? T("desk.ref_unassigned") : blocked ? T("desk.ref_paused")
+        : op.phase === "waiting" ? T("desk.ref_reserved") : T("desk.ref_docs_uploading");
+      const label = op.session ? `${op.title} · ${op.session}` : op.title;
+      const files = op.docs.map(({ file, error }) => `<li>${esc(error || file.name)}</li>`).join("");
+      return `<article class="ref-operation" data-ref-operation="${op.id}">
+        <b>${esc(label)}</b><p>${esc(message)}</p>${files ? `<ul>${files}</ul>` : ""}
+        ${op.error ? `<p data-tone="error">${esc(op.error)}</p>` : ""}
+        ${blocked ? `<button type="button" class="desk-btn primary" data-ref-retry>${ui("desk.ref_retry")}</button>
+          ${op.docs.length || op.missing ? `<button type="button" class="desk-btn" data-ref-skip>${ui("desk.ref_skip")}</button>` : ""}` : ""}
+        ${unassigned ? `<button type="button" class="desk-btn" data-ref-restore>${ui("desk.ref_restore")}</button>
+          <button type="button" class="desk-btn ghost" data-ref-dismiss>${ui("jobs.dismiss")}</button>` : ""}
+      </article>`;
+    }).join("");
+  }
+  function unassigned(op) {
+    if (!op.docs.length) return;
+    op.phase = "unassigned";
+    renderRefOperations();
+  }
+  function forgetIntake(op) {
+    refOperations.delete(op.id);
+    renderRefOperations();
+  }
+  function showPendingRefs(session) {
+    if (![...refOperations.values()].some((op) => op.session === session)) return false;
+    $("ref-operations")?.scrollIntoView?.({ block: "nearest" });
+    return true;
+  }
+  function handleRefAction(ev) {
+    const button = ev.target.closest("button");
+    const op = refOperations.get(button?.closest("[data-ref-operation]")?.dataset.refOperation);
+    if (!op) return;
+    if (op.phase === "unassigned") {
+      if (button.hasAttribute("data-ref-restore")) {
+        state.refDocs.push(...op.docs);
+        renderStagedRefDocs();
+        $("ref-docs-box").open = true;
+      }
+      forgetIntake(op);
+    } else if (op.phase === "blocked") {
+      resolveReferences(op, button.hasAttribute("data-ref-skip"));
     }
   }
-
-  // A batch analysis must read the staged reference documents (Bill prints included): with any staged, the sitting is
-  // created without its job, and `afterCreated` uploads them before it starts the batch.
-  const creationMode = (mode) => (mode === "batch" && state.refDocs.length ? "live" : mode);
-
-  // A recording is on the server: upload any staged ground-truth docs, then open (live) or run batch analysis.
-  async function afterCreated(session, mode, data, statusId) {
-    if (statusId === "up-status" || statusId === "url-status") {
+  async function afterCreated(op, data) {
+    if (!data?.session) { unassigned(op); return; }
+    op.session = data.session;
+    if ((op.statusId === "up-status" || op.statusId === "url-status") && op.id === String(intakeSequence)
+        && JSON.stringify(dateOptions("recording")) === JSON.stringify(op.dates)) {
       $("recording-date").value = "";
       $("recording-mode").value = "auto";
     }
-    await uploadStagedRefDocs(session, statusId);
-    if (mode !== "batch") { openSitting(session); return; }
+    op.started = !!(data.job || data.job_id || data.batch_job_id || data.analysis_job);
+    await resolveReferences(op);
+  }
+  async function resolveReferences(op, skip = false) {
+    if (op.phase !== "waiting" && op.phase !== "blocked") return;
+    op.phase = "uploading";
+    op.error = "";
+    renderRefOperations();
     const api = API();
-    await refreshJobs();
-    let started = !!(data?.job || data?.job_id || data?.batch_job_id || data?.analysis_job || activeJobFor(session));
-    if (!started && api) {
-      const res = await api.startBatchAnalysis(session, analysisOptions()).catch(() => null);
-      const j = res?.data?.job || res?.data;
-      if (res?.ok) { started = true; if (j?.id) upsertJob(j); }
-      else if (res?.status === 409) started = true;                                      // already running
-      else if (!res || res.status === 404 || res.status === 405) { openSitting(session); return; }   // no batch on this server
-      else setStatus(statusId, T("desk.start_failed", { error: errorText(res, "upload.failed") }), "error");
+    if (!skip) {
+      const failed = [];
+      for (const doc of op.docs) {
+        let res;
+        try { res = await api.uploadReferenceDoc(op.session, doc.file, doc.bill); }
+        catch { res = null; }
+        const id = res?.data?.doc?.id;
+        if (res?.ok && res.data?.ok !== false && id) op.ids.push(id);
+        else failed.push({ ...doc, error: uploadError(doc.file, res) });
+      }
+      op.docs = failed;
+      if (failed.length) {
+        op.phase = "blocked";
+        renderRefOperations();
+        return;
+      }
     }
+    if (op.mode !== "batch") {
+      forgetIntake(op);
+      openSitting(op.session);
+      return;
+    }
+    if (!op.started && activeJobFor(op.session)?.kind !== "batch_analyse") {
+      const options = { ...op.options };
+      if (skip) options.continue_without_references = true;
+      else if (op.ids.length) options.reference_ids = op.ids;
+      const res = await api.startBatchAnalysis(op.session, options).catch(() => null);
+      const job = res?.data?.job || res?.data;
+      if (res?.ok) {
+        if (job?.id) upsertJob(job);
+      } else if (!(res?.status === 409 && res.data?.job_id)) {
+        if (!refOperations.has(op.id)) {
+          if (!res || res.status === 404 || res.status === 405) openSitting(op.session);
+          else setStatus(op.statusId, T("desk.start_failed", { error: errorText(res, "upload.failed") }), "error");
+          return;
+        }
+        op.phase = "blocked";
+        op.missing = res?.data?.code === "references_pending";
+        op.error = T("desk.start_failed", { error: errorText(res, "upload.failed") });
+        renderRefOperations();
+        return;
+      }
+    }
+    forgetIntake(op);
     await refreshJobs();
     refresh();
-    if (started) $("jobs-section")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    $("jobs-section")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }
 
   // ------------------------------------------------------------------ a link (and parliamentlive.tv links)
   const progressHtml = (progress, message) => `<div class="progress"><i style="width:${Math.max(2, Math.min(100, (Number(progress) || 0) * 100))}%"></i></div>${message ? `<p class="hint">${esc(message)}</p>` : ""}`;
-  function pollCatalogJob(id, box, btn, { onReady, onFailed }) {
+  function pollCatalogJob(id, box, btn, op, onFailed) {
     const api = API();
+    let failures = 0;
     const tick = async () => {
       const res = await api.catalogJob(id).catch(() => null);
-      if (!box.isConnected && box.isConnected !== undefined) return;
       if (!res?.ok) {
+        // A transient polling failure is not a failed import. Keep the files with the same job.
+        if (op.docs.length && (!res?.status || res.status >= 500) && ++failures <= 2) {
+          setTimeout(tick, 1500 * failures);
+          return;
+        }
+        unassigned(op);
         box.innerHTML = `<p class="hint">${ui("url_import.lost")}</p>`;
         if (btn) btn.disabled = false;
         return;
       }
+      failures = 0;
       const j = res.data || {};
       if (j.id) upsertJob({ ...j, kind: j.kind || "import" });
-      if (j.state === "ready") { box.innerHTML = `<p class="hint">${ui("url_import.ready")}</p>`; if (btn) btn.disabled = false; onReady(j); return; }
-      if (j.state === "cancelled") { box.textContent = T("jobs.stage_cancelled"); if (btn) btn.disabled = false; return; }
-      if (j.state === "failed") { if (btn) btn.disabled = false; onFailed(j); return; }
+      if (j.state === "ready") { box.innerHTML = `<p class="hint">${ui("url_import.ready")}</p>`; if (btn) btn.disabled = false; await afterCreated(op, j); return; }
+      if (j.state === "cancelled") { unassigned(op); box.textContent = T("jobs.stage_cancelled"); if (btn) btn.disabled = false; return; }
+      if (j.state === "failed") { unassigned(op); if (btn) btn.disabled = false; onFailed(j); return; }
       box.innerHTML = j.state === "queued" ? `<p class="hint">${ui("jobs.stage_queued")}</p>` : progressHtml(j.progress, j.message);
       setTimeout(tick, 1500);
     };
@@ -1719,36 +1830,36 @@
     const btn = $("url-import-btn"), box = $("url-job");
     const url = ($("url-input")?.value || "").trim();
     if (!url) { box.innerHTML = `<p class="hint">${ui("desk.need_url")}</p>`; $("url-input")?.focus(); return; }
-    if (!api) return;
-    const mode = state.processing;
+    if (!api || btn.disabled) return;
     const u = state.urlParl;
-    if (!u.data?.items?.length && $("recording-date")?.reportValidity?.() === false) return;
+    const official = u.data?.items?.length && u.selected;
+    if (!official && $("recording-date")?.reportValidity?.() === false) return;
+    const title = ($("url-title")?.value || "").trim();
+    const op = beginIntake(state.processing, title || u.data?.title || T("desk.mode_url"), "url-status");
     btn.disabled = true;
     box.innerHTML = progressHtml(0, T("url_import.starting"));
-    if (u.data?.items?.length && u.selected) {        // a parliamentlive.tv event: import with its official log
-      const pick = parlSelection(u.event, u.data, u.selected, ($("url-title")?.value || "").trim() || u.data.title || T("desk.mode_parliament"),
+    let request;
+    if (official) {
+      const pick = parlSelection(u.event, u.data, u.selected, title || u.data.title || T("desk.mode_parliament"),
         /lords/i.test(u.data.house || "") ? "House of Lords" : "House of Commons");
-      const res = await api.catalogImport(pick).catch(() => null);
-      if (!res?.ok || !res.data?.id) { box.innerHTML = `<p class="hint">${esc(errorText(res, "url_import.failed"))}</p>`; btn.disabled = false; return; }
-      await pollCatalogJob(res.data.id, box, btn, {
-        onReady: (j) => afterCreated(j.session, mode, j, "url-status"),
-        onFailed: (j) => { box.innerHTML = `<p class="hint">${esc(j.message || T("url_import.failed"))}</p>`; },
+      if (op.mode === "batch" && op.docs.length) pick.pending_references = op.docs.length;
+      request = api.catalogImport(pick);
+    } else {
+      request = api.importUrl({
+        url, title, source_language: $("url-lang")?.value || "en", country: $("url-country")?.value || "",
+        ...urlSpan(), ...op.options, ...op.dates, ...recordingMode(op),
       });
-      return;
     }
-    const payload = {
-      url, title: ($("url-title")?.value || "").trim(), source_language: $("url-lang")?.value || "en", country: $("url-country")?.value || "",
-      ...urlSpan(), ...analysisOptions(), ...dateOptions("recording"), mode: creationMode(mode),
-    };
-    const res = await api.importUrl(payload).catch(() => null);
+    const res = await request.catch(() => null);
     if (!res?.ok || !res.data?.id) {
-      box.innerHTML = `<p class="hint">${ui("url_import.failed")}${res?.data?.error ? ` ${esc(res.data.error)}` : ""}</p>`;
+      unassigned(op);
+      box.innerHTML = `<p class="hint">${esc(errorText(res, "url_import.failed"))}</p>`;
       btn.disabled = false;
       return;
     }
-    await pollCatalogJob(res.data.id, box, btn, {
-      onReady: (j) => afterCreated(j.session, mode, j, "url-status"),
-      onFailed: (j) => renderUrlFailure(j, box),
+    await pollCatalogJob(res.data.id, box, btn, op, (j) => {
+      if (official) box.innerHTML = `<p class="hint">${esc(j.message || T("url_import.failed"))}</p>`;
+      else renderUrlFailure(j, box);
     });
   }
 
@@ -1806,14 +1917,19 @@
     const api = API();
     const pick = state.parl.selected;
     const btn = $("parl-import-btn"), box = $("parl-job");
-    if (!api || !pick) return;
+    if (!api || !pick || btn.disabled) return;
+    const op = beginIntake("live", pick.title, "parl-status");
     btn.disabled = true;
     box.innerHTML = progressHtml(0, T("url_import.starting"));
     const res = await api.catalogImport(pick).catch(() => null);
-    if (!res?.ok || !res.data?.id) { box.innerHTML = `<p class="hint">${esc(errorText(res, "url_import.failed"))}</p>`; btn.disabled = false; return; }
-    await pollCatalogJob(res.data.id, box, btn, {
-      onReady: async (j) => { await uploadStagedRefDocs(j.session, "parl-status"); openSitting(j.session); },
-      onFailed: (j) => { box.innerHTML = `<p class="hint">${esc(j.message || T("url_import.failed"))}</p>`; },
+    if (!res?.ok || !res.data?.id) {
+      unassigned(op);
+      box.innerHTML = `<p class="hint">${esc(errorText(res, "url_import.failed"))}</p>`;
+      btn.disabled = false;
+      return;
+    }
+    await pollCatalogJob(res.data.id, box, btn, op, (j) => {
+      box.innerHTML = `<p class="hint">${esc(j.message || T("url_import.failed"))}</p>`;
     });
   }
 
@@ -1821,18 +1937,18 @@
   async function submitTab() {
     const api = API();
     const btn = $("tab-create");
-    if (!api || !checkTabSupport()) return;
+    if (!api || btn.disabled || !checkTabSupport()) return;
+    const op = beginIntake("live", $("tab-title").value.trim() || T("desk.mode_tab"), "tab-status");
     btn.disabled = true;
     setStatus("tab-status", T("tab.creating"));
     const res = await api.createTab({
       title: ($("tab-title")?.value || "").trim(), source_language: $("tab-lang")?.value || "en", country: $("tab-country")?.value || "",
-      ...analysisOptions(),
+      ...op.options,
     }).catch(() => null);
     btn.disabled = false;
-    if (!res?.ok || !res.data?.session) { setStatus("tab-status", `${T("tab.create_failed")}${res?.data?.error ? ` ${res.data.error}` : ""}`, "error"); return; }
-    await uploadStagedRefDocs(res.data.session, "tab-status");
+    if (!res?.ok || !res.data?.session) { unassigned(op); setStatus("tab-status", `${T("tab.create_failed")}${res?.data?.error ? ` ${res.data.error}` : ""}`, "error"); return; }
     setStatus("tab-status", "");
-    openSitting(res.data.session);
+    await afterCreated(op, res.data);
   }
 
   // ------------------------------------------------------------------ dossiers
@@ -1981,6 +2097,7 @@
     if (kbd) kbd.textContent = shortcutKey();
     setLayout(state.layout);
     setProcessing(state.processing);
+    renderRefOperations();
     renderLangFilter();
     renderArchive();
     renderJobs();
@@ -2070,6 +2187,7 @@
     if ($("tab-create")) $("tab-create").onclick = submitTab;
 
     // reference documents (BYO ground truth)
+    $("ref-operations")?.addEventListener("click", handleRefAction);
     $("ref-docs-bill")?.addEventListener("change", () => syncBillToggle("ref-docs"));
     $("ref-docs-file")?.addEventListener("change", (ev) => {
       const files = [...(ev.target.files || [])];
@@ -2081,8 +2199,7 @@
       }
       setStatus("ref-docs-status", "");
       if (bill && files[0]) {
-        billMeta.set(files[0], bill.meta);   // staged with its metadata; uploaded once the sitting exists
-        addStagedRefDocs([files[0]]);
+        addStagedRefDocs([files[0]], bill.meta);
         resetBillForm("ref-docs");
         return;
       }

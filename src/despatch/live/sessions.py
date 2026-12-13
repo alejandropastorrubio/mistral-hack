@@ -173,6 +173,7 @@ class SessionConfig:
     bills: tuple = ()
     # Pin a current assessment to the UTC day selected. Reopening a report must never advance its cutoff.
     evaluated_on: str | None = None
+    pending_references: int = 0  # first batch waits for this many confirmed documents or an explicit waiver
 
     def __post_init__(self):
         object.__setattr__(self, "as_of", _iso_date_or_none(self.as_of))
@@ -252,6 +253,7 @@ class SessionConfig:
                 "question": self.question, "stance_labels": list(self.stance_labels),
                 "uk_commons": self.uk_commons, "start_at": self.start_at, "imported": self.imported,
                 "available": self.mic or self.tab_audio or bool(self.video and (VIDEO_DIR / self.video).exists()),
+                "pending_references": self.pending_references,
                 "review_recorded_speakers": self.review_recorded_speakers,
                 "mic": self.mic, "tab_audio": self.tab_audio, "preset": self.preset,
                 "participants": [dict(p) for p in self.participants], "script": list(self.script),
