@@ -17,7 +17,8 @@ The free demo (`render.yaml`) is untouched and ephemeral: never put client data 
 Everything the app writes lives under `/app/_local`, the disk: the archive DB
 (`live/archive-10000.db`), the hub event log (`live/hub-10000.jsonl`, replayed on start, also the
 per-sitting fact-check count), imported sittings (`sessions/`), uploaded reference documents
-(`docs/`), media (`video/`, `thumbs/`, `faces/`, `voices/`), on-disk backups (`backups/`) and
+(`docs/`), the optional Bill and statute index (`statute/index.sqlite3`) and uploaded prints
+(`statute/uploads/`), media (`video/`, `thumbs/`, `faces/`, `voices/`), on-disk backups (`backups/`) and
 `.arco-pilot-data` (which client owns the disk). Memory only: the fact-check source cache,
 in-flight import/analysis jobs, live connections.
 
@@ -282,12 +283,21 @@ by itself):
 | `arco-data restore <archive> --confirm <client>` | Server stopped. Replaces the data, keeping the old one in `.arco-pre-restore-<UTC>/` |
 | `arco-data wipe --confirm <client> [--yes]` | Server stopped. Offboarding erase; dry run without `--yes` |
 
-What it guarantees:
-- The archive DB goes through SQLite's online backup API and `integrity_check`; the hub log is cut
-  at its last complete line; sitting/document JSON is re-read until it parses. Media and documents
-  are hashed as they are archived, and `BACKUP-MANIFEST.json` lists every file's SHA-256.
-  Upload temp files (`*.part`) are skipped. A media file that shrinks mid-backup fails the backup:
-  run it again when no import or analysis job is running.
+### What the backup covers
+
+- Each pilot database present on disk (`live/archive-<port>.db` and `statute/index.sqlite3`)
+  gets a standalone SQLite online backup. Both appear under `databases` in
+  `BACKUP-MANIFEST.json` when present. SQLite checks integrity during backup, verification
+  and restore. A failed check stops restore before replacing the current data. Keep the
+  default index path for this pilot. An index stored elsewhere via `DESPATCH_STATUTE_INDEX`
+  needs its own SQLite backup and recovery procedure.
+- **Each database has its own snapshot time.** The hub log, session files, attachments and
+  media are read separately. For a coordinated recovery point, let jobs finish and pause
+  edits, uploads and removals until backup completes. Leave room for the snapshots, the
+  compressed archive and WAL growth during concurrent writes.
+- The hub log ends at the last complete line. The tool retries reading mutable JSON until
+  it parses, hashes each file into the manifest and skips import staging directories and
+  temporary uploads. If media shrinks during backup, retry once the job has finished.
 - **Locks on the disk itself**: the server holds `.arco-server.lock` for its whole life; backup,
   restore and wipe take `.arco-ops.lock`; restore and wipe also take the server lock. So two
   backups never overlap, and restore/wipe refuse to run while a server is up, even from another
@@ -303,6 +313,30 @@ An archive on the same disk protects against mistakes, not disk loss: always cop
 daily disk snapshots (Disks page, 7 days) restore the whole disk only. See the [Render disk and file transfer reference](https://render.com/docs/disks) and [SSH setup](https://render.com/docs/ssh).
 
 On the VPS, run `./deploy/pilot/backup.sh snapshot` from the checkout to create an archive. After stopping the service, use `./deploy/pilot/backup.sh wipe --confirm acme` for a dry run of offboarding. Add `--yes` only when the preview and retention agreement match.
+
+### Rehearse recovery on a separate disk
+
+1. Copy the archive and its matching `.sha256` to separate storage. Run
+   `arco-data verify /restore/<archive>` there. Check the integrity messages for each
+   expected database. If the pilot uses Bill prints, confirm that the statute index is present.
+2. Mount an empty test volume at the data path in an isolated pilot container with the
+   matching `ARCO_CLIENT`. Mount the backup directory read-only at `/restore`. Keep the
+   target server stopped and run `arco-data restore /restore/<archive> --confirm <client>`.
+   The source server can continue running during this rehearsal.
+3. Open the recovered archive in isolation. Reopen a known sitting, play its recording,
+   check its duration and follow a Bill citation to its clause. Compare the print version,
+   document and clause text with the expected source. Keep the previous disk intact
+   until these checks pass.
+4. Save the `elapsed_ms` lines from stderr for backup, verification and restore, together
+   with the data size. Measure transfer, startup and functional checks separately to
+   estimate the full recovery time. Backup still prints the archive path alone on stdout.
+
+Use the current `arco-data` for verification and restore, even if rolling back the server.
+Older tools may reject a declared statute index. For older archives with an undeclared
+index, the current tool checks file hashes first and lets SQLite recover the extracted
+copy in scratch space. A legacy warning means that the original database and WAL were
+copied separately. Integrity checks cannot establish whether every recent write was
+captured. Check the expected versions and take a fresh online backup when possible.
 
 ### Maintenance mode (Render)
 

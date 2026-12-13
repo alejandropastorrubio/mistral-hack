@@ -18,8 +18,8 @@ locks the same inode. A backup only needs the ops lock: it runs next to a live s
 
 Archive: arco-<client>-<UTC>[-N].tar.gz plus .sha256, in <data>/backups. Members are plain files
 only, BACKUP-MANIFEST.json last (client, SHA-256 and size of every file).
-  - The archive DB (live/archive-<port>.db) goes through SQLite's online backup API, then
-    PRAGMA integrity_check. No other file is treated as a database, whatever its extension.
+  - The pilot archive and statute databases use SQLite's online backup API and integrity_check.
+    Each snapshot is self-contained. Only the known pilot database paths are opened as SQLite.
   - The hub log (live/hub-<port>.jsonl) is cut at its last complete line: the server refuses to
     start on a torn one.
   - Mutable JSON (sessions/*.json, docs/*/index.json) is read until it parses (it may be mid-write).
@@ -46,17 +46,23 @@ import tarfile
 import tempfile
 import time
 import urllib.parse
+from contextlib import closing
 
 APP_USER = "arco"
 SERVER_LOCK, OPS_LOCK = ".arco-server.lock", ".arco-ops.lock"
 MARKER, WIPED, RESTORING = ".arco-pilot-data", ".arco-wiped", ".arco-restore-in-progress"
 MANIFEST, FORMAT = "BACKUP-MANIFEST.json", "arco-pilot-backup/1"
 SLUG = re.compile(r"^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$")
-DB = re.compile(r"^live/archive-\d+\.db$")
-DB_SIDECAR = re.compile(r"^live/archive-\d+\.db-(wal|shm|journal)$")
+STATUTE = "statute/index.sqlite3"
+DB_PATH = rf"(?:live/archive-\d+\.db|{re.escape(STATUTE)})"
+DB = re.compile(rf"^{DB_PATH}\Z")
+DB_SIDECAR = re.compile(rf"^({DB_PATH})-(wal|shm|journal)\Z")
 HUB_LOG = re.compile(r"^live/hub-\d+\.jsonl$")
-META_JSON = re.compile(r"^(sessions/[^/]+\.json|docs/[^/]+/index\.json)$")
-TEMP_FILE = re.compile(r"^(video/\.upload-[^/]+\.part|thumbs/\.[^/]+\.part|docs/[^/]+/index\.json\.tmp)$")
+META_JSON = re.compile(r"^(sessions/(?:overrides/)?[^/]+\.json|docs/[^/]+/index\.json)$")
+TEMP_FILE = re.compile(
+    r"^(video/\.upload-[^/]+\.part|thumbs/\.[^/]+\.part|docs/[^/]+/(?:index\.json|[^/]+\.txt)\.tmp"
+    r"|statute/uploads/[^/]+/\.incoming-[^/]+\.part|sessions/(?:overrides/)?\.[^/]+\.json\.tmp)$"
+)
 MAX_BACKUP_AGE_H = 24
 
 
@@ -221,14 +227,23 @@ def collect(data: str) -> list[str]:
     for root, dirs, names in os.walk(data):
         rel_root = os.path.relpath(root, data)
         if rel_root == ".":
-            dirs[:] = [d for d in dirs if not is_ops_entry(d)]
+            dirs[:] = [d for d in dirs if not is_ops_entry(d) and not d.startswith(".import-")]
             names = [n for n in names if not is_ops_entry(n)]
         for n in names:
             rel = n if rel_root == "." else f"{rel_root}/{n}"
-            st = os.lstat(os.path.join(root, n))
+            if TEMP_FILE.match(rel) or DB_SIDECAR.match(rel) or rel == MANIFEST:
+                continue
+            try:
+                st = os.lstat(os.path.join(root, n))
+            except FileNotFoundError:
+                if DB.match(rel):
+                    die(f"{rel} disappeared during backup")
+                continue
             if not stat.S_ISREG(st.st_mode):
+                if DB.match(rel):
+                    die(f"{rel} is not a regular database file")
                 say(f"skipped {rel}: not a regular file")
-            elif not (TEMP_FILE.match(rel) or DB_SIDECAR.match(rel)) and rel != MANIFEST:
+            else:
                 files.append(rel)
         for d in [d for d in dirs if os.path.islink(os.path.join(root, d))]:
             say(f"skipped {os.path.relpath(os.path.join(root, d), data)}: symlink")
@@ -240,19 +255,31 @@ def is_sqlite(path: str) -> bool:
         return fh.read(16) == b"SQLite format 3\x00"
 
 
-def online_backup(src_path: str, dst_path: str, rel: str) -> None:
-    src = sqlite3.connect(f"file:{urllib.parse.quote(src_path)}?mode=ro", uri=True, timeout=30)
-    dst = sqlite3.connect(dst_path)
-    try:
-        src.backup(dst, pages=1024, sleep=0.05)   # in steps, so the live server is never blocked long
-        dst.execute("PRAGMA journal_mode=DELETE")  # one self-contained file
-        ok = dst.execute("PRAGMA integrity_check").fetchone()[0]
-    finally:
-        src.close()
-        dst.close()
+def check_database(db: sqlite3.Connection, rel: str) -> None:
+    ok = db.execute("PRAGMA integrity_check").fetchone()[0]
     if ok != "ok":
-        die(f"integrity_check failed for {rel}: {ok}")
-    say(f"{rel}: online backup, integrity ok")
+        die(f"{rel}: integrity_check failed: {ok}")
+    if not db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+        die(f"{rel}: missing SQLite schema")
+
+
+def online_backup(src_path: str, dst_path: str, rel: str) -> None:
+    started = time.monotonic()
+    uri = f"file:{urllib.parse.quote(src_path)}?mode=ro"
+    try:
+        with closing(sqlite3.connect(uri, uri=True, timeout=30)) as src, closing(sqlite3.connect(dst_path)) as dst:
+            # Pin a WAL snapshot so concurrent commits cannot repeatedly restart a large copy.
+            if src.execute("PRAGMA journal_mode").fetchone()[0] == "wal":
+                src.execute("BEGIN")
+                src.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+            src.backup(dst, pages=1024, sleep=0.05)
+            src.rollback()
+            if dst.execute("PRAGMA journal_mode=DELETE").fetchone()[0] != "delete":
+                die(f"{rel}: cannot create a standalone snapshot")
+            check_database(dst, rel)
+    except sqlite3.Error as exc:
+        die(f"{rel}: SQLite backup failed ({exc})")
+    say(f"{rel}: online backup, integrity ok, elapsed_ms={(time.monotonic() - started) * 1000:.1f}")
 
 
 def cut_hub_log(src_path: str, dst_path: str, rel: str) -> None:
@@ -356,6 +383,8 @@ def cmd_backup(_args) -> None:
                             st = os.fstat(src.fileno())
                             size, mtime = st.st_size, st.st_mtime
                     except FileNotFoundError:
+                        if DB.match(rel):
+                            die(f"{rel} disappeared during backup")
                         say(f"skipped {rel}: deleted while the backup ran")
                         continue
                     with src:
@@ -422,6 +451,41 @@ def create_under(root: str, name: str):
     return os.fdopen(fd, "wb")
 
 
+def verify_databases(root: str, files: dict, declared: list[str]) -> None:
+    """Only open known paths after validating all hashes. Older manifests omitted the statute index."""
+    databases = {name for name in files if DB.match(name)}
+    if not isinstance(declared, list) or any(not isinstance(d, str) or d not in databases for d in declared):
+        die("refusing archive: invalid database list")
+    legacy = STATUTE in databases and STATUTE not in declared
+    for name in files:
+        sidecar = DB_SIDECAR.match(name)
+        if sidecar and not (legacy and sidecar[1] == STATUTE):
+            die(f"refusing archive: unexpected SQLite sidecar {name}")
+    for rel in sorted(databases):
+        path = os.path.join(root, rel)
+        if not is_sqlite(path):
+            die(f"{rel}: invalid SQLite header")
+        uri = f"file:{urllib.parse.quote(path)}?mode=ro&immutable=1"
+        recover = legacy and rel == STATUTE
+        if recover:
+            # Old archives copied a live WAL separately. Let SQLite rebuild its shared memory
+            # and checkpoint the extracted copy only, before anything reaches the target disk.
+            say(f"WARNING {rel}: legacy copy, check expected clauses and document versions after restore")
+            if rel + "-shm" in files:
+                os.unlink(path + "-shm")
+            uri = f"file:{urllib.parse.quote(path)}?mode=rw"
+        try:
+            with closing(sqlite3.connect(uri, uri=True)) as db:
+                if recover and db.execute("PRAGMA journal_mode=DELETE").fetchone()[0] != "delete":
+                    die(f"{rel}: cannot consolidate legacy database")
+                check_database(db, rel)
+        except sqlite3.Error as exc:
+            die(f"{rel}: SQLite verification failed ({exc})")
+        if recover and any(os.path.exists(path + suffix) for suffix in ("-wal", "-shm", "-journal")):
+            die(f"{rel}: unresolved legacy SQLite sidecars")
+        say(f"{rel}: integrity ok")
+
+
 def read_archive(fh, sha_expected: str | None, root: str, extract_all: bool) -> dict:
     """Stream the archive once: refuse anything but plain files at safe paths, hash every member,
     write members under root (restore: all; verify: only those checked below), then compare with
@@ -448,7 +512,8 @@ def read_archive(fh, sha_expected: str | None, root: str, extract_all: bool) -> 
                 manifest = json.loads(src.read())
                 continue
             reader = HashingReader(src)
-            if extract_all or DB.match(m.name) or HUB_LOG.match(m.name) or META_JSON.match(m.name):
+            if (extract_all or DB.match(m.name) or DB_SIDECAR.match(m.name)
+                    or HUB_LOG.match(m.name) or META_JSON.match(m.name)):
                 with create_under(root, m.name) as out:
                     shutil.copyfileobj(reader, out, 1 << 20)
             else:
@@ -472,18 +537,7 @@ def read_archive(fh, sha_expected: str | None, root: str, extract_all: bool) -> 
         die(f"archive does not match its manifest: missing={missing[:5]} extra={extra[:5]} changed={bad[:5]}")
     say(f"{len(seen)} files match the manifest")
 
-    for rel in manifest.get("databases", []):
-        if not DB.match(rel) or rel not in files:
-            die(f"refusing archive: odd database entry {rel!r}")
-        db = sqlite3.connect(f"file:{urllib.parse.quote(os.path.join(root, rel))}?mode=ro&immutable=1", uri=True)
-        try:
-            ok = db.execute("PRAGMA integrity_check").fetchone()[0]
-            n = db.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]
-        finally:
-            db.close()
-        if ok != "ok":
-            die(f"{rel}: integrity_check {ok}")
-        say(f"{rel}: integrity ok, {n} schema objects")
+    verify_databases(root, files, manifest.get("databases", []))
     for rel in [r for r in files if HUB_LOG.match(r)]:
         with open(os.path.join(root, rel), "rb") as log:
             try:
@@ -651,6 +705,7 @@ def main() -> None:
     w.add_argument("--yes", action="store_true")
     w.add_argument("--no-backup-check", action="store_true")
     args = p.parse_args()
+    started = time.monotonic()
 
     if args.cmd in ("verify", "restore"):
         fh, sha_fh = open_archive(args.archive)   # opened before dropping root (e.g. an scp'd file)
@@ -659,6 +714,8 @@ def main() -> None:
     else:
         drop_root()
         {"backup": cmd_backup, "wipe": cmd_wipe}[args.cmd](args)
+    if args.cmd != "wipe":
+        say(f"{args.cmd} elapsed_ms={(time.monotonic() - started) * 1000:.1f}")
 
 
 if __name__ == "__main__":
