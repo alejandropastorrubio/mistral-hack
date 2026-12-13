@@ -1940,3 +1940,21 @@ test("video highlights play a bounded excerpt with its own verdict, source and f
   page.click(page.$("sheet-body").querySelector('[data-moment="0"]'));
   assert.doesNotMatch(page.$("highlight-current").textContent, /Misleading|Budget report/);
 });
+
+test("archive shows incomplete and stale briefings with links to the saved versions", async () => {
+  const id = "2026-11-18-pmqs", previous = "a".repeat(32);
+  const report = { ...BRIEFING, stale: true, pending_checks: 2, previous_versions: [previous], version_id: "b".repeat(32) };
+  const page = await boot({ sessions: ARCHIVE(), routes: {
+    "POST /live/briefing": () => ({ body: report }),
+    "GET /live/briefing/status": () => ({ body: { stale: true, version_id: report.version_id } }),
+  } });
+  page.click(page.$("archive-content").querySelector(`[data-briefing="${id}"]`));
+  await flush(5);
+  const sheet = page.$("sheet-body");
+  assert.match(sheet.querySelector(".b-notice").textContent, /Outdated briefing.*Pending checks · 2/);
+  assert.equal(sheet.querySelector(".b-history a").getAttribute("href"),
+    `/live/briefing/export?session=${id}&format=html&version=${previous}`);
+  page.click(page.$("sheet-copy"));
+  await flush(5);
+  assert.match(page.$("sheet-status").textContent, /Outdated briefing/);
+});

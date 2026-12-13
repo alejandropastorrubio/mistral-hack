@@ -1939,3 +1939,31 @@ test("briefing links open the original Unicode passage and live reattribution wi
   assert.doesNotMatch(box.innerHTML, /двенадцать/);
   assert.match(box.innerHTML, /Quotes withheld for review · 3/);
 });
+
+test("live briefing updates coalesce, keep history and flag a late check without calling the writer", async () => {
+  const cfg = ZAKHAROVA_CFG, state = emptyState();
+  state.turns = introTurns();
+  const previous = "a".repeat(32);
+  state.briefing = { headline: "Бюджет", turns: 4, until: 40, version_id: "b".repeat(32),
+    pending_checks: 1, stale: false, previous_versions: [previous] };
+  const { getElementById, sources, context, calls, requests } = loadDashboard({
+    cfg, state, search: `?session=${cfg.id}&lang=en`,
+    respond: (path) => path === "/live/briefing/status"
+      ? { body: { version_id: state.briefing.version_id, pending_checks: 0, stale: true } } : null,
+  });
+  await flush(5);
+  const box = getElementById("briefing");
+  assert.match(box.innerHTML, /Pending checks · 1/);
+  assert.ok(box.innerHTML.includes("version=" + previous));
+  getElementById("view-briefing").hidden = false;
+  const timers = [];
+  context.setTimeout = (fn) => timers.push(fn);
+  push(sources, { type: "check", claim_id: "c1", final: true, status: "supported" });
+  push(sources, { type: "briefing.inputs" });
+  for (const fn of timers.splice(0)) fn();
+  await flush(5);
+  assert.equal(calls.filter((c) => c.pathname === "/live/briefing/status").length, 1);
+  assert.match(box.innerHTML, /Outdated briefing/);
+  assert.doesNotMatch(box.innerHTML, /Pending checks/);
+  assert.deepEqual(requests, []);
+});

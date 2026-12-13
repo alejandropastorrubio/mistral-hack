@@ -39,6 +39,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from despatch.hub.store import ClaimState
 from despatch.text import is_cjk, name_key, to_simplified, token_count
 
+from .briefing_freshness import check_counts, input_hash, snapshot
 from .feeds import utc
 from .quotations import SPEECH_LIMIT, anchored_briefing, attributed_turns
 from .sessions import ROOT
@@ -493,11 +494,7 @@ def check_progress(events: list[dict]) -> tuple[int, int]:
     for ev in events:
         if ev.get("type") in ("session.reset", "evidence.cutoff", "claim", "claim.retract", "check"):
             state.apply_evidence(ev)
-    claims, checks = state.claims, state.checks
-    checkable = [cid for cid, c in claims.items() if c.get("checkable")]
-    done = sum(1 for cid in checkable
-               if cid in checks and checks[cid].get("final") is not False and checks[cid].get("status") != "checking")
-    return done, len(checkable)
+    return check_counts(state.claims, state.checks)
 
 
 async def wait_for_checks(rt, hub_events_fn, on_progress=None) -> None:
@@ -527,7 +524,10 @@ async def wait_for_checks(rt, hub_events_fn, on_progress=None) -> None:
 # -------------------------------------------------------------------------------------------- 5. briefing
 def build_briefing_material(rt, events: list[dict]) -> tuple[str, list[dict]]:
     """The material for reader.write_briefing (same as POST /live/briefing) and the sorted turns it covers."""
-    st = _fold(events)
+    return _briefing_material(rt, _fold(events))
+
+
+def _briefing_material(rt, st: dict) -> tuple[str, list[dict]]:
     turns = sorted(attributed_turns(st, rt.cfg).values(), key=lambda t: t["t_start"])
     start = utc(rt.cfg.clip_start_utc)
     tz = _session_tz(rt.cfg.timezone)
@@ -536,12 +536,15 @@ def build_briefing_material(rt, events: list[dict]) -> tuple[str, list[dict]]:
         return (start + timedelta(seconds=t)).astimezone(tz).strftime("%H:%M")
 
     lines = []
+    by_turn = {}
+    for claim in st["claims"].values():
+        by_turn.setdefault(claim["turn_id"], []).append(claim)
     for t in turns:
         if t["side"] == "chair":
             continue
         ins = st["insights"].get(t["id"], {})
         pts = st["points"].get(t["id"], {})
-        claims = [c for c in st["claims"].values() if c["turn_id"] == t["id"]]
+        claims = by_turn.get(t["id"], ())
         speaker, party = t["speaker"], t.get("party") or ""
         lines.append(f"[{hhmm(t['t_start'])}] turn_id={t['id']} {speaker}{' (' + t['role'] + ')' if t.get('role') else ''}, {party}")
         if ins.get("headline"):
@@ -563,14 +566,15 @@ def build_briefing_material(rt, events: list[dict]) -> tuple[str, list[dict]]:
     return "\n".join(lines), turns
 
 
-async def build_briefing_event(rt, events: list[dict]) -> dict:
+async def build_briefing_event(rt, st: dict) -> dict:
     """Write the briefing (10-20 s) and return its event, ready to publish."""
     from .reader import write_briefing
-    material, turns = build_briefing_material(rt, events)
+    material, turns = _briefing_material(rt, st)
+    version = snapshot(st, rt.cfg)
     started = time.perf_counter()
     out = await write_briefing(rt.reader, material)
     draft = anchored_briefing(out.model_dump(), {t["id"]: t for t in turns}, rt.cfg.source_language, generated=True)
-    return {"type": "briefing", "id": "briefing", "session": rt.cfg.id, "turns": len(turns),
+    return {"type": "briefing", "id": "briefing", "session": rt.cfg.id, "turns": len(turns), **version,
             "until": round(turns[-1]["t_end"], 1) if turns else 0.0,
             "seconds": round(time.perf_counter() - started, 1), **draft}
 
@@ -581,12 +585,21 @@ async def write_batch_briefing(rt, hub_events_fn=None, briefing_builder=None) ->
         if briefing_builder is not None:
             await briefing_builder(rt)
             return True
-        events = _session_events(rt, hub_events_fn)
-        if events is None:
-            log.warning("%s: no hub events, briefing skipped", rt.cfg.id)
-            return False
-        rt.publish(await build_briefing_event(rt, events))
-        return True
+        async with rt.briefing_lock:
+            events = _session_events(rt, hub_events_fn)
+            if events is None:
+                log.warning("%s: no hub events, briefing skipped", rt.cfg.id)
+                return False
+            st = _fold(events)
+            if st["briefing"] and st["briefing"].get("input_hash") == input_hash(st, rt.cfg):
+                return True
+            event = await build_briefing_event(rt, st)
+            latest = _fold(_session_events(rt, hub_events_fn) or [])
+            if rt.retired or event["input_hash"] != input_hash(latest, rt.cfg):
+                log.warning("%s: inputs changed during writing, briefing skipped", rt.cfg.id)
+                return False
+            rt.publish(event)
+            return True
     except Exception as error:
         log.warning("%s: batch briefing failed: %s", rt.cfg.id, error)
         return False

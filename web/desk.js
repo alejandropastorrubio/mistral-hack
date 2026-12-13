@@ -508,9 +508,11 @@
     const span = (path) => { const r = text(path); return `<span lang="${esc(r.lang || lang)}">${esc(r.text)}</span>`; };
     const list = (field, label, row) => (Array.isArray(b[field]) && b[field].length
       ? `<p class="b-h2">${ui(label)}</p><ul>${b[field].map((item, i) => `<li>${row(item, i)}</li>`).join("")}</ul>` : "");
+    const notice = globalThis.I18N.briefingNotice(b);
     const FLAG = { contradicted: "contradicted", misleading: "misleading", context: "context" };
     return `<article class="b-page">
       <p class="b-kicker"><span lang="${esc(lang)}">${esc(s.title)}</span>, ${esc(dayLabel(s))}</p>
+      ${notice ? `<p class="b-notice" role="status">${esc(notice)}</p>` : ""}
       <h2>${span("headline")}</h2>
       <p class="b-sum">${span("summary")}</p>
       ${Array.isArray(b.sides) && b.sides.length ? `<div class="b-sides">${b.sides.slice(0, 2).map((_, i) => `<section style="--c:${i ? "var(--against)" : "var(--for)"}"><h3>${span(["sides", i, "side"])}</h3><p>${span(["sides", i, "case"])}</p></section>`).join("")}</div>` : ""}
@@ -522,11 +524,15 @@
       ${b.quotes_for_review ? `<p class="hint">${ui("desk.quote_review", { n: b.quotes_for_review })}</p>` : ""}
       ${list("key_moments", "brief.md_moments", (m, i) => `<span class="b-time">${esc(m.time)}</span> <b lang="${esc(lang)}">${esc(m.speaker)}</b> ${span(["key_moments", i, "what"])}`)}
       ${list("watch_next", "brief.follow_up_h", (_, i) => span(["watch_next", i]))}
+      ${b.previous_versions?.length ? `<details class="b-history"><summary>${ui("desk.brief_history")}</summary>${b.previous_versions.map((version, i) =>
+        `<a href="${esc(API().exportBriefingUrl(s.id, "html", { version }))}" target="_blank" rel="noopener">${ui("desk.brief_version", { n: i + 1 })}</a>`).join("")}</details>` : ""}
     </article>`;
   }
   function briefingPlain(b, s) {
     const get = (path) => { try { return globalThis.I18N.tx(b, path).text; } catch { return ""; } };
     const L = [`${s.title}${eventDay(s) ? `, ${eventDay(s)}` : ""}`, "", get("headline"), "", get("summary")];
+    const notice = globalThis.I18N.briefingNotice(b);
+    if (notice) L.unshift(notice, "");
     if (b.flagged?.length) { L.push("", T("brief.md_flagged")); b.flagged.forEach((f, i) => L.push(`- ${f.speaker}: ${get(["flagged", i, "claim"])} ${get(["flagged", i, "why"])}`)); }
     if (b.watch_next?.length) { L.push("", T("brief.follow_up_h")); b.watch_next.forEach((_, i) => L.push(`- ${get(["watch_next", i])}`)); }
     return L.join("\n");
@@ -643,6 +649,16 @@
     };
     $("sheet-copy").onclick = async () => {
       if (!current) return;
+      const saved = current;
+      if (saved.version_id) {
+        const status = await api.briefingStatus(id).catch(() => null);
+        if (current !== saved || $("sheet-body") !== body) return;
+        if (status?.data?.version_id !== saved.version_id || status.data.stale) {
+          await load({ existingOnly: true });
+          setStatus("sheet-status", T("desk.brief_stale"), "error");
+          return;
+        }
+      }
       try { await navigator.clipboard.writeText(briefingPlain(current, s)); setStatus("sheet-status", T("brief.copied"), "ok"); }
       catch { setStatus("sheet-status", T("brief.copy_blocked"), "error"); }
     };
