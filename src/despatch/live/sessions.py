@@ -15,7 +15,7 @@ import json
 import re
 import threading
 from dataclasses import asdict, dataclass, field, fields, replace
-from datetime import date as _date
+from datetime import date as _date, datetime, timezone
 from pathlib import Path
 
 from .feeds import is_lords
@@ -98,6 +98,23 @@ FORMATS = (None, "parliament", "debate", "briefing", "press_conference", "interv
 LAYOUTS = (None, "split", "single")
 
 
+def recording_dates(as_of, evidence_mode=None) -> dict:
+    """Validate operator input strictly. Keep legacy config loading tolerant."""
+    day = _iso_date_or_none(as_of)
+    today = datetime.now(timezone.utc).date().isoformat()
+    if as_of not in (None, "") and (not day or day > today):
+        raise ValueError("Use a valid event date (YYYY-MM-DD), no later than today (UTC).")
+    if evidence_mode is None:
+        evidence_mode = "historical" if day else "unknown"
+    if evidence_mode not in ("historical", "unknown", "current"):
+        raise ValueError("Choose historical, unknown or current evidence mode.")
+    if evidence_mode == "historical" and not day:
+        raise ValueError("Historical verification requires the event date.")
+    if evidence_mode == "unknown" and day:
+        raise ValueError("Clear the event date to mark it unknown.")
+    return {"as_of": day, "evaluated_on": today if evidence_mode == "current" else None}
+
+
 @dataclass(frozen=True)
 class SessionConfig:
     id: str
@@ -149,14 +166,17 @@ class SessionConfig:
     workspace_id: str = "default"  # the archive (team or person) this sitting belongs to
     owner_id: str | None = None    # who added it, when known
     # The real sitting date of an old recording (ISO YYYY-MM-DD), when it differs from `date` (the import date).
-    # Fact-checks never use evidence published after it. Anything that is not a valid ISO date becomes None.
+    # This is also the historical evidence cutoff, unless current evidence was explicitly requested.
     as_of: str | None = None
     # Bills bound by hand on the Desk (a Bill print upload, or an explicit binding): ({"jurisdiction", "bill_id",
     # "title", "house", "stage", "via"}, ...). Auto-resolved Bills never land here: they live in the statute index.
     bills: tuple = ()
+    # Pin a current assessment to the UTC day selected. Reopening a report must never advance its cutoff.
+    evaluated_on: str | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "as_of", _iso_date_or_none(self.as_of))
+        object.__setattr__(self, "evaluated_on", _iso_date_or_none(self.evaluated_on))
         object.__setattr__(self, "bills", normalize_bills(self.bills))
         if self.voice_policy not in (None, "open", "closed"):
             raise ValueError(f"voice_policy must be 'open', 'closed' or None, not {self.voice_policy!r}")
@@ -201,8 +221,31 @@ class SessionConfig:
     def review_recorded_speakers(self) -> bool:
         return bool(self.video) and self.source_kind in ("url", "upload") and self.effective_voice_policy == "open"
 
+    @property
+    def event_date(self) -> str | None:
+        if self.source_kind in ("upload", "url"):
+            return self.as_of
+        return self.as_of or self.date
+
+    @property
+    def evidence_mode(self) -> str:
+        if self.evaluated_on:
+            return "current"
+        return "historical" if self.event_date else "unknown"
+
+    @property
+    def evidence_cutoff(self) -> str:
+        return self.evaluated_on or self.as_of or self.date
+
+    @property
+    def report_date(self) -> str:
+        if self.source_kind not in ("upload", "url"):
+            return self.event_date or self.date
+        return f"{self.event_date or 'Unknown'} · Evidence through {self.evidence_cutoff} ({self.evidence_mode})"
+
     def public(self) -> dict:
         return {"id": self.id, "title": self.title, "house": self.house, "date": self.date,
+                "event_date": self.event_date, "evidence_mode": self.evidence_mode, "evidence_cutoff": self.evidence_cutoff,
                 "clip_start_utc": self.clip_start_utc, "video": f"/media/{self.video}",
                 "chair": self.chair, "government_parties": list(self.government_parties),
                 "participant_parties": dict(self.participant_parties),

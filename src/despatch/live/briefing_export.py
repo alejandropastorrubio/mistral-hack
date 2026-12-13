@@ -51,7 +51,7 @@ def _briefing_data(report: dict, cfg) -> dict:
     return {
         "title": _clean(getattr(cfg, "title", "") or "Executive Briefing"),
         "house": _clean(getattr(cfg, "house", "")),
-        "date": _clean(getattr(cfg, "date", "")),
+        "date": _clean(getattr(cfg, "report_date", getattr(cfg, "date", ""))),
         "country": _clean(getattr(cfg, "country", "")).upper(),
         "language": _clean(getattr(cfg, "source_language", "en")).upper(),
         "question": _clean(getattr(cfg, "question", "")),

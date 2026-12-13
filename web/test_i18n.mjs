@@ -890,6 +890,12 @@ test("a correction clears the dashboard verdict and a late check cannot replace 
   assert.equal(count(), "0/1");
   push(sources, { ...check, claim_fp: "new", revision: 1 });
   assert.equal(count(), "1/1");
+  push(sources, { type: "evidence.cutoff", evidence_cutoff: "2019-01-15", event_date: "2019-01-15", evidence_mode: "historical" });
+  assert.equal(count(), "0/1");
+  push(sources, { ...check, claim_fp: "new", evidence_cutoff: "2025-01-01" });
+  assert.equal(count(), "0/1");
+  push(sources, { ...check, claim_fp: "new", evidence_cutoff: "2019-01-15" });
+  assert.equal(count(), "1/1");
 });
 
 test("a voice cluster that introduces itself is named live on its cards and transcript rows", async () => {

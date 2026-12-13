@@ -746,14 +746,14 @@ class ArchiveIndex:
             hits[r["session_id"]] = hits.get(r["session_id"], 0) + 1
             if r["kind"] == "sitting":
                 direct.add(r["session_id"])
-        newest_first = sorted(hits, key=lambda sid: cfgs[sid].date if sid in cfgs else "", reverse=True)
+        newest_first = sorted(hits, key=lambda sid: (cfgs[sid].event_date or cfgs[sid].date) if sid in cfgs else "", reverse=True)
         order = sorted(newest_first, key=lambda sid: (sid not in direct, -hits[sid]))
         sittings = []
         for sid in order[:limit]:
             cfg = cfgs.get(sid)
             if cfg is None:
                 continue
-            sittings.append({"session_id": sid, "title": cfg.title, "date": cfg.date, "house": cfg.house,
+            sittings.append({"session_id": sid, "title": cfg.title, "date": cfg.date, "event_date": cfg.event_date, "house": cfg.house,
                              "source_kind": cfg.source_kind, "source_language": cfg.source_language,
                              "matched_title": sid in direct, "hits": hits[sid]})
 

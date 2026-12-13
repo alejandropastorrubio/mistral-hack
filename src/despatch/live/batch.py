@@ -490,7 +490,7 @@ def check_progress(events: list[dict]) -> tuple[int, int]:
     """(checkable claims with a final verdict, checkable claims) in these hub events."""
     state = ClaimState()
     for ev in events:
-        if ev.get("type") in ("session.reset", "claim", "claim.retract", "check"):
+        if ev.get("type") in ("session.reset", "evidence.cutoff", "claim", "claim.retract", "check"):
             state.apply_evidence(ev)
     claims, checks = state.claims, state.checks
     checkable = [cid for cid, c in claims.items() if c.get("checkable")]

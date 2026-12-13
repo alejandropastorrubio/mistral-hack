@@ -304,8 +304,8 @@ def _ffmpeg_on_path():
 
 
 def _media_briefing(what: str, when: datetime, country: str) -> str:
-    return (f"{what}, {when:%d %B %Y}. Nothing is known about the speakers in advance: they are identified from "
-            f"what they say. Facts should be checked against {fact_check_sources(country)} as of that date.")
+    return (f"{what}, imported on {when:%d %B %Y}. Nothing is known about the speakers in advance: they are identified from "
+            f"what they say. Facts should be checked against {fact_check_sources(country)} using the selected evidence cutoff.")
 
 
 IMPORT_MODES = ("live", "batch")
@@ -470,7 +470,8 @@ class Importer:
                   layout: str = "single", minutes: float | str | None = 30.0, start_minute: float = 0.0,
                   format: str | None = None, question: str = "",
                   stance_for: str = "", stance_against: str = "", briefing: str = "",
-                  context_bias: tuple[str, ...] | list[str] = (), mode: str = "live") -> dict:
+                  context_bias: tuple[str, ...] | list[str] = (), mode: str = "live",
+                  as_of: str | None = None, evidence_mode: str | None = None) -> dict:
         """Download `minutes` of a public video or audio page, from `start_minute`, and register it as a
         sitting. `minutes` "all" (or None) takes the whole recording; either way at most
         `max_import_minutes()` are downloaded.
@@ -509,6 +510,7 @@ class Importer:
                               if stance_for or stance_against else None),
             "briefing": (briefing or "").strip(),
             "context_bias": _clean_bias(context_bias),
+            "dates": _sessions.recording_dates(as_of, evidence_mode),
             "mode": mode,
         }
         title = (title or "").strip()[:80]
@@ -610,7 +612,7 @@ class Importer:
                 clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video, parliamentlive_event=None,
                 chair="", government_parties=(), source_language=source_language, country=country,
                 timezone=COUNTRY_TIMEZONES[country], uk_commons=False, mic=False, tab_audio=False, imported=True,
-                voice_policy="open", layout=layout,
+                voice_policy="open", layout=layout, **options.get("dates", {}),
                 format=options.get("format") or ("debate" if layout == "split" else "briefing"),
                 briefing=options.get("briefing") or _media_briefing(f"Media imported from {host} ({name})", now, country),
                 **extra)

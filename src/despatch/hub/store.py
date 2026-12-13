@@ -69,8 +69,11 @@ class ClaimState:
         self._retracted: dict[str, int | None] = {}
         self._fingerprints: dict[str, str] = {}
         self._ambiguous: set[str] = set()
+        self.evidence_cutoff: str | None = None
 
     def accepts_check(self, check: dict) -> bool:
+        if self.evidence_cutoff and check.get("evidence_cutoff") != self.evidence_cutoff:
+            return False
         cid = content_id(check)
         claim = self.claims.get(cid)
         if claim is None:
@@ -91,6 +94,11 @@ class ClaimState:
             self._retracted.clear()
             self._fingerprints.clear()
             self._ambiguous.clear()
+            self.evidence_cutoff = None
+            return None
+        if kind == "evidence.cutoff":
+            self.evidence_cutoff = event.get("evidence_cutoff")
+            self.checks.clear()
             return None
         cid = content_id(event)
         if not cid:
@@ -152,6 +160,11 @@ class SessionState(ClaimState):
             self.briefing = None
             self.translations.clear()
             self.graph = empty()
+        elif kind == "evidence.cutoff":
+            self.apply_evidence(event)
+            self.briefing = None
+            for key in ("check", "briefing"):
+                self.translations.pop(key, None)
         elif kind == "turn":
             prev = self.turns.get(event["id"])
             if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
@@ -289,11 +302,12 @@ class Hub:
             if sub.wants(event):
                 sub.queue.put_nowait((seq, event))
 
-    def replace_session(self, session: str, draft: Hub) -> None:
-        """Commit a validated, private Hub in one event-loop turn, preserving JSONL and SSE order."""
-        if set(draft.sessions) != {session} or any(e["type"] == "session.reset" for e in draft.events):
-            raise ValueError("Expected one replacement session")
-        events = [{"type": "session.reset", "session": session}, *draft.events]
+    def publish_cutoff(self, event: dict) -> None:
+        """Make the evidence boundary durable before clearing any active checks."""
+        self._append_durable([event])
+        self._notify(self._store(event), event)
+
+    def _append_durable(self, events: list[dict]) -> None:
         if self._log:
             path = Path(self._log.name)
             pending = path.with_suffix(path.suffix + ".pending")
@@ -317,6 +331,13 @@ class Hub:
                     stream.truncate(stat.st_size)
                 pending.unlink()
                 raise
+
+    def replace_session(self, session: str, draft: Hub) -> None:
+        """Commit a validated, private Hub in one event-loop turn, preserving JSONL and SSE order."""
+        if set(draft.sessions) != {session} or any(e["type"] == "session.reset" for e in draft.events):
+            raise ValueError("Expected one replacement session")
+        events = [{"type": "session.reset", "session": session}, *draft.events]
+        self._append_durable(events)
         start = self.seq + 1
         self.events.extend(events)
         self.sessions[session] = draft.sessions[session]

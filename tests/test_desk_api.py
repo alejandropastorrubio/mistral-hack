@@ -333,6 +333,33 @@ class UploadDeskTests(_Desk):
             "/live/upload", files={"file": ("Budget night.mp4", b"\x00\x00\x00\x18ftypmp42" + b"v" * 64,
                                             "application/octet-stream")}, data=form)
 
+    def test_recording_date_is_not_the_upload_date_and_filters_search(self):
+        from despatch.factcheck.asof import effective_as_of
+        from despatch.factcheck.worker import search_results
+
+        res = self.upload(as_of="2019-01-15")
+        self.assertEqual(res.status_code, 200, res.text)
+        cfg = sessions.all_sessions()[res.json()["session"]]
+        cutoff = effective_as_of({}, cfg)
+        self.assertEqual(cutoff.date, "2019-01-15")
+        self.assertFalse(cutoff.live)
+        self.assertNotEqual(cfg.date, cfg.as_of)
+        self.assertEqual(self.listed()[cfg.id]["event_date"], "2019-01-15")
+        entries = {day: {"url": f"https://www.ons.gov.uk/{day}", "date": day}
+                   for day in ("2019-01-15", "2019-01-16")}
+        response = SimpleNamespace(model_dump=lambda **kw: {"outputs": [
+            {"type": "tool.execution", "name": "web_search", "info": {"result": json.dumps(entries)}}]})
+        self.assertEqual([r["date"] for r in search_results(response, as_of=cutoff)], ["2019-01-15"])
+        for fmt in ("md", "html", "email", "briefing_html"):
+            report = self.client.get(f"/live/sessions/{cfg.id}/export?format={fmt}")
+            self.assertIn("2019-01-15", report.text)
+
+    def test_invalid_dates_are_rejected_before_saving_media(self):
+        for fields in ({"as_of": "2019-02-29"}, {"as_of": "2019-1-01"}, {"as_of": "2999-04-04"},
+                       {"evidence_mode": "historical"}, {"evidence_mode": "other"}):
+            self.assertEqual(self.upload(**fields).status_code, 400, fields)
+        self.assertEqual(list(self.video_dir.iterdir()), [])
+
     def test_upload_keeps_every_desk_field_in_live_mode(self):
         res = self.upload(title="Budget night", layout="split", question="  Should the budget pass?  ",
                           stance_for="Backs it", stance_against="Opposes it", briefing="  Custom context.  ",
@@ -398,6 +425,58 @@ class PatchSessionTests(_Desk):
         super().setUp()
         self.add_session(self.SID, video="upload_editable.mp4")
 
+    def test_failed_cutoff_write_keeps_previous_date_and_verdict(self):
+        self.hub.publish([_claim(self.SID, "c_1", "t_1", "Budget grew"), _check(self.SID, "c_1", "supported")])
+        with patch.object(self.hub, "_append_durable", side_effect=OSError("disk full")):
+            res = self.client.patch(f"/live/sessions/{self.SID}", json={"as_of": "2019-01-15"})
+        self.assertEqual(res.status_code, 500)
+        self.assertIsNone(sessions.all_sessions()[self.SID].as_of)
+        self.assertEqual(self.hub.sessions[self.SID].checks["c_1"]["status"], "supported")
+
+    def test_cutoff_change_rejects_late_results_and_retains_the_transcript(self):
+        from despatch.factcheck.asof import effective_as_of
+        from despatch.factcheck.worker import initial_check
+
+        path = f"/live/sessions/{self.SID}"
+        claim = _claim(self.SID, "c_1", "t_1", "Budget grew")
+        old = initial_check(claim, sessions.all_sessions()[self.SID])
+        self.hub.publish([_turn(self.SID, "t_1", 0, 5), claim, {**old, **_check(self.SID, "c_1", "supported")},
+                          {"type": "briefing", "session": self.SID, "headline": "Old finding"}])
+        res = self.client.patch(path, json={"as_of": "2019-01-15"})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["as_of"], "2019-01-15")
+        self.assertEqual(res.json()["evidence_mode"], "historical")
+        self.hub.publish([{**old, **_check(self.SID, "c_1", "supported"), "revision": 50},
+                          _check(self.SID, "c_1", "supported")])
+        st = self.hub.sessions[self.SID]
+        self.assertFalse(st.checks)
+        self.assertTrue(st.turns and st.claims)
+        self.assertIsNone(st.briefing)
+        self.assertFalse(server.fold(self.hub.events)["checks"])
+        self.assertEqual(self.listed()[self.SID]["summary"]["checks_done"], 0)
+        fresh = initial_check(claim, sessions.all_sessions()[self.SID])
+        self.hub.publish([{**fresh, **_check(self.SID, "c_1", "context")}])
+        self.client.patch(path, json={"as_of": "2019-01-15"})
+        self.assertEqual(st.checks["c_1"]["status"], "context")
+        current = self.client.patch(path, json={"evidence_mode": "current"}).json()
+        self.assertEqual(current["event_date"], "2019-01-15")
+        self.assertEqual(current["evidence_mode"], "current")
+        self.assertGreater(current["evidence_cutoff"], "2019-01-15")
+        cfg = sessions.all_sessions()[self.SID]
+        self.assertEqual(effective_as_of(claim, cfg).date, current["evidence_cutoff"])
+        self.assertEqual(self.client.patch(path, json={"title": "Renamed"}).json()["evidence_cutoff"],
+                         current["evidence_cutoff"])
+        self.assertFalse(st.checks)
+        cleared = self.client.patch(path, json={"as_of": None}).json()
+        self.assertEqual(cleared["evidence_mode"], "unknown")
+        self.assertIsNone(cleared["event_date"])
+        self.assertEqual(cleared["evidence_cutoff"], cleared["date"])
+        dossier = self.client.get(path + "/export?format=json").json()
+        imported = self.client.post("/live/sessions/import-dossier", json=dossier).json()["session"]
+        self.assertFalse(self.hub.sessions[imported].checks)
+        self.assertTrue(self.hub.sessions[imported].turns)
+        self.assertEqual(self.hub.sessions[imported].evidence_cutoff, cleared["date"])
+
     def test_edits_are_saved_and_listed(self):
         res = self.client.patch(f"/live/sessions/{self.SID}", json={
             "title": "  Edited   title ", "layout": "split", "briefing": " New briefing. ",
@@ -426,7 +505,8 @@ class PatchSessionTests(_Desk):
         self.assertEqual(self.client.patch(f"/live/sessions/{CAMERON.id}", json={"title": "Hacked"}).status_code, 403)
         self.assertEqual(self.client.patch("/live/sessions/no-such-sitting", json={"title": "X"}).status_code, 404)
         before = (self.imported / f"{self.SID}.json").read_text()
-        for body in ({"title": ""}, {"title": "x" * 81}, {"title": 5}, {"layout": "triple"}, {"briefing": 12},
+        for body in ({"title": ""}, {"title": "x" * 81}, {"as_of": "2019-02-29"}, {"as_of": 20190115},
+                     {"evidence_mode": "historical"}, {"title": 5}, {"layout": "triple"}, {"briefing": 12},
                      {"briefing": "x" * 20_001}, {"question": 3}, {"context_bias": 7}, {"format": "rally"},
                      {"stance_labels": ["only one"]}, {"source_language": "fr"}):
             with self.subTest(body=body):

@@ -1872,6 +1872,14 @@ class ImportUrlEndpointTests(_MediaDirs, unittest.TestCase):
                 self.assertTrue(res.json()["error"])
         self.assertEqual(server.importer.jobs, {})
 
+    def test_url_cutoff_is_validated_before_download_and_saved(self):
+        url = "https://www.youtube.com/watch?v=abc"
+        res = self.client.post("/live/catalog/import-url", json={"url": url, "as_of": "2019-02-30"})
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(server.importer.jobs)
+        job = self.run_import(_FakeYtDlp([]), url=url, as_of="2019-01-15")
+        self.assertEqual(sessions.all_sessions()[job["session"]].as_of, "2019-01-15")
+
     def test_success_saves_an_open_sitting(self):
         fake = _FakeYtDlp(["[youtube] abc: Downloading webpage", "[download]  42.0% of 10MiB",
                            "DESPATCH_TITLE:Minister answers questions"])
