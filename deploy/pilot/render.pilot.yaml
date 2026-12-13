@@ -16,7 +16,7 @@ services:
     plan: standard              # 2 GB RAM: media import + ffmpeg + analysis; starter (512 MB) is too tight
     region: frankfurt           # EU; fixed at creation
     autoDeployTrigger: "off"    # pilots get deliberate deploys of a reviewed commit, not every push
-    # No healthCheckPath: the shared-password gate answers Render's external probe with 401, so a
+    # No healthCheckPath: the access gate answers Render's external probe with 401, so a
     # path check would fail every deploy. Render falls back to checking the port is open; the
     # image's own HEALTHCHECK probes /hub/state over loopback for VPS use.
     disk:
@@ -36,8 +36,8 @@ services:
         value: "10000"
       - key: MISTRAL_API_KEY
         sync: false             # asked for when the Blueprint is created; use a per-client key
-      - key: DESPATCH_ACCESS_KEY
-        generateValue: true     # the shared password; read it in the dashboard (Environment)
+      - key: DESPATCH_INDIVIDUAL_ACCESS
+        value: "1"              # issue named accounts from the shell after the initial deploy
       - key: DESPATCH_VERIFY_MODE
         value: budgeted         # cap automatic web searches per sitting; on-demand verify allowed
       - key: DESPATCH_MAX_CHECKS_PER_SESSION

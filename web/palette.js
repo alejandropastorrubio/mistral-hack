@@ -65,15 +65,17 @@
     }
     const add = (key, icon, run, extra = {}) => list.push({ group: "palette.group_actions", label: T(key), icon, run, ...extra });
     add("palette.action_desk", "desk", () => (app?.showDesk ? app.showDesk() : desk?.show?.()));
-    for (const [mode, key] of [["upload", "palette.action_upload"], ["url", "palette.action_url"], ["parliament", "palette.action_parliament"],
-      ["tab", "palette.action_tab"], ["mic", "palette.action_mic"]]) {
-      add(key, mode, () => desk?.focusIntake?.(mode));
+    if (!app?.readOnly) {
+      for (const [mode, key] of [["upload", "palette.action_upload"], ["url", "palette.action_url"], ["parliament", "palette.action_parliament"],
+        ["tab", "palette.action_tab"], ["mic", "palette.action_mic"]]) {
+        add(key, mode, () => desk?.focusIntake?.(mode));
+      }
+      add("palette.action_import", "import", () => desk?.pickDossier?.());
     }
-    add("palette.action_import", "import", () => desk?.pickDossier?.());
     if (here?.id) {
       add("palette.action_briefing", "briefing", () => desk?.openBriefing?.(here.id), { hint: here.title });
       if (API()) add("palette.action_export", "export", () => download(API().exportDossierUrl(here.id, "json")), { hint: here.title });
-      if (app?.resetCurrentSession) add("drawer.reset_btn", "reset", () => app.resetCurrentSession(), { hint: here.title });
+      if (!app?.readOnly && app?.resetCurrentSession) add("drawer.reset_btn", "reset", () => app.resetCurrentSession(), { hint: here.title });
     }
     if (app?.startGuidedTour) add("palette.action_tour", "tour", () => app.startGuidedTour());
     add("palette.action_language", "language", () => { $("settings-btn")?.click(); });

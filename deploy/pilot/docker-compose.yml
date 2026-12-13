@@ -21,7 +21,7 @@ services:
     volumes:
       - arco-data:/app/_local
     # No published ports: only Caddy reaches the app, through the private network. Requests arrive
-    # with X-Forwarded-For, so the shared-password gate always applies to them.
+    # with X-Forwarded-For, so the access gate always applies to them.
     expose:
       - "10000"
     stop_grace_period: 20s

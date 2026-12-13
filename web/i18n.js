@@ -434,6 +434,9 @@
       "settings.button_state": "Settings. Language: {ui}",
       "settings.button_state_mixed": "Settings. Language: {ui}. Debate content: {content}",
       "settings.title": "Settings",
+      "settings.logout": "Sign out",
+      "settings.viewer": "Read only",
+      "settings.editor": "Editor",
       "settings.language": "Language",
       "settings.content": "Debate content",
       "settings.content_only": "This sitting’s cards, checks and briefing are only available in {lang}.",
@@ -1248,6 +1251,9 @@
       "settings.button_state": "Ajustes. Idioma: {ui}",
       "settings.button_state_mixed": "Ajustes. Idioma: {ui}. Contenido del debate: {content}",
       "settings.title": "Ajustes",
+      "settings.logout": "Cerrar sesión",
+      "settings.viewer": "Solo lectura",
+      "settings.editor": "Edición",
       "settings.language": "Idioma",
       "settings.content": "Contenido del debate",
       "settings.content_only": "Las tarjetas, las verificaciones y el resumen de esta sesión solo están disponibles en {lang}.",
@@ -2111,6 +2117,9 @@
       "settings.button_state": "Настройки. Язык: {ui}",
       "settings.button_state_mixed": "Настройки. Язык: {ui}. Материалы дебатов: {content}",
       "settings.title": "Настройки",
+      "settings.logout": "Выйти",
+      "settings.viewer": "Только чтение",
+      "settings.editor": "Редактор",
       "settings.language": "Язык",
       "settings.content": "Материалы дебатов",
       "settings.content_only": "Карточки, проверки и сводка этого заседания доступны только на одном языке: {lang}.",
@@ -2919,6 +2928,9 @@
       "settings.button_state": "设置。语言：{ui}",
       "settings.button_state_mixed": "设置。语言：{ui}。辩论内容：{content}",
       "settings.title": "设置",
+      "settings.logout": "退出登录",
+      "settings.viewer": "只读",
+      "settings.editor": "编辑",
       "settings.language": "语言",
       "settings.content": "辩论内容",
       "settings.content_only": "本次会议的卡片、核查和简报仅提供{lang}版本。",
@@ -3608,6 +3620,20 @@
       + `<fieldset><legend>${t("settings.language")}</legend>${languageOptions("ui-lang", uiLangs(), ui)}</fieldset>`
       + (choices.length > 1 ? `<fieldset><legend>${t("settings.content")}</legend>${languageOptions("content-lang", choices, current)}</fieldset>` : "")
       + (choices.length === 1 && mixed ? `<p class="hint">${t("settings.content_only", { lang: langName(current) })}</p>` : "");
+    const account = globalThis.DESPATCH_APP?.access;
+    if (account) {
+      const form = document.createElement("form");
+      form.setAttribute("method", "post");
+      form.setAttribute("action", "/auth/logout");
+      const label = document.createElement("span");
+      label.textContent = `${account.name} · ${t(account.role === "viewer" ? "settings.viewer" : "settings.editor")}`;
+      const button = document.createElement("button");
+      button.type = "submit";
+      button.className = "desk-btn";
+      button.textContent = t("settings.logout");
+      form.append(label, button);
+      panel.append(form);
+    }
     if (refocus) panel.querySelector(refocus)?.focus();
   }
 
@@ -3720,6 +3746,7 @@
     langName,
     onChange,
     applyDom,
+    renderSettings,
     t,
     fmtTime,
     fmtDate,

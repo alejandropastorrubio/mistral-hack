@@ -658,6 +658,36 @@ test("bare / opens the Desk, not a sitting, and ?session= opens the Chamber dire
   assert.equal(legacy.$("s-title").textContent, "Prime Minister's Questions");
 });
 
+test("viewers browse, export and play saved results without initiating work", async () => {
+  const s = ARCHIVE()[2];
+  const page = await boot({ routes: {
+    "/live/sessions": () => ({ body: { sessions: [s], access: { name: "ada", role: "viewer" } } }),
+    "/live/state": () => ({ body: { ...emptyState(), briefing: { headline: "Saved briefing", until: 15 } } }),
+  } });
+  assert.equal(page.APP.readOnly, true);
+  assert.ok(page.$("intake-section").hidden);
+  assert.equal(page.$("desk-subtitle").textContent, "Read only");
+  assert.match(page.$("settings-panel").textContent, /ada · Read only/);
+  const logout = page.$("settings-panel").querySelector("form");
+  assert.equal(logout.getAttribute("method"), "post");
+  assert.equal(logout.getAttribute("action"), "/auth/logout");
+  page.click(page.$("archive-content").querySelector(`[data-menu="${s.id}"]`));
+  const menu = page.$("archive-content").querySelector(".overflow-menu");
+  assert.equal(menu.querySelector("[data-action]"), null);
+  assert.ok(menu.querySelector("a"));
+  await page.DESK.openBriefing(s.id);
+  await flush(5);
+  assert.match(page.$("sheet-body").textContent, /Saved briefing/);
+  assert.ok(page.$("sheet-again").hidden);
+  await page.APP.openSession(s.id, { fresh: true });
+  await flush(8);
+  page.click(page.$("p-play"));
+  await page.clock.tick(750);
+  assert.equal(page.$("video").paused, false);
+  assert.equal(await page.APP.resetCurrentSession({ confirmed: true }), false);
+  assert.deepEqual(page.calls.filter(req => req.method !== "GET"), []);
+});
+
 test("openSession and showDesk move between rooms with pushState, keep ?lang=, and follow Back and Forward", async () => {
   const page = await boot({ sessions: ARCHIVE(), search: "?lang=en" });
   assert.ok(page.deskOpen());
