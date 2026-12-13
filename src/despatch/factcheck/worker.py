@@ -33,7 +33,7 @@ from .packs import ALL_PUBLISHERS, ALL_SOURCE_TYPES, SOURCE_PRIORITY, Pack, UK, 
 from despatch.live.sessions import SPAIN_DEBATE, all_sessions
 from despatch.text import cjk_char_count, is_cjk, to_simplified, truncate
 from despatch.translate.schema import RevisionTracker, normalize_lang
-from .prechecked import fingerprint, load_prechecked
+from .prechecked import fingerprint, load_prechecked, matches_fingerprint
 
 load_dotenv()
 HUB = os.getenv("DESPATCH_HUB", "http://127.0.0.1:8000").rstrip("/")
@@ -1293,7 +1293,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         if not manual:
             # "Verify now" is an explicit request: neither a recorded final check nor the auto budget may block it.
             if (existing is not None and existing.get("final") is True and existing.get("status") != "checking"
-                    and existing.get("claim_fp") == claim_fp and not transient_failure(existing)):
+                    and matches_fingerprint(claim, existing.get("claim_fp")) and not transient_failure(existing)):
                 # Restored or replayed claim that already has its final check: never overwrite it with "checking".
                 if not deferred_check(existing):
                     verify_budget.record(claim["session"], claim["id"])  # a restart must not re-spend the cap

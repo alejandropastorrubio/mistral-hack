@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import os
 import tempfile
@@ -10,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 
 from despatch.factcheck import worker
-from despatch.factcheck.prechecked import fingerprint
+from despatch.factcheck.prechecked import fingerprint, matches_fingerprint
 from despatch.factcheck.worker import Verdict
 from despatch.hub.store import Hub
 from despatch.live import server
@@ -139,6 +140,28 @@ class RetractTests(unittest.IsolatedAsyncioTestCase):
 
 
 class RestoreTests(unittest.IsolatedAsyncioTestCase):
+    async def test_legacy_point_fingerprint_reuses_only_the_original_claim(self):
+        claim = {**CLAIM, "point": "The UK has special status."}
+        legacy = hashlib.sha256(json.dumps(claim, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
+        self.assertEqual(fingerprint(CLAIM), fingerprint(claim))
+        self.assertEqual(fingerprint(CLAIM), fingerprint({**claim, "point": None}))
+        self.assertTrue(matches_fingerprint(claim, legacy))
+        self.assertFalse(matches_fingerprint({**claim, "argument": "No special status."}, legacy))
+        self.assertFalse(matches_fingerprint({**claim, "speaker": "Other speaker"}, fingerprint(claim)[:16]))
+        hub = Hub()
+        hub.publish([claim, {"type": "check", "session": SESSION, "claim_id": claim["id"], "status": "supported",
+                             "final": True, "sources": [SOURCE], "claim_fp": legacy}])
+        posted = []
+        with (patch.object(worker, "all_sessions", return_value={}),
+              patch.object(worker, "check_revisions", RevisionTracker()),
+              patch.object(worker, "verify_budget", worker.SessionVerifyBudget()),
+              patch.object(worker, "DEEP_FALLBACK", False),
+              patch.object(worker, "investigate", new_callable=AsyncMock) as investigate):
+            async with httpx.AsyncClient(transport=_hub_transport(hub, posted)) as client:
+                await worker.process(client, MagicMock(), claim, asyncio.Semaphore(1))
+        self.assertEqual(posted, [])
+        investigate.assert_not_awaited()
+
     def test_restore_injects_claim_fp_into_legacy_checks(self):
         older = {**CLAIM, "revision": 1, "argument": "Older wording"}
         latest = {**CLAIM, "revision": 2}

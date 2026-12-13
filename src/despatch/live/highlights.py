@@ -7,7 +7,7 @@ from math import isfinite
 
 from despatch.analysis.postprocess import estimate_t_audio
 from despatch.contracts import has_valid_source_url
-from despatch.factcheck.prechecked import fingerprint
+from despatch.factcheck.prechecked import matches_fingerprint
 from despatch.hub.store import SessionState
 
 MAX_MOMENTS = 6
@@ -40,7 +40,7 @@ def _evidence(claim, check):
     if not check or check.get("final") is False or check.get("status") not in (
             "supported", "misleading", "contradicted", "context", "unverified"):
         return None
-    if check.get("claim_fp") and check["claim_fp"] != fingerprint(claim)[:16]:
+    if check.get("claim_fp") and not matches_fingerprint(claim, check["claim_fp"]):
         return None
     if not check.get("claim_fp") and (claim.get("revision") or 1) > 1:
         return None
