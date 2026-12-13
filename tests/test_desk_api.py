@@ -424,6 +424,41 @@ class UploadDeskTests(_Desk):
         self.assertEqual(list(self.video_dir.iterdir()), [])
         self.assertEqual(sessions.load_imported(), {})
 
+    def test_pending_references_survive_reload_and_require_matching_receipts_or_explicit_skip(self):
+        with (patch.object(server, "run_batch_analysis", AsyncMock(return_value={"turns": 2})) as run,
+              patch.object(server.grounding, "DOCS_DIR", self.root / "docs"), TestClient(server.api) as client):
+            for skip in (True, False):
+                response = self.upload(client, mode="batch", pending_references=2)
+                sid = response.json()["session"]
+                path = f"/live/sessions/{sid}/analyse"
+                self.assertIsNone(response.json()["job_id"])
+                self.assertEqual(sessions.load_imported()[sid].pending_references, 2)
+                ids = [client.post(f"/live/sessions/{sid}/docs", json={"label": label, "text": label * 30})
+                       .json()["doc"]["id"] for label in ("first", "second")]
+                for payload in ({}, {"reference_ids": ids[:1]}, {"reference_ids": [ids[0], "foreign"]},
+                                {"reference_ids": [ids[0]] * 2}, {"continue_without_references": "false"}):
+                    res = client.post(path, json=payload)
+                    self.assertEqual((res.status_code, res.json()["code"]), (409, "references_pending"))
+                run.assert_not_called()
+                body = {"continue_without_references": True} if skip else {"reference_ids": ids}
+                res = client.post(path, json=body)
+                self.assertEqual(res.status_code, 200, res.text)
+                _wait_until(lambda: self.jobs.get(res.json()["job_id"])["state"] == "ready")
+                run.assert_awaited_once()
+                self.assertEqual(sessions.load_imported()[sid].pending_references, 0)
+                run.reset_mock()
+
+    def test_reference_removed_while_queued_keeps_the_hold_and_prevents_analysis(self):
+        cfg = self.add_session("pending", video="recording.mp4", pending_references=1)
+        with (patch.object(server, "run_batch_analysis", AsyncMock()) as run,
+              patch.object(server.grounding, "list_documents", side_effect=[[{"id": "a"}], []]),
+              self.assertLogs("despatch.live.jobs", "WARNING"), TestClient(server.api) as client):
+            response = client.post("/live/sessions/pending/analyse", json={"reference_ids": ["a"]})
+            self.assertEqual(response.status_code, 200, response.text)
+            _wait_until(lambda: self.jobs.get(response.json()["job_id"])["state"] == "failed")
+            run.assert_not_called()
+        self.assertEqual(sessions.load_imported()[cfg.id].pending_references, 1)
+
     def test_batch_mode_starts_and_records_a_job(self):
         finished = threading.Event()
         seen = {}

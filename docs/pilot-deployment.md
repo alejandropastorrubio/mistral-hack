@@ -134,6 +134,22 @@ stops the download process group before its staging directory is removed. If a r
 was already saved when preparation was cancelled, it stays in the archive. A subsequent
 batch analysis has a separate job ID.
 
+### Attaching documents during import
+
+Desk assigns files and Bill print details to the submission when you send it. You can
+prepare documents for another submission while the first import runs. Keep the tab open
+until the uploads finish. **Retry** resends only failed documents. You can also choose
+to continue with just the documents already attached. If the import is cancelled or
+fails, use **Return to the form** to stage its documents again.
+
+For a recording submitted for batch analysis with documents, the server saves the
+expected count in `pending_references`. It checks the submitted `reference_ids` against
+distinct active documents in that sitting before queuing and again when the first batch
+starts. Cancelling a queued batch leaves the hold in place. The browser keeps unsent
+files in memory only. After a reload, use **Edit** in the archive to attach missing
+documents, then confirm analysis with the saved documents. That confirmation sends
+`continue_without_references: true`. Live sessions wait in the submitting tab only.
+
 ### Understanding partial analysis
 
 Desk counts the union of processed intervals, clipped to the recording. For example,

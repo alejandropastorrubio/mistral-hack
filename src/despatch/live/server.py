@@ -1154,13 +1154,33 @@ async def _reanalyse(cfg: SessionConfig, **options) -> dict:
     return result
 
 
+def _references_ready(cfg: SessionConfig, ids: list[str] | None) -> bool:
+    if not isinstance(ids, list) or len(ids) != cfg.pending_references:
+        return False
+    active = {doc["id"] for doc in grounding.list_documents(cfg.id)}
+    return all(isinstance(doc_id, str) and doc_id in active for doc_id in ids) and len(set(ids)) == len(ids)
+
+
 def _submit_batch_job(cfg: SessionConfig, *, portraits: bool = True, auto_briefing: bool = True,
-                      replace: bool = False, retry_failed: bool = False) -> dict:
+                      replace: bool = False, retry_failed: bool = False, reference_ids: list[str] | None = None,
+                      continue_without_references: bool = False) -> dict:
     """Analyse a whole local recording now (batch.run_batch_analysis), as a background job."""
     session_id = cfg.id
 
     async def work(update):
         update(stage="preparing", message="Preparing the analysis")
+        job_cfg = cfg
+        if cfg.pending_references:
+            # Queued work can outlive an attachment. Cancellation in the queue must leave the hold in place.
+            if not continue_without_references and not _references_ready(cfg, reference_ids):
+                raise RuntimeError("A reference is no longer available. Review the saved documents before starting.")
+            job_cfg = _sessions.update_config(
+                session_id, lambda current: dataclasses.replace(current, pending_references=0)
+            )
+            if job_cfg is None:
+                raise RuntimeError("The sitting no longer exists.")
+            if rt := runtimes.get(session_id):
+                rt.cfg = job_cfg
 
         def on_progress(stage: str, progress: float, message: str) -> None:
             if not replace or stage != "done":
@@ -1170,7 +1190,7 @@ def _submit_batch_job(cfg: SessionConfig, *, portraits: bool = True, auto_briefi
         if retry_failed:
             result = await retry_failed_phases(await runtime(session_id, recheck=False), on_progress)
         elif replace:
-            result = await _reanalyse(cfg, **options)
+            result = await _reanalyse(job_cfg, **options)
         else:
             result = await run_batch_analysis(await runtime(session_id), **options)
         with contextlib.suppress(Exception):
@@ -2008,9 +2028,10 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
                        source_language: str = Form("en"), country: str = Form(""), layout: str = Form("single"),
                        format: str = Form(""), question: str = Form(""), stance_for: str = Form(""),
                        stance_against: str = Form(""), briefing: str = Form(""), context_bias: str = Form(""),
-                       mode: str = Form("live"), as_of: str = Form(""), evidence_mode: str | None = Form(None)):
+                       mode: str = Form("live"), as_of: str = Form(""), evidence_mode: str | None = Form(None),
+                       pending_references: int = Form(0, ge=0)):
     """A local audio or video file becomes a sitting. Streamed to disk in 1 MB chunks, never held in memory.
-    mode "batch" analyses the whole recording right away (the response carries its job_id)."""
+    Batch mode queues analysis unless the client declared pending reference documents."""
     from datetime import datetime, timezone
     try:
         dates = _sessions.recording_dates(as_of, evidence_mode)
@@ -2082,6 +2103,7 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
             extra["context_bias"] = bias
         cfg = SessionConfig(
             id=sid, title=clean_title, house="Uploaded media", date=now.date().isoformat(), **dates,
+            pending_references=pending_references,
             clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=final, parliamentlive_event=None, chair="",
             government_parties=(), source_language=source_language, country=country, timezone=COUNTRY_TIMEZONES[country],
             uk_commons=False, mic=False, tab_audio=False, imported=True, voice_policy="open",
@@ -2094,7 +2116,7 @@ async def upload_media(request: Request, file: UploadFile = File(...), title: st
         catalog.publish_media(cfg, staged)
     duration_s, thumb = await _media_meta(cfg)
     job_id = None
-    if mode == "batch":
+    if mode == "batch" and not pending_references:
         job_id = _submit_batch_job(cfg)["id"]
     return {"session": cfg.id, "title": cfg.title, "video": f"/media/{final}", "bytes": written,
             "source_language": source_language, "country": country, "timezone": cfg.timezone, "voice_policy": "open",
@@ -2465,12 +2487,20 @@ async def catalog_agenda(event: str):
         return JSONResponse({"error": f"Could not read that event ({type(error).__name__})"}, status_code=502)
 
 
+def _pending_references(body: dict) -> int:
+    count = body.get("pending_references", 0)
+    if type(count) is not int or count < 0:
+        raise ValueError("Expected a non-negative reference count.")
+    return count
+
+
 @api.post("/live/catalog/import")
 async def catalog_import(request: Request):
     body = await request.json()
     try:
         job = importer.start(body["event"], body["title"], body.get("house", "House of Commons"),
-                             body["video_start"], float(body["from_t"]), min(float(body.get("minutes", 20)), 60))
+                             body["video_start"], float(body["from_t"]), min(float(body.get("minutes", 20)), 60),
+                             pending_references=_pending_references(body))
     except (KeyError, ValueError) as error:
         return JSONResponse({"error": f"Missing or invalid field: {error}"}, status_code=400)
     return job
@@ -2498,7 +2528,8 @@ async def catalog_import_url(request: Request):
                                  briefing=str(body.get("briefing") or ""),
                                  context_bias=_parse_context_bias(body.get("context_bias")),
                                  as_of=body.get("as_of"), evidence_mode=body.get("evidence_mode"),
-                                 mode=str(body.get("mode") or "live"))
+                                 mode=str(body.get("mode") or "live"),
+                                 pending_references=_pending_references(body))
     except (KeyError, ValueError) as error:
         return JSONResponse({"error": str(error)}, status_code=400)
     return job
@@ -2602,9 +2633,15 @@ async def analyse_session(session_id: str, request: Request):
     if replace and body.get("replace") is not True and body.get("force") is not True:
         return JSONResponse({"code": "analysis_exists", "error": "Confirm replacement with replace=true."},
                             status_code=409)
+    ids = body.get("reference_ids")
+    skip = body.get("continue_without_references") is True
+    if cfg.pending_references and not skip and not _references_ready(cfg, ids):
+        return JSONResponse({"code": "references_pending",
+                             "error": "Attach the pending documents or explicitly continue without them."},
+                            status_code=409)
     job = _submit_batch_job(cfg, portraits=_flag(body.get("portraits"), True),
                             auto_briefing=_flag(body.get("auto_briefing"), True), replace=replace,
-                            retry_failed=retry_failed)
+                            retry_failed=retry_failed, reference_ids=ids, continue_without_references=skip)
     return {"job_id": job["id"], "job": dict(job)}
 
 

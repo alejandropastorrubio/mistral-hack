@@ -402,14 +402,15 @@ class Importer:
     def cancel(self, job_id: str) -> dict | None:
         return self.job_manager.cancel(job_id) if self.status(job_id) else None
 
-    def start(self, event_id: str, title: str, house: str, video_start_utc: str, from_t: float, minutes: float) -> dict:
+    def start(self, event_id: str, title: str, house: str, video_start_utc: str, from_t: float, minutes: float,
+              *, pending_references: int = 0) -> dict:
         begin = datetime.fromisoformat(video_start_utc) + timedelta(seconds=from_t)
         day = begin.date().isoformat()
         sid = media_id(f"{day}-{slug(title)}-{begin:%H%M}")
         return self._submit(sid, "import_parliamentlive", title or sid, "live", self._run,
-                            event_id, title, house, begin, from_t, minutes)
+                            event_id, title, house, begin, from_t, minutes, pending_references)
 
-    async def _run(self, job, workdir, event_id, title, house, begin, from_t, minutes):
+    async def _run(self, job, workdir, event_id, title, house, begin, from_t, minutes, pending_references):
         sid = job["id"]
         video = f"import_{sid}.mp4"
         target = workdir / video
@@ -434,7 +435,7 @@ class Importer:
         house = house or ("House of Lords" if lords else "House of Commons")
         chair, chair_voice = ("Lord Speaker", None) if lords else speaker_on(day)
         cfg = SessionConfig(
-            id=sid, title=title, house=house, date=day,
+            id=sid, title=title, house=house, date=day, pending_references=pending_references,
             clip_start_utc=begin.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video,
             parliamentlive_event=event_id, chair=chair, government_parties=government_on(day),
             uk_commons=not lords, briefing=f"{house}, {begin:%A %d %B %Y}. Business: {title}.",
@@ -447,7 +448,8 @@ class Importer:
                   format: str | None = None, question: str = "",
                   stance_for: str = "", stance_against: str = "", briefing: str = "",
                   context_bias: tuple[str, ...] | list[str] = (), mode: str = "live",
-                  as_of: str | None = None, evidence_mode: str | None = None) -> dict:
+                  as_of: str | None = None, evidence_mode: str | None = None,
+                  pending_references: int = 0) -> dict:
         """Download `minutes` of a public video or audio page, from `start_minute`, and register it as a
         sitting. `minutes` "all" (or None) takes the whole recording; either way at most
         `max_import_minutes()` are downloaded.
@@ -487,11 +489,14 @@ class Importer:
             "briefing": (briefing or "").strip(),
             "context_bias": _clean_bias(context_bias),
             "dates": _sessions.recording_dates(as_of, evidence_mode),
+            "pending_references": pending_references,
         }
         title = (title or "").strip()[:80]
         now = datetime.now(timezone.utc)
         host = urlsplit(clean_url).hostname or "web"
         sid = media_id(f"{now:%Y-%m-%d}-url-{slug(title or host) or 'media'}-{now:%H%M%S}")
+        if pending_references:
+            mode = "live"
         return self._submit(sid, "import_url", title or host, mode, self._run_url, clean_url, title, source_language,
                             country, layout, minutes, now, options, start_minute)
 
@@ -557,7 +562,7 @@ class Importer:
         if options.get("context_bias"):
             extra["context_bias"] = tuple(options["context_bias"])
         return SessionConfig(
-            id=sid, title=name, house=host, date=now.date().isoformat(),
+            id=sid, title=name, house=host, date=now.date().isoformat(), pending_references=options["pending_references"],
             clip_start_utc=now.strftime("%Y-%m-%dT%H:%M:%SZ"), video=video, parliamentlive_event=None,
             chair="", government_parties=(), source_language=source_language, country=country,
             timezone=COUNTRY_TIMEZONES[country], uk_commons=False, mic=False, tab_audio=False, imported=True,
