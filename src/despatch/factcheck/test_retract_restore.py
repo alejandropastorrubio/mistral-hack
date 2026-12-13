@@ -102,6 +102,54 @@ class RetractTests(unittest.IsolatedAsyncioTestCase):
         state, _, _ = server._fold_with_meta([retract, other])
         self.assertIn("c_2", state["checks"])
 
+    def test_legacy_check_is_unambiguous_only_until_the_wording_changes(self):
+        legacy = {"type": "check", "session": SESSION, "claim_id": "c_1", "status": "context"}
+        corrected = {**CLAIM, "argument": "The deal gives no special status."}
+        hub = Hub()
+        hub.publish([CLAIM, legacy, {**CLAIM, "point": "Display only"}])
+        self.assertEqual(hub.state(SESSION)["checks"], [legacy])
+        hub.publish([corrected, legacy])
+        self.assertEqual(hub.state(SESSION)["checks"], [])
+        self.assertEqual(server.fold(hub.events)["checks"], {})
+        self.assertEqual(server.fold(server._with_claim_fps(hub.events))["checks"], {})
+        hub.publish([{"type": "session.reset", "session": SESSION}, corrected, legacy])
+        self.assertEqual(hub.state(SESSION)["checks"], [legacy])
+
+    async def test_stream_reconnect_skips_late_verdict_and_keeps_fresh_one(self):
+        hub = Hub()
+        corrected = {**CLAIM, "argument": "The deal gives no special status."}
+        old = {"type": "check", "session": SESSION, "claim_id": "c_1", "status": "context",
+               "claim_fp": fingerprint(CLAIM)[:16], "revision": 8}
+        new = {**old, "claim_fp": fingerprint(corrected)[:16], "revision": 1}
+        hub.publish([CLAIM, old, corrected, old, new, old])
+        with patch.object(server, "hub", hub):
+            response = await server.stream(session=SESSION, lang="en", since=2)
+            it = response.body_iterator
+            try:
+                self.assertIn(": connected", await anext(it))
+                for seq in (3, 5):
+                    chunk = await asyncio.wait_for(anext(it), timeout=2)
+                    self.assertTrue(chunk.startswith(f"id: {seq}\n"), chunk)
+                    event = json.loads(chunk.split("data: ", 1)[1])
+                    self.assertEqual(event["evidence_fp"], new["claim_fp"])
+            finally:
+                await it.aclose()
+        self.assertNotIn("evidence_fp", corrected)
+        self.assertNotIn("evidence_fp", new)
+
+    def test_out_of_order_checks_are_revalidated_when_the_claim_arrives(self):
+        hub = Hub()
+        old = {"type": "check", "session": SESSION, "claim_id": "c_1", "status": "context",
+               "claim_fp": fingerprint(CLAIM)[:16]}
+        corrected = {**CLAIM, "argument": "Different claim", "revision": 2}
+        hub.publish([old, corrected])
+        self.assertEqual(hub.state(SESSION)["checks"], [])
+        self.assertEqual(server.fold(hub.events)["checks"], {})
+        hub.publish([{**old, "claim_fp": None}])
+        self.assertEqual(hub.state(SESSION)["checks"], [])
+        hub.publish([{**old, "claim_fp": fingerprint(corrected)[:16]}])
+        self.assertEqual(len(hub.state(SESSION)["checks"]), 1)
+
     async def test_hub_ignores_a_late_check_so_a_reemitted_claim_is_checked_again(self):
         hub = Hub()
         claim_fp = fingerprint(CLAIM)[:16]
@@ -169,10 +217,11 @@ class RestoreTests(unittest.IsolatedAsyncioTestCase):
                   "sources": [SOURCE], "revision": 4}
         stamped = {**legacy, "claim_id": "c_9", "claim_fp": "0123456789abcdef"}
         orphan = {**legacy, "claim_id": "c_404"}
-        out = server._with_claim_fps([older, latest, legacy, stamped, orphan])
-        self.assertEqual(out[2]["claim_fp"], fingerprint(latest)[:16])
-        self.assertEqual(out[3]["claim_fp"], "0123456789abcdef")
-        self.assertNotIn("claim_fp", out[4])
+        out = server._with_claim_fps([older, legacy, latest, legacy, stamped, orphan])
+        self.assertEqual(out[1]["claim_fp"], fingerprint(older)[:16])
+        self.assertNotIn("claim_fp", out[3])  # either version could have produced this late result
+        self.assertEqual(out[4]["claim_fp"], "0123456789abcdef")
+        self.assertNotIn("claim_fp", out[5])
         self.assertNotIn("claim_fp", legacy)  # the snapshot's own events are not mutated
 
     async def test_restored_final_check_is_not_overwritten_by_replayed_claim(self):

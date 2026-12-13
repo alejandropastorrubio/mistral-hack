@@ -80,7 +80,7 @@ from despatch.factcheck.messages import check_message  # noqa: E402
 from despatch.factcheck.prechecked import fingerprint as full_claim_fingerprint  # noqa: E402
 from despatch.graph.reducer import apply_patch, as_sorted, empty  # noqa: E402
 from despatch.hub.app import create_app  # noqa: E402
-from despatch.hub.store import Hub, SessionState, validate as validate_event  # noqa: E402
+from despatch.hub.store import ClaimState, Hub, SessionState, validate as validate_event  # noqa: E402
 from despatch.text import legacy_name_key, name_key, to_simplified, token_count  # noqa: E402
 from despatch.translate import (  # noqa: E402
     CONTENT_TYPES,
@@ -180,7 +180,7 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
     """
     st = _empty_state()
     raw_tx: dict[tuple[str, str, str, int, str], dict] = {}
-    retracted: dict[str, int | None] = {}
+    evidence = ClaimState()
     points_meta: dict[str, dict] = {}
     point_items: dict[str, dict] = {}
 
@@ -189,7 +189,7 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
         if kind == "session.reset":
             st = _empty_state()
             raw_tx.clear()
-            retracted.clear()
+            evidence.apply_evidence(ev)
             points_meta.clear()
             point_items.clear()
         elif kind == "turn":
@@ -198,43 +198,9 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
             if prev is not None and isinstance(prev.get("revision"), int) and isinstance(t_rev, int) and t_rev < prev["revision"]:
                 continue
             st["turns"][ev["id"]] = ev
-        elif kind == "claim":
-            cid = ev["id"]
-            c_rev = ev.get("revision")
-            if cid in retracted:
-                r_rev = retracted[cid]
-                if isinstance(r_rev, int) and isinstance(c_rev, int) and c_rev <= r_rev:
-                    continue
-            prev = st["claims"].get(cid)
-            if prev is not None and isinstance(prev.get("revision"), int) and isinstance(c_rev, int) and c_rev < prev["revision"]:
-                continue
-            st["claims"][cid] = ev
-        elif kind == "claim.retract":
-            cid = ev["id"]
-            r_rev = ev.get("revision")
-            prev_r = retracted.get(cid)
-            if isinstance(r_rev, int):
-                retracted[cid] = max(prev_r, r_rev) if isinstance(prev_r, int) else r_rev
-            else:
-                retracted.setdefault(cid, None)
-            cur = st["claims"].get(cid)
-            if cur is not None:
-                c_rev = cur.get("revision")
-                if not isinstance(r_rev, int) or not isinstance(c_rev, int) or c_rev <= r_rev:
-                    st["claims"].pop(cid, None)
-                    st["checks"].pop(cid, None)
-        elif kind == "check":
-            kid = content_id(ev)
-            if not kid:
-                continue
-            cid = ev.get("claim_id")
-            if cid in retracted and cid not in st["claims"]:
-                continue  # a check POSTed before the worker saw the retract must not resurrect the claim's card
-            prev = st["checks"].get(kid)
-            k_rev = ev.get("revision")
-            if prev is not None and isinstance(prev.get("revision"), int) and isinstance(k_rev, int) and k_rev < prev["revision"]:
-                continue
-            st["checks"][kid] = ev
+        elif kind in ("claim", "claim.retract", "check"):
+            if previous := evidence.apply_evidence(ev):
+                st["points"].get(previous.get("turn_id"), {}).pop(ev["id"], None)
         elif kind == "graph.patch":
             with contextlib.suppress(Exception):
                 apply_patch(st["graph"], ev)
@@ -307,6 +273,7 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
         elif kind == "floor":
             st["floor"].append(ev)
 
+    st["claims"], st["checks"] = evidence.claims, evidence.checks
     # Index active content items and resolve exact (revision, source_hash) translation matches.
     if raw_tx:
         active_items: list[tuple[str, str, dict]] = []
@@ -851,7 +818,8 @@ class Runtime:
                 self.spawn(self.brief(topic))
 
     async def precheck(self, claim: dict, verdict: dict):
-        base = {"type": "check", "id": "k_" + claim["id"][2:], "claim_id": claim["id"], "t_audio": claim["t_audio"]}
+        base = {"type": "check", "id": "k_" + claim["id"][2:], "claim_id": claim["id"],
+                "claim_fp": full_claim_fingerprint(claim)[:16], "t_audio": claim["t_audio"]}
         await asyncio.sleep(0.3)
         summary = check_message("checking", normalize_lang(self.cfg.source_language))
         self.publish({**base, "status": "checking", "summary": summary, "sources": [], "final": False})
@@ -1289,6 +1257,11 @@ async def session_highlights(session_id: str):
     return {"moments": video_highlights(hub.sessions.get(session_id)) if cfg.video and not (cfg.mic or cfg.tab_audio) else []}
 
 
+def _dashboard_claim(claim: dict) -> dict:
+    # Hash the original event, before adding language or display metadata.
+    return {**claim, "evidence_fp": full_claim_fingerprint(claim)[:16]}
+
+
 @api.get("/live/state")
 async def state(session: str = DEFAULT, lang: str | None = None):
     if not known(session):
@@ -1311,7 +1284,8 @@ async def state(session: str = DEFAULT, lang: str | None = None):
     tx_tree = st["translations"]
 
     claims = [
-        apply_translation_companion(c, tx_tree.get("claim", {}).get(cid, {}).get(target_lang), lang=target_lang, source_lang=source_lang)
+        apply_translation_companion(_dashboard_claim(c), tx_tree.get("claim", {}).get(cid, {}).get(target_lang),
+                                    lang=target_lang, source_lang=source_lang)
         for cid, c in st["claims"].items()
     ]
     checks = [
@@ -1452,6 +1426,16 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
 
     def _decorate_for_lang(event: dict) -> dict | None:
         etype = event.get("type")
+        if target_lang and etype == "claim":
+            event = _dashboard_claim(event)
+        elif etype == "check":
+            # Raw history includes superseded results. Only stream the accepted version to readers.
+            hs = hub.sessions.get(session)
+            cid = event["claim_id"]
+            if not hs or hs.checks.get(cid) != event:
+                return None
+            if target_lang and cid in hs.claims:
+                event = {**event, "evidence_fp": full_claim_fingerprint(hs.claims[cid])[:16]}
         if turn_target and etype == "turn":
             view = stamped_turn(event, source_lang)
             hs = hub.sessions.get(session)
@@ -1510,17 +1494,16 @@ async def reset(session: str = DEFAULT):
 def _with_claim_fps(events: list[dict]) -> list[dict]:
     """Stamp legacy snapshot checks with `claim_fp` from their claim, so the fact-check worker recognises the
     restored final verdicts and does not overwrite them with "checking" when the claims replay."""
-    claims: dict[str, dict] = {}
-    for ev in events:
-        if ev.get("type") == "claim" and ev.get("id"):
-            prev = claims.get(ev["id"])
-            if not (prev and isinstance(prev.get("revision"), int) and isinstance(ev.get("revision"), int)
-                    and ev["revision"] < prev["revision"]):
-                claims[ev["id"]] = ev
+    state = ClaimState()
     out = []
     for ev in events:
-        claim = claims.get(ev.get("claim_id")) if ev.get("type") == "check" and not ev.get("claim_fp") else None
-        out.append({**ev, "claim_fp": full_claim_fingerprint(claim)[:16]} if claim is not None else ev)
+        if ev.get("type") == "check" and not ev.get("claim_fp"):
+            claim = state.claims.get(ev.get("claim_id"))
+            if claim and state.accepts_check(ev):
+                ev = {**ev, "claim_fp": full_claim_fingerprint(claim)[:16]}
+        elif ev.get("type") in ("claim", "claim.retract", "session.reset"):
+            state.apply_evidence(ev)
+        out.append(ev)
     return out
 
 
@@ -3304,12 +3287,21 @@ async def import_dossier(request: Request):
         return JSONResponse({"error": f"The dossier's sitting is not valid: {error}"}, status_code=400)
 
     valid_events = []
+    original = ClaimState()
     for ev in events:
         if not isinstance(ev, dict) or ev.get("type") in ("session.reset", *EPHEMERAL):
             continue
-        ev = _sanitize_import_event(ev, sid)
-        if validate_event(ev) is None:
-            valid_events.append(ev)
+        clean = _sanitize_import_event(ev, sid)
+        if validate_event(clean) is not None:
+            continue
+        if ev["type"] in ("claim", "claim.retract"):
+            original.apply_evidence(ev)
+        elif ev["type"] == "check" and ev.get("claim_fp"):
+            # The session id participates in the digest. Only rebind a verified original pair.
+            claim = original.claims.get(ev["claim_id"])
+            if claim and original.accepts_check(ev):
+                clean["claim_fp"] = full_claim_fingerprint({**claim, "session": sid})[:16]
+        valid_events.append(clean)
 
     cfg.save()
     try:

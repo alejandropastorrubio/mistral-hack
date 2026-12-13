@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from despatch.contracts import DECISIVE_CHECK_STATUSES, has_valid_source_url
+from despatch.factcheck.prechecked import fingerprint, matches_fingerprint
 from despatch.graph.reducer import apply_patch, as_sorted, empty
 from despatch.translate.schema import INSIGHT_TEXT_KEYS, content_id, has_translatable_content, normalize_lang
 
@@ -54,15 +55,84 @@ def _safe_check(check: dict) -> dict:
     return out
 
 
-class SessionState:
+def _older(revision, current) -> bool:
+    return isinstance(revision, int) and isinstance(current, int) and revision < current
+
+
+class ClaimState:
+    """Reduce claims and their checks together. Their revision counters are independent."""
+
+    def __init__(self):
+        self.claims: dict[str, dict] = {}
+        self.checks: dict[str, dict] = {}
+        self._retracted: dict[str, int | None] = {}
+        self._fingerprints: dict[str, str] = {}
+        self._ambiguous: set[str] = set()
+
+    def accepts_check(self, check: dict) -> bool:
+        cid = content_id(check)
+        claim = self.claims.get(cid)
+        if claim is None:
+            # Out-of-order logs can start with a check. Revalidate when its claim arrives.
+            return cid not in self._retracted
+        if check.get("claim_fp"):
+            return self._fingerprints[cid] == check["claim_fp"] or (
+                "point" in claim and matches_fingerprint(claim, check["claim_fp"])
+            )
+        return cid not in self._ambiguous
+
+    def apply_evidence(self, event: dict) -> dict | None:
+        """Return the superseded claim so callers can invalidate derived display fields."""
+        kind = event.get("type")
+        if kind == "session.reset":
+            self.claims.clear()
+            self.checks.clear()
+            self._retracted.clear()
+            self._fingerprints.clear()
+            self._ambiguous.clear()
+            return None
+        cid = content_id(event)
+        if not cid:
+            return None
+        rev = event.get("revision")
+        if kind == "check":
+            if self.accepts_check(event) and not _older(rev, self.checks.get(cid, {}).get("revision")):
+                self.checks[cid] = event
+            return None
+        active = self.claims.get(cid)
+        if active and _older(rev, active.get("revision")):
+            return None
+        tombstone = self._retracted.get(cid)
+        if kind == "claim.retract":
+            if isinstance(rev, int) and not _older(rev, tombstone):
+                self._retracted[cid] = rev
+            else:
+                self._retracted.setdefault(cid, None)
+            self.claims.pop(cid, None)
+            self.checks.pop(cid, None)
+            return active
+        if kind != "claim" or (isinstance(tombstone, int) and isinstance(rev, int) and rev <= tombstone):
+            return None
+        digest = fingerprint(event)[:16]
+        previous = self._fingerprints.get(cid)
+        changed = previous is not None and previous != digest
+        # A partial history starting at a later revision cannot establish legacy ownership.
+        if changed or (previous is None and isinstance(rev, int) and rev > 1):
+            self._ambiguous.add(cid)
+        self._fingerprints[cid] = digest
+        self.claims[cid] = event
+        if cid in self.checks and not self.accepts_check(self.checks[cid]):
+            del self.checks[cid]
+        return active if changed else None
+
+
+class SessionState(ClaimState):
     """Foto de una sesión: lo que necesita un dashboard que se recarga."""
 
     def __init__(self, session: str):
+        super().__init__()
         self.session = session
         self.turns: dict[str, dict] = {}    # id -> última pasada
-        self.claims: dict[str, dict] = {}   # id -> claim activo
-        self.checks: dict[str, dict] = {}   # claim_id -> último check
-        self.retracted: set[str] = set()    # claims retirados: un check tardío no los resucita
         self.topics: dict[str, dict] = {}   # id -> último topic
         self.insights: dict[str, dict] = {} # id -> último insight
         self.points: dict[str, dict] = {}   # turn_id -> último evento points
@@ -74,9 +144,7 @@ class SessionState:
         kind = event["type"]
         if kind == "session.reset":
             self.turns.clear()
-            self.claims.clear()
-            self.checks.clear()
-            self.retracted.clear()
+            self.apply_evidence(event)
             self.topics.clear()
             self.insights.clear()
             self.points.clear()
@@ -88,28 +156,15 @@ class SessionState:
             if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
                     and event["revision"] < prev["revision"]):
                 self.turns[event["id"]] = event
-        elif kind == "claim":
-            prev = self.claims.get(event["id"])
-            if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
-                    and event["revision"] < prev["revision"]):
-                self.claims[event["id"]] = event
-                self.retracted.discard(event["id"])
-        elif kind == "claim.retract":
-            cid = event["id"]
-            self.retracted.add(cid)
-            self.claims.pop(cid, None)
-            self.checks.pop(cid, None)
-            self.translations.get("claim", {}).pop(cid, None)
-            self.translations.get("check", {}).pop(cid, None)
-        elif kind == "check":
-            cid = event.get("claim_id")
-            if cid in self.retracted and cid not in self.claims:
-                return  # posted before the worker saw the retract: it must not attach to a re-emitted claim
-            kid = content_id(event) or event["claim_id"]
-            prev = self.checks.get(kid)
-            if not (prev and isinstance(prev.get("revision"), int) and isinstance(event.get("revision"), int)
-                    and event["revision"] < prev["revision"]):
-                self.checks[kid] = _safe_check(event)
+        elif kind in ("claim", "claim.retract", "check"):
+            previous = self.apply_evidence(_safe_check(event) if kind == "check" else event)
+            if previous:
+                cid = previous["id"]
+                tid = previous.get("turn_id")
+                if points := self.points.get(tid):
+                    points["points"].pop(cid, None)
+                self.translations.get("claim", {}).pop(cid, None)
+                self.translations.get("check", {}).pop(cid, None)
         elif kind == "topic":
             tid = event.get("id")
             if tid:
