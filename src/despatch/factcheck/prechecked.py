@@ -9,13 +9,26 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger("despatch.factcheck")
 STATUSES = {"supported", "contradicted", "misleading", "context", "unverified"}
-_FINGERPRINT_EXCLUDE = frozenset({"revision", "source_hash", "source_lang"})
+_METADATA = frozenset({"revision", "source_hash", "source_lang"})
+_FINGERPRINT_EXCLUDE = _METADATA | {"point"}
+
+
+def _digest(claim: dict, exclude: frozenset[str]) -> str:
+    cleaned = {k: v for k, v in claim.items() if k not in exclude}
+    encoded = json.dumps(cleaned, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def fingerprint(claim: dict) -> str:
-    cleaned = {k: v for k, v in claim.items() if k not in _FINGERPRINT_EXCLUDE}
-    encoded = json.dumps(cleaned, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+    """The claim as checked, independent of the reader's later display text."""
+    return _digest(claim, _FINGERPRINT_EXCLUDE)
+
+
+def matches_fingerprint(claim: dict, claim_fp: str | None) -> bool:
+    """Older dossiers may contain a point and a check hashed with that exact point."""
+    return claim_fp == fingerprint(claim)[:16] or (
+        "point" in claim and claim_fp == _digest(claim, _METADATA)[:16]
+    )
 
 
 def valid_source(source) -> bool:

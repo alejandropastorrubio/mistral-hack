@@ -1287,6 +1287,51 @@ class RecordedTurnReviewTests(_Desk):
         self.assertEqual(self.decide(None).status_code, 200)
 
 
+class PublishedClaimTests(unittest.IsolatedAsyncioTestCase):
+    async def test_points_and_topic_cards_preserve_checked_claims_across_restart(self):
+        from despatch.factcheck.prechecked import fingerprint
+        from despatch.live.highlights import video_highlights
+        from despatch.translate.schema import RevisionTracker
+
+        for check_first in (True, False):
+            with self.subTest(check_first=check_first), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "hub.jsonl"
+                hub = Hub(path)
+                with patch.object(server, "hub", hub), patch.object(server, "revisions", RevisionTracker()), hub._log:
+                    sid = "points"
+                    rt = server.Runtime(_cfg(sid), None)
+                    quote = "Funding rose by ten percent."
+                    turn = _turn(sid, "t1", 0, 30, text=quote)
+                    rt.publish(turn)
+                    rt.publish(_claim(sid, "c0", "t0", "Another claim on this topic.", t_audio=0))
+                    claim = _claim(sid, "c1", "t1", quote)
+                    rt.analyzer.analyse = AsyncMock(return_value=[SimpleNamespace(model_dump=claim.copy)])
+                    state = hub.sessions[sid]
+                    check = _check(sid, "c1", "supported", claim_fp=fingerprint({**claim, "side": turn["side"]})[:16])
+
+                    async def points(*args):
+                        if check_first:
+                            rt.publish(check)
+                        return {"c1": {"point": "Funding up 10%", "kind": "fact"}}
+
+                    rt.reader.points = points
+                    rt.reader.brief = AsyncMock(return_value=SimpleNamespace(model_dump=dict))
+                    await rt.analyse(turn)
+                    await asyncio.gather(*rt.jobs)
+                    if not check_first:
+                        rt.publish(check)
+                    topic_claims = rt.reader.brief.await_args.args[1]
+                    self.assertEqual(topic_claims[-1]["point"], "Funding up 10%")
+                    moments = video_highlights(state)
+                    self.assertEqual(moments[0]["title"], "Funding up 10%")
+                    self.assertEqual(moments[0]["kind"], "supported")
+                    self.assertTrue(all("point" not in c for c in state.claims.values()))
+                restored = Hub(path)
+                with restored._log:
+                    self.assertEqual(hub.events, restored.events)
+                    self.assertEqual(moments, video_highlights(restored.sessions[sid]))
+
+
 class VideoHighlightsTests(_Desk):
     def test_existing_debate_yields_playable_grounded_highlights_without_a_new_analysis(self):
         cfg = self.add_session("debate-highlights", video="debate.mp4")

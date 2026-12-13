@@ -844,8 +844,6 @@ class Runtime:
             try:
                 points = await self.reader.points(turn, claims)
                 self.publish({"type": "points", "id": turn["id"], "turn_id": turn["id"], "points": points})
-                for c in claims:
-                    c["point"] = points.get(c["id"], {}).get("point")
             except Exception as error:
                 log.warning("points failed for %s: %s", turn["id"], error)
             for topic in {c["topic_id"] for c in claims}:
@@ -873,9 +871,12 @@ class Runtime:
             claims = sorted((c for c in st["claims"].values() if c["topic_id"] == topic_id), key=lambda c: c["t_audio"])
             if len(claims) < 2:
                 return
-            for c in claims:
-                c["point"] = st["points"].get(c["turn_id"], {}).get(c["id"], {}).get("point")
-            card = await self.reader.brief(claims[-1]["topic"], claims)
+            # fold shares claim objects with the hub. Only the reader needs this projection.
+            material = [
+                {**c, "point": st["points"].get(c["turn_id"], {}).get(c["id"], {}).get("point")}
+                for c in claims
+            ]
+            card = await self.reader.brief(claims[-1]["topic"], material)
             self.topic_last[topic_id] = time.monotonic()
             self.publish({"type": "topic", "id": topic_id, "label": claims[-1]["topic"], "claims": len(claims),
                           "t": claims[-1]["t_audio"], **card.model_dump()})
