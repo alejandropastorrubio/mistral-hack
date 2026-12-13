@@ -156,13 +156,14 @@
 
     searchArchive: (q, { verdict, lang } = {}) => get(`/live/search${qs({ q, verdict, lang })}`),
     fetchState: (sessionId, lang) => get(`/live/state?session=${enc(sessionId)}&lang=${enc(lang)}`),
+    briefingStatus: (sessionId) => get(`/live/briefing/status?session=${enc(sessionId)}`, { cache: "no-store" }),
     generateBriefing: (sessionId, lang, { force = false, existingOnly = false } = {}) =>
       call(`/live/briefing${qs({ session: sessionId, lang, force, existing_only: existingOnly })}`, { method: "POST" }),
 
     exportDossierUrl: (sessionId, format = "json") =>
       `/live/sessions/${enc(sessionId)}/export?format=${enc(format)}`,
-    exportBriefingUrl: (sessionId, format = "docx", { preparedFor = "", preparedBy = "" } = {}) =>
-      `/live/briefing/export${qs({ session: sessionId, format, prepared_for: preparedFor, prepared_by: preparedBy })}`,
+    exportBriefingUrl: (sessionId, format = "docx", { preparedFor = "", preparedBy = "", version } = {}) =>
+      `/live/briefing/export${qs({ session: sessionId, format, prepared_for: preparedFor, prepared_by: preparedBy, version })}`,
     exportTranscriptUrl: (sessionId, format, mode, lang) =>
       `/live/transcript/export${qs({ session: sessionId, format, mode, lang })}`,
     importDossier,

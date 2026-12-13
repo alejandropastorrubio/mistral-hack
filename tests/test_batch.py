@@ -166,6 +166,27 @@ class _BatchCase(unittest.IsolatedAsyncioTestCase):
 
 
 class RunBatchTests(_BatchCase):
+    async def test_batch_reuses_matching_input_and_discards_in_flight_drift(self):
+        rt = self.runtime()
+        turn = {"type": "turn", "id": "one", "speaker": "Ana", "side": "government", "text": "Twelve.",
+                "t_start": 1, "t_end": 4}
+        rt.publish(turn)
+        rt.publish({**turn, "id": "two", "t_start": 5, "t_end": 6})
+        rt.publish({"type": "claim", "id": "c1", "turn_id": "one", "argument": "Twelve.", "checkable": True})
+        for _ in range(2):
+            self.assertTrue(await batch.write_batch_briefing(rt, lambda: rt.published))
+        self.assertEqual(self.briefing.await_count, 1)
+        self.assertEqual(rt.published[-1]["pending_checks"], 1)
+        rt.publish({**turn, "speaker": "Ada"})
+
+        async def change(*args):
+            rt.publish({**turn, "speaker": "Clara"})
+            return self.briefing.return_value
+        self.briefing.side_effect = change
+        self.assertFalse(await batch.write_batch_briefing(rt, lambda: rt.published))
+        self.assertEqual(self.briefing.await_count, 2)
+        self.assertEqual(sum(e["type"] == "briefing" for e in rt.published), 1)
+
     async def test_private_batch_checks_and_briefing_use_only_the_replacement(self):
         from despatch.factcheck import worker
         from despatch.factcheck.prechecked import fingerprint

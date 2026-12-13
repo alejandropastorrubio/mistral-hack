@@ -565,6 +565,10 @@
       "desk.today": "As of today (UTC)",
       "desk.unknown": "Date unknown",
       "desk.quote_review": "Quotes withheld for review · {n}",
+      "desk.brief_stale": "Outdated briefing. Regenerate before sharing.",
+      "desk.brief_pending": "Pending checks · {n}",
+      "desk.brief_history": "Previous versions",
+      "desk.brief_version": "Version {n}",
       "desk.date_hint": "Leave blank if unknown. In that case, the import date is the default cutoff.",
       "desk.saved_cutoff": "Evidence through {date}",
       "desk.cutoff_hint": "Changing the cutoff clears active checks and the summary. Verify claims again when needed.",
@@ -1355,6 +1359,10 @@
       "desk.today": "Hasta hoy (UTC)",
       "desk.unknown": "Fecha desconocida",
       "desk.quote_review": "Citas pendientes de revisión · {n}",
+      "desk.brief_stale": "Informe desactualizado. Vuelve a generarlo antes de compartirlo.",
+      "desk.brief_pending": "Verificaciones pendientes · {n}",
+      "desk.brief_history": "Versiones anteriores",
+      "desk.brief_version": "Versión {n}",
       "desk.date_hint": "Si desconoces la fecha, déjala en blanco. Se usará la fecha de importación como límite por defecto.",
       "desk.saved_cutoff": "Fuentes hasta el {date}",
       "desk.cutoff_hint": "Cambiar el límite retira las verificaciones y el resumen activos. Vuelve a verificar las afirmaciones que necesites.",
@@ -2194,6 +2202,10 @@
       "desk.today": "На сегодня (UTC)",
       "desk.unknown": "Дата неизвестна",
       "desk.quote_review": "Цитаты на проверке · {n}",
+      "desk.brief_stale": "Сводка устарела. Обновите её перед отправкой.",
+      "desk.brief_pending": "Ожидают проверки · {n}",
+      "desk.brief_history": "Предыдущие версии",
+      "desk.brief_version": "Версия {n}",
       "desk.date_hint": "Если дата неизвестна, оставьте поле пустым. По умолчанию будет использована дата импорта.",
       "desk.saved_cutoff": "Источники по {date}",
       "desk.cutoff_hint": "При изменении даты проверки текущие результаты и сводка будут скрыты. Повторите нужные проверки.",
@@ -2978,6 +2990,10 @@
       "desk.today": "截至今天（UTC）",
       "desk.unknown": "日期未知",
       "desk.quote_review": "待核对的引语 · {n}",
+      "desk.brief_stale": "简报已过时，请重新生成后再分享。",
+      "desk.brief_pending": "待核查 · {n}",
+      "desk.brief_history": "历史版本",
+      "desk.brief_version": "版本 {n}",
       "desk.date_hint": "日期未知时请留空，默认以导入日期作为截止日期。",
       "desk.saved_cutoff": "资料截至 {date}",
       "desk.cutoff_hint": "更改截止日期会清除当前核查结果和摘要。请按需重新核查。",
@@ -3599,7 +3615,13 @@
     return () => listeners.delete(fn);
   }
 
+  function briefingNotice(b) {
+    return [b.stale && t("desk.brief_stale"), b.pending_checks && t("desk.brief_pending", { n: b.pending_checks })]
+      .filter(Boolean).join(" ");
+  }
+
   const api = {
+    briefingNotice,
     SUPPORTED,
     UI_LANGS,
     LANG_LABELS,

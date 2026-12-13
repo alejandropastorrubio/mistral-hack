@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 from xml.sax.saxutils import escape as _xml_escape
 
 from . import provenance
+from .briefing_freshness import notice
 from .quotations import quote_credit
 
 _REVIEW_NOTE = "AI-assisted briefing. Check quotations against the transcript and figures against cited sources before sharing."
@@ -50,6 +51,7 @@ def _briefing_data(report: dict, cfg) -> dict:
     claims = list(report.get("claims") or [])
     sourced_claims = [c for c in claims if c.get("sources") or c.get("verdict") in ("supported", "contradicted", "misleading", "context")]
     return {
+        "notice": notice(briefing),
         "title": _clean(getattr(cfg, "title", "") or "Executive Briefing"),
         "house": _clean(getattr(cfg, "house", "")),
         "date": _clean(getattr(cfg, "report_date", getattr(cfg, "date", ""))),
@@ -86,6 +88,8 @@ def render_briefing_email(
         lines.append(" | ".join(meta_bits))
     if prepared_for:
         lines.append(f"Prepared for: {_clean(prepared_for)}")
+    if d["notice"]:
+        lines.append(d["notice"])
     lines.append("")
     if d["headline"] and d["headline"] != d["title"]:
         lines.append(d["headline"])
@@ -231,6 +235,8 @@ def render_briefing_html(
         '</div><div class="meta">' + "<br>".join(esc(x) for x in meta_lines) + "</div></header>",
     ]
 
+    if d["notice"]:
+        parts.append(f"<p><strong>{esc(d['notice'])}</strong></p>")
     if d["headline"] or d["summary"]:
         parts.append('<section class="summary-box">')
         if d["headline"]:
@@ -448,6 +454,8 @@ def render_briefing_docx(
     if meta_bits:
         body.append(_w_p(_w_run(" · ".join(meta_bits), color="5E5A52", size=19)))
 
+    if d["notice"]:
+        body.append(_w_p(_w_run(d["notice"], bold=True, color="9B2C2C")))
     if d["headline"] and d["headline"] != d["title"]:
         body.append(_w_p(_w_run(d["headline"], bold=True, size=23)))
     if d["summary"]:

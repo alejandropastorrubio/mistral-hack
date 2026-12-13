@@ -1444,12 +1444,13 @@ class LiveApiTranslationTests(unittest.IsolatedAsyncioTestCase):
         briefing = self.test_revisions.stamp({
             "type": "briefing", "id": "briefing", "session": session,
             "turns": 2, "until": 25, "headline": "Бюджет",
+            **server.briefing_freshness.snapshot(server.fold(self.test_hub.events), self.ru_cfg),
         }, "ru")
         self.test_hub.publish([briefing])
         p1, p2, p3, p4, p5, p6 = self._patch_server()
         with (
             p1, p2, p3, p4, p5, p6,
-            patch.object(server, "runtime", AsyncMock(return_value=SimpleNamespace(cfg=self.ru_cfg))),
+            patch.object(server, "runtime", AsyncMock(return_value=server.Runtime(self.ru_cfg, AsyncMock()))),
             patch.object(self.test_translator, "schedule") as schedule,
             patch.object(self.test_translator, "translate_event", AsyncMock()) as translate,
         ):

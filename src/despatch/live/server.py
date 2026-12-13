@@ -101,7 +101,7 @@ from despatch.translate.service import LANG_NAMES  # noqa: E402
 from . import hansard_identity
 from . import catalog  # noqa: E402
 from .batch import build_briefing_event, run_batch_analysis  # noqa: E402
-from . import provenance  # noqa: E402
+from . import briefing_freshness, provenance  # noqa: E402
 from .briefing_export import render_briefing_docx, render_briefing_email, render_briefing_html  # noqa: E402
 from .quotations import anchored_briefing, attributed_turns, claim_quote, quote_credit  # noqa: E402
 from .jobs import ACTIVE_STATES, JobManager  # noqa: E402
@@ -169,7 +169,7 @@ def voice_library(cfg: SessionConfig) -> dict[str, str]:
 def _empty_state() -> dict:
     return {
         "turns": {}, "claims": {}, "checks": {}, "speakers": {}, "insights": {}, "points": {},
-        "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None,
+        "topics": {}, "divisions": {}, "floor": [], "graph": empty(), "briefing": None, "briefing_versions": [],
         "translations": {},
     }
 
@@ -216,6 +216,8 @@ def _fold_with_meta(events: list[dict]) -> tuple[dict, dict[str, dict], dict[str
             if prev is not None and isinstance(prev.get("revision"), int) and isinstance(b_rev, int) and b_rev < prev["revision"]:
                 continue
             st["briefing"] = ev
+            if isinstance(ev.get("version_id"), str) and re.fullmatch(r"[0-9a-f]{32}", ev["version_id"]):
+                st["briefing_versions"].append(ev["version_id"])
         elif kind == "topic":
             tid = ev["id"]
             prev = st["topics"].get(tid)
@@ -355,6 +357,7 @@ class Runtime:
 
     def __init__(self, cfg: SessionConfig, http: httpx.AsyncClient, *, draft: Reanalysis | None = None):
         self.draft = draft
+        self.briefing_lock = asyncio.Lock()
         self.retired = False
         self.cfg = cfg
         self.http = http
@@ -1152,7 +1155,13 @@ def _submit_batch_job(cfg: SessionConfig, *, portraits: bool = True, auto_briefi
             result = await run_batch_analysis(await runtime(session_id), **options)
         with contextlib.suppress(Exception):
             archive.sync_from_hub(hub, all_sessions())
-        update(stage="done", progress=1.0, message=f"Analysed {result.get('turns', 0)} turns", result=result)
+        message = f"Analysed {result.get('turns', 0)} turns"
+        if snapshot := hub.sessions.get(session_id):
+            done, total = briefing_freshness.check_counts(snapshot.claims, snapshot.checks)
+            if total > done:
+                result = {**result, "pending_checks": total - done}
+                message += f" · Pending checks · {total - done}"
+        update(stage="done", progress=1.0, message=message, result=result)
 
     return jobs.submit("batch_analyse", title=f"Analyse: {cfg.title}", session=session_id, coro_factory=work)
 
@@ -1314,11 +1323,15 @@ async def session_highlights(session_id: str):
     return {"moments": video_highlights(hub.sessions.get(session_id)) if cfg.video and not (cfg.mic or cfg.tab_audio) else []}
 
 
-def _briefing_view(st: dict, cfg: SessionConfig) -> dict | None:
+def _briefing_view(st: dict, cfg: SessionConfig, *, historical: bool = False) -> dict | None:
     event = st["briefing"]
-    if not event or not event.get("quotes"):
-        return event
-    return anchored_briefing(event, attributed_turns(st, cfg), cfg.source_language)
+    if not event:
+        return None
+    if event.get("quotes"):
+        event = anchored_briefing(event, attributed_turns(st, cfg), cfg.source_language)
+    if historical:
+        return {**event, "historical": True, "pending_checks": briefing_freshness.pending_checks(st)}
+    return {**event, "historical": False, **briefing_freshness.status(st, cfg)}
 
 
 def _dashboard_claim(claim: dict, turn: dict | None, language: str) -> dict:
@@ -1497,11 +1510,11 @@ async def stream(session: str = DEFAULT, lang: str | None = None, since: int | N
         if target_lang and etype == "claim":
             hs = hub.sessions.get(session)
             event = _dashboard_claim(event, hs.turns.get(event.get("turn_id")) if hs else None, source_lang)
-        elif etype == "briefing" and event.get("quotes"):
+        elif etype == "briefing":
             st = fold([e for e in hub.events if e.get("session") == session])
-            if not cfg or event != st["briefing"]:
+            if event != st["briefing"] or not (current_cfg := all_sessions().get(session)):
                 return None
-            event = _briefing_view(st, cfg)
+            event = _briefing_view(st, current_cfg)
         elif etype == "check":
             # Raw history includes superseded results. Only stream the accepted version to readers.
             hs = hub.sessions.get(session)
@@ -1614,6 +1627,18 @@ async def prepare(session: str = DEFAULT):
             "bills": bills}
 
 
+@api.get("/live/briefing/status")
+async def briefing_status(session: str = DEFAULT):
+    """Read freshness after a burst of live changes without starting a writer or translator."""
+    cfg = all_sessions().get(session)
+    if cfg is None:
+        return JSONResponse({"error": "unknown sitting"}, status_code=404)
+    st = fold(_current_events(session))
+    if not st["briefing"]:
+        return Response(status_code=204)
+    return {"version_id": st["briefing"].get("version_id"), **briefing_freshness.status(st, cfg)}
+
+
 @api.post("/live/briefing")
 async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool = False, existing_only: bool = False):
     """End-of-sitting briefing from everything analysed so far (about 10-20 s).
@@ -1625,38 +1650,40 @@ async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool 
     if not known(session):
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
     rt = await runtime(session)
-    st = fold([e for e in hub.events if e.get("session") == session])
+    # Serialize writes per sitting. A second caller reads the first result after acquiring the lock.
+    if existing_only:
+        return await _serve_briefing(rt, lang, force=False, existing_only=True)
+    async with rt.briefing_lock:
+        return await _serve_briefing(rt, lang, force=force, existing_only=False)
+
+
+async def _serve_briefing(rt, lang: str | None, *, force: bool, existing_only: bool):
+    if rt.retired:
+        return JSONResponse({"error": "Sitting changed while waiting for the briefing."}, status_code=409)
+    session = rt.cfg.id
+    st = fold(_current_events(session))
     existing = _briefing_view(st, rt.cfg)
     if existing_only and existing is None:
         return Response(status_code=204)
-
-    turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
-    if not existing_only and len([t for t in turns if t["side"] != "chair"]) < 2:
+    if not existing_only and sum(t["side"] != "chair" for t in st["turns"].values()) < 2:
         return JSONResponse({"error": "Not enough has been said yet. Play more of the sitting first."}, status_code=400)
 
     target_lang = normalize_lang(lang) if lang else None
     source_lang = normalize_lang(rt.cfg.source_language)
-    latest_until = round(turns[-1]["t_end"], 1) if turns else 0.0
-
-    reuse_existing = existing_only or (
-        target_lang is not None
-        and not force
-        and existing is not None
-        and existing.get("turns") == len(turns)
-        and existing.get("until") == latest_until
-    )
-
-    if reuse_existing:
+    if existing_only or (existing and not force and not existing["stale"]):
         event = existing
     else:
         try:
-            event = await build_briefing_event(rt, [e for e in hub.events if e.get("session") == session])
+            event = await build_briefing_event(rt, st)
         except Exception as error:
             log.warning("briefing failed: %s", error)
             return JSONResponse({"error": "The briefing could not be written. Try again."}, status_code=502)
-        if rt.retired:
+        # A correction, cutoff or late check can land during the model call. Keep the previous version.
+        st = fold(_current_events(session))
+        if rt.retired or event["input_hash"] != briefing_freshness.input_hash(st, rt.cfg):
             return JSONResponse({"error": "Sitting changed while preparing the briefing."}, status_code=409)
         rt.publish(event)
+        event = {**event, "stale": False, "previous_versions": st["briefing_versions"]}
 
     if not target_lang:
         return event
@@ -1669,7 +1696,13 @@ async def briefing(session: str = DEFAULT, lang: str | None = None, force: bool 
     if translation_matches(event, cached_tx, target_lang):
         return apply_translation_companion(event, cached_tx, lang=target_lang, source_lang=source_lang)
 
-    tx = await translator.translate_event(event, target_lang, publish=True) if _can_translate_live() else None
+    tx = None
+    if _can_translate_live():
+        tx = await translator.translate_event(event, target_lang, publish=True)
+        current = fold(_current_events(session))
+        if rt.retired or not current["briefing"] or current["briefing"].get("version_id") != event.get("version_id"):
+            return JSONResponse({"error": "Sitting changed while translating the briefing."}, status_code=409)
+        event = _briefing_view(current, rt.cfg)
     return apply_translation_companion(event, tx, lang=target_lang, source_lang=source_lang)
 
 
@@ -2663,6 +2696,7 @@ async def update_session(session_id: str, request: Request):
         archive.sync_from_hub(hub, all_sessions())
     except Exception as error:
         log.warning("archive sync failed: %s", error)
+    bus.send({"type": "briefing.inputs", "session": session_id})
     return {**new_cfg.public(), "summary": _summary(new_cfg)}
 
 
@@ -2743,8 +2777,8 @@ def _current_events(session_id: str) -> list[dict]:
     return [dict(e) for e in mine[last + 1:]]
 
 
-def _dossier(cfg: SessionConfig) -> dict:
-    events = _current_events(cfg.id)
+def _dossier(cfg: SessionConfig, *, history: list[dict] | None = None) -> dict:
+    events = _current_events(cfg.id) if history is None else history
     st = fold(events)
     turns = sorted(st["turns"].values(), key=lambda t: (t.get("t_start") or 0, t["id"]))
     return {
@@ -2752,7 +2786,7 @@ def _dossier(cfg: SessionConfig) -> dict:
         "provenance": provenance.record(provenance.ANALYTICAL_DOSSIER),   # import ignores it; old dossiers lack it
         "exported_at": datetime.now(dt_timezone.utc).isoformat(),
         "session": asdict(cfg),
-        "summary": _summary(cfg),
+        "summary": _summary(cfg) if history is None else {},
         "state": {
             "turns": turns,
             "claims": list(st["claims"].values()),
@@ -2763,7 +2797,7 @@ def _dossier(cfg: SessionConfig) -> dict:
             "topics": list(st["topics"].values()),
             "divisions": list(st["divisions"].values()),
             "floor": st["floor"],
-            "briefing": _briefing_view(st, cfg),
+            "briefing": _briefing_view(st, cfg, historical=history is not None),
         },
         "events": events,
     }
@@ -2922,6 +2956,8 @@ def _markdown_report(dossier: dict, cfg: SessionConfig) -> str:
     briefing = r["briefing"]
     if briefing:
         out += ["## Briefing", ""]
+        if notice := briefing_freshness.notice(briefing):
+            out += [f"**{_md_text(notice)}**", ""]
         if briefing.get("headline"):
             out += [f"**{_md_text(briefing['headline'])}**", ""]
         if briefing.get("summary"):
@@ -3006,6 +3042,8 @@ def _html_report(dossier: dict, cfg: SessionConfig) -> str:
     briefing = r["briefing"]
     if briefing:
         parts.append("<h2>Briefing</h2>")
+        if notice := briefing_freshness.notice(briefing):
+            parts.append(f"<p><strong>{esc(notice)}</strong></p>")
         if briefing.get("headline"):
             parts.append(f'<p class="lede">{esc(briefing["headline"])}</p>')
         if briefing.get("summary"):
@@ -3070,6 +3108,7 @@ async def export_session(
     fmt: str = Query("json", alias="format"),
     prepared_for: str = Query(""),
     prepared_by: str = Query("Arco Intelligence"),
+    version: str | None = None,
 ):
     """Export a sitting as a portable dossier (json), full report (md, html), or client briefing (docx, briefing_html, email)."""
     cfg = all_sessions().get(session_id)
@@ -3081,7 +3120,22 @@ async def export_session(
             {"error": f"Unsupported format: {fmt}. Use json, md, html, docx, briefing_html or email."},
             status_code=400,
         )
-    dossier = _dossier(cfg)
+    history = None
+    if version is not None:
+        if fmt not in ("docx", "briefing_html", "email"):
+            return JSONResponse({"error": "Only briefing exports support saved versions."}, status_code=400)
+        events = _current_events(session_id)
+        matches = [i for i, e in enumerate(events) if e.get("type") == "briefing" and e.get("version_id") == version]
+        if len(matches) != 1 or not re.fullmatch(r"[0-9a-f]{32}", version):
+            return JSONResponse({"error": "Unknown briefing version."}, status_code=404)
+        history = events[:matches[0] + 1]
+        try:
+            cfg = briefing_freshness.historical_config(cfg, history[-1])
+        except ValueError:
+            return JSONResponse({"error": "Invalid version metadata."}, status_code=409)
+    dossier = _dossier(cfg, history=history)
+    if history is not None and (dossier["state"]["briefing"] or {}).get("version_id") != version:
+        return JSONResponse({"error": "Unavailable briefing version."}, status_code=409)
     if fmt != "json":
         # The JSON dossier retains its original events. Only rendered reports need navigable links.
         dossier["state"]["checks"] = [
@@ -3120,6 +3174,7 @@ async def export_briefing(
     fmt: str = Query("docx", alias="format"),
     prepared_for: str = Query(""),
     prepared_by: str = Query("Arco Intelligence"),
+    version: str | None = None,
 ):
     """Download or open a standalone executive briefing memo (docx, html, email)."""
     mapped = {"docx": "docx", "html": "briefing_html", "briefing_html": "briefing_html", "email": "email", "txt": "email"}.get(
@@ -3127,7 +3182,8 @@ async def export_briefing(
     )
     if not mapped:
         return JSONResponse({"error": f"Unsupported briefing format: {fmt}. Use docx, html or email."}, status_code=400)
-    return await export_session(session, request, fmt=mapped, prepared_for=prepared_for, prepared_by=prepared_by)
+    return await export_session(session, request, fmt=mapped, prepared_for=prepared_for, prepared_by=prepared_by,
+                                version=version)
 
 
 @api.post("/live/claims/{claim_id}/verify")
@@ -3185,6 +3241,7 @@ async def _bill_upload(cfg: SessionConfig, form) -> JSONResponse:
         return JSONResponse({"error": error.message}, status_code=error.status)
     _apply_bill_config(cfg.id, new_cfg)
     bills = await asyncio.to_thread(bill_preload.status, new_cfg or cfg)
+    bus.send({"type": "briefing.inputs", "session": cfg.id})
     return JSONResponse({"ok": True, "doc": record, "bills": bills}, status_code=201)
 
 
@@ -3295,6 +3352,7 @@ async def upload_reference_doc(session_id: str, request: Request):
     finally:
         if form is not None:
             await form.close()
+    bus.send({"type": "briefing.inputs", "session": session_id})
     return JSONResponse({"ok": True, "doc": record}, status_code=201)
 
 
@@ -3308,9 +3366,9 @@ async def remove_reference_doc(session_id: str, doc_id: str):
     handled, new_cfg = await bill_intake.delete(cfg, doc_id)
     if handled:
         _apply_bill_config(session_id, new_cfg)
-        return {"ok": True, "id": doc_id}
-    if not grounding.delete_document(session_id, doc_id):
+    elif not grounding.delete_document(session_id, doc_id):
         return JSONResponse({"error": "unknown document"}, status_code=404)
+    bus.send({"type": "briefing.inputs", "session": session_id})
     return {"ok": True, "id": doc_id}
 
 

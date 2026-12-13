@@ -86,6 +86,29 @@ shows how many were omitted. Correct the transcript or attribution and regenerat
 Older quotations without a turn ID require a unique match for the named speaker.
 The JSON event history retains the original submissions, including rejected legacy text.
 
+### Checking whether a briefing is current
+
+The dashboard and Desk show a warning on older briefings without an input fingerprint
+and when the sitting changes. A pending count includes checkable claims without a final
+result, even when automatic checks are off. A completed analysis job can still have
+pending checks. Regenerate after reviewing the results. Adding a reference changes the
+fingerprint but does not run a check against that document.
+
+- A normal `POST /live/briefing` reuses a matching native briefing with or without a
+  language parameter. The server serializes writes for the same sitting in one runtime.
+  A new translation may still require a model call. Use `force=true` to rewrite deliberately.
+- `existing_only=true` reads the saved draft. A response with `stale=true` needs review.
+  `GET /live/briefing/status` returns the version, freshness and pending count without
+  starting any model. Both return 204 when there is no active briefing.
+- If the inputs change during writing, the interactive request returns 409. Retry once
+  the changes settle. Previously saved versions remain available.
+- **Previous versions** opens the earlier memo. A version ID from `previous_versions`
+  also works as `version` on `GET /live/briefing/export` for HTML, DOCX and email.
+  Historical exports replay the transcript and evidence up to that version and use the
+  saved header. They do not certify human approval or preserve the original file bytes.
+  Removing an attachment can break a historical source link. Versions belong to the
+  current analysis and cannot be reopened through this route after a reset or replacement.
+
 ### Removing an imported sitting
 
 **Remove from archive** takes the sitting and its active analysis out of the Desk and search.

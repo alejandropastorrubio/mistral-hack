@@ -7,11 +7,13 @@ ArchiveIndex and its own JobManager, so nothing reaches the developer's _local/ 
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -730,6 +732,137 @@ class SearchTests(_Desk):
         self.assertTrue(all(len(sp["sittings"]) == 1 for sp in out["speakers"]))
 
 
+class BriefingFreshnessTests(_Desk):
+    SID = "2026-12-01-freshness"
+
+    def setUp(self):
+        super().setUp()
+        self.cfg = self.add_session(self.SID, title="Original title", as_of="2019-01-15")
+        self.turn = _turn(self.SID, "t1", 1, 4, text="The fund is twelve million.")
+        self.hub.publish([self.turn, _turn(self.SID, "t2", 5, 9, speaker="Bea", key="bea"),
+                          _claim(self.SID, "c1", "t1", "twelve million")])
+        self.writer = AsyncMock(side_effect=lambda reader, material: SimpleNamespace(
+            model_dump=lambda: {"headline": "First" if "Ada Lovelace" in material else "Corrected",
+                                "summary": "Committee report", "quotes": []}))
+        for p in (patch("despatch.live.reader.write_briefing", self.writer),
+                  patch.object(server.grounding, "DOCS_DIR", self.root / "docs")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def post(self, **params):
+        res = self.client.post("/live/briefing", params={"session": self.SID, **params})
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    def test_identity_and_late_results_invalidate_without_changing_turn_count(self):
+        first = self.post(lang="en")
+        self.hub.publish([_check(self.SID, "c1", "checking", final=False)])
+        self.assertEqual(self.post()["version_id"], first["version_id"])
+        self.hub.publish([{**self.turn, "speaker": "Clara", "speaker_key": "clara"}])
+        corrected = self.post(lang="en")
+        self.assertEqual(corrected["headline"], "Corrected")
+        self.assertEqual(self.writer.await_count, 2)
+        self.assertEqual(first["pending_checks"], 1)
+        self.assertFalse(corrected["stale"])
+        self.assertEqual(self.post()["version_id"], corrected["version_id"])
+        self.hub.publish([_check(self.SID, "c1", "supported", conclusion="Late evidence")])
+        saved = self.post(existing_only=True)
+        self.assertTrue(saved["stale"])
+        status = self.client.get(f"/live/briefing/status?session={self.SID}").json()
+        self.assertEqual(status["version_id"], saved["version_id"])
+        self.assertTrue(status["stale"])
+        self.assertEqual(status["pending_checks"], 0)
+        self.assertEqual(saved["pending_checks"], 0)
+        self.assertEqual(self.writer.await_count, 2)
+        self.assertTrue(self.client.get(f"/live/state?session={self.SID}&lang=en").json()["briefing"]["stale"])
+        for fmt in ("md", "html", "email", "briefing_html", "docx"):
+            res = self.client.get(f"/live/sessions/{self.SID}/export?format={fmt}")
+            text = (zipfile.ZipFile(io.BytesIO(res.content)).read("word/document.xml").decode()
+                    if fmt == "docx" else res.text)
+            self.assertIn("Outdated briefing", text)
+        latest = self.post()
+        self.assertFalse(latest["stale"])
+        self.assertEqual(self.writer.await_count, 3)
+        self.assertIn("Late evidence", self.writer.await_args.args[1])
+        self.assertIn(first["version_id"], latest["previous_versions"])
+        self.client.patch(f"/live/sessions/{self.SID}", json={"title": "Later title"})
+        path = f"/live/briefing/export?session={self.SID}&format=email&version="
+        old = self.client.get(path + first["version_id"])
+        self.assertEqual(old.status_code, 200, old.text)
+        for part in ("Historical briefing", "Original title", "First", "Pending checks"):
+            self.assertIn(part, old.text)
+        for part in ("Late evidence", "Corrected", "Later title"):
+            self.assertNotIn(part, old.text)
+        self.assertEqual(self.client.get(path + "unknown").status_code, 404)
+        self.hub.publish([{"type": "session.reset", "session": self.SID}])
+        self.assertEqual(self.client.get(path + first["version_id"]).status_code, 404)
+
+    def test_cutoff_hides_current_but_preserves_original_header_and_evidence(self):
+        self.hub.publish([_check(self.SID, "c1", "supported", conclusion="Before the change")])
+        saved = self.post()
+        self.client.patch(f"/live/sessions/{self.SID}", json={"as_of": "2020-03-12"}).raise_for_status()
+        self.assertEqual(self.client.get(f"/live/briefing/status?session={self.SID}").status_code, 204)
+        new = self.post()
+        self.assertIn(saved["version_id"], new["previous_versions"])
+        self.assertEqual(new["pending_checks"], 1)
+        path = f"/live/briefing/export?session={self.SID}&format=email"
+        self.assertNotIn("Before the change", self.client.get(path).text)
+        history = self.client.get(path + "&version=" + saved["version_id"])
+        self.assertIn("Before the change", history.text)
+        self.assertIn("2019-01-15", history.text)
+        self.assertNotIn("2020-03-12", history.text)
+
+    def test_sources_config_and_legacy_cache(self):
+        self.hub.publish([{"type": "briefing", "session": self.SID, "id": "briefing", "headline": "Legacy",
+                           "turns": 2, "until": 9}])
+        self.assertTrue(self.post(existing_only=True)["stale"])
+        check = _check(self.SID, "c1", "supported")
+        self.hub.publish([check])
+        current = self.post(lang="en")
+        self.assertEqual(self.writer.await_count, 1)
+        self.hub.publish([{**check, "revision": 3}, {**self.turn, "revision": 2},
+                          {"type": "speaker", "session": self.SID, "id": "ada-lovelace", "photo": "new.jpg"}])
+        self.assertEqual(self.post()["version_id"], current["version_id"])
+        self.hub.publish([{**check, "revision": 4, "sources": [{"label": "A different source", "url": "https://example.org/paper"}]}])
+        self.assertTrue(self.post(existing_only=True)["stale"])
+        self.post()
+        doc = {"label": "Budget", "text": "New reference for this claim."}
+        for expected in (True, False):
+            self.client.post(f"/live/sessions/{self.SID}/docs", json=doc).raise_for_status()
+            self.assertEqual(self.post(existing_only=True)["stale"], expected)
+            self.post()
+        self.assertEqual(self.writer.await_count, 3)
+        self.client.patch(f"/live/sessions/{self.SID}", json={"question": "A new question?"}).raise_for_status()
+        self.assertTrue(self.post(existing_only=True)["stale"])
+        self.post()
+        self.post(force=True)
+        self.assertEqual(self.writer.await_count, 5)
+
+    def test_concurrent_requests_share_work_and_changes_during_generation_keep_saved_version(self):
+        async def run():
+            await server.runtime(self.SID)
+            writer = self.writer.side_effect
+
+            async def slow(reader, material):
+                await asyncio.sleep(0)
+                return writer(reader, material)
+
+            self.writer.side_effect = slow
+            a, b = await asyncio.gather(server.briefing(self.SID), server.briefing(self.SID, lang="en"))
+            self.assertEqual(self.writer.await_count, 1)
+            self.assertEqual(a["version_id"], b["version_id"])
+
+            async def racing(reader, material):
+                self.hub.publish([_check(self.SID, "c1", "supported")])
+                return writer(reader, material)
+
+            self.writer.side_effect = racing
+            self.assertEqual((await server.briefing(self.SID, force=True)).status_code, 409)
+            self.assertEqual(self.hub.sessions[self.SID].briefing["version_id"], a["version_id"])
+            self.assertTrue((await server.briefing(self.SID, existing_only=True))["stale"])
+        asyncio.run(run())
+
+
 class BriefingQuoteTests(_Desk):
     SID = "2026-12-01-quotes"
 
@@ -748,7 +881,7 @@ class BriefingQuoteTests(_Desk):
             {"quote": "20 millones."}, {"quote": ""}, {"quote": "De acuerdo."})]
         result = SimpleNamespace(model_dump=lambda: {"quotes": [*bad, self.good]})
         with patch("despatch.live.reader.write_briefing", AsyncMock(return_value=result)) as writer:
-            event = asyncio.run(build_briefing_event(rt, self.hub.events))
+            event = asyncio.run(build_briefing_event(rt, server.fold(self.hub.events)))
         self.assertIn("turn_id=t1", writer.await_args.args[1])
         self.assertEqual(event["quotes_for_review"], len(bad))
         q, = event["quotes"]
@@ -771,9 +904,6 @@ class BriefingQuoteTests(_Desk):
                          [("投资", 4, "zh"), ("同意", 9, "zh")])
 
     def test_legacy_quotes_and_claims_checked_on_read_in_all_formats(self):
-        import io
-        import zipfile
-
         legacy = {"speaker": "Ada Lovelace", "quote": "12 millones."}
         bad = [{**self.good, **change} for change in (
             {"quote": "Invención"}, {"speaker": "Bea"}, {"start": 0, "end": 12}, {"source_lang": "ru"},

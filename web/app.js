@@ -1017,7 +1017,28 @@
   $("tr-export-btn").onclick = () => downloadTranscript();
 
   // ------------------------------------------------------------------ briefing
-  let briefingRequest = 0;
+  let briefingRequest = 0, statusTimer = null;
+  // Coalesce updates while a briefing is visible. Checking its status never invokes a model.
+  async function refreshBriefingStatus() {
+    const saved = S.briefing;
+    if (!saved?.version_id) return true;
+    const response = await fetch(liveUrl("briefing/status"), { cache: "no-store" }).catch(() => null);
+    const status = response?.ok && response.status !== 204 ? await response.json().catch(() => null) : null;
+    if (S.briefing !== saved) return false;
+    const current = status?.version_id === saved.version_id ? status : { stale: true };
+    if (saved.stale !== current.stale || saved.pending_checks !== current.pending_checks) {
+      S.briefing = { ...saved, ...current };
+      renderBriefing();
+    }
+    return !current.stale;
+  }
+  function scheduleBriefingStatus() {
+    if (!S.briefing?.version_id || $("view-briefing").hidden || statusTimer !== null) return;
+    statusTimer = setTimeout(() => {
+      statusTimer = null;
+      if (!$("view-briefing").hidden) refreshBriefingStatus();
+    }, 600);
+  }
   async function writeBriefing({ auto = false, force = false, background = false } = {}) {
     const request = ++briefingRequest;
     const lang = I18N.lang;
@@ -1064,6 +1085,8 @@
       return text + (pending || failed ? ` (${t(failed ? "tx.failed" : "tx.pending")})` : "");
     };
     const L = [`# ${CFG.title}, ${eventDay(CFG) || t("desk.unknown")}`, "", words("headline"), "", words("summary"), "", `## ${t("brief.md_moments")}`];
+    const notice = I18N.briefingNotice(b);
+    if (notice) L.unshift(notice, "");
     const bullets = (field, heading, line) => {
       if (!b[field]?.length) return;
       if (heading) L.push("", `## ${t(heading)}`);
@@ -1103,6 +1126,7 @@
     const originalQuotes = S.briefing.quotes || [];
     const quotes = originalQuotes.filter(matchesTurn);
     const b = { ...S.briefing, quotes, quotes_for_review: (S.briefing.quotes_for_review || 0) + originalQuotes.length - quotes.length };
+    const notice = I18N.briefingNotice(b);
     const detailsOpen = box.querySelector("details")?.open;
     const tally = {};
     for (const c of S.claims.values()) {
@@ -1125,6 +1149,7 @@
     box.innerHTML = `
       <article class="b-page">
         <p class="b-kicker">${native(CFG.title)}, ${hhmm(Math.min(...[...S.turns.values()].map((e) => e.turn?.t_start ?? Infinity), b.until))}–${hhmm(b.until)}</p>
+        ${notice ? `<p class="b-notice" role="status">${esc(notice)}</p>` : ""}
         <h2>${content(b, "headline")}</h2>
         <p class="b-sum">${content(b, "summary")}</p>
         ${tallyHtml ? `<div class="b-tallies">${tallyHtml}</div>` : ""}
@@ -1143,6 +1168,8 @@
           ${list("commitments", "brief.commitments_h", (c, i) => `${native(c.speaker)}: ${html("commitments", i, "commitment")}`)}
           ${list("watch_next", "brief.follow_up_h", (_, i) => html("watch_next", i))}
         </details>
+        ${b.previous_versions?.length ? `<details class="b-history"><summary>${ui("desk.brief_history")}</summary>${b.previous_versions.map((version, i) =>
+          `<a href="/live/briefing/export?session=${encodeURIComponent(SESSION)}&amp;format=html&amp;version=${encodeURIComponent(version)}" target="_blank" rel="noopener">${ui("desk.brief_version", { n: i + 1 })}</a>`).join("")}</details>` : ""}
         <div class="b-actions"><button type="button" id="brief-docx">${ui("brief.docx_btn")}</button><button type="button" id="brief-memo">${ui("brief.memo_btn")}</button><button type="button" id="brief-copy">${ui("brief.copy_btn")}</button><button type="button" id="brief-again">${ui("brief.again_btn")}</button><span class="hint" id="brief-status">${ui("brief.written_meta", { s: b.seconds, n: b.turns })}</span></div>
       </article>`;
     box.onclick = (ev) => {
@@ -1169,6 +1196,7 @@
     };
     $("brief-again").onclick = () => writeBriefing({ force: true });
     $("brief-copy").onclick = async () => {
+      if (b.version_id && (!await refreshBriefingStatus() || b.version_id !== S.briefing?.version_id)) return;
       try { await navigator.clipboard.writeText(briefingText(b)); $("brief-status").textContent = t("brief.copied"); }
       catch { $("brief-status").textContent = t("brief.copy_blocked"); }
     };
@@ -1194,6 +1222,7 @@
       $(`view-${v}`).hidden = v !== name;
       $(`tab-${v}`).setAttribute("aria-selected", String(v === name));
     }
+    if (name === "briefing") refreshBriefingStatus();
     if (name === "topics") renderTopics();
     if (name === "checks") renderChecks();
     if (name === "transcript") {
@@ -1418,7 +1447,9 @@
     refreshViews();
   }
 
+  const briefingInputs = new Set(["turn", "speaker", "claim", "claim.retract", "points", "insight", "check", "division", "briefing.inputs"]);
   function handle(ev) {
+    if (briefingInputs.has(ev.type)) scheduleBriefingStatus();
     switch (ev.type) {
       case "session.reset": return resetUi();
       case "translation": return onTranslation(ev);
