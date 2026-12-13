@@ -122,6 +122,7 @@ class Source(EditorSource):
     publisher: str | None = None
     date: str | None = None
     source_type: str | None = None
+    doc_id: str | None = None  # immutable local version, from the evidence only
     snippet_only: bool | None = None
     provision: str | None = None
     as_of: str | None = None
@@ -729,6 +730,7 @@ def guard_verdict(verdict: Verdict, evidence: list[dict], pack: Pack | None = No
             publisher=item.get("publisher") or publisher_for(source.url, pack=pack),
             date=item.get("date"),
             source_type=item.get("source_type") or source_type_for(source.url, pack=pack),
+            doc_id=item.get("doc_id") or (legal or {}).get("doc_id"),
             snippet_only=True if (item.get("snippet_only") or item.get("unreachable")) else None,
             # Legal metadata only ever comes from the evidence item (whatever the model wrote is ignored).
             **({key: legal.get(key) for key in LEGAL_WIRE_FIELDS} if legal else {}),
@@ -1363,7 +1365,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
             previews = []
             for source in sources[:6]:
                 preview = {key: source[key] for key in ("label", "url", "publisher", "date") if source.get(key)}
-                for key in ("source_type", "snippet_only"):
+                for key in ("source_type", "snippet_only", "doc_id"):
                     if source.get(key) is not None:
                         preview[key] = source[key]
                 previews.append(preview)

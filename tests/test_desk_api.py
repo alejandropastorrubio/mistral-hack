@@ -1159,10 +1159,17 @@ class BillUploadTests(_Desk):
         self.assertIn("uploaded by operator", item["label"])
 
     def test_re_uploading_the_same_print_label_replaces_it(self):
-        self.assertEqual(self.post("docs", BILL_META).status_code, 201)
+        first = self.post("docs", BILL_META).json()["doc"]
         changed = AKN.replace(b"within six months", b"within three months")
-        self.assertEqual(self.post("bill-text", BILL_META, body=changed).status_code, 201)
-        self.assertEqual(len(self.client.get(f"/live/sessions/{self.cfg.id}/docs").json()["docs"]), 1)
+        next_doc = self.post("bill-text", BILL_META, body=changed).json()["doc"]
+        path = f"/live/sessions/{self.cfg.id}/docs"
+        versions = self.client.get(path).json()
+        self.assertEqual([d["id"] for d in versions["docs"]], [next_doc["id"]])
+        self.assertEqual([d["id"] for d in versions["history"]], [first["id"]])
+        self.assertIn("six months", self.client.get(f"{path}/{first['id']}").text)
+        self.assertIn("three months", self.client.get(f"{path}/{next_doc['id']}").text)
+        self.assertEqual(self.client.delete(f"{path}/{first['id']}").status_code, 200)
+        self.assertEqual(self.client.get(f"{path}/{first['id']}").status_code, 404)
         self.assertEqual(len(bill_index.session_prints(self.cfg.id)), 1)
         self.assertIn("three months", self.evidence()[0]["text"])
         uploads = list((self.root / "_local/statute/uploads").rglob("*.xml"))

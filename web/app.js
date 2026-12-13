@@ -202,6 +202,7 @@
     const s = String(u || "").trim();
     return /^https?:\/\/[^\s<>]+$/i.test(s) ? s : "";
   };
+  const sourceHref = (s) => globalThis.DESPATCH_API?.referenceUrl?.(SESSION, s) || safeHref(s.url);
   const safeMediaSrc = (u) => {
     const s = String(u || "").trim();
     return /^(?:https?:\/\/|\/(?![\\/]))[^\s<>]+$/i.test(s) ? s : "";
@@ -396,7 +397,7 @@
       }
       if (k?.sources?.length) {
         proof += `<h4>${ui("proof.source")}</h4>` + k.sources.slice(0, 2).map((s, i) => {
-          const href = safeHref(s.url);
+          const href = sourceHref(s);
           const label = esc(s.label || s.url || "");
           const link = href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${label}</a>` : label;
           return `<p class="src">${link}${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.date ? ` (${esc(s.date)})` : ""}${sourceBadge(s)}</p>${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}`;
@@ -762,7 +763,7 @@
     $("checks").innerHTML = shown.map(({ c, v }) => {
       const k = S.checks.get(c.id);
       const src = k?.sources?.length ? k.sources.slice(0, 2).map((s, i) => {
-        const href = safeHref(s.url);
+        const href = sourceHref(s);
         const label = esc(s.label || s.url || "");
         const link = href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${label}</a>` : label;
         return `<div class="fc-src">${ui("checks.source_prefix")} ${link}${sourceBadge(s)}${s.quote ? `<blockquote>${quotation(k, ["sources", i, "quote"])}</blockquote>` : ""}</div>`;
@@ -2054,7 +2055,7 @@
   }
 
   function quoteSource(check) {
-    return check?.sources?.find(s => s.quote && safeHref(s.url));
+    return check?.sources?.find(s => s.quote && sourceHref(s));
   }
 
   function quoteMarkup(words) {
@@ -2076,7 +2077,7 @@
     if (r.step === 2) return heading + `<h3>${argument}</h3><p>${esc(r.speaker)}</p>`;
     if (r.step === 3) return heading + verdict + `<h3>${argument}</h3><p>${summary}</p>`;
     const sourceLang = r.saved || !source ? "en" : tx(check, ["sources", check.sources.indexOf(source), "quote"]).lang;
-    const qhref = source && !pending(check) ? safeHref(source.url) : "";
+    const qhref = source && !pending(check) ? sourceHref(source) : "";
     return heading + `<h3>${esc(r.speaker)}</h3>` + words +
       (qhref ? verdict + `<h3>${r.saved ? ui("qtour.saved_source_title") : esc(source.publisher || source.label)}</h3><blockquote lang="${sourceLang}">${quoteMarkup(source.quote)}</blockquote><a href="${esc(qhref)}${r.saved ? "#page=197" : ""}" target="_blank" rel="noopener">${ui(r.saved ? "qtour.saved_source_link" : "qtour.source_link")} ↗</a>` :
       `<p>${ui("qtour.no_source")}</p>`);
