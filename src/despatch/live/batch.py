@@ -144,6 +144,8 @@ def _fold(events: list[dict]) -> dict:
 def _session_events(rt, hub_events_fn) -> list[dict] | None:
     if hub_events_fn is not None:
         events = hub_events_fn()
+    elif getattr(rt, "draft", None) is not None:
+        events = rt.draft.hub.events
     else:
         server = _server()
         if server is None or not hasattr(server, "hub"):
@@ -302,6 +304,8 @@ async def analyse_turns(rt, closed: list[tuple[dict, Turn]], on_progress=None) -
         await rt.ensure_profile(turn.who)
 
     n = len(closed)
+    if getattr(rt, "draft", None) is not None:
+        rt.draft.validate_turns(n)  # avoid paid analysis if a reviewed passage no longer matches
     done = {"analysed": 0, "read": 0}
 
     async def tick(kind: str):
@@ -316,6 +320,8 @@ async def analyse_turns(rt, closed: list[tuple[dict, Turn]], on_progress=None) -
             try:
                 await rt.analyse(ev)
             except Exception as error:      # Runtime.analyse already reports its own failures; be safe anyway
+                if getattr(rt, "draft", None) is not None:
+                    rt.draft.failed = True
                 log.warning("batch analysis failed for %s: %s", ev.get("id"), error)
         await tick("analysed")
 
@@ -324,6 +330,8 @@ async def analyse_turns(rt, closed: list[tuple[dict, Turn]], on_progress=None) -
             try:
                 await rt.read(ev)
             except Exception as error:
+                if getattr(rt, "draft", None) is not None:
+                    rt.draft.failed = True
                 log.warning("batch reading failed for %s: %s", ev.get("id"), error)
             await tick("read")
 
@@ -438,10 +446,14 @@ async def _portrait(rt, camera, source: Path, workdir: Path, speaker_id: str, wh
     crop = await crop_face(frame, seat, workdir / f"face_{filename}.jpg")
     if not crop:
         return False
-    folder = FACES_DIR / sid
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{filename}.jpg").write_bytes(crop)
-    photo = f"/faces/{sid}/{quote(filename, safe='')}.jpg?v={int(time.time() * 1000)}"
+    if getattr(rt, "draft", None) is not None:
+        rt.draft.faces[f"{filename}.jpg"] = crop
+        photo = f"/faces/{sid}/{rt.draft.face_version}/{quote(filename, safe='')}.jpg"
+    else:
+        folder = FACES_DIR / sid
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{filename}.jpg").write_bytes(crop)
+        photo = f"/faces/{sid}/{quote(filename, safe='')}.jpg?v={int(time.time() * 1000)}"
     rt.publish({"type": "speaker", "id": speaker_id, "photo": photo, "photo_source": "video"})
     rt._remember_profile(speaker_id, {"photo": photo, "photo_source": "video"})
     return True
@@ -489,6 +501,10 @@ def check_progress(events: list[dict]) -> tuple[int, int]:
 
 async def wait_for_checks(rt, hub_events_fn, on_progress=None) -> None:
     if os.getenv("DESPATCH_FACTCHECK", "1") == "0":
+        return
+    if getattr(rt, "draft", None) is not None:
+        await _report(on_progress, "factchecking", P_CHECKS[0], "Verifying the new analysis")
+        await rt.draft.verify(rt)
         return
     events = _session_events(rt, hub_events_fn)
     if events is None:
@@ -649,6 +665,8 @@ async def run_batch_analysis(
         rt.stats["position"] = round(last_t, 1)
         if closed:
             await analyse_turns(rt, closed, on_progress)
+        if getattr(rt, "draft", None) is not None:
+            rt.draft.validate_turns(len(closed))  # skip portraits, checks and briefing after a failed pass
         await _report(on_progress, "analysing", P_ANALYSE[1], f"Analysed {len(closed)} turns")
 
         # 4. portraits and fact-checks

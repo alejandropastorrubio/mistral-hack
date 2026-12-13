@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import os
 from pathlib import Path
 
 from despatch.contracts import DECISIVE_CHECK_STATUSES, has_valid_source_url
@@ -248,6 +249,15 @@ class Hub:
         self._log = None
         if log_path:
             log_path.parent.mkdir(parents=True, exist_ok=True)
+            # A crash between appending a replacement and committing it leaves the old
+            # log length here. Discard only the uncommitted tail of this exact file.
+            pending = log_path.with_suffix(log_path.suffix + ".pending")
+            if pending.exists():
+                inode, offset = json.loads(pending.read_text())
+                if log_path.exists() and log_path.stat().st_ino == inode and 0 <= offset <= log_path.stat().st_size:
+                    with log_path.open("r+b") as stream:
+                        stream.truncate(offset)
+                pending.unlink()
             if log_path.exists():           # reanudar tras reiniciar el hub
                 for line in log_path.read_text().splitlines():
                     if line.strip():
@@ -268,13 +278,50 @@ class Hub:
             seq = self._store(event)
             if self._log:
                 self._log.write(json.dumps(event, ensure_ascii=False) + "\n")
-            for sub in self._subs:
-                if sub.wants(event):
-                    sub.queue.put_nowait((seq, event))
+            self._notify(seq, event)
             seqs.append(seq)
         if self._log:
             self._log.flush()
         return seqs
+
+    def _notify(self, seq: int, event: dict) -> None:
+        for sub in self._subs:
+            if sub.wants(event):
+                sub.queue.put_nowait((seq, event))
+
+    def replace_session(self, session: str, draft: Hub) -> None:
+        """Commit a validated, private Hub in one event-loop turn, preserving JSONL and SSE order."""
+        if set(draft.sessions) != {session} or any(e["type"] == "session.reset" for e in draft.events):
+            raise ValueError("Expected one replacement session")
+        events = [{"type": "session.reset", "session": session}, *draft.events]
+        if self._log:
+            path = Path(self._log.name)
+            pending = path.with_suffix(path.suffix + ".pending")
+            temp = pending.with_suffix(".pending.tmp")
+            self._log.flush()
+            stat = path.stat()
+            with temp.open("w") as marker:
+                json.dump([stat.st_ino, stat.st_size], marker)
+                marker.flush()
+                os.fsync(marker.fileno())
+            temp.replace(pending)
+            try:
+                with path.open("a", encoding="utf-8") as stream:
+                    for event in events:
+                        stream.write(json.dumps(event, ensure_ascii=False) + "\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                pending.unlink()
+            except BaseException:
+                with path.open("r+b") as stream:
+                    stream.truncate(stat.st_size)
+                pending.unlink()
+                raise
+        start = self.seq + 1
+        self.events.extend(events)
+        self.sessions[session] = draft.sessions[session]
+        for seq, event in enumerate(events, start):
+            self._notify(seq, event)
 
     def _store(self, event: dict) -> int:
         self.events.append(event)

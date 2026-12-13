@@ -107,6 +107,7 @@ from .jobs import ACTIVE_STATES, JobManager  # noqa: E402
 from .storage import THUMBS_DIR, ArchiveIndex, MediaStore  # noqa: E402
 from .feeds import FloorEntry, ParliamentLiveLog, ParliamentNowFeed, utc  # noqa: E402
 from .members import Members  # noqa: E402
+from .reanalysis import Reanalysis  # noqa: E402
 from .reader import Reader, TurnReading, verify_self_introduction  # noqa: E402
 from .turns import Identity, Turn, TurnBuilder, is_unknown_speaker_key  # noqa: E402
 
@@ -347,7 +348,9 @@ class Bus:
 class Runtime:
     """Everything that belongs to one sitting: survives reconnects; rebuilt from the hub log on restart."""
 
-    def __init__(self, cfg: SessionConfig, http: httpx.AsyncClient):
+    def __init__(self, cfg: SessionConfig, http: httpx.AsyncClient, *, draft: Reanalysis | None = None):
+        self.draft = draft
+        self.retired = False
         self.cfg = cfg
         self.http = http
         self.feed: ParliamentLiveLog | None = None
@@ -386,10 +389,18 @@ class Runtime:
         self.bills_ready: asyncio.Task | None = None   # the pre-sitting Bill warm-up (never awaited on a claim)
 
     # -- plumbing ------------------------------------------------------------------
+    @property
+    def event_hub(self) -> Hub:
+        return self.draft.hub if self.draft else hub
+
     def publish(self, event: dict):
+        if self.retired:
+            return
         event.setdefault("session", self.cfg.id)
+        if event["type"] == "turn" and self.draft:
+            self.draft.apply_review(event)
         if event["type"] == "turn" and self.cfg.review_recorded_speakers:
-            state = hub.sessions.get(self.cfg.id)
+            state = self.event_hub.sessions.get(self.cfg.id)
             previous = state.turns.get(event["id"]) if state else None
             if previous and all(event.get(k) == previous.get(k) for k in ("t_start", "t_end", "text")):
                 if previous.get("identity_review_id"):
@@ -399,17 +410,21 @@ class Runtime:
                     new = event.get("identity_suggestions") or []
                     event["identity_suggestions"] = (saved + [hint for hint in new if hint not in saved])[:12]
         if event["type"] == "claim":
-            current = hub.sessions.get(self.cfg.id)
+            current = self.event_hub.sessions.get(self.cfg.id)
             turn = current.turns.get(event.get("turn_id")) if current else None
             if turn and turn.get("identity_review_id") and turn.get("identity_evidence"):
                 event.update({k: turn.get(k) for k in ("speaker", "speaker_key", "member_id", "party", "side")})
         if event["type"] in EPHEMERAL:
-            bus.send(event)
+            if not self.draft:
+                bus.send(event)
             return
-        revisions.stamp(event, self.cfg.source_language)
+        tracker = self.draft.revisions if self.draft else revisions
+        tracker.stamp(event, self.cfg.source_language)
         try:
-            hub.publish([event])
+            self.event_hub.publish([event])
         except Exception as error:   # a bad event must never stop the live chain
+            if self.draft:
+                self.draft.failed = True
             log.warning("rejected %s: %s", event.get("type"), error)
 
     def status(self):
@@ -424,7 +439,7 @@ class Runtime:
     def resume(self):
         """Pick up where a previous run of the server left this sitting."""
         revisions.seed_from_events(hub.events, session=self.cfg.id)
-        st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
+        st = fold([e for e in self.event_hub.events if e.get("session") == self.cfg.id])
         turns = sorted(st["turns"].values(), key=lambda t: t["t_start"])
         for t in turns:
             self.analyzer.observe(t)
@@ -462,15 +477,16 @@ class Runtime:
     async def recheck(self):
         """Claims whose fact-check was still running when the server stopped go back to the checker."""
         await asyncio.sleep(4)          # the in-process checker subscribes to the hub first
-        st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
+        st = fold([e for e in self.event_hub.events if e.get("session") == self.cfg.id])
         for c in st["claims"].values():
             k = st["checks"].get(c["id"])
             if c.get("checkable") and (k is None or k.get("final") is False or k.get("status") == "checking"):
                 self.publish(dict(c))
 
     async def start(self):
-        self.resume()
-        self.spawn(self.recheck())
+        if not self.draft:
+            self.resume()
+            self.spawn(self.recheck())
         if self.cfg.parliamentlive_event:
             try:
                 self.feed = await ParliamentLiveLog(
@@ -482,7 +498,7 @@ class Runtime:
         if bill_preload.ENABLED:
             # Non-blocking: live, replay, /live/prepare and batch all pass through here. Restart-safe (SQLite lease).
             self.bills_ready = self.spawn(bill_preload.preload_session(self.cfg, self.feed, self.http))
-            if self.cfg.uk_commons and not self.cfg.mic and bill_preload.live_today(self.cfg):
+            if not self.draft and self.cfg.uk_commons and not self.cfg.mic and bill_preload.live_today(self.cfg):
                 self.spawn(self.bill_business())   # today's Annunciator business line, for a live sitting only
         if os.getenv("DESPATCH_GRAPH", "0") == "1":     # block 3's graph: on for the team hub, off for demos
             try:
@@ -646,7 +662,7 @@ class Runtime:
 
     def suggest_turn_identity(self, turn: dict, suggestion: dict) -> dict | None:
         """Keep evidence on the turn that produced it, including after a server restart."""
-        state = hub.sessions.get(self.cfg.id)
+        state = self.event_hub.sessions.get(self.cfg.id)
         current = state.turns.get(turn["id"]) if state else None
         if not current or current.get("identity_review_id") or not is_unknown_speaker_key(current.get("speaker_key")):
             return None
@@ -745,7 +761,7 @@ class Runtime:
         ayes = {m["MemberId"] for m in detail.get("Ayes", [])}
         noes = {m["MemberId"] for m in detail.get("Noes", [])}
         votes = {}
-        for speaker in fold([e for e in hub.events if e.get("session") == self.cfg.id])["speakers"].values():
+        for speaker in fold([e for e in self.event_hub.events if e.get("session") == self.cfg.id])["speakers"].values():
             mid = speaker.get("member_id")
             if mid and speaker.get("kind") != "chair":
                 votes[speaker["id"]] = "aye" if mid in ayes else "no" if mid in noes else "absent"
@@ -835,7 +851,7 @@ class Runtime:
             wait = 25 - (time.monotonic() - self.topic_last.get(topic_id, -1e9))
             if wait > 0:
                 await asyncio.sleep(wait)
-            st = fold([e for e in hub.events if e.get("session") == self.cfg.id])
+            st = fold([e for e in self.event_hub.events if e.get("session") == self.cfg.id])
             claims = sorted((c for c in st["claims"].values() if c["topic_id"] == topic_id), key=lambda c: c["t_audio"])
             if len(claims) < 2:
                 return
@@ -876,6 +892,8 @@ class Runtime:
                 else:
                     reading = await self.reader.read(turn, previous, own, extract_intro=unknown)
             except Exception as error:
+                if self.draft:
+                    self.draft.failed = True
                 log.warning("reading failed for %s: %s", turn["id"], error)
                 return
             if unknown and not already_named:
@@ -1080,19 +1098,51 @@ async def _media_meta(cfg: SessionConfig) -> tuple[float | None, str | None]:
     return duration_s, thumb
 
 
-def _submit_batch_job(cfg: SessionConfig, *, portraits: bool = True, auto_briefing: bool = True) -> dict:
+async def _reanalyse(cfg: SessionConfig, **options) -> dict:
+    """Run privately until the replacement can be published without an intervening await."""
+    draft = Reanalysis(hub.sessions[cfg.id])
+    rt = Runtime(cfg, http_client, draft=draft)
+    try:
+        await rt.start()
+        result = await run_batch_analysis(rt, **options)
+        if all_sessions().get(cfg.id) != cfg:
+            raise RuntimeError("Session settings changed. The previous analysis was kept.")
+        draft.commit(hub, result, options["auto_briefing"], FACES_DIR)
+    except BaseException:
+        rt.retired = True
+        tasks = list(rt.jobs)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+
+    _stop_runtime(cfg.id)
+    translator.clear_session(cfg.id)
+    revisions.clear_session(cfg.id)
+    revisions.seed_from_events(draft.hub.events, session=cfg.id)
+    rt.draft = None
+    runtimes[cfg.id] = rt
+    rt.status()
+    return result
+
+
+def _submit_batch_job(cfg: SessionConfig, *, portraits: bool = True, auto_briefing: bool = True,
+                      replace: bool = False) -> dict:
     """Analyse a whole local recording now (batch.run_batch_analysis), as a background job."""
     session_id = cfg.id
 
     async def work(update):
         update(stage="preparing", message="Preparing the analysis")
-        rt = await runtime(session_id)
 
         def on_progress(stage: str, progress: float, message: str) -> None:
-            update(stage=stage, progress=progress, message=message)
+            if not replace or stage != "done":
+                update(stage=stage, progress=progress, message=message)
 
-        result = await run_batch_analysis(rt, on_progress=on_progress, portraits=portraits,
-                                          auto_briefing=auto_briefing)
+        options = dict(on_progress=on_progress, portraits=portraits, auto_briefing=auto_briefing)
+        if replace:
+            result = await _reanalyse(cfg, **options)
+        else:
+            result = await run_batch_analysis(await runtime(session_id), **options)
         with contextlib.suppress(Exception):
             archive.sync_from_hub(hub, all_sessions())
         update(stage="done", progress=1.0, message=f"Analysed {result.get('turns', 0)} turns", result=result)
@@ -2095,7 +2145,13 @@ def _other_speaker_faces(rt: Runtime, speaker_id: str, limit: int = 4) -> list[t
         if len(out) >= limit:
             break
         label = candidates[other_id]
-        data = _read_face(folder / f"{_face_filename(other_id)}.jpg")
+        filename = f"{_face_filename(other_id)}.jpg"
+        if rt.draft:
+            data = rt.draft.faces.get(filename)
+        else:
+            photo = (rt.speaker_profiles.get(other_id) or {}).get("photo") or ""
+            version = re.fullmatch(rf"/faces/{re.escape(sid)}/([0-9a-f]{{32}})/[^/]+", str(photo))
+            data = _read_face((folder / version[1] if version else folder) / filename)
         if data is None:
             names = {label, (rt.speaker_profiles.get(other_id) or {}).get("name")}
             url = next((u for n, u in rt.cfg.portraits.items() if n in names or name_key(n) == other_id), None)
@@ -2390,6 +2446,7 @@ def _stop_runtime(session_id: str) -> None:
     old = runtimes.pop(session_id, None)
     if old is None:
         return
+    old.retired = True
     for task in list(old.jobs):
         task.cancel()
     if old.stream_task:
@@ -2418,7 +2475,13 @@ def _reset_session_state(session_id: str) -> None:
 
 @api.post("/live/sessions/{session_id}/analyse")
 async def analyse_session(session_id: str, request: Request):
-    """Analyse a whole recording on this server at once (batch), instead of following it at 1x speed."""
+    """Analyse a recording. For existing results, confirm with replace=true (legacy force=true).
+
+    The previous analysis remains active until the replacement succeeds with its speaker reviews intact.
+    """
+    body = await _json_body(request)
+    if body is None:
+        return JSONResponse({"error": "Send a JSON object."}, status_code=400)
     cfg = all_sessions().get(session_id)
     if cfg is None:
         return JSONResponse({"error": "unknown sitting"}, status_code=404)
@@ -2432,19 +2495,13 @@ async def analyse_session(session_id: str, request: Request):
     rt = runtimes.get(session_id)
     if rt and rt.stats.get("listening"):
         return JSONResponse({"error": "This sitting is being followed live. Stop playback first."}, status_code=409)
-    body = await _json_body(request)
-    if body is None:
-        return JSONResponse({"error": "Send a JSON object."}, status_code=400)
-    existing = fold(_current_events(session_id))
-    if existing["turns"] or existing["claims"] or existing.get("briefing"):
-        if not _flag(body.get("force"), False):
-            return JSONResponse(
-                {"error": "This sitting already has analysis results. Pass force=true to analyse again."},
-                status_code=409,
-            )
-        _reset_session_state(session_id)
+    existing = hub.sessions.get(session_id)
+    replace = bool(existing and (existing.turns or existing.claims or existing.briefing))
+    if replace and body.get("replace") is not True and body.get("force") is not True:
+        return JSONResponse({"code": "analysis_exists", "error": "Confirm replacement with replace=true."},
+                            status_code=409)
     job = _submit_batch_job(cfg, portraits=_flag(body.get("portraits"), True),
-                            auto_briefing=_flag(body.get("auto_briefing"), True))
+                            auto_briefing=_flag(body.get("auto_briefing"), True), replace=replace)
     return {"job_id": job["id"], "job": dict(job)}
 
 

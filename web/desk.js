@@ -409,7 +409,11 @@
     const title = s.title || id;
     if (action === "edit") { openEdit(id); return; }
     if (action === "analyse") {
-      const res = await api.startBatchAnalysis(id, { force: true }).catch(() => null);
+      let res = await api.startBatchAnalysis(id).catch(() => null);
+      if (res?.status === 409 && res.data?.code === "analysis_exists") {
+        if (!confirm(T("archive.reanalyse_confirm", { title }))) return;
+        res = await api.startBatchAnalysis(id, { replace: true }).catch(() => null);
+      }
       const j = res?.data?.job || res?.data;
       if (res?.ok) { if (j?.id) upsertJob(j); toast(T("archive.reanalyse_started", { title })); refreshJobs(); scheduleRefresh(400); }
       else toast(T("desk.start_failed", { error: errorText(res, "upload.failed") }), "alert");

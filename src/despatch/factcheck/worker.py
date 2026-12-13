@@ -1246,7 +1246,17 @@ async def check_spanish_claim(client, mistral, claim, turn, report_sources):
     return await check_pack_claim(client, mistral, claim, turn, report_sources, pack=pack_for("es"))
 
 
-async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: asyncio.Semaphore, session=None, *, manual: bool = False):
+class DraftChecks:
+    """Unpublished batch turns, event sink and automatic verification budget."""
+
+    def __init__(self, turns: dict, publish):
+        self.turns = turns
+        self.publish = publish
+        self.budget = SessionVerifyBudget()
+
+
+async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: asyncio.Semaphore, session=None, *,
+                  manual: bool = False, draft: DraftChecks | None = None):
     if claim.get("checkable") is not True and not manual:
         return
     if session is None:
@@ -1257,11 +1267,22 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
     lang = normalize_lang(check["source_lang"])
     speculative = None
     started = time.perf_counter()
+    budget = draft.budget if draft else verify_budget
+
+    async def emit(event):
+        if draft:
+            draft.publish(event)
+        else:
+            await publish(client, event)
+
     try:
-        state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
-        state.raise_for_status()
-        state_data = state.json()
-        verify_budget.seed(
+        if draft:
+            state_data = {"turns": [draft.turns[claim["turn_id"]]]}
+        else:
+            state = await client.get(f"{HUB}/state", params={"session": claim["session"]}, timeout=10)
+            state.raise_for_status()
+            state_data = state.json()
+        budget.seed(
             claim["session"],
             [
                 c["claim_id"]
@@ -1296,10 +1317,10 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
                     and matches_fingerprint(claim, existing.get("claim_fp")) and not transient_failure(existing)):
                 # Restored or replayed claim that already has its final check: never overwrite it with "checking".
                 if not deferred_check(existing):
-                    verify_budget.record(claim["session"], claim["id"])  # a restart must not re-spend the cap
+                    budget.record(claim["session"], claim["id"])  # a restart must not re-spend the cap
                 logger.info("%s: final check already published for this claim; skipping", claim["id"])
                 return
-            allowed, block_reason = verify_budget.allow_auto(claim["session"], claim["id"])
+            allowed, block_reason = budget.allow_auto(claim["session"], claim["id"])
             if not allowed and block_reason:
                 check.update(
                     status="unverified",
@@ -1310,14 +1331,14 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
                     on_demand_ready=True,
                     budget_capped=(block_reason == "budget_capped"),
                 )
-                await publish(client, check.copy())
+                await emit(check.copy())
                 logger.info("%s skipped auto-verification (%s)", claim["id"], block_reason)
                 return
-        await publish(client, check.copy())
+        await emit(check.copy())
         ready = prechecked.get(fingerprint(claim))
         if ready is not None:
             check.update(ready, final=True)
-            await publish(client, check.copy())
+            await emit(check.copy())
             logger.info("%s: explicitly reviewed precomputed result", claim["id"])
             return
         pack = pack_for(country_for(claim, session))
@@ -1333,7 +1354,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
             event = {key: value for key, value in check.items() if key not in {"review", "review_checks"}}
             event.update(status="checking", summary=check_message("legal_review", lang), conclusion="",
                          sources=list(shown), final=False)
-            await publish(client, event)
+            await emit(event)
 
         review = second_reader.LegalReview(hold=hold)
 
@@ -1347,7 +1368,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
                 previews.append(preview)
             shown[:] = previews
             update = {**check, "status": "checking", "summary": check_message("reading", lang), "sources": previews}
-            await publish(client, update)
+            await emit(update)
 
         if not use_uk_pipeline:
             async with semaphore:
@@ -1355,7 +1376,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
                                                  review=review)
             apply_verdict(check, verdict, final=True)
             review.annotate(check, verdict)
-            await publish(client, check.copy())
+            await emit(check.copy())
             return
 
         # Stage 1: quick assessment over primary documents, votes and GOV.UK (seconds). Provisional.
@@ -1368,7 +1389,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
                 verdict = Verdict(status="unverified", summary=QUICK_UNAVAILABLE, conclusion="")
         apply_verdict(check, verdict, final=RETRIEVER == "web")
         review.annotate(check, verdict)
-        await publish(client, check.copy())
+        await emit(check.copy())
         logger.info("%s: quick %s in %.1fs", claim["id"], verdict.status, time.perf_counter() - started)
         if RETRIEVER == "web":
             return
@@ -1391,7 +1412,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         second_reader.stage2_telemetry(claim, review, quick, verdict)
         apply_verdict(check, verdict, final=True)
         review.annotate(check, verdict)
-        await publish(client, check.copy())
+        await emit(check.copy())
         logger.info("%s: %s final in %.1fs (%d sources)", claim["id"], verdict.status, time.perf_counter() - started, len(verdict.sources))
     except asyncio.CancelledError:
         raise
@@ -1401,7 +1422,7 @@ async def process(client: httpx.AsyncClient, mistral, claim: dict, semaphore: as
         check.pop("review", None)
         check.pop("review_checks", None)
         try:
-            await publish(client, check)
+            await emit(check)
         except httpx.HTTPError:
             logger.warning("Could not publish failure status to hub")
     finally:
